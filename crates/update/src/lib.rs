@@ -1,12 +1,15 @@
 //! One-channel, versioned updates for the standalone Windows build.
-//! The realm may request a version. It can never choose a repository, host,
-//! filename, digest or executable path.
-mod github;
+//! The realm may request a version. It can never choose a host, filename,
+//! digest or executable path. The download server only relays a manifest
+//! that the release workflow signed. It cannot alter one.
 mod install;
+mod keys;
+mod remote;
 
 use anyhow::{Result, bail, ensure};
-pub use github::{check, download};
 pub use install::{Staged, cleanup};
+pub use remote::{check, download};
+use ring::signature::{ED25519, UnparsedPublicKey};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -14,7 +17,8 @@ use std::{
     time::Duration,
 };
 
-pub const REPOSITORY: &str = "MauritsArissen/AISlopGame";
+pub const RELEASES: &str = "https://server.mauritsa.nl/releases";
+pub const PRODUCT: &str = "Everchime";
 pub const CLIENT_NAME: &str = "Everchime.exe";
 const LIMIT: u64 = 384 * 1024 * 1024;
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
@@ -62,67 +66,62 @@ impl Package {
     }
 }
 fn asset_url(v: &str) -> String {
-    format!("https://github.com/{REPOSITORY}/releases/download/v{v}/{CLIENT_NAME}")
+    format!("{RELEASES}/v{v}/{CLIENT_NAME}")
 }
 fn valid_digest(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+/// The signature covers the exact bytes of `payload`. Parse that string only
+/// after one of the compiled-in keys has accepted it.
+#[derive(Deserialize)]
+struct Envelope {
+    payload: String,
+    signature: String,
 }
 #[derive(Deserialize)]
 struct Release {
-    tag_name: String,
-    draft: bool,
-    prerelease: bool,
-    assets: Vec<Asset>,
+    product: String,
+    version: String,
+    files: Vec<Asset>,
 }
 #[derive(Deserialize)]
 struct Asset {
     name: String,
-    browser_download_url: String,
     size: u64,
-    digest: Option<String>,
-    state: String,
+    sha256: String,
 }
-fn metadata(data: &[u8], required: Option<&str>) -> Result<Option<Package>> {
-    let release: Release = serde_json::from_slice(data)?;
-    ensure!(
-        !release.draft && !release.prerelease,
-        "The release is not public and stable"
-    );
-    let Some(v) = release.tag_name.strip_prefix('v') else {
-        bail!("Unrecognized release tag")
-    };
-    let code = parse(v)?;
+fn metadata(data: &[u8], required: Option<&str>, keys: &[[u8; 32]]) -> Result<Option<Package>> {
+    let envelope: Envelope = serde_json::from_slice(data)?;
+    let signature: [u8; 64] = keys::unhex(&envelope.signature)?;
+    let signed = keys.iter().any(|key| {
+        UnparsedPublicKey::new(&ED25519, key)
+            .verify(envelope.payload.as_bytes(), &signature)
+            .is_ok()
+    });
+    ensure!(signed, "The release manifest is not signed by Everchime");
+    let release: Release = serde_json::from_str(&envelope.payload)?;
+    ensure!(release.product == PRODUCT, "Unrecognized release manifest");
+    let code = parse(&release.version)?;
     if let Some(expected) = required {
-        ensure!(expected == v, "Published version does not match the realm")
+        ensure!(
+            expected == release.version,
+            "Published version does not match the realm"
+        )
     }
     if code <= parse(CURRENT)? {
         return Ok(None);
     }
-    let mut matching = release.assets.iter().filter(|a| a.name == CLIENT_NAME);
+    let mut matching = release.files.iter().filter(|a| a.name == CLIENT_NAME);
     let Some(asset) = matching.next() else {
         bail!("Waiting for the Windows package")
     };
-    ensure!(
-        matching.next().is_none() && asset.state == "uploaded",
-        "The package is not ready"
-    );
-    ensure!(
-        asset.browser_download_url == asset_url(v),
-        "Unexpected download address"
-    );
+    ensure!(matching.next().is_none(), "The package is not ready");
     ensure!((1..=LIMIT).contains(&asset.size), "Invalid asset size");
-    let digest = asset
-        .digest
-        .as_deref()
-        .and_then(|d| d.strip_prefix("sha256:"))
-        .filter(|v| valid_digest(v));
-    let Some(hash) = digest else {
-        bail!("GitHub has not supplied a SHA-256 digest")
-    };
+    ensure!(valid_digest(&asset.sha256), "Invalid package digest");
     Ok(Some(Package {
-        version: v.to_owned(),
+        version: release.version,
         size: asset.size,
-        digest: hash.to_lowercase(),
+        digest: asset.sha256.clone(),
     }))
 }
 fn copy_verified(

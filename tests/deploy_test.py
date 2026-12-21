@@ -1,4 +1,4 @@
-"""Offline installer rehearsals. Never contacts the live server or GitHub."""
+"""Offline installer rehearsals. Never contacts the live server."""
 
 from contextlib import contextmanager
 import hashlib
@@ -33,6 +33,28 @@ def fixture(version, extra=None):
             archive.addfile(extra)
     data = buf.getvalue()
     return hashlib.sha256(data).hexdigest(), data
+
+
+def stage(downloads, version, body=None, zipped=False):
+    """Store a game and its manifest the way the release workflow does."""
+    files = {"Everchime.exe": body or b"MZ" + version.encode()}
+    if zipped:
+        files[f"Everchime-{version}.zip"] = b"PK" + version.encode()
+    entries = []
+    for name, data in files.items():
+        digest = hashlib.sha256(data).hexdigest()
+        receive.upload(downloads, version, name, digest, str(len(data)), BytesIO(data))
+        entries.append({"name": name, "size": len(data), "sha256": digest})
+    text = envelope(version, entries)
+    receive.describe(downloads, version, hashlib.sha256(text).hexdigest(), text)
+    return text
+
+
+def envelope(version, entries, **changes):
+    payload = {"product": "Everchime", "version": version,
+               "published": "2026-12-21T10:00:00Z", "files": entries}
+    payload.update(changes)
+    return json.dumps({"payload": json.dumps(payload), "signature": "ab" * 64}).encode()
 
 
 @contextmanager
@@ -90,7 +112,7 @@ class Deployment(unittest.TestCase):
         digest, _ = fixture("0.2.0")
         valid = f"publish 0.2.0 {digest}"
         self.assertTrue(receive.COMMAND.fullmatch(valid))
-        for bad in ["", "push", valid + ";", "publish v0.2.0 " + digest,
+        for bad in ["", "push", valid + ";", valid + " 5", "upload 0.2.0 " + digest, "publish v0.2.0 " + digest,
                     valid.replace("0.2.0", "00.2.0"), valid[:-1], valid + "\n"]:
             self.assertFalse(receive.COMMAND.fullmatch(bad))
 
@@ -116,7 +138,10 @@ class Deployment(unittest.TestCase):
 
     def test_staged_deploy_and_rollback(self):
         calls = []
-        with staging() as root:
+        with staging() as base:
+            root, downloads = base / "releases", base / "downloads"
+            root.mkdir()
+            downloads.mkdir()
             def control(action):
                 marker = root / "next-version"
                 version = marker.read_text().strip() if marker.exists() else None
@@ -124,8 +149,8 @@ class Deployment(unittest.TestCase):
             # Windows without developer mode cannot create symlinks. The Linux
             # job exercises the real replace and readlink in addition to this.
             links = {}
-            def swap(path, name):
-                links[path / "current"] = name
+            def swap(path, name, link="current"):
+                links[path / link] = name
             from contextlib import ExitStack
             with ExitStack() as stack:
                 if sys.platform == "win32":
@@ -136,18 +161,139 @@ class Deployment(unittest.TestCase):
                 stack.enter_context(patch.object(receive, "control", control))
                 stack.enter_context(patch.object(receive, "healthy", lambda v: v != "0.2.2"))
                 first = fixture("0.2.0")
-                receive.activate(root, "0.2.0", *first)
-                receive.activate(root, "0.2.0", *first)
-                self.assertEqual(calls, [("stop", "0.2.0"), ("start", None)])
-                receive.activate(root, "0.2.1", *fixture("0.2.1"))
                 with self.assertRaises(ValueError):
-                    receive.activate(root, "0.2.0", *first)
+                    receive.activate(root, "0.2.0", *first, downloads)
+                self.assertEqual(calls, [])
+                sealed = stage(downloads, "0.2.0")
+                self.assertFalse((downloads / "manifest.json").exists())
+                receive.activate(root, "0.2.0", *first, downloads)
+                self.assertEqual((downloads / "manifest.json").read_bytes(), sealed)
+                (downloads / "manifest.json").unlink()
+                receive.activate(root, "0.2.0", *first, downloads)
+                self.assertEqual((downloads / "manifest.json").read_bytes(), sealed)
+                self.assertEqual(calls, [("stop", "0.2.0"), ("start", None)])
+                sealed = stage(downloads, "0.2.1", zipped=True)
+                receive.activate(root, "0.2.1", *fixture("0.2.1"), downloads)
+                with self.assertRaises(ValueError):
+                    receive.activate(root, "0.2.0", *first, downloads)
+                stage(downloads, "0.2.2")
                 with self.assertRaises(RuntimeError):
-                    receive.activate(root, "0.2.2", *fixture("0.2.2"))
+                    receive.activate(root, "0.2.2", *fixture("0.2.2"), downloads)
                 self.assertEqual(calls[-4:], [("stop", "0.2.2"), ("start", None),
                                                ("stop", None), ("start", None)])
                 self.assertEqual(receive.os.readlink(root / "current"), "v0.2.1")
+                self.assertEqual(receive.os.readlink(downloads / "latest"), "v0.2.1")
                 self.assertFalse((root / "next-version").exists())
+                # Players keep the manifest of the realm that is running.
+                self.assertEqual((downloads / "manifest.json").read_bytes(), sealed)
+                summary = json.loads((downloads / "versions.json").read_text())
+                self.assertEqual(summary["latest"], "0.2.1")
+                self.assertEqual(summary["download"],
+                                 "https://server.mauritsa.nl/releases/v0.2.1/Everchime.exe")
+                self.assertEqual([v["version"] for v in summary["versions"]], ["0.2.1", "0.2.0"])
+                self.assertEqual([f["name"] for f in summary["versions"][0]["files"]],
+                                 ["Everchime.exe", "Everchime-0.2.1.zip"])
+
+    def test_download_commands_are_restricted(self):
+        digest = "a" * 64
+        for good in [f"upload 1.2.3 Everchime.exe {digest} 99540480",
+                     f"upload 1.2.3 Everchime-1.2.3.zip {digest} 1"]:
+            self.assertTrue(receive.UPLOAD.fullmatch(good))
+        for bad in [f"upload 1.2.3 everchime.exe {digest} 5", f"upload 1.2.3 ../Everchime.exe {digest} 5",
+                    f"upload 1.2.3 Everchime.exe {digest} 0", f"upload 1.2.3 Everchime.exe {digest} 05",
+                    f"upload 1.2.3 Everchime.exe {digest} 1234567890", f"upload 1.2.3 Everchime.exe {digest}",
+                    f"upload v1.2.3 Everchime.exe {digest} 5", f"upload 1.2.3 manifest.json {digest} 5",
+                    f"upload 1.2.3 Everchime.exe {digest} 5\n"]:
+            self.assertFalse(receive.UPLOAD.fullmatch(bad), bad)
+        self.assertTrue(receive.MANIFEST.fullmatch(f"manifest 1.2.3 {digest}"))
+        for bad in [f"manifest 1.2.3 {digest} 5", f"manifest 1.2 {digest}", "manifest 1.2.3 " + "A" * 64]:
+            self.assertFalse(receive.MANIFEST.fullmatch(bad), bad)
+
+    def test_streamed_upload_is_exact_and_immutable(self):
+        data = b"MZ" + bytes(range(256)) * 9000
+        digest = hashlib.sha256(data).hexdigest()
+        with staging() as root:
+            def leftovers():
+                return [p.name for p in root.iterdir() if p.name.startswith(".")]
+            for body, size, sha, name in [
+                    (data[:-1], len(data), digest, "Everchime.exe"),
+                    (data + b"!", len(data), digest, "Everchime.exe"),
+                    (data, len(data), "0" * 64, "Everchime.exe"),
+                    (data, len(data), digest, "Everchime-0.4.1.zip"),
+                    (data, receive.MAX_DOWNLOAD + 1, digest, "Everchime.exe")]:
+                with self.subTest(size=size, name=name), self.assertRaises(ValueError):
+                    receive.upload(root, "0.4.0", name, sha, str(size), BytesIO(body))
+                self.assertEqual(leftovers(), [])
+                self.assertFalse((root / "v0.4.0" / name).exists())
+            class Broken(BytesIO):
+                def read(self, count=-1):
+                    if self.tell() > len(data) // 2:
+                        raise BrokenPipeError("connection lost")
+                    return super().read(count)
+            with self.assertRaises(BrokenPipeError):
+                receive.upload(root, "0.4.0", "Everchime.exe", digest, str(len(data)), Broken(data))
+            with patch.object(receive, "RESERVE", 1 << 60), self.assertRaises(ValueError):
+                receive.upload(root, "0.4.0", "Everchime.exe", digest, str(len(data)), BytesIO(data))
+            self.assertEqual(leftovers(), [])
+            self.assertFalse((root / "v0.4.0").exists())
+            receive.upload(root, "0.4.0", "Everchime.exe", digest, str(len(data)), BytesIO(data))
+            self.assertEqual((root / "v0.4.0/Everchime.exe").read_bytes(), data)
+            receive.upload(root, "0.4.0", "Everchime.exe", digest, str(len(data)), BytesIO(b""))
+            other = data[::-1]
+            with self.assertRaises(ValueError):
+                receive.upload(root, "0.4.0", "Everchime.exe", hashlib.sha256(other).hexdigest(),
+                               str(len(other)), BytesIO(other))
+            self.assertEqual((root / "v0.4.0/Everchime.exe").read_bytes(), data)
+            self.assertEqual(leftovers(), [])
+
+    def test_manifest_must_match_stored_files(self):
+        with staging() as root:
+            data = b"MZ game"
+            entry = {"name": "Everchime.exe", "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            def send(text, version="0.4.0"):
+                receive.describe(root, version, hashlib.sha256(text).hexdigest(), text)
+            with self.assertRaises(ValueError):
+                send(envelope("0.4.0", [entry]))
+            receive.upload(root, "0.4.0", "Everchime.exe", entry["sha256"], str(len(data)), BytesIO(data))
+            good = envelope("0.4.0", [entry])
+            absent = {"name": "Everchime-0.4.0.zip", "size": 4, "sha256": "c" * 64}
+            for bad in [envelope("0.4.1", [entry]), envelope("0.4.0", [entry], product="Other"),
+                        envelope("0.4.0", [entry], published="yesterday"),
+                        envelope("0.4.0", [dict(entry, size=len(data) + 1)]),
+                        envelope("0.4.0", [dict(entry, sha256="b" * 64)]),
+                        envelope("0.4.0", [dict(entry, url="https://example.org")]),
+                        envelope("0.4.0", [entry, entry]), envelope("0.4.0", [entry, absent]),
+                        envelope("0.4.0", []), good.replace(b"ab" * 64, b"AB" * 64),
+                        json.dumps({"payload": json.loads(good)["payload"]}).encode(), b"[]", b"{"]:
+                with self.subTest(bad=bad[:90]), self.assertRaises(ValueError):
+                    send(bad)
+            with self.assertRaises(ValueError):
+                receive.describe(root, "0.4.0", "0" * 64, good)
+            with self.assertRaises(ValueError):
+                receive.staged(root, "0.4.0")
+            send(good)
+            send(good)
+            with self.assertRaises(ValueError):
+                send(envelope("0.4.0", [entry], published="2027-01-01T00:00:00Z"))
+            self.assertEqual(receive.staged(root, "0.4.0")[0], good)
+            # A file altered on disk no longer matches its signed description.
+            (root / "v0.4.0/Everchime.exe").write_bytes(b"MZ GAME")
+            with self.assertRaises(ValueError):
+                receive.staged(root, "0.4.0")
+
+    def test_old_versions_are_pruned_with_care(self):
+        with staging() as root:
+            names = [f"0.{minor}.0" for minor in range(1, 10)]
+            for name in names:
+                (root / ("v" + name)).mkdir()
+                (root / ("v" + name) / "Everchime.exe").write_bytes(b"MZ")
+            (root / "notes").mkdir()
+            now = receive.time.time() + 2 * receive.GRACE
+            receive.os.utime(root / "v0.3.0", (now, now))
+            receive.prune(root, {"v0.1.0", None}, now)
+            left = sorted(p.name for p in root.iterdir())
+            self.assertEqual(left, ["notes", "v0.1.0", "v0.3.0", "v0.5.0", "v0.6.0",
+                                    "v0.7.0", "v0.8.0", "v0.9.0"])
 
     def test_wal_backup_and_retention(self):
         with staging() as root:

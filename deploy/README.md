@@ -6,7 +6,9 @@ nginx also terminates TLS for `wss://server.mauritsa.nl/play`, an automatic
 fallback for networks that block UDP and the upgrade path for old clients.
 A private Node listener on TCP 8787 serves that endpoint and `/health`.
 No HTTP requests carry game actions on the primary route.
-`mmorpg.mauritsa.nl` points visitors to the current Windows download.
+`mmorpg.mauritsa.nl` shows the current version and its Windows download.
+nginx serves every game download from `/opt/Everchime/downloads` on
+`server.mauritsa.nl`. Nothing is published on GitHub.
 The Node service uses the built-in SQLite and Argon2 modules. There is no
 package installation on each deploy. Keep production credentials and all
 data outside the checkout. The first run uses an empty database.
@@ -16,12 +18,13 @@ data outside the checkout. The first run uses an empty database.
 Start from an audited copy of this folder on a systemd Linux server.
 The commands below assume a Debian-like host, root access, OpenSSH,
 sudo, Python 3.10+ with sqlite3 and Node 24.16.0 or a patched compatible
-24.x installed at `/usr/bin/node`. Check paths and existing accounts first.
-For a dedicated Node installation adjust both the service and receive.py.
+24.x. The service and receive.py run `/opt/Everchime/node/bin/node`. Make
+`/opt/Everchime/node` a root-owned symlink to a dedicated Node 24 folder, so
+other services keep the system Node. Check paths and existing accounts first.
 Use a trusted package source. Keep SSH access open while checking changes.
 
 ```sh
-/usr/bin/node -e "require('node:sqlite'); if (typeof require('node:crypto').argon2 !== 'function') process.exit(1)"
+/opt/Everchime/node/bin/node -e "require('node:sqlite'); if (typeof require('node:crypto').argon2 !== 'function') process.exit(1)"
 /usr/bin/python3 -I -c "import sqlite3, fcntl, sys; assert sys.version_info >= (3,10)"
 command -v systemctl sudo visudo
 getent passwd everchime || useradd --system --user-group --home-dir /opt/Everchime/data --no-create-home --shell /usr/sbin/nologin everchime
@@ -29,7 +32,9 @@ getent passwd everchime-deploy || useradd --system --user-group --home-dir /opt/
 install -d -o root -g root -m 755 /opt/Everchime /opt/Everchime/bin /opt/Everchime/deployer
 install -d -o root -g root -m 755 /opt/Everchime/deployer/.ssh
 install -d -o everchime -g everchime -m 700 /opt/Everchime/data
-install -d -o everchime-deploy -g everchime-deploy -m 755 /opt/Everchime/releases
+install -d -o everchime-deploy -g everchime-deploy -m 755 /opt/Everchime/releases /opt/Everchime/downloads
+install -d -o root -g root -m 755 /opt/Everchime/site
+install -o root -g root -m 644 site/index.html /opt/Everchime/site/
 install -o root -g root -m 755 receive.py backup.py /opt/Everchime/bin/
 install -o root -g root -m 644 everchime.service /etc/systemd/system/
 systemd-analyze verify /etc/systemd/system/everchime.service
@@ -54,11 +59,51 @@ Use `visudo -f /etc/sudoers.d/everchime-deploy` and check with
 everchime-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl stop everchime.service, /usr/bin/systemctl start everchime.service
 ```
 
-Check `sudo -l -U everchime-deploy`. The receiver accepts only
-`publish X.Y.Z SHA256` with the gzipped server archive on stdin.
+Check `sudo -l -U everchime-deploy`. The receiver accepts three commands,
+each with its data on stdin. It writes one line per action to the journal.
+Use `journalctl -t everchime-receive` to read them.
+
+```text
+upload X.Y.Z Everchime.exe SHA256 SIZE         a player download, streamed to disk
+upload X.Y.Z Everchime-X.Y.Z.zip SHA256 SIZE   the optional local-play ZIP
+manifest X.Y.Z SHA256                          the signed description of those files
+publish X.Y.Z SHA256                           the gzipped server archive
+```
+
 Anyone with this key can deploy code that runs with the game account's
 access to player data. Protect the GitHub production environment and tags,
 rotate keys if compromised and keep a separate trusted off-host backup.
+
+## Game downloads and versions
+
+A release is delivered in the order above. Uploads land in
+`/opt/Everchime/downloads/vX.Y.Z/` and never change afterwards. A repeat of
+the same file succeeds, so a failed delivery can be re-run. A different file
+for an existing version is refused. `publish` refuses to stop the realm
+until the game and manifest for that version are stored. Once the new realm
+passes its health check, the receiver copies that manifest to
+`downloads/manifest.json`, points `downloads/latest` at the version and
+rewrites `downloads/versions.json`. After a rollback all three still
+describe the realm that is running. The receiver keeps the five newest
+versions of both the realm and the downloads. It never removes the running
+or previous version, or anything stored in the last 24 hours.
+
+| URL on `server.mauritsa.nl` | Content |
+|---|---|
+| `/releases/manifest.json` | Signed manifest of the version the realm runs. The game's updater reads this |
+| `/releases/versions.json` | Latest version, publication time and history, for people and pages |
+| `/releases/vX.Y.Z/manifest.json` | Signed manifest of one version. A game told to update by the realm reads this |
+| `/releases/vX.Y.Z/Everchime.exe` | The game for that version |
+| `/download` | The latest game as a browser download |
+| `/health` | The running realm and its version |
+
+The release workflow signs each manifest with an Ed25519 key that exists
+only as the `EVERCHIME_SIGNING_KEY` secret of the GitHub production
+environment. The game holds the public keys. The receiver checks that a
+manifest matches the stored files. It cannot check or produce a signature,
+so this server and its deploy key cannot make an installed game accept a
+different executable. A browser download from `/download` has no such
+check. Never place a signing key on this server.
 
 Use an administrative console to obtain the VPS's **host public** key.
 For port 22, replace the first field below with the same direct SSH host
@@ -72,7 +117,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ## QUIC and certificates
 
 Use an x86-64 or ARM64 Linux VPS with systemd supporting `LoadCredential=`.
-Use the server tar published by Actions. It contains two statically linked
+Use the server tar built by Actions. It contains two statically linked
 Rust gateway builds. Node starts the matching one and connects through
 private pipes. Stopping the service drains version notifications before
 the gateway exits. The separate Windows testing ZIP includes its own
@@ -100,8 +145,8 @@ Windows build and uses temporary localhost certificates.
   game protocol and greeting version without an account or WSS fallback.
   On Windows the same check is `bin\everchime-gate.exe --check` from an
   unpacked version folder. A failed external check leaves the installed
-  realm running for troubleshooting. Fix routing or TLS, then run the
-  workflow from main to check the latest release again.
+  realm running for troubleshooting. Fix routing or TLS, then re-run the
+  failed job of that tag in Actions to check the release again.
   **WSS** indicates that the client used the fallback. To enforce a QUIC-only
   game after older clients have upgraded, use `EVERCHIME_FALLBACK=0`.
   Clients behind UDP-blocking networks will then be unable to connect.
@@ -110,13 +155,47 @@ Windows build and uses temporary localhost certificates.
   first QUIC deployment. Do not restart an old game with the new service
   until the matching server package is ready.
 
+## Upgrading to self-hosted downloads
+
+An installation made before the downloads moved to this server needs these
+steps, in this order, BEFORE the first tag whose workflow sends `upload`.
+The old receiver rejects that command and the delivery would fail.
+
+1. Review this folder at the commit the owner names. Back up the installed
+   receiver, service and nginx site.
+2. Create the two new folders and install the page.
+
+   ```sh
+   install -d -o everchime-deploy -g everchime-deploy -m 755 /opt/Everchime/downloads
+   install -d -o root -g root -m 755 /opt/Everchime/site
+   install -o root -g root -m 644 site/index.html /opt/Everchime/site/
+   ```
+3. Confirm `/opt/Everchime/node/bin/node` runs Node 24, then install the
+   receiver and the service. sudoers and the SSH forced command stay as
+   they are.
+
+   ```sh
+   install -o root -g root -m 755 receive.py /opt/Everchime/bin/
+   install -o root -g root -m 644 everchime.service /etc/systemd/system/
+   systemd-analyze verify /etc/systemd/system/everchime.service
+   systemctl daemon-reload
+   ```
+4. Merge `everchime.conf` into the nginx site. Keep the local TLS option
+   lines. Run `nginx -t`, then `systemctl reload nginx`.
+5. Check that `sudo -u www-data test -r /opt/Everchime/downloads` succeeds.
+   Until the first release, `/releases/manifest.json`, `/download` and the
+   version list answer 404 and the page says the list is unavailable.
+6. Tell the owner the server is ready. Only then is the tag pushed.
+
 ## nginx
 
 Set the DNS records and obtain valid certificates using the existing
 nginx/certificate setup. Back up any existing site definitions before
 merging `everchime.conf` into the nginx http context. Confirm certificate
 paths and add IPv6 listeners if AAAA records exist. Ensure `nginx -t`
-succeeds before `systemctl reload nginx`. nginx stays on TCP 80/443. The QUIC UDP port bypasses nginx. Keep SSH administrative access as configured. Keep the game
+succeeds before `systemctl reload nginx`. The file defines one
+`limit_conn_zone`, which belongs in the http context. Each address may run
+eight downloads at once and receives 429 beyond that, so game traffic keeps its share of the uplink. nginx stays on TCP 80/443. The QUIC UDP port bypasses nginx. Keep SSH administrative access as configured. Keep the game
 port 8787 on loopback. The server trusts the IP header overwritten by this
 local proxy for account throttling. Configure trusted upstream proxies at
 nginx if the site sits behind another reverse proxy.
@@ -124,10 +203,11 @@ nginx if the site sits behind another reverse proxy.
 ## Activation and recovery
 
 Set the secrets and repository variable in [todo.txt](../todo.txt).
-After the initial release, use the manual workflow on main to retry the
-latest published build. The deployment checks matching public asset
-digests, uploads the server and switches `releases/current` between
-versioned directories. `next-version` tells the old process which clients
+A stable tag builds, tests and delivers a release. To retry a failed
+delivery, re-run the failed jobs of that tag's run in Actions within seven
+days, while its build artifacts exist. The receiver switches
+`releases/current` between versioned directories.
+`next-version` tells the old process which clients
 must update before it closes their connection. The service saves its
 players on SIGTERM and takes a verified SQLite snapshot before starting.
 It retains the 14 latest startup backups in `data/backups`. Use regular
@@ -140,6 +220,9 @@ readlink /opt/Everchime/releases/current
 ss -lunp | grep 8788
 curl -fsS http://127.0.0.1:8787/health
 curl -fsS https://server.mauritsa.nl/health
+curl -fsS https://server.mauritsa.nl/releases/versions.json
+readlink /opt/Everchime/downloads/latest
+journalctl -t everchime-receive -n 20 --no-pager
 curl -I https://mmorpg.mauritsa.nl/
 ```
 

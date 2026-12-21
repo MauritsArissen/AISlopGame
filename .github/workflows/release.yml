@@ -1,10 +1,11 @@
 name: Everchime release and deployment
 
+# A stable tag builds and tests everything, then sends the game, its signed
+# manifest and the realm to the VPS. Nothing is published on GitHub. To retry
+# a failed delivery, re-run the failed jobs of that tag's run within a week.
 on:
   push:
     tags: ['v*']
-  # Dispatch from main to deploy the current public build after VPS setup.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +16,6 @@ env:
 
 jobs:
   build:
-    if: github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -65,7 +65,6 @@ jobs:
           retention-days: 7
 
   verify-linux:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -82,7 +81,6 @@ jobs:
         run: python3 tests/deploy_test.py -v
 
   gateway:
-    if: github.event_name == 'push'
     strategy:
       matrix:
         include:
@@ -155,16 +153,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
+  deploy:
     needs: [build, bundle-linux]
+    if: vars.EVERCHIME_DEPLOY == 'true' && github.repository == 'MauritsArissen/AISlopGame'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    environment: production
     concurrency:
-      group: everchime-publish
+      group: everchime-production
       cancel-in-progress: false
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-client-and-local-server
@@ -173,67 +178,25 @@ jobs:
         with:
           name: linux-bundle
           path: upload
-      - name: Verify the tag and publish all four assets together
-        working-directory: upload
+      - name: Verify every package and sign the release manifest
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          EVERCHIME_SIGNING_KEY: ${{ secrets.EVERCHIME_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          [[ "$GH_REPO" == MauritsArissen/AISlopGame ]]
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           v="${GITHUB_REF_NAME#v}"
+          node tools/check-version.mjs "$GITHUB_REF_NAME"
+          cd upload
           tr -d '\r' < windows.sha256 > "SHA256SUMS-$v.txt"
           cat "Everchime-server-$v.tar.gz.sha256" >> "SHA256SUMS-$v.txt"
           [[ "$(wc -l < "SHA256SUMS-$v.txt")" == 3 ]]
           sha256sum --strict -c "SHA256SUMS-$v.txt"
-          # A delayed job for an older tag cannot supersede a newer realm.
-          latest=$(gh api "repos/$GH_REPO/releases" --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // ""')
-          if [[ -n "$latest" ]]; then
-            [[ "$latest" != "$GITHUB_REF_NAME" ]]
-            [[ "$(printf '%s\n' "$latest" "$GITHUB_REF_NAME" | sort -V | tail -1)" == "$GITHUB_REF_NAME" ]]
-          fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Everchime $v" \
-            --notes "For online play, save Everchime.exe to a writable folder and run it. For local testing, extract the full ZIP and use Play Everchime.bat. Keep your local saves private." \
-            Everchime.exe "Everchime-$v.zip" "Everchime-server-$v.tar.gz" "SHA256SUMS-$v.txt"
-          digest=$(gh api "repos/$GH_REPO/releases/tags/$GITHUB_REF_NAME" --jq '.assets[] | select(.name=="Everchime.exe") | .digest')
-          [[ "$digest" == "sha256:$(sha256sum Everchime.exe | cut -d' ' -f1)" ]]
-
-  deploy:
-    needs: [publish]
-    if: >-
-      always() && !cancelled() && vars.EVERCHIME_DEPLOY == 'true' &&
-      github.repository == 'MauritsArissen/AISlopGame' &&
-      (needs.publish.result == 'success' ||
-       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
-    runs-on: ubuntu-latest
-    environment: production
-    concurrency:
-      group: everchime-production
-      cancel-in-progress: false
-    timeout-minutes: 8
-    steps:
-      - name: Check the latest public client and matching server
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GH_REPO/releases/latest" > release.json
-          tag=$(jq -er '.tag_name' release.json)
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$tag" == "$GITHUB_REF_NAME" ]]
-          v="${tag#v}"
-          server="Everchime-server-$v.tar.gz"
-          for name in "Everchime.exe" "$server"; do
-            digest=$(jq -er --arg name "$name" '.assets[] | select(.name == $name and .state == "uploaded") | .digest' release.json)
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            gh release download "$tag" --pattern "$name"
-            printf '%s  %s\n' "${digest#sha256:}" "$name" | sha256sum --strict -c -
-          done
-          mv "$server" realm.tar.gz
+          # The game only accepts a manifest signed by a key compiled into it.
+          node ../tools/signing.mjs --manifest "$v" manifest.json Everchime.exe "Everchime-$v.zip"
+          node ../tools/signing.mjs --verify manifest.json
           echo "VERSION=$v" >> "$GITHUB_ENV"
-      - name: Install using the VPS restricted SSH command
+      - name: Deliver the game, then the realm, using the VPS restricted SSH command
+        working-directory: upload
         env:
           HOST: ${{ secrets.EVERCHIME_HOST }}
           PORT: ${{ secrets.EVERCHIME_PORT }}
@@ -249,17 +212,37 @@ jobs:
           [[ "$PORT" =~ ^[0-9]{1,5}$ ]]
           printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
           printf '%s\n' "$PINNED_HOSTS" > "$dir/known_hosts"
-          sum=$(sha256sum realm.tar.gz | cut -d' ' -f1)
-          ssh -T -p "$PORT" -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
-            -o ConnectTimeout=15 -o ServerAliveInterval=20 \
-            "everchime-deploy@$HOST" "publish $VERSION $sum" < realm.tar.gz
-          curl --retry 4 --retry-all-errors --max-time 10 -fsS https://server.mauritsa.nl/health \
-            | jq -e --arg v "$VERSION" '.version == $v and .quic == 8788'
-      - name: Verify the public QUIC game connection from outside the VPS
+          send() {
+            ssh -T -p "$PORT" -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+              -o ConnectTimeout=15 -o ServerAliveInterval=20 \
+              "everchime-deploy@$HOST" "$1" < "$2"
+          }
+          sum() { sha256sum "$1" | cut -d' ' -f1; }
+          # Downloads are stored first and stay unlisted. The realm command
+          # lists them as the latest version once the new realm is healthy.
+          for name in Everchime.exe "Everchime-$VERSION.zip"; do
+            send "upload $VERSION $name $(sum "$name") $(stat -c %s "$name")" "$name"
+          done
+          send "manifest $VERSION $(sum manifest.json)" manifest.json
+          send "publish $VERSION $(sum "Everchime-server-$VERSION.tar.gz")" "Everchime-server-$VERSION.tar.gz"
+      - name: Check what players and their updaters now receive
+        working-directory: upload
         run: |
           set -euo pipefail
-          tar -xOzf realm.tar.gz bin/everchime-gate-x64 > everchime-gate
+          base=https://server.mauritsa.nl
+          fetch() { curl --retry 4 --retry-all-errors --max-time "${2:-10}" -fsS "$base$1"; }
+          fetch /health | jq -e --arg v "$VERSION" '.version == $v and .quic == 8788'
+          fetch /releases/manifest.json | cmp - manifest.json
+          fetch "/releases/v$VERSION/manifest.json" | cmp - manifest.json
+          fetch /releases/versions.json | jq -e --arg v "$VERSION" '.latest == $v and .versions[0].version == $v'
+          fetch "/releases/v$VERSION/Everchime.exe" 300 | sha256sum | grep -q "^$(sha256sum Everchime.exe | cut -d' ' -f1) "
+          fetch /download 300 | cmp - Everchime.exe
+      - name: Verify the public QUIC game connection from outside the VPS
+        working-directory: upload
+        run: |
+          set -euo pipefail
+          tar -xOzf "Everchime-server-$VERSION.tar.gz" bin/everchime-gate-x64 > everchime-gate
           chmod 700 everchime-gate
           [[ "$(./everchime-gate --version)" == "$VERSION" ]]
           for delay in 0 2 4; do

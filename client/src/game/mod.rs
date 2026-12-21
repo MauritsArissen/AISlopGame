@@ -174,7 +174,12 @@ impl Game {
     }
     fn update_required(&mut self, version: &str) {
         self.required = version.into();
-        self.error = format!("Update to Everchime {version} to enter this realm.");
+        // After a rolled-back deployment the realm can be the older side.
+        self.error = if everchime_update::newer(version) {
+            format!("Update to Everchime {version} to enter this realm.")
+        } else {
+            format!("The realm is still on Everchime {version}. Waiting for it to finish updating…")
+        };
         self.retry = 0.;
         self.token.clear();
         self.online = false;

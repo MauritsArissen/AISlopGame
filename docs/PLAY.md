@@ -4,7 +4,7 @@ A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics d
 
 ## Choose a realm
 
-**Play online with friends** by saving [Everchime.exe](https://github.com/MauritsArissen/AISlopGame/releases/latest/download/Everchime.exe) to a writable personal folder and opening it. The game connects to `server.mauritsa.nl` over QUIC on UDP 8788. If UDP is blocked, it can use secure WebSockets on port 443. Look for **QUIC** or **WSS** on the login screen and below the minimap. You can also use `client/Everchime.exe` from the ZIP. Online play requires a live realm. If it says the realm is offline, use the local option while the host finishes deployment.
+**Play online with friends** by saving [Everchime.exe](https://mmorpg.mauritsa.nl/) to a writable personal folder and opening it. The game connects to `server.mauritsa.nl` over QUIC on UDP 8788. If UDP is blocked, it can use secure WebSockets on port 443. Look for **QUIC** or **WSS** on the login screen and below the minimap. You can also use `client/Everchime.exe` from the ZIP. Online play requires a live realm. If it says the realm is offline, use the local option while the host finishes deployment.
 
 **Play on this PC** by fully extracting the ZIP and double-clicking **Play Everchime.bat**. It starts the native game and a separate loopback realm with the included Node runtime. No installation is needed. Press Enter in the console or close the game to stop both. Closing the console also stops both processes. For a second client on the same PC, open a terminal in this folder and run `.\client\Everchime.exe --local PORT` with the port shown by the launcher. Create a different account for each player.
 
@@ -64,7 +64,7 @@ The server saves every five seconds and at normal disconnect. A local world stor
 
 ## Updates
 
-The online client checks GitHub Releases. After a server upgrade, the old game disconnects and retrieves the required newer version from the official repository. It checks the download's size and SHA-256 digest, validates the package and relaunches. Sign in again. The local launcher stays on its paired version. A read-only folder, network outage or GitHub rate limit can prevent an update. Retry later in a writable folder or use the official release. Windows builds are unsigned.
+You download the game once. The online client checks `server.mauritsa.nl` for newer versions. After a server upgrade, the old game disconnects and retrieves the required newer version from that server. It accepts only a release manifest signed by the Everchime release key, checks the download's size and SHA-256 digest, validates the package and relaunches. Sign in again. The local launcher stays on its paired version. A read-only folder or network outage can prevent an update. Retry later in a writable folder or download the current game from [mmorpg.mauritsa.nl](https://mmorpg.mauritsa.nl/). Windows builds are unsigned.
 
 For the host, see [todo.txt](../todo.txt) and [the Linux deployment guide](../deploy/README.md).
 

@@ -1,6 +1,14 @@
 import {VERSION} from '../../shared/classes.mjs'
 import {Replicator,RosterChanges} from './replication.mjs'
 
+const parts=v=>typeof v==='string'&&/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/.test(v)?v.split('.').map(Number):null
+export function ahead(v,of=VERSION){
+ const a=parts(v),b=parts(of)
+ if(!a||!b)return false
+ for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]>b[i]
+ return false
+}
+
 // QUIC and WebSocket connections are subject to the same trust boundary.
 export function sessions(realm,store,cap,closing){
  const clients=new Set(),roster=new RosterChanges()
@@ -20,7 +28,10 @@ export function sessions(realm,store,cap,closing){
     const reject=reason=>ws.send({t:'rejected',reason})
     if(++attempts>24)return ws.close(1008)
     if(m.v!==VERSION){
-     ws.send({t:'rejected',code:'version',required:VERSION,reason:'Version mismatch. Update Everchime to '+VERSION+'.'})
+     // After a rolled-back deployment a game can be newer than its realm.
+     // It keeps its version and retries until the realm catches up.
+     const reason=ahead(m.v)?'The realm is still updating to Everchime '+m.v+'. Try again shortly.':'Version mismatch. Update Everchime to '+VERSION+' from https://mmorpg.mauritsa.nl'
+     ws.send({t:'rejected',code:'version',required:VERSION,reason})
      ended=true;ws.close(4001);return
     }
     if(m.t!=='enter'){

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everchime</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 2rem 1rem;
+  background: #10141c; color: #d9d3c4; font: 17px/1.55 Georgia, "Times New Roman", serif; }
+main { width: 100%; max-width: 34rem; }
+h1 { margin: 0; font-size: 2.6rem; font-weight: normal; letter-spacing: .06em; color: #e2bd6b; }
+.lead { margin: .3rem 0 2rem; color: #9aa3b2; }
+.card { padding: 1.5rem; border: 1px solid #2c3546; border-radius: 6px; background: #171d28; }
+.version { font-size: 1.5rem; color: #f1ead9; }
+.muted { color: #8992a1; font-size: .9rem; }
+a.button { display: inline-block; margin: 1.1rem 0 .4rem; padding: .75rem 1.6rem; border-radius: 4px;
+  background: #e2bd6b; color: #1a1408; font-weight: bold; text-decoration: none; }
+a.button:hover, a.button:focus-visible { background: #f0d08a; }
+a { color: #8fc3d6; }
+h2 { margin: 2rem 0 .6rem; font-size: 1rem; font-weight: normal; letter-spacing: .1em; text-transform: uppercase; color: #9aa3b2; }
+table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+td { padding: .45rem .3rem; border-top: 1px solid #262e3c; }
+td:last-child { text-align: right; }
+code { font: .78rem/1.4 Consolas, monospace; color: #8992a1; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Everchime</h1>
+  <p class="lead">Download the game once. It keeps itself up to date.</p>
+  <div class="card">
+    <div class="version" id="version">Latest version</div>
+    <div class="muted" id="published"></div>
+    <a class="button" href="https://server.mauritsa.nl/download">Download for Windows</a>
+    <div class="muted" id="size"></div>
+    <div><code id="digest"></code></div>
+  </div>
+  <p class="muted">Save Everchime.exe in a folder you can write to, then run it. Windows may warn about an unknown publisher because the game is unsigned.</p>
+  <h2>Versions</h2>
+  <table id="history"><tr><td class="muted">Loading the version list…</td></tr></table>
+</main>
+<script>
+const put = (id, text) => { document.getElementById(id).textContent = text }
+const mib = size => (size / 1048576).toFixed(1) + ' MiB'
+const day = text => new Date(text).toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'})
+fetch('/versions.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : Promise.reject()).then(data => {
+  const game = data.versions[0].files.find(f => f.name === 'Everchime.exe')
+  put('version', 'Everchime ' + data.latest)
+  put('published', 'Released ' + day(data.published))
+  put('size', mib(game.size) + ' · Windows 10 or 11, 64-bit')
+  put('digest', 'SHA-256 ' + game.sha256)
+  const table = document.getElementById('history')
+  table.textContent = ''
+  for (const release of data.versions) {
+    const row = table.insertRow()
+    row.insertCell().textContent = release.version + (release.version === data.latest ? ' · current' : '')
+    row.insertCell().textContent = day(release.published)
+    const links = row.insertCell()
+    for (const file of release.files) {
+      if (!file.url.startsWith('https://server.mauritsa.nl/releases/')) continue
+      const link = document.createElement('a')
+      link.href = file.url
+      link.textContent = file.name.endsWith('.zip') ? 'local ZIP' : 'game'
+      links.append(links.childNodes.length ? ' · ' : '', link)
+    }
+  }
+}).catch(() => {
+  put('published', 'The version list is unavailable right now. The download still works.')
+  document.getElementById('history').textContent = ''
+})
+</script>
+</body>
+</html>

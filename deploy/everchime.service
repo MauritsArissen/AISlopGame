@@ -24,7 +24,7 @@ Environment=DATABASE=/opt/Everchime/data/everchime.sqlite
 Environment=NEXT_VERSION_FILE=/opt/Everchime/releases/next-version
 Environment=MAX_PLAYERS=64
 ExecStartPre=/usr/bin/python3 -I /opt/Everchime/bin/backup.py
-ExecStart=/usr/bin/node server/index.mjs
+ExecStart=/opt/Everchime/node/bin/node server/index.mjs
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=50

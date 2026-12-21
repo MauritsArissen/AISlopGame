@@ -10,7 +10,11 @@ export function validate(tag){
   const pkg=read('Cargo.lock').split('[[package]]').find(section=>section.includes('name = "'+name+'"'))
   assert.equal(pkg?.match(/^version = "([^"]+)"$/m)?.[1],VERSION)
  }
- if(tag)assert.equal(tag,'v'+VERSION,'Use a stable vX.Y.Z matching every component')
+ if(tag){
+  assert.equal(tag,'v'+VERSION,'Use a stable vX.Y.Z matching every component')
+  // A tagged game without real keys could never accept an update.
+  assert.equal(read('crates/update/src/keys.rs').match(/^\s*"(?!0{64})[0-9a-f]{64}",$/gm)?.length,2,'Run node tools/signing.mjs --keygen before the first release')
+ }
  return VERSION
 }
 if(process.argv[1]?.endsWith('check-version.mjs'))console.log(validate(process.argv[2]))

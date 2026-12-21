@@ -1,5 +1,5 @@
 //! Download never blocks the event loop. A server-announced stable tag takes
-//! precedence over a speculative check for a newer public release.
+//! precedence over a speculative check for a newer published release.
 use super::{skin::*, units::meter};
 use crate::game::{Game, Mode};
 use everchime_update::{Package, Staged, newer};
@@ -156,7 +156,7 @@ impl Updates {
                     );
                     ui.border(bar.expand(2.), 1., RIM);
                     (
-                        "Downloading from GitHub Releases. The game will restart.",
+                        "Downloading from the Everchime server. The game will restart.",
                         false,
                     )
                 }
@@ -166,7 +166,7 @@ impl Updates {
                     "The realm is still on an older version. Waiting for the server to finish updating…",
                     false,
                 ),
-                _ => ("Checking GitHub Releases for this version…", false),
+                _ => ("Asking the Everchime server for this version…", false),
             };
             ui.wrap(
                 r.min + v(36., 74.),

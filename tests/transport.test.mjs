@@ -4,6 +4,7 @@ import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import {startServer} from '../server/index.mjs'
 import {VERSION} from '../shared/classes.mjs'
+import {ahead} from '../server/transport/session.mjs'
 
 const origin='http://127.0.0.1:8080'
 async function setup(t,cap=4){
@@ -39,7 +40,19 @@ test('versions checked before authentication, no unauthenticated hero entry',asy
  old.enter({v:'0.0.0'})
  const error=await old.get('rejected')
  assert.equal(error.required,VERSION)
+ assert.match(error.reason,/Update Everchime to/)
  assert.equal((await closed)[0].code,4001)
+ // A rolled-back deployment leaves updated games ahead of the realm. They
+ // are asked to wait for it, never to update to something older.
+ const future=open();await future.get('hello')
+ const ended=once(future.ws,'close')
+ future.enter({v:'999.0.0'})
+ const wait=await future.get('rejected')
+ assert.equal(wait.code,'version')
+ assert.equal(wait.required,VERSION)
+ assert.match(wait.reason,/still updating to Everchime 999\.0\.0\. Try again shortly/)
+ assert.equal((await ended)[0].code,4001)
+ for(const [v,of,result] of [['1.2.4','1.2.3',true],['1.10.0','1.9.9',true],['1.2.3','1.2.3',false],['1.2.2','1.2.3',false],['9.9','1.2.3',false],['9.9.9<b>','1.2.3',false],[null,'1.2.3',false]])assert.equal(ahead(v,of),result,String(v))
  const a=open();await a.get('hello')
  a.enter()
  assert.match((await a.get('rejected')).reason,/Log in/)

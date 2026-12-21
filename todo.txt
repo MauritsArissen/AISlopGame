@@ -7,7 +7,9 @@ gateway. DNS for this hostname must point to the VPS without an HTTP-only
 proxy. Allow inbound UDP 8788 at the VPS firewall AND the hosting provider.
 Keep TCP 8787 private. nginx serves HTTPS /health and the fallback encrypted
 WebSocket /play on TCP 443. Older v0.2.0 clients use that route to find the
-required update. The public EXE uses GitHub Releases over HTTPS for updates.
+required update. The game downloads its updates over HTTPS from
+server.mauritsa.nl/releases. Nothing is published on GitHub, so the
+repository can be private.
 After all v0.2.0 players upgrade, you can set EVERCHIME_FALLBACK=0 in the
 systemd service to allow game sessions only over QUIC. Keep /health for the
 workflow. Anyone whose network blocks UDP would lose access in this mode,
@@ -17,7 +19,7 @@ Already running an earlier setup? Install the new service, receiver, backup
 script and nginx config from this checkout and run systemctl daemon-reload
 BEFORE tagging. The new server archive includes Linux x64 and ARM64 gateways.
 The local Everchime-realm-source tar contains only Node and shared sources.
-For the VPS use the server tar from the published GitHub Release. Existing
+The release workflow delivers its own server tar to the VPS. Existing
 account and character saves stay in /opt/Everchime/data.
 
 PLAY ON THIS PC
@@ -25,16 +27,19 @@ Extract the complete Everchime ZIP. Open your version folder, then double-click
 Play Everchime.bat. Create an account and hero. Close the game or console to
 stop the private server. A local account exists only on that server.
 The standalone client/Everchime.exe connects to the public realm by default.
-It needs the DNS, server and GitHub Release below for online play and updates.
+It needs the DNS, server and first release below for online play and updates.
 
 FIRST PUBLIC RELEASE
-1. Keep the GitHub repository MauritsArissen/AISlopGame public. Enable Actions.
+1. The GitHub repository MauritsArissen/AISlopGame may be private. Enable
+   Actions. A private repository has a monthly quota of Actions minutes and
+   Windows minutes count double. Check your plan under Settings > Billing.
    Use Git for Windows with credentials allowed to push workflows and tags,
    a configured commit name/email, and Node.js 24.16.0. Use the source folder
    C:\Users\Gamer\aimmorpg for publishing. The friends ZIP contains binaries.
 2. Review git status and run "node tools/publish.mjs --check" in the source
    folder. "node tools/publish.mjs --main" publishes just the sources. That
-   makes the deploy folder available to Claude. The project is on branch main.
+   makes the deploy folder available to Claude on the VPS, whose GitHub
+   login can read the private repository. The project is on branch main.
    Do not commit the data, tmp, target or releases folders, keys or passwords.
 3. Point server.mauritsa.nl and mmorpg.mauritsa.nl at your Linux VPS. Make
    sure any IPv6 records also work. Choose a DNS-only hostname or IPv4 address
@@ -50,14 +55,23 @@ FIRST PUBLIC RELEASE
      EVERCHIME_PORT          optional numeric SSH port, defaults to 22
      EVERCHIME_SSH_KEY       full multiline contents of the private key
      EVERCHIME_KNOWN_HOSTS   the complete pinned known_hosts line from the VPS
+     EVERCHIME_SIGNING_KEY   full multiline contents of the release signing key
+   The signing key proves to every installed game that an update is yours.
+   Run "node tools/signing.mjs --keygen <folder outside the project>" ONCE,
+   before the first release. It writes two private keys to that folder and
+   their public halves to crates/update/src/keys.rs. Commit that source
+   file. Paste everchime-signing-current.pem into the secret. Move
+   everchime-signing-spare.pem to offline storage. It is the only way to
+   replace a lost or leaked key without every player downloading again.
+   Never put either file in the repository, on the VPS or in a chat.
    Verify the server host key through a trusted connection. Allow main and
    v* tags on production. Restrict who can push main and create or edit v* tags.
    Under Settings > Secrets and variables > Actions > Variables add the
    REPOSITORY variable EVERCHIME_DEPLOY with value true to enable deployment.
-   Leaving it unset makes future tags build and publish without deploying.
+   Leaving it unset makes future tags build and test without releasing.
 6. Double-click Publish Everchime.bat in the source project to send main and
    the stable version tag. This release is v0.3.0. GitHub Actions
-   builds, tests, publishes, then runs the enabled production deployment.
+   builds, tests, then delivers the game and realm to the VPS when enabled.
    Check the Actions log and https://server.mauritsa.nl/health. Verify that
    version is "0.3.0" and quic is 8788. Connect from outside the VPS using
    the public EXE and look for QUIC on the login screen and below the map.
@@ -67,13 +81,16 @@ FIRST PUBLIC RELEASE
    open a terminal in the extracted version folder and run
    .\bin\everchime-gate.exe --check
    A failed public check does not uninstall the realm. Fix routing or TLS.
-   If a tag was published before VPS setup, run the workflow manually from
-   main. That installs the newest published build without changing the tag.
+   If the delivery failed, fix the cause and re-run the failed jobs of that
+   run in Actions within seven days. Every step can be repeated safely.
 7. Send friends https://mmorpg.mauritsa.nl/ after health checks pass. Ask
    them to save Everchime.exe in a writable personal folder, run it and
    register a new account. No separate Node or Rust install is required.
-   The game is unsigned. Verify the SHA256SUMS file on the GitHub Release.
-   Online updates use GitHub's published digest and require a fresh login.
+   The game is unsigned, so Windows shows an unknown publisher warning.
+   The page lists the SHA-256 of the download. Online updates need a
+   manifest signed with your release key and require a fresh login.
+   https://server.mauritsa.nl/releases/versions.json lists the latest
+   version and the history.
 
 FUTURE BUILDS
 Keep the shared/classes.mjs VERSION, package.json version, workspace Cargo.toml
@@ -88,14 +105,15 @@ COPY FROM HERE FOR CLAUDE ON THE VPS
 I am setting up my native multiplayer game Everchime v0.3.0. You are on my Linux
 VPS. I use nginx already. Inspect nginx, DNS, certs, firewall, SSH, the
 OS and installed Node versions first. Keep other sites and my login intact.
-Read the deploy folder in the main branch of the public GitHub repository
-https://github.com/MauritsArissen/AISlopGame, or use my provided deploy
-folder. Follow deploy/README.md. Review the files before installing.
+Read the deploy folder in the main branch of the GitHub repository
+https://github.com/MauritsArissen/AISlopGame at the commit I name, or use
+my provided deploy folder. Follow deploy/README.md. Review the files before installing.
 Make a backup before changing any existing service, data or nginx file.
 
 Set up /opt/Everchime with separate everchime and everchime-deploy users.
 Use Node.js 24.16.0 or a compatible patched 24.x with node:sqlite and
-node:crypto.argon2. Avoid changing other apps' Node versions. Set up
+node:crypto.argon2 through the /opt/Everchime/node symlink. Avoid changing
+other apps' Node versions. Set up
 Python 3.10+ with sqlite3, systemd, sudo and the fixed restricted SSH
 receiver. Install the root-owned scripts, exact sudoers rule, service and
 directory permissions. Use only the PUBLIC key I provide with the forced
@@ -116,11 +134,12 @@ Arrange for service credentials to refresh after successful certificate
 renewal via a targeted restart, accounting for player disconnects.
 
 Host server.mauritsa.nl with valid TLS and nginx WebSocket proxying /play
-to 127.0.0.1:8787 and GET /health. Keep 8787 private. Redirect the root
-of mmorpg.mauritsa.nl over HTTPS to the GitHub latest Everchime.exe, per
-deploy/everchime.conf. Adapt certificate names and IPv6 to this server.
+to 127.0.0.1:8787 and GET /health. Keep 8787 private. Serve the game
+downloads under /releases and /download from /opt/Everchime/downloads, and
+the page in deploy/site at the root of mmorpg.mauritsa.nl, per
+deploy/everchime.conf. Never accept or store a release signing key. Adapt certificate names and IPv6 to this server.
 Validate sudoers, systemd and nginx before reloading. Enable the service
-for boot. The first GitHub deployment supplies the current release.
+for boot. The first delivery from GitHub Actions supplies the current release.
 Confirm local /health reports the version and quic 8788 after deployment,
 and use ss -lunp to check the UDP listener. If there is no release yet,
 report that /health will be unavailable until

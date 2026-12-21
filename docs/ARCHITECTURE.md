@@ -13,7 +13,7 @@
 | `client/src/audio` | Vorbis bank, spatial cues, transitions and stereo mixing |
 | `crates/wire` | ALPN, connection setup, packet limits and binary motion format |
 | `crates/gateway` | Rust QUIC listener, certificate management, connection lifecycle and public reachability check |
-| `crates/update` | Version comparison, GitHub release lookup, verified staging and process replacement |
+| `crates/update` | Version comparison, signed release manifest lookup, verified staging and process replacement |
 | `server/index.mjs` | Simulation clock, session setup, gateway lifecycle, private health and optional WebSocket listener |
 | `server/simulation` | Authoritative movement, combat, professions, items, waystones, quests and parties |
 | `server/storage` | SQLite accounts, ownership, characters and reconnect grants |
@@ -56,9 +56,9 @@ Each realm has one authoritative simulation, one gateway and one SQLite writer. 
 
 ## Version changes
 
-The version in Cargo.toml, Cargo.lock, package.json and `shared/classes.mjs` must match the stable tag. Build and verification happen before publication. Separate Linux jobs test and build static x86-64 and ARM64 gateway binaries. The production job checks both the Windows and server assets before sending the server archive through a pinned SSH connection. A public QUIC probe checks the greeting after deployment. No private key ships in the game. The VPS changes its current link after stopping the old process and checks the new health endpoint.
+The version in Cargo.toml, Cargo.lock, package.json and `shared/classes.mjs` must match the stable tag. Build and verification happen before publication. Separate Linux jobs test and build static x86-64 and ARM64 gateway binaries. The production job checks the Windows and server assets and signs a release manifest. It then sends the game, the manifest and the server archive through a pinned SSH connection. The receiver lists the new version as the latest only after the new realm passes its health check. A public QUIC probe checks the greeting after deployment. No private key ships in the game. The VPS changes its current link after stopping the old process and checks the new health endpoint.
 
-Online clients use a fixed GitHub repository and asset name. An update announcement from the server may specify only a version. The updater verifies exact release metadata, byte count and SHA-256, probes the staged client and relaunches. The executable is unsigned. Trust extends to the repository, release workflow, GitHub and TLS. Keep access to tags and production restricted. A server code rollback preserves the database. Publish a higher patch to bring already-updated clients back into agreement.
+Online clients use a fixed download host and asset name. `https://server.mauritsa.nl/releases/manifest.json` describes the version the realm runs and `/releases/vX.Y.Z/manifest.json` describes one exact version. An update announcement from the server may specify only a version. A manifest is an envelope with a payload string and an Ed25519 signature over those exact bytes. The payload names the version, its publication time and each file's size and SHA-256. The updater accepts the payload only under one of two public keys compiled into the game, a current key and a spare for rotation. It then verifies byte count and SHA-256, probes the staged client and relaunches. The private key exists only as a secret of the production environment. The VPS and its deploy key can withhold an update. They cannot make the updater accept a different executable. A first download in a browser has no such check, and the executable itself is unsigned. Trust for updates extends to the repository, the release workflow and the signing key. Keep access to tags and production restricted. `versions.json` is an unsigned summary for people and pages. A server code rollback preserves the database. Publish a higher patch to bring already-updated clients back into agreement.
 
 ## Tests
 
