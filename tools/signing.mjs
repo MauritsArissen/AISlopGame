@@ -15,7 +15,7 @@ const keyFile=join(root,'crates/update/src/keys.rs')
 const VERSION=/^(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})\.(?:0|[1-9]\d{0,7})$/
 const PREFIX=Buffer.from('302a300506032b6570032100','hex')
 
-const raw=key=>Buffer.from(createPublicKey(key).export({format:'jwk'}).x,'base64url').toString('hex')
+const raw=key=>Buffer.from(key.export({format:'jwk'}).x,'base64url').toString('hex')
 const publicKey=hex=>createPublicKey({key:Buffer.concat([PREFIX,Buffer.from(hex,'hex')]),format:'der',type:'spki'})
 export const trusted=()=>[...readFileSync(keyFile,'utf8').matchAll(/^\s*"([0-9a-f]{64})",$/gm)].map(m=>m[1]).filter(k=>/[1-9a-f]/.test(k))
 export const allowed=(version,name)=>name==='Everchime.exe'||name==='Everchime-'+version+'.zip'
