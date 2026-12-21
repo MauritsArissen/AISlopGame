@@ -71,7 +71,7 @@ publish X.Y.Z SHA256                           the gzipped server archive
 ```
 
 Anyone with this key can deploy code that runs with the game account's
-access to player data. Protect the GitHub production environment and tags,
+access to player data. Protect the GitHub production environment and the main branch,
 rotate keys if compromised and keep a separate trusted off-host backup.
 
 ## Game downloads and versions
@@ -146,7 +146,7 @@ Windows build and uses temporary localhost certificates.
   On Windows the same check is `bin\everchime-gate.exe --check` from an
   unpacked version folder. A failed external check leaves the installed
   realm running for troubleshooting. Fix routing or TLS, then re-run the
-  failed job of that tag in Actions to check the release again.
+  failed job of that run in Actions to check the release again.
   **WSS** indicates that the client used the fallback. To enforce a QUIC-only
   game after older clients have upgraded, use `EVERCHIME_FALLBACK=0`.
   Clients behind UDP-blocking networks will then be unable to connect.
@@ -158,7 +158,7 @@ Windows build and uses temporary localhost certificates.
 ## Upgrading to self-hosted downloads
 
 An installation made before the downloads moved to this server needs these
-steps, in this order, BEFORE the first tag whose workflow sends `upload`.
+steps, in this order, BEFORE the first release whose workflow sends `upload`.
 The old receiver rejects that command and the delivery would fail.
 
 1. Review this folder at the commit the owner names. Back up the installed
@@ -185,7 +185,7 @@ The old receiver rejects that command and the delivery would fail.
 5. Check that `sudo -u www-data test -r /opt/Everchime/downloads` succeeds.
    Until the first release, `/releases/manifest.json`, `/download` and the
    version list answer 404 and the page says the list is unavailable.
-6. Tell the owner the server is ready. Only then is the tag pushed.
+6. Tell the owner the server is ready. Only then is the version shipped.
 
 ## nginx
 
@@ -202,9 +202,9 @@ nginx if the site sits behind another reverse proxy.
 
 ## Activation and recovery
 
-Set the secrets and repository variable in [todo.txt](../todo.txt).
-A stable tag builds, tests and delivers a release. To retry a failed
-delivery, re-run the failed jobs of that tag's run in Actions within seven
+Set the secrets and repository variable in [the release guide](../docs/RELEASING.md).
+A push to main with a new version builds, tests and delivers a release.
+To retry a failed delivery, re-run the failed jobs of that run in Actions within seven
 days, while its build artifacts exist. The receiver switches
 `releases/current` between versioned directories.
 `next-version` tells the old process which clients
@@ -233,7 +233,7 @@ backwards-compatible database migrations. For a schema problem, stop the
 service, preserve the current database including WAL/SHM files in a
 separate recovery directory and check a known good backup before a manual
 restore with game-user ownership and mode 0600. Reverting data can lose
-recent progress. Ship a higher patch tag to restore compatibility for
+recent progress. Ship a higher patch version to restore compatibility for
 clients that already updated. Review old inactive releases periodically.
 Systemd, SSH, nginx, backup and receiver changes require separate review
 by the VPS administrator.

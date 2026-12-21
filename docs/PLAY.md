@@ -66,5 +66,5 @@ The server saves every five seconds and at normal disconnect. A local world stor
 
 You download the game once. The online client checks `server.mauritsa.nl` for newer versions. After a server upgrade, the old game disconnects and retrieves the required newer version from that server. It accepts only a release manifest signed by the Everchime release key, checks the download's size and SHA-256 digest, validates the package and relaunches. Sign in again. The local launcher stays on its paired version. A read-only folder or network outage can prevent an update. Retry later in a writable folder or download the current game from [mmorpg.mauritsa.nl](https://mmorpg.mauritsa.nl/). Windows builds are unsigned.
 
-For the host, see [todo.txt](../todo.txt) and [the Linux deployment guide](../deploy/README.md).
+For the host, see [the Linux deployment guide](../deploy/README.md).
 

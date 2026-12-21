@@ -47,7 +47,8 @@ for(const dir of ['server','shared']){
 }
 writeFileSync(join(bundle,'VERSION'),VERSION+'\n')
 execute('tar.exe',['-czf',join(work,serverArchive),'VERSION','server','shared'],bundle)
-for(const entry of ['deploy/everchime.conf','deploy/everchime.service','deploy/receive.py','deploy/backup.py','deploy/README.md','tools/local.mjs','Play Everchime.bat','docs/ART.md','docs/AUDIO.md','todo.txt'])copy(entry)
+for(const entry of ['deploy/everchime.conf','deploy/everchime.service','deploy/receive.py','deploy/backup.py','deploy/README.md','tools/local.mjs','docs/ART.md','docs/AUDIO.md'])copy(entry)
+copy('tools/package/Play Everchime.bat','Play Everchime.bat')
 copy('docs/PLAY.md','README.md')
 writeFileSync(join(bundle,'README.md'),readFileSync(join(bundle,'README.md'),'utf8').replaceAll('(../','(./'))
 copy('tools/licenses/node-v'+runtime+'.txt','runtime/LICENSE.txt')

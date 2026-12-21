@@ -1,11 +1,18 @@
 name: Everchime release and deployment
 
-# A stable tag builds and tests everything, then sends the game, its signed
-# manifest and the realm to the VPS. Nothing is published on GitHub. To retry
-# a failed delivery, re-run the failed jobs of that tag's run within a week.
+# Every push to main is checked. When the version in the sources has no
+# vX.Y.Z tag yet, this builds and tests everything, sends the game, its signed
+# manifest and the realm to the VPS and then creates that tag. A push without
+# a new version stops after a few seconds. Nothing is published on GitHub.
+# To retry a failed delivery, re-run the failed jobs within a week.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+
+# One release at a time. A second push waits, then finds the tag.
+concurrency:
+  group: everchime-release
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -15,7 +22,38 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Release only a version that has no tag yet
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(node tools/check-version.mjs)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          node tools/check-version.mjs "v$v"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$v" > /dev/null 2>&1; then
+            echo "Everchime $v is already released. Change the version to release again." >> "$GITHUB_STEP_SUMMARY"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -27,9 +65,13 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Check the release tag
-        run: node tools/check-version.mjs "$env:GITHUB_REF_NAME"
+        run: node tools/check-version.mjs "v$env:VERSION"
       - name: Select stable Windows Rust
         run: rustup default stable-x86_64-pc-windows-msvc
+      # Dependencies compiled for an earlier release on main are reused.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: windows-release
       - name: Compile the standalone game
         run: cargo build --locked --release
       - name: Test the game and updater
@@ -53,7 +95,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path upload
           Copy-Item target/release/Everchime.exe upload/
-          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $version = $env:VERSION
           Copy-Item -LiteralPath "releases/Everchime-$version.zip" -Destination upload/
           Get-Content "releases/SHA256SUMS-$version.txt" | Where-Object { $_ -notmatch '  Everchime-realm-source-' } | Set-Content -Encoding ascii upload/windows.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -65,6 +107,10 @@ jobs:
           retention-days: 7
 
   verify-linux:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -75,12 +121,14 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: node tools/check-version.mjs "$GITHUB_REF_NAME"
+      - run: node tools/check-version.mjs "v$VERSION"
       - run: node --test tests/{actions,characters,combat,heroics,movement,multiplayer,questing,transport,visibility,world}.test.mjs
       - name: Test installs, rollback and SQLite backups
         run: python3 tests/deploy_test.py -v
 
   gateway:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     strategy:
       matrix:
         include:
@@ -104,6 +152,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           CPU: ${{ matrix.cpu }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
           sudo apt-get update -q
@@ -113,7 +162,7 @@ jobs:
           export CC=musl-gcc
           cargo build --release --locked --target "$TARGET" -p everchime-gate
           gate="target/$TARGET/release/everchime-gate"
-          [[ "$("$gate" --version)" == "${GITHUB_REF_NAME#v}" ]]
+          [[ "$("$gate" --version)" == "$VERSION" ]]
           cargo test --release --locked --target "$TARGET" -p everchime-gate -p everchime-wire
           cp "$gate" "everchime-gate-$CPU"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -124,7 +173,9 @@ jobs:
           retention-days: 7
 
   bundle-linux:
-    needs: [gateway, verify-linux]
+    needs: [plan, gateway, verify-linux]
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -139,12 +190,12 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - run: python3 tools/bundle-server.py "${GITHUB_REF_NAME#v}" gateways bundle
+      - run: python3 tools/bundle-server.py "$VERSION" gateways bundle
       - name: Start the packaged Linux realm and check the QUIC listener
         run: |
           set -euo pipefail
           mkdir unpacked
-          tar -xzf "bundle/Everchime-server-${GITHUB_REF_NAME#v}.tar.gz" -C unpacked
+          tar -xzf "bundle/Everchime-server-$VERSION.tar.gz" -C unpacked
           node tests/bundle.mjs unpacked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -154,10 +205,14 @@ jobs:
           retention-days: 7
 
   deploy:
-    needs: [build, bundle-linux]
+    needs: [plan, build, bundle-linux]
     if: vars.EVERCHIME_DEPLOY == 'true' && github.repository == 'MauritsArissen/AISlopGame'
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      contents: write
     concurrency:
       group: everchime-production
       cancel-in-progress: false
@@ -183,9 +238,9 @@ jobs:
           EVERCHIME_SIGNING_KEY: ${{ secrets.EVERCHIME_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          v="${GITHUB_REF_NAME#v}"
-          node tools/check-version.mjs "$GITHUB_REF_NAME"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          v="$VERSION"
+          node tools/check-version.mjs "v$v"
           cd upload
           tr -d '\r' < windows.sha256 > "SHA256SUMS-$v.txt"
           cat "Everchime-server-$v.tar.gz.sha256" >> "SHA256SUMS-$v.txt"
@@ -194,7 +249,6 @@ jobs:
           # The game only accepts a manifest signed by a key compiled into it.
           node ../tools/signing.mjs --manifest "$v" manifest.json Everchime.exe "Everchime-$v.zip"
           node ../tools/signing.mjs --verify manifest.json
-          echo "VERSION=$v" >> "$GITHUB_ENV"
       - name: Deliver the game, then the realm, using the VPS restricted SSH command
         working-directory: upload
         env:
@@ -227,6 +281,7 @@ jobs:
           send "manifest $VERSION $(sum manifest.json)" manifest.json
           send "publish $VERSION $(sum "Everchime-server-$VERSION.tar.gz")" "Everchime-server-$VERSION.tar.gz"
       - name: Check what players and their updaters now receive
+        id: published
         working-directory: upload
         run: |
           set -euo pipefail
@@ -251,3 +306,9 @@ jobs:
           done
           echo "::error::Realm installed, but public QUIC failed. Check server.mauritsa.nl DNS, direct UDP 8788 and the game TLS certificate."
           exit 1
+      # The tag marks this version as released. Later pushes skip it.
+      - name: Tag the released commit
+        if: always() && steps.published.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA" --silent
