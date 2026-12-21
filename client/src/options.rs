@@ -1,0 +1,64 @@
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+// Only presentation preferences live on disk here. Credentials and reconnect
+// tickets never enter the settings file.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Options {
+    pub sound: [f32; 5],
+    pub mute: bool,
+    pub quality: usize,
+    pub fullscreen: bool,
+    pub camera_speed: f32,
+    pub show_fps: bool,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            sound: [0.64, 0.54, 0.51, 0.8, 0.66],
+            mute: false,
+            quality: 2,
+            fullscreen: false,
+            camera_speed: 1.,
+            show_fps: false,
+        }
+    }
+}
+fn file() -> Option<PathBuf> {
+    if std::env::var_os("EVERCHIME_TEST_SILENT").is_some() {
+        return None;
+    }
+    let root = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|v| PathBuf::from(v).join(".config")))?;
+    Some(root.join("Everchime").join("settings.json"))
+}
+impl Options {
+    pub fn load() -> Self {
+        let mut result: Self = file()
+            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|s| serde_json::from_slice(&s).ok())
+            .unwrap_or_default();
+        for s in &mut result.sound {
+            *s = s.clamp(0., 1.)
+        }
+        result.quality = result.quality.min(2);
+        result.camera_speed = result.camera_speed.clamp(0.25, 2.);
+        result
+    }
+    pub fn save(self) {
+        if let Some(path) = file() {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            if let Ok(data) = serde_json::to_string_pretty(&self) {
+                let temp = path.with_extension("tmp");
+                if std::fs::write(&temp, data).is_ok() {
+                    let _ = std::fs::rename(temp, path);
+                }
+            }
+        }
+    }
+}

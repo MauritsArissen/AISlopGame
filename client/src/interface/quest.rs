@@ -1,0 +1,379 @@
+use super::{controller::Panel, hud::Hud, skin::*};
+use crate::{actors::Look, content::Quest, game::Game};
+use serde_json::json;
+
+impl Hud {
+    fn objectives_list(&self, ui: &mut Ink, g: &Game, q: &Quest, start: Pos2) -> f32 {
+        let p = &g.snapshot.me;
+        let active = p.active.get(&q.id);
+        let mut y = start.y;
+        for (i, label) in q.labels.iter().enumerate() {
+            let current = active.map_or(0, |v| v[i]);
+            let total = q.objectives[i].2;
+            let done = p.done.contains(&q.id) || current >= total;
+            ui.gem(pt(start.x + 4., y), 4.6, if done { GREEN } else { RIM });
+            let text = if active.is_some() {
+                format!("{label}    {current}/{total}")
+            } else if total > 1 {
+                format!("{label}    ×{total}")
+            } else {
+                label.clone()
+            };
+            ui.label(
+                pt(start.x + 20., y),
+                LEFT,
+                text,
+                17.,
+                if done { GREEN } else { PALE },
+            );
+            y += 26.
+        }
+        y
+    }
+    fn reward(&self, ui: &mut Ink, g: &Game, q: &Quest, at: Pos2) {
+        let p = &g.snapshot.me;
+        let item = &ui.rules.items[&q.gift(p.c)];
+        let rect = Rect::from_min_size(at, v(51., 51.));
+        ui.item(item, rect);
+        self.item_tip(ui, rect, item);
+        ui.title(
+            at + v(66., 12.),
+            LEFT,
+            &item.name,
+            17.,
+            hex(&ui.rules.colors[item.q]),
+        );
+        ui.label(
+            at + v(66., 38.),
+            LEFT,
+            format!("{} XP      {} copper", q.xp, q.coin),
+            16.,
+            GOLD,
+        );
+    }
+    pub fn conversation(&mut self, ui: &mut Ink, g: &mut Game) {
+        let rules = ui.rules;
+        let Some(n) = rules.npc(&self.npc) else {
+            self.open(g, Panel::None);
+            return;
+        };
+        let r = box_at(41., ui.screen.center().y - 326., 536., 636.);
+        let a = r.min;
+        ui.panel(r);
+        if self.close_button(ui, g, r) {
+            return;
+        }
+        let me = &g.snapshot.me;
+        ui.portrait(&Look::npc(n), a + v(71., 70.), 48., GOLD);
+        ui.title(a + v(140., 53.), LEFT, &n.name, 24., GOLD);
+        ui.label(a + v(141., 85.), LEFT, &n.role, 17., GREEN);
+        ui.rule(a.x + 18., a.y + 135., 500.);
+        let mut choices = rules
+            .quests
+            .values()
+            .filter(|q| {
+                (q.from == n.id && q.available(me)) || q.to == n.id && me.active.contains_key(&q.id)
+            })
+            .collect::<Vec<_>>();
+        choices.sort_by_key(|q| {
+            (
+                !q.ready(me),
+                !q.available(me),
+                q.id != "toll",
+                q.chain.as_str(),
+            )
+        });
+        if choices.is_empty() {
+            self.info.clear()
+        }
+        if !choices.is_empty() && !choices.iter().any(|q| q.id == self.info) {
+            self.info = choices[0].id.clone()
+        }
+        let mut row = a.y + 153.;
+        if choices.len() > 1 {
+            let width = (480. / choices.len() as f32).min(238.);
+            for (i, quest) in choices.iter().enumerate() {
+                let rect = box_at(a.x + 26. + width * i as f32, row, width - 4., 32.);
+                let label = if quest.ready(me) {
+                    "Ready"
+                } else if quest.available(me) {
+                    "Quest"
+                } else {
+                    "Current"
+                };
+                if ui.button(
+                    rect,
+                    &format!("{} {label}", i + 1),
+                    quest.id == self.info,
+                    true,
+                ) {
+                    self.info = quest.id.clone()
+                }
+                ui.hint(rect, &quest.title, &quest.chain, GOLD);
+            }
+            row += 44.;
+        }
+        let x = a.x + 29.;
+        if let Some(q) = rules.quests.get(&self.info) {
+            let ready = q.ready(me);
+            let active = me.active.contains_key(&q.id);
+            ui.label(pt(x, row + 6.), LEFT, q.chain.to_uppercase(), 14., MUTED);
+            ui.title(pt(x, row + 38.), LEFT, &q.title, 23., GOLD);
+            let bottom = ui.wrap(
+                pt(x, row + 63.),
+                475.,
+                if ready { &q.end } else { &q.story },
+                body(18.),
+                WHITE,
+            );
+            let after = self.objectives_list(ui, g, q, pt(x, bottom + 24.));
+            let prize = (after + 10.).max(r.bottom() - 196.).min(r.bottom() - 179.);
+            self.reward(ui, g, q, pt(x, prize));
+            let base = r.bottom() - 118.;
+            let label = if ready {
+                "Complete quest"
+            } else if active {
+                "Track quest"
+            } else {
+                "Accept quest"
+            };
+            if ui.button(box_at(x, base, 278., 44.), label, true, true) {
+                if ready {
+                    g.send(json!({"t":"turnin","id":q.id,"npc":n.id}));
+                    self.info.clear();
+                } else {
+                    if !active {
+                        g.send(json!({"t":"accept","id":q.id,"npc":n.id}))
+                    }
+                    g.view.focus = q.id.clone();
+                    g.view.pin = None;
+                    self.open(g, Panel::None);
+                    return;
+                }
+            }
+            if ui.button(box_at(x + 291., base, 183., 44.), "Farewell", false, true) {
+                self.open(g, Panel::None);
+                return;
+            }
+        } else {
+            ui.wrap(pt(x, row + 19.), 465., &n.say, serif(20.), PALE);
+            if n.shop.is_empty() && n.station.is_empty() {
+                if ui.button(
+                    box_at(x, r.bottom() - 117., 473., 44.),
+                    "Farewell",
+                    true,
+                    true,
+                ) {
+                    self.open(g, Panel::None);
+                    return;
+                }
+            } else {
+                ui.rule(x, row + 176., 470.);
+                if !n.shop.is_empty() {
+                    ui.title(pt(x, row + 211.), LEFT, "On the counter", 18., GOLD);
+                    for (i, id) in n.shop.iter().take(7).enumerate() {
+                        let rect = box_at(x + i as f32 * 68., row + 243., 58., 58.);
+                        let it = &rules.items[id];
+                        ui.item(it, rect);
+                        self.item_tip(ui, rect, it);
+                        if ui.sense(rect, false).clicked() {
+                            self.open(g, Panel::Shop);
+                            self.item = id.clone();
+                            self.preview = id.clone();
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        let mut services = vec![];
+        if !n.shop.is_empty() {
+            services.push((Panel::Shop, "Browse goods"))
+        }
+        if !n.station.is_empty() {
+            services.push((Panel::Trades, n.station.as_str()))
+        }
+        if n.id == "ness" {
+            services.push((Panel::Vault, "Vault"))
+        }
+        let width = 481. / services.len().max(1) as f32;
+        for (i, (panel, name)) in services.into_iter().enumerate() {
+            if ui.button(
+                box_at(x + i as f32 * width, r.bottom() - 58., width - 7., 36.),
+                name,
+                false,
+                true,
+            ) {
+                self.open(g, panel);
+                if panel == Panel::Trades {
+                    self.info = n.station.clone()
+                }
+                return;
+            }
+        }
+    }
+    pub fn journal(&mut self, ui: &mut Ink, g: &mut Game) {
+        let r = ui.rules;
+        let panel = Rect::from_center_size(ui.screen.center(), v(930., 617.));
+        let a = panel.min;
+        ui.panel(panel);
+        if self.close_button(ui, g, panel) {
+            return;
+        }
+        let p = &g.snapshot.me;
+        ui.title(a + v(28., 35.), LEFT, "Quest journal", 24., GOLD);
+        ui.rule(a.x + 12., a.y + 68., panel.width() - 24.);
+        let names = ["Active", "Available", "Complete"];
+        for (i, s) in names.into_iter().enumerate() {
+            if ui.button(
+                box_at(a.x + 306. + i as f32 * 150., a.y + 16., 145., 38.),
+                s,
+                i == self.page,
+                true,
+            ) {
+                self.page = i;
+                self.offset = 0;
+                self.info.clear()
+            }
+        }
+        let mut quests: Vec<_> = r
+            .quests
+            .values()
+            .filter(|q| match self.page {
+                0 => p.active.contains_key(&q.id),
+                1 => q.available(p),
+                _ => p.done.contains(&q.id),
+            })
+            .collect();
+        quests.sort_by_key(|q| (!q.ready(p), q.id != "toll", &q.chain));
+        if !quests.iter().any(|q| q.id == self.info) {
+            self.info = quests.first().map_or_else(String::new, |q| q.id.clone())
+        }
+        self.pages(
+            ui,
+            box_at(a.x + 21., a.y + 556., 316., 36.),
+            quests.len(),
+            8,
+        );
+        for (i, q) in quests.iter().skip(8 * self.offset).take(8).enumerate() {
+            let rect = box_at(a.x + 21., a.y + 82. + i as f32 * 59., 316., 54.);
+            let res = ui.sense(rect, false);
+            if res.clicked() {
+                self.info = q.id.clone()
+            }
+            if q.id == self.info || res.hovered() {
+                ui.gradient(rect, alpha(RIM, 86), alpha(RIM, 12), true)
+            }
+            ui.title(
+                rect.min + v(10., 16.),
+                LEFT,
+                &q.title,
+                16.,
+                if q.ready(p) { GREEN } else { PALE },
+            );
+            ui.label(rect.min + v(10., 39.), LEFT, &q.chain, 14., MUTED);
+        }
+        let Some(q) = r.quests.get(&self.info) else {
+            ui.label(
+                panel.center(),
+                CENTER,
+                match self.page {
+                    0 => "Select Available to find your next quest.",
+                    1 => "No new stories are available.",
+                    _ => "Completed stories will appear here.",
+                },
+                18.,
+                PALE,
+            );
+            return;
+        };
+        let x = a.x + 372.;
+        let y = a.y + 105.;
+        ui.title(pt(x, y), LEFT, &q.title, 24., GOLD);
+        let who = if self.page == 1 { &q.from } else { &q.to };
+        if let Some(n) = r.npc(who) {
+            ui.label(
+                pt(x, y + 36.),
+                LEFT,
+                format!("{}   ·   {:.0} m", n.name, n.pos().distance(g.driver.pos)),
+                17.,
+                GREEN,
+            );
+        }
+        let bottom = ui.wrap(pt(x, y + 68.), 513., &q.story, body(18.), WHITE);
+        let end = self.objectives_list(ui, g, q, pt(x, bottom + 30.));
+        if self.page == 2 {
+            ui.wrap(pt(x, end + 10.), 512., &q.end, body(17.), GOLD);
+        }
+        self.reward(ui, g, q, pt(x, panel.bottom() - 166.));
+        if self.page < 2 {
+            if ui.button(
+                box_at(x, panel.bottom() - 76., 260., 44.),
+                if self.page == 0 {
+                    "Track on map"
+                } else {
+                    "Find quest giver"
+                },
+                true,
+                true,
+            ) {
+                g.view.focus = q.id.clone();
+                g.view.pin = if self.page == 1 {
+                    r.npc(&q.from).map(|n| n.pos())
+                } else {
+                    None
+                };
+                self.open(g, Panel::Map)
+            }
+            if self.page == 0
+                && ui.button(
+                    box_at(x + 300., panel.bottom() - 76., 208., 44.),
+                    if self.sell {
+                        "Confirm abandon"
+                    } else {
+                        "Abandon"
+                    },
+                    false,
+                    true,
+                )
+            {
+                if self.sell {
+                    g.send(json!({"t":"abandon","id":q.id}));
+                    self.sell = false
+                } else {
+                    self.sell = true
+                }
+            }
+        }
+    }
+    pub fn pages(&mut self, ui: &mut Ink, rect: Rect, total: usize, size: usize) {
+        let pages = total.div_ceil(size).max(1);
+        self.offset = self.offset.min(pages - 1);
+        if pages == 1 {
+            return;
+        }
+        if ui.button(
+            box_at(rect.left(), rect.top(), 39., rect.height()),
+            "‹",
+            false,
+            self.offset > 0,
+        ) {
+            self.offset -= 1
+        }
+        ui.label(
+            rect.center(),
+            CENTER,
+            format!("{} of {pages}", self.offset + 1),
+            15.,
+            GOLD,
+        );
+        if ui.button(
+            box_at(rect.right() - 39., rect.top(), 39., rect.height()),
+            "›",
+            false,
+            self.offset + 1 < pages,
+        ) {
+            self.offset += 1
+        }
+    }
+}

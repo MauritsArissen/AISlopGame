@@ -1,0 +1,300 @@
+//! The reliable channel carries one baseline followed by field patches.
+//! A fresh baseline replaces all caches, including during reconnect.
+use crate::{
+    actors::Look,
+    content::{Bag, Gear, Rules},
+};
+use anyhow::{Context, Result, ensure};
+use glam::{Vec2, vec2};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct HeroSummary {
+    pub name: String,
+    pub c: usize,
+    pub style: usize,
+    pub level: u32,
+    pub gear: Gear,
+}
+impl HeroSummary {
+    pub fn look(&self) -> Look {
+        Look {
+            class: self.c,
+            style: self.style,
+            gear: self.gear.clone(),
+            ..Default::default()
+        }
+    }
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Gathering {
+    pub trade: String,
+    pub left: f32,
+    pub duration: f32,
+    pub index: usize,
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct Anchor {
+    pub x: f32,
+    pub z: f32,
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Hero {
+    pub anchor: Option<Anchor>,
+    pub special: f32,
+    pub waypoint: f32,
+    pub id: String,
+    pub name: String,
+    pub c: usize,
+    pub style: usize,
+    pub gear: Gear,
+    pub x: f32,
+    pub z: f32,
+    pub angle: f32,
+    pub dx: f32,
+    pub dz: f32,
+    pub seq: u64,
+    pub warp: u64,
+    pub hp: f32,
+    pub max_hp: f32,
+    pub energy: f32,
+    pub level: u32,
+    pub xp: u32,
+    pub coins: u32,
+    pub power: u32,
+    pub armor: u32,
+    pub capacity: usize,
+    pub kills: u32,
+    pub horse: bool,
+    pub mounted: bool,
+    pub inventory: Bag,
+    pub bank: Bag,
+    pub talents: [u32; 9],
+    pub bar: [String; 9],
+    pub skills: Bag,
+    pub active: BTreeMap<String, Vec<u32>>,
+    pub done: Vec<String>,
+    pub attuned: Vec<String>,
+    pub cd: Vec<f32>,
+    pub gcd: f32,
+    pub barrier: f32,
+    pub guard: f32,
+    pub echoes: u32,
+    pub charge: u32,
+    pub jump: f32,
+    pub lift: f32,
+    pub vy: f32,
+    pub combat: f32,
+    pub dead: f32,
+    pub food: f32,
+    pub tonic: f32,
+    pub fed: f32,
+    pub haste: f32,
+    pub rescue: f32,
+    pub home: f32,
+    pub gather: Option<Gathering>,
+    pub buffs: BTreeMap<String, f32>,
+    pub discovered: Vec<String>,
+}
+impl Hero {
+    pub fn pos(&self) -> Vec2 {
+        vec2(self.x, self.z)
+    }
+    pub fn look(&self) -> Look {
+        Look {
+            class: self.c,
+            style: self.style,
+            gear: self.gear.clone(),
+            ..Default::default()
+        }
+    }
+    pub fn count(&self, item: &str) -> u32 {
+        *self.inventory.get(item).unwrap_or(&0)
+    }
+    pub fn alive(&self) -> bool {
+        self.hp > 0.
+    }
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Peer {
+    pub id: String,
+    pub name: String,
+    pub c: usize,
+    pub style: usize,
+    pub gear: Gear,
+    pub x: f32,
+    pub z: f32,
+    pub angle: f32,
+    pub jump: f32,
+    pub lift: f32,
+    pub vy: f32,
+    pub walk: bool,
+    pub warp: u64,
+    pub combat: bool,
+    pub hp: f32,
+    pub max_hp: f32,
+    pub energy: f32,
+    pub level: u32,
+    pub mounted: bool,
+    pub barrier: f32,
+    pub pet: Option<Pet>,
+}
+impl Peer {
+    pub fn pos(&self) -> Vec2 {
+        vec2(self.x, self.z)
+    }
+    pub fn look(&self) -> Look {
+        Look {
+            class: self.c,
+            style: self.style,
+            gear: self.gear.clone(),
+            ..Default::default()
+        }
+    }
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Pet {
+    pub id: String,
+    pub x: f32,
+    pub z: f32,
+    pub angle: f32,
+    pub hp: f32,
+    pub walk: bool,
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Danger {
+    pub x: f32,
+    pub z: f32,
+    pub left: f32,
+    pub radius: f32,
+    pub title: String,
+}
+#[derive(Debug, Default, Clone)]
+pub struct Foe {
+    pub id: String,
+    pub kind: String,
+    pub pos: Vec2,
+    pub angle: f32,
+    pub hp: f32,
+    pub walking: bool,
+    pub victim: String,
+    pub cast: Option<Danger>,
+    pub rooted: bool,
+    pub stunned: bool,
+    pub marks: u32,
+}
+pub fn s(v: &Value) -> &str {
+    v.as_str().unwrap_or_default()
+}
+pub fn n(v: &Value) -> f32 {
+    v.as_f64().unwrap_or(0.) as f32
+}
+fn list(v: &Value) -> &[Value] {
+    v.as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+impl Foe {
+    fn read(v: &Value) -> Result<Self> {
+        ensure!(list(v).len() >= 11, "Missing enemy fields");
+        Ok(Self {
+            id: s(&v[0]).into(),
+            kind: s(&v[1]).into(),
+            pos: vec2(n(&v[2]), n(&v[3])),
+            angle: n(&v[4]),
+            hp: n(&v[5]),
+            walking: n(&v[6]) != 0.,
+            victim: s(&v[7]).into(),
+            cast: serde_json::from_value(v[8].clone())?,
+            rooted: v[9] == true,
+            stunned: v[10] == true,
+            marks: n(&v[11]) as u32,
+        })
+    }
+}
+#[derive(Deserialize, Clone)]
+pub struct Field {
+    pub x: f32,
+    pub z: f32,
+    pub kind: usize,
+    pub owner: String,
+    pub radius: f32,
+    pub until: f32,
+}
+#[derive(Default)]
+pub struct Snapshot {
+    pub fields: Vec<Field>,
+    pub me: Hero,
+    pub users: BTreeMap<String, Peer>,
+    pub foes: BTreeMap<String, Foe>,
+    pub party: Vec<String>,
+    pub depleted: BTreeSet<usize>,
+    pub time: f32,
+    pub seconds: f64,
+    private: Value,
+    peers: BTreeMap<String, Value>,
+}
+impl Snapshot {
+    pub fn apply(&mut self, frame: &Value, rules: &Rules) -> Result<()> {
+        if frame["t"] == "state" {
+            *self = Self {
+                private: json!({}),
+                ..Default::default()
+            }
+        }
+        ensure!(self.private.is_object(), "Missing full snapshot");
+        self.seconds = frame["time"].as_f64().unwrap_or_default();
+        self.time = self.seconds as f32;
+        if let Some(fields) = frame["me"].as_object() {
+            for (k, v) in fields {
+                self.private[k] = v.clone()
+            }
+            self.me = serde_json::from_value(self.private.clone()).context("Reading hero data")?;
+        }
+        if let Some(v) = frame.get("depleted") {
+            self.depleted = serde_json::from_value(v.clone())?
+        }
+        if let Some(v) = frame.get("fields") {
+            self.fields = serde_json::from_value(v.clone())?
+        }
+        if let Some(v) = frame.get("party") {
+            self.party = serde_json::from_value(v.clone())?
+        }
+        for id in list(&frame["drop"]) {
+            self.peers.remove(s(id));
+            self.users.remove(s(id));
+            self.foes.remove(s(id));
+        }
+        for delta in list(&frame["users"]) {
+            let data = if delta.is_array() {
+                let id = s(&delta[0]);
+                let cache = self.peers.get_mut(id).context("Unknown peer in patch")?;
+                let mask = delta[1].as_u64().context("Invalid field mask")?;
+                let mut i = 2;
+                for (bit, field) in rules.actor_fields.iter().enumerate() {
+                    if mask & (1 << bit) != 0 {
+                        cache[field] = delta.get(i).context("Incomplete peer patch")?.clone();
+                        i += 1;
+                    }
+                }
+                cache.clone()
+            } else {
+                self.peers.insert(s(&delta["id"]).to_owned(), delta.clone());
+                delta.clone()
+            };
+            let p: Peer = serde_json::from_value(data).context("Reading party data")?;
+            self.users.insert(p.id.clone(), p);
+        }
+        for row in list(&frame["monsters"]) {
+            let foe = Foe::read(row)?;
+            self.foes.insert(foe.id.clone(), foe);
+        }
+        Ok(())
+    }
+}

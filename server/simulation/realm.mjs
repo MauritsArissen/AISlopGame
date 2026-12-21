@@ -1,0 +1,116 @@
+import {input,simulate,teleport} from './movement.mjs'
+import {dist,start,spawns} from '../../shared/world.mjs'
+import {peerFields} from '../../shared/protocol.mjs'
+import {attach,saveFields} from './character.mjs'
+import {train,bind} from './loadout.mjs'
+import {economy} from './economy.mjs'
+import {gather,finishGather,craft} from './professions.mjs'
+import {questCommand} from './quests.mjs'
+import {party,leave,social} from './social.mjs'
+import {pulses,think,cast,spawn,petTick} from './combat.mjs'
+import {waystone} from './waystones.mjs'
+import {tickBuffs} from './buffs.mjs'
+
+const decimals=n=>Math.round(n*100)/100
+const select=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]))
+const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','power','armor','capacity','mounted','gcd','cd','jump','lift','vy','haste','guard','charge','echoes','barrier','tonic','food','home','combat','gather','dead','rescue','special','buffs','anchor','waypoint']
+function publicState(p){
+ const state=select(p,peerFields)
+ for(let field of ['x','z','angle','hp','energy','barrier','jump','lift','vy'])state[field]=decimals(p[field])
+ state.walk=!!(p.dx||p.dz)
+ state.combat=!!p.combat
+ if(p.pet){
+  const {id,walk,x,z,angle,hp}=p.pet
+  state.pet={id,walk,x:decimals(x),z:decimals(z),angle:decimals(angle),hp}
+ }
+ return state
+}
+function home(p){
+ Object.assign(p,start,{dx:0,dz:0,hp:p.maxHp,energy:100,mounted:false,combat:0,gather:null,angle:Math.PI})
+ p.anchor=null;p.pet=null;p.jump=0;delete p.buffs.borrowed
+ teleport(p)
+}
+export class Realm{
+ constructor(){
+  this.time=0;this.players=new Map();this.mobs=spawns.map(spawn)
+  this.depleted=new Map();this.pulses=[];this.serial=0
+ }
+ login(saved,send){
+  const p=attach(saved,'p'+(++this.serial),send)
+  p.warp=0
+  this.players.set(p.id,p)
+  return p
+ }
+ logout(p){
+  leave(p);this.players.delete(p.id)
+  for(const a of this.mobs){a.threat.delete(p.id);a.contributors.delete(p.id);a.marks.delete(p.id)}
+ }
+ fx(type,source,target,extra={}){
+  const packet={t:'fx',type,a:source.id,b:target.id,x:target.x,z:target.z,...extra}
+  for(let p of this.players.values())if(dist(p,target)<47||p===source)p.send(packet)
+ }
+ command(p,m){
+  if(!m||typeof m.t!=='string')return
+  switch(m.t){
+   case 'ping':return p.send({t:'pong',at:Number(m.at)})
+   case 'move':return input(p,m)
+   case 'bind':return bind(p,m)
+   case 'invite':case 'join':case 'decline':case 'leave':case 'kick':case 'chat':return social(this,p,m)
+   case 'revive':if(!p.hp&&!p.dead)home(p);return
+  }
+  if(!p.hp)return
+  switch(m.t){
+   case 'discover':case 'travel':return waystone(this,p,m)
+   case 'mount':
+    if(!p.horse)return p.fail('Buy Chestnut Reins from Nesta or help Lark in Briarwood.')
+    if(p.combat)return p.fail('Leave combat first.')
+    p.gather=null;p.mounted=!p.mounted;return
+   case 'hearth':
+    if(p.combat||p.home)return p.fail('Cannot return yet.')
+    home(p);p.home=p.gear.charm==='mariner'?45:90;this.fx('home',p,p);return
+   case 'talent':case 'respec':return train(p,m)
+   case 'cast':return cast(this,p,m)
+   case 'talk':case 'visit':case 'accept':case 'turnin':case 'abandon':return questCommand(p,m)
+   case 'craft':return craft(p,m)
+   case 'gather':return gather(p,m,this)
+   default:return economy(p,m,this)
+  }
+ }
+ tick(dt){
+  this.time+=dt
+  for(let [i,t] of this.depleted)if(t<=dt)this.depleted.delete(i);else this.depleted.set(i,t-dt)
+  for(let p of this.players.values()){
+   if(p.invitation&&(p.invitation.left-=dt)<=0)p.invitation=null
+   for(let key of ['gcd','combat','tonic','food','chatCd','inviteCd','guard','haste','home','dead','rescue', 'special','waypoint','thornHeal'])if(p[key])p[key]=Math.max(0,p[key]-dt)
+   tickBuffs(this,p,dt)
+   if(p.fed&&(p.fed=Math.max(0,p.fed-dt))===0)p.refresh()
+   p.cd.forEach((v,i)=>{if(v)p.cd[i]=Math.max(0,v-dt)})
+   if(!p.guard)p.barrier=0
+   if(!p.hp)continue
+   simulate(p,dt)
+   p.energy=Math.min(100,p.energy+dt*(6+p.talents[2]*2+(p.buffs.honey?2:0)))
+   if(!p.combat)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.055)
+   if(p.gather&&(p.gather.left-=dt)<=0)finishGather(p,this)
+   petTick(this,p,dt)
+  }
+  pulses(this,dt)
+  for(let a of this.mobs)think(this,a,dt)
+ }
+ broadcast(){
+  let users=Array.from(this.players.values(),publicState)
+  const depleted=[...this.depleted.keys()]
+  const fields=this.pulses.filter(s=>s.until&&s.p.hp&&this.players.has(s.p.id)).map(s=>({
+   x:decimals((s.center||s.target).x),z:decimals((s.center||s.target).z),kind:s.kind,owner:s.p.id,
+   radius:s.radius||0,until:decimals(s.until)
+  }))
+  const monsters=this.mobs.map(a=>[a.id,a.type,decimals(a.x),decimals(a.z),decimals(a.angle),a.hp,+a.walk,a.victim,a.cast,a.root>0,a.stun>0])
+  for(let p of this.players.values()){
+   const nearby=[]
+   for(let [i,a] of this.mobs.entries())if(dist(a,p)<58){
+    let m=a.marks.get(p.id)
+    nearby.push(m?[...monsters[i],m.count]:monsters[i])
+   }
+   p.send({t:'state',time:decimals(this.time),me:select(p,privateKeys),users,party:party(p),monsters:nearby,depleted,fields:fields.filter(a=>dist(a,p)<43)})
+  }
+ }
+}

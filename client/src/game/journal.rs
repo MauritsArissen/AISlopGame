@@ -1,0 +1,111 @@
+use super::Game;
+use crate::{
+    content::{Quest, Rules},
+    net::replication::Hero,
+};
+use glam::Vec2;
+
+impl Quest {
+    pub fn ready(&self, p: &Hero) -> bool {
+        p.active.get(&self.id).is_some_and(|v| {
+            self.objectives
+                .iter()
+                .enumerate()
+                .all(|(i, o)| v.get(i).is_some_and(|n| *n >= o.2))
+        })
+    }
+    pub fn available(&self, p: &Hero) -> bool {
+        !p.done.contains(&self.id)
+            && !p.active.contains_key(&self.id)
+            && self.pre.as_ref().is_none_or(|id| p.done.contains(id))
+    }
+    pub fn gift(&self, c: usize) -> String {
+        if self.gift == "class" {
+            format!("star{c}")
+        } else {
+            self.gift.clone()
+        }
+    }
+    pub fn mark(p: &Hero, r: &Rules, npc: &str) -> Option<&'static str> {
+        if r.quests.values().any(|q| q.to == npc && q.ready(p)) {
+            Some("?")
+        } else if r.quests.values().any(|q| q.from == npc && q.available(p)) {
+            Some("!")
+        } else {
+            None
+        }
+    }
+}
+impl Game {
+    pub fn tracked<'a>(&self, r: &'a Rules) -> Option<&'a Quest> {
+        let p = &self.snapshot.me;
+        if p.active.contains_key(&self.view.focus) {
+            return r.quests.get(&self.view.focus);
+        }
+        if let Some(key) = p.active.keys().next() {
+            return r.quests.get(key);
+        }
+        r.quests.get("toll").filter(|q| q.available(p))
+    }
+    pub fn goals(&self, r: &Rules, q: &Quest) -> Vec<Vec2> {
+        let p = &self.snapshot.me;
+        if q.ready(p) || !p.active.contains_key(&q.id) {
+            return r
+                .npc(if q.ready(p) { &q.to } else { &q.from })
+                .map(|n| vec![n.pos()])
+                .unwrap_or_default();
+        }
+        let mut result = vec![];
+        for (i, (kind, key, max)) in q.objectives.iter().enumerate() {
+            if p.active[&q.id][i] >= *max {
+                continue;
+            }
+            let mut choices = Vec::new();
+            match kind.as_str() {
+                "talk" => choices.extend(r.npc(key).map(|n| n.pos())),
+                "visit" => {
+                    choices.extend(r.landmarks.iter().find(|n| n.id == *key).map(|n| n.pos()))
+                }
+                "craft" => choices.extend(
+                    r.npcs
+                        .iter()
+                        .filter(|n| n.station == r.recipes[key].0)
+                        .map(|n| n.pos()),
+                ),
+                "gather" => choices.extend(
+                    r.nodes
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, n)| n.kind == *key && !self.snapshot.depleted.contains(i))
+                        .map(|(_, n)| n.pos()),
+                ),
+                "kill" => {
+                    choices.extend(
+                        self.snapshot
+                            .foes
+                            .values()
+                            .filter(|n| n.kind == *key && n.hp > 0.)
+                            .map(|n| n.pos),
+                    );
+                    if choices.is_empty() {
+                        choices.extend(
+                            r.spawns
+                                .iter()
+                                .filter(|n| n.species == *key)
+                                .map(|n| n.pos()),
+                        )
+                    }
+                }
+                _ => {}
+            }
+            let p = self.driver.pos;
+            if let Some(pt) = choices
+                .into_iter()
+                .min_by(|a, b| a.distance_squared(p).total_cmp(&b.distance_squared(p)))
+            {
+                result.push(pt)
+            }
+        }
+        result
+    }
+}

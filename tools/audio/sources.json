@@ -1,0 +1,1184 @@
+[
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_concrete_000.ogg",
+    "file": "client/assets/audio/effects/footstep_concrete_000.ogg",
+    "sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_concrete_001.ogg",
+    "file": "client/assets/audio/effects/footstep_concrete_001.ogg",
+    "sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_concrete_002.ogg",
+    "file": "client/assets/audio/effects/footstep_concrete_002.ogg",
+    "sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_concrete_003.ogg",
+    "file": "client/assets/audio/effects/footstep_concrete_003.ogg",
+    "sha256": "8b513c2f0316324060b9174b8f28df6c2147418c506e6a53b77f18e149a5547b"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_concrete_004.ogg",
+    "file": "client/assets/audio/effects/footstep_concrete_004.ogg",
+    "sha256": "24dd8db2413e5b81ad181e1205c12a1c7801da5f85715d471b92a4b2f632e45e"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_grass_000.ogg",
+    "file": "client/assets/audio/effects/footstep_grass_000.ogg",
+    "sha256": "9d49497777405d78d7cf7f2888e28277f3a23192300cfd1d79d54876b20f479f"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_grass_001.ogg",
+    "file": "client/assets/audio/effects/footstep_grass_001.ogg",
+    "sha256": "fb28781bd22b2eefdc14077f1adf5c94d7fe9c3a130194633b55f3e0d39d9f04"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_grass_002.ogg",
+    "file": "client/assets/audio/effects/footstep_grass_002.ogg",
+    "sha256": "73a520139f5be716a403bfe9c80e0e94d1e61d8e9de04a354b336392164b53dc"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_grass_003.ogg",
+    "file": "client/assets/audio/effects/footstep_grass_003.ogg",
+    "sha256": "0546e1d8ab2def714425701a18bd34c5ee2794b12e858e5b595aabcf38a34137"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_grass_004.ogg",
+    "file": "client/assets/audio/effects/footstep_grass_004.ogg",
+    "sha256": "086fd4ab3546a507ea5f5c759a9a10e535c95ade13705c238bc0eeffd7d4e8ba"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_wood_000.ogg",
+    "file": "client/assets/audio/effects/footstep_wood_000.ogg",
+    "sha256": "5f1c252942a220d658121bd9417448cd19649ded9fff2ff15f6e50899373ce8e"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_wood_001.ogg",
+    "file": "client/assets/audio/effects/footstep_wood_001.ogg",
+    "sha256": "e4f68e1c9fd55b4dc8ca89ed2bbab6f200171bc54bdc18aa96b80d8e7336f462"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_wood_002.ogg",
+    "file": "client/assets/audio/effects/footstep_wood_002.ogg",
+    "sha256": "9ff095b05cee5eec40b081defe3f0eef7232bb16d4865ce03b9f6dbab875cfdd"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_wood_003.ogg",
+    "file": "client/assets/audio/effects/footstep_wood_003.ogg",
+    "sha256": "2a68a083daa9eda08fed0ea5da5280dfbe0de226196c576be02f95259dd139d9"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/footstep_wood_004.ogg",
+    "file": "client/assets/audio/effects/footstep_wood_004.ogg",
+    "sha256": "b33e0854e2b3f6b6492e25c25ef8f90447a332f7c6bb25dd02edced9581d3441"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactBell_heavy_000.ogg",
+    "file": "client/assets/audio/effects/impactBell_heavy_000.ogg",
+    "sha256": "94b8bb5f2d43ab65e4bcc32b28562416e9bc2c51d9fd4be1e333660ee52f977f"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactBell_heavy_001.ogg",
+    "file": "client/assets/audio/effects/impactBell_heavy_001.ogg",
+    "sha256": "9df61e3ae9a83dc65e5a1fd3ed19d480876f3b22b963a1b9ef6fa293592dcec4"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactBell_heavy_002.ogg",
+    "file": "client/assets/audio/effects/impactBell_heavy_002.ogg",
+    "sha256": "a4171ed1a4a17fb858a38de1c59b5b42e50d8f046c525706c0e3ac8671f189f5"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactGlass_heavy_000.ogg",
+    "file": "client/assets/audio/effects/impactGlass_heavy_000.ogg",
+    "sha256": "b44b39a940e8948e74b9bd3776bff980df43cf220abdaf0d467dc4c43c0244a5"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactGlass_heavy_001.ogg",
+    "file": "client/assets/audio/effects/impactGlass_heavy_001.ogg",
+    "sha256": "58686e0e562612cc566791844a10e269f8d1921f4766c14ba43976fd0a429f4e"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactGlass_heavy_002.ogg",
+    "file": "client/assets/audio/effects/impactGlass_heavy_002.ogg",
+    "sha256": "4978654ac840ad519692d5d5ba48a8101cabce13b9a577be73ad589185e5e9ed"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactGlass_light_000.ogg",
+    "file": "client/assets/audio/effects/impactGlass_light_000.ogg",
+    "sha256": "d750cf88097d0c3e69920e6e14496e1444e1a9da01aa4cca8f5ec8cb44c57b4f"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactGlass_light_001.ogg",
+    "file": "client/assets/audio/effects/impactGlass_light_001.ogg",
+    "sha256": "05e513fbd42829060eb37855f8c3866722ec5c39a8937c9bfde518cc609effa2"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMetal_heavy_000.ogg",
+    "file": "client/assets/audio/effects/impactMetal_heavy_000.ogg",
+    "sha256": "e07045693e4a2b3d165c424e3dab4c781d9ff8880a386880ac89a51315d7f831"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMetal_heavy_001.ogg",
+    "file": "client/assets/audio/effects/impactMetal_heavy_001.ogg",
+    "sha256": "83554049f81f4db9209379e103c30bfa63f65c42189a03f300b045c2c82e23ae"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMetal_light_000.ogg",
+    "file": "client/assets/audio/effects/impactMetal_light_000.ogg",
+    "sha256": "33b5e6e37c6e9d54e07bf5a89b12c76e879f40c1ea83cdd82714df1d6f9fec6d"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMetal_light_001.ogg",
+    "file": "client/assets/audio/effects/impactMetal_light_001.ogg",
+    "sha256": "fba69c467ddd85da7b1d82e259f936b876d9ba6a3d6f1b24bdd10468e46bfe08"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMetal_medium_000.ogg",
+    "file": "client/assets/audio/effects/impactMetal_medium_000.ogg",
+    "sha256": "a96f879fec0864a8938e0c745b6996a6c5679c16a234ce31a01cc995e8401003"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMetal_medium_001.ogg",
+    "file": "client/assets/audio/effects/impactMetal_medium_001.ogg",
+    "sha256": "e8a9eaba7c4d27422e4eeb3e6c7100d5d7dc0f83e005efc98c960adcc5265337"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMining_000.ogg",
+    "file": "client/assets/audio/effects/impactMining_000.ogg",
+    "sha256": "36b4ea107222d073c67ca64dde26944975609202d5090b2f2021213c1a7e35cd"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMining_001.ogg",
+    "file": "client/assets/audio/effects/impactMining_001.ogg",
+    "sha256": "61235a18de3f3d92118235398222dbf51d448f1be70b1c8bc962b10b86f2d9c6"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactMining_002.ogg",
+    "file": "client/assets/audio/effects/impactMining_002.ogg",
+    "sha256": "059558ec751115ca6b1441e00f0adc837c1a3eeb0a066b109e0fd879fc5d0b0c"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPlank_medium_000.ogg",
+    "file": "client/assets/audio/effects/impactPlank_medium_000.ogg",
+    "sha256": "8403cd7a043f0391574c88c55dd205743725b5363d2407f6de145f201690b68f"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPlate_heavy_000.ogg",
+    "file": "client/assets/audio/effects/impactPlate_heavy_000.ogg",
+    "sha256": "112d4f93ddcc370b410630f971c0f5d991856102da9c76bc5c5540d388e75aaa"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPlate_heavy_001.ogg",
+    "file": "client/assets/audio/effects/impactPlate_heavy_001.ogg",
+    "sha256": "142fd6c77f13d25f318265901163f70f8dfe12f87829169a570025be43de7011"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPlate_light_000.ogg",
+    "file": "client/assets/audio/effects/impactPlate_light_000.ogg",
+    "sha256": "6e797cf8a5bfc52d7ed5eb47c227974c1cf2a674954fec5b539cea7d62c7282c"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPlate_light_001.ogg",
+    "file": "client/assets/audio/effects/impactPlate_light_001.ogg",
+    "sha256": "947915c2eb6ac57ee08fd3a48b297fd108d69abc72076e79882c21cad0eef56e"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPunch_heavy_000.ogg",
+    "file": "client/assets/audio/effects/impactPunch_heavy_000.ogg",
+    "sha256": "b33a8f14068aec24ec69ba85e5e87fdc41228975f6a1a3e44a6e7d6fc3d9f8d8"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPunch_heavy_001.ogg",
+    "file": "client/assets/audio/effects/impactPunch_heavy_001.ogg",
+    "sha256": "f92f5cb6ba4ff2766497292ffd90865654317eeca976f5652e0708dbdcdc0dd9"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPunch_heavy_002.ogg",
+    "file": "client/assets/audio/effects/impactPunch_heavy_002.ogg",
+    "sha256": "7993dd4c156b9979ad69f17be5ebe31850b16039a3857f8477141be54dfee1b3"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPunch_medium_000.ogg",
+    "file": "client/assets/audio/effects/impactPunch_medium_000.ogg",
+    "sha256": "486988aa2d6440ffc4c62a0e8ccf3c23673ba84424bd4723378d451b7255eb5c"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactPunch_medium_001.ogg",
+    "file": "client/assets/audio/effects/impactPunch_medium_001.ogg",
+    "sha256": "e71d23abcc3f10d9d6bc9615b2a431fff70b12333a5fcdd9964457564ace4349"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactSoft_heavy_000.ogg",
+    "file": "client/assets/audio/effects/impactSoft_heavy_000.ogg",
+    "sha256": "49e7ca88743fca974bb8676ea138b751cfd8f9033b5e7af8736c2a215d6edbc1"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactSoft_heavy_001.ogg",
+    "file": "client/assets/audio/effects/impactSoft_heavy_001.ogg",
+    "sha256": "4d0096364ba9e46119d2ff6df493fdc101bd2e1efae061da5e5f77a53b3fdcb6"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactWood_heavy_000.ogg",
+    "file": "client/assets/audio/effects/impactWood_heavy_000.ogg",
+    "sha256": "15ff82332f342c30e469215539e1cc57e11b221aa2cf7e11e811d313a9927f3d"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactWood_heavy_001.ogg",
+    "file": "client/assets/audio/effects/impactWood_heavy_001.ogg",
+    "sha256": "f1b07a53ac10c615fff9ba470511fdeb722b5902e1a8520759fc20ad6f546015"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactWood_light_000.ogg",
+    "file": "client/assets/audio/effects/impactWood_light_000.ogg",
+    "sha256": "eb45e35b4bed784d3f120de4afec4b0d6ac09d9e143cce8cfcb7d739e1b1f3c3"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/impact-sounds/Audio/impactWood_light_001.ogg",
+    "file": "client/assets/audio/effects/impactWood_light_001.ogg",
+    "sha256": "4b76bf3ccc8e60d19188f3165b778a7817786faa6887c55d9049bcbeef3b425f"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/beltHandle1.ogg",
+    "file": "client/assets/audio/effects/beltHandle1.ogg",
+    "sha256": "2ef665bd8b65dbe669f4560be38a6d8f04a162e618b15a49e3e71b58e558aab0"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/beltHandle2.ogg",
+    "file": "client/assets/audio/effects/beltHandle2.ogg",
+    "sha256": "f3b692d5c83263c25bce779805b212dbab515d18a603c695fc6a1e8650cf5366"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/bookClose.ogg",
+    "file": "client/assets/audio/effects/bookClose.ogg",
+    "sha256": "81e976532565f4372abd14e83d2684195fa548d0a28d345de221e56052454f32"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/bookFlip1.ogg",
+    "file": "client/assets/audio/effects/bookFlip1.ogg",
+    "sha256": "fa81ac2fedc8c641661b87e349630a36c9800e795e0c800e029214efdbe26a7d"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/bookFlip2.ogg",
+    "file": "client/assets/audio/effects/bookFlip2.ogg",
+    "sha256": "3409042acbfaebc24c1a6327dc073e36f9250841712e96c5040da566a97df73c"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/bookOpen.ogg",
+    "file": "client/assets/audio/effects/bookOpen.ogg",
+    "sha256": "953390534377222bee89ac8cd9e60a58fdc037c71a4d7c18c43cd647c7f34ba8"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/cloth1.ogg",
+    "file": "client/assets/audio/effects/cloth1.ogg",
+    "sha256": "ddb93a3671233f95da0e0b10367f082f7eb42fa6caaddcf776410aa8833c747d"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/cloth2.ogg",
+    "file": "client/assets/audio/effects/cloth2.ogg",
+    "sha256": "8a7451193c38bc05483aec25dd193e163a15d44cf7fff04ac7912573231b0201"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/cloth3.ogg",
+    "file": "client/assets/audio/effects/cloth3.ogg",
+    "sha256": "a48632d17a4f1416541d261a32a31612e01267144c407fa3ecab3ff410f0085b"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/clothBelt.ogg",
+    "file": "client/assets/audio/effects/clothBelt.ogg",
+    "sha256": "f29560a2aea95bbfeb643e1e8f56ec2b6f7e32f32ce4e140645a36db81de3253"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/creak1.ogg",
+    "file": "client/assets/audio/effects/creak1.ogg",
+    "sha256": "8a346186fd297254248cab8e8117060a52a5cf2a84f603153a762108550ea95e"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/creak2.ogg",
+    "file": "client/assets/audio/effects/creak2.ogg",
+    "sha256": "8a990afdc03aebb91d528f5385e2f95582dbfa8e2c12c71098ab01be9142294a"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/drawKnife1.ogg",
+    "file": "client/assets/audio/effects/drawKnife1.ogg",
+    "sha256": "276403e72c3b71c47bc24db3083970c23f8e5551ffa78f436f83483c56f3f0bb"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/drawKnife2.ogg",
+    "file": "client/assets/audio/effects/drawKnife2.ogg",
+    "sha256": "d5df6a4130cbb016f97b4883769a418917b9629cb4c21717030b186e0c73281a"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/dropLeather.ogg",
+    "file": "client/assets/audio/effects/dropLeather.ogg",
+    "sha256": "097e1d3b74949b0145fda0519d40b7e0773ab82ec4858727f95be830927e1a45"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/footstep00.ogg",
+    "file": "client/assets/audio/effects/footstep00.ogg",
+    "sha256": "6fe61ef1fc3bcf0e253bf2eb64759db6cb69e2fe452f4d88cc597ecf78a3d601"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/footstep01.ogg",
+    "file": "client/assets/audio/effects/footstep01.ogg",
+    "sha256": "313472dba31fd0c855376069fa368bb5a198c27251cc8398ef464578b7047a4c"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/footstep02.ogg",
+    "file": "client/assets/audio/effects/footstep02.ogg",
+    "sha256": "2d9575b7dead6e1217ca113991fc5229e9b6d998ea0726ebbb277e7398ab888f"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/footstep03.ogg",
+    "file": "client/assets/audio/effects/footstep03.ogg",
+    "sha256": "a86756b9af9f370455ab47844239bb07fd1bee7a113068c91f0fcd9b72703fae"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/handleCoins.ogg",
+    "file": "client/assets/audio/effects/handleCoins.ogg",
+    "sha256": "8a91f969e932df709df80ee124d86a51389eed9b67f22e5e716bc2bbf60d8dab"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/handleCoins2.ogg",
+    "file": "client/assets/audio/effects/handleCoins2.ogg",
+    "sha256": "4b857968d64f9ac9336a10ffac6694d7547e1f01566ad6857b30bc8db3ee6c32"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/handleSmallLeather.ogg",
+    "file": "client/assets/audio/effects/handleSmallLeather.ogg",
+    "sha256": "ae3cbf695aa0a8b98b5a80a835be5a3ccbd5446a24db2235cd4c3cd6fc92ed96"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/handleSmallLeather2.ogg",
+    "file": "client/assets/audio/effects/handleSmallLeather2.ogg",
+    "sha256": "a66f6db5918ad016c28a9f2768f127a7f39b5fa04481e5a3b4e78ebe2a1c282d"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/knifeSlice.ogg",
+    "file": "client/assets/audio/effects/knifeSlice.ogg",
+    "sha256": "4cd96dc630bed9840c15f1dd2306da2cc56a4da26a5d3f1a03c5a7265ac5e54f"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/knifeSlice2.ogg",
+    "file": "client/assets/audio/effects/knifeSlice2.ogg",
+    "sha256": "6c2064d0ef988d1ec3d56868e823ea8823a5cac00f2742560052633529407def"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/metalClick.ogg",
+    "file": "client/assets/audio/effects/metalClick.ogg",
+    "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/metalLatch.ogg",
+    "file": "client/assets/audio/effects/metalLatch.ogg",
+    "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/rpg-audio/Audio/metalPot1.ogg",
+    "file": "client/assets/audio/effects/metalPot1.ogg",
+    "sha256": "159def979e8e386c2c539f5e99cc30a080eb2dcb6c911fa2e4ccc0785b2522fd"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/sci-fi-sounds/Audio/explosionCrunch_000.ogg",
+    "file": "client/assets/audio/effects/explosionCrunch_000.ogg",
+    "sha256": "4b597d658d0ae101f0a030fbeea5fc3a4292ab85f017470a8254a8e7959cbd69"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/sci-fi-sounds/Audio/explosionCrunch_001.ogg",
+    "file": "client/assets/audio/effects/explosionCrunch_001.ogg",
+    "sha256": "fdd04d6f0032d4d57c134ad37f3587d2d00e58c9572715275bd8cf4f43593576"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/sci-fi-sounds/Audio/forceField_000.ogg",
+    "file": "client/assets/audio/effects/forceField_000.ogg",
+    "sha256": "c2916f2a062c8ddd1aca2826d134fe90847037db31342726ffb0f9097afe339c"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/sci-fi-sounds/Audio/forceField_001.ogg",
+    "file": "client/assets/audio/effects/forceField_001.ogg",
+    "sha256": "5574e69dd04e5f59322c5ddffde5978f077b09170ae5e29cec0bd9901828cd90"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/sci-fi-sounds/Audio/lowFrequency_explosion_000.ogg",
+    "file": "client/assets/audio/effects/lowFrequency_explosion_000.ogg",
+    "sha256": "3cb48d86dab63140cfb9aaeea4d4a6846abaca5831d157d8adbec0490da26343"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/sci-fi-sounds/Audio/slime_000.ogg",
+    "file": "client/assets/audio/effects/slime_000.ogg",
+    "sha256": "480ee82b690136ea9db6966a3c3033356b8274752795c4e37afd6b6defcfacff"
+  },
+  {
+    "repo": "GeorgeQLe/assets-sfx-combat",
+    "path": "assets/kenney/sci-fi-sounds/Audio/thrusterFire_000.ogg",
+    "file": "client/assets/audio/effects/thrusterFire_000.ogg",
+    "sha256": "0fdc474d93f209debf1fc4ea77765a669dcb7676db31b4d8a0a509685bccf374"
+  },
+  {
+    "repo": "funcoder/omarchy-ambient",
+    "path": "sounds/birds.ogg",
+    "file": "tmp/downloads/birds.ogg",
+    "sha256": "d2eb38364801def2f0fbce78a8e1465208ece784c75c060fd26c8c9aaa4011ed"
+  },
+  {
+    "repo": "funcoder/omarchy-ambient",
+    "path": "sounds/wind.ogg",
+    "file": "tmp/downloads/wind.ogg",
+    "sha256": "038aa5449ccfe210ca04c73234b02fbfa3a494c995751da60e6be6cb8f2b51ab"
+  },
+  {
+    "repo": "funcoder/omarchy-ambient",
+    "path": "sounds/waves.ogg",
+    "file": "tmp/downloads/waves.ogg",
+    "sha256": "738c325c88a41dd544c7940b3b402c8d3a7bb5c59ec83b3e83600d3a0e59f82d"
+  },
+  {
+    "repo": "funcoder/omarchy-ambient",
+    "path": "sounds/storm.ogg",
+    "file": "tmp/downloads/storm.ogg",
+    "sha256": "b14de1f267db4f6ee63186e487fc6ff00989fa8db9fdacae44edef7404b10749"
+  },
+  {
+    "repo": "funcoder/omarchy-ambient",
+    "path": "sounds/stream.ogg",
+    "file": "tmp/downloads/stream.ogg",
+    "sha256": "511255b980efa5bcbb554492ab3c823f5e29df640ed213382d303f0c4bf91d0d"
+  },
+  {
+    "repo": "funcoder/omarchy-ambient",
+    "path": "sounds/crickets.ogg",
+    "file": "tmp/downloads/crickets.ogg",
+    "sha256": "e7b0e3b986e8039847827fd845330551f273c81b67f64862d01d803770bee697"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+    "file": "tmp/downloads/celloD2.wav",
+    "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
+    "file": "tmp/downloads/celloG1.wav",
+    "sha256": "9e5d24e8e28d6c7f650f9bb2b33d43c13e341a8bd33124c64e23881378b181ba"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Cello Section/susvib/susvib_C3_v1_1.wav",
+    "file": "tmp/downloads/celloC3.wav",
+    "sha256": "a614ee7ca821b44660236e47b89620cf914ec6ad27a99bc0d9764f47dbe512e1"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Cello Section/susvib/susvib_A2_v1_1.wav",
+    "file": "tmp/downloads/celloA2.wav",
+    "sha256": "c97a003184fdcb153d6b6c0bae8d82a90592a1b04b06bd7caaeda8b9776d5284"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_A2_mf.wav",
+    "file": "tmp/downloads/harpA2.wav",
+    "sha256": "1df9f4d138ca3931fcb458bcdf01304cadf2e5f4eef67bbc17b0e42c0e60fce6"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_C3_mf.wav",
+    "file": "tmp/downloads/harpC3.wav",
+    "sha256": "e5d232771704e140959819de8cf2a3e0ba49d021ca77354c42664ce4fce6d9f3"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_E3_mf.wav",
+    "file": "tmp/downloads/harpE3.wav",
+    "sha256": "aafa9d41ec0f77da8f2891055af8b3f9557e0ba1f1df93d53ae6e1fda07afae5"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_B3_mf.wav",
+    "file": "tmp/downloads/harpB3.wav",
+    "sha256": "f6f71be8c640822ef48a448b245585659acdfcc7ed5774e10f37be2fc02fcab4"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_D4_mf.wav",
+    "file": "tmp/downloads/harpD4.wav",
+    "sha256": "ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_A4_mf.wav",
+    "file": "tmp/downloads/harpA4.wav",
+    "sha256": "3665f3975cad4a33f46784aa4f896f4b4319ba2b7831e892d975bc38c9f09f23"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_C5_mf.wav",
+    "file": "tmp/downloads/harpC5.wav",
+    "sha256": "7c8b862f6fd3f1442ed87537af976d84bda8c05a5b4900e8907d570b5202a517"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Harp/KSHarp_E5_mf.wav",
+    "file": "tmp/downloads/harpE5.wav",
+    "sha256": "95dd9ddb0bd15bee7687906e00f25aafcaa43020cc9501f0e8b6cabf0e9a53ec"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v1.wav",
+    "file": "tmp/downloads/violinG2.wav",
+    "sha256": "feb96c5064fbef43087c495d61a9cab9f70ff1be5b22905147c1f86d5f89547c"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav",
+    "file": "tmp/downloads/violinD3.wav",
+    "sha256": "583e660bc5daa4e094aef5fc014fbb92751040be8741ed7a16847306a1fe0a99"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav",
+    "file": "tmp/downloads/violinA3.wav",
+    "sha256": "72817a53dfd2eb61eca94658c14e1cab6017629ca2f27bab8e394c6675bfaad7"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav",
+    "file": "tmp/downloads/violinC4.wav",
+    "sha256": "c07edd5b2119fa1da2207aba996961b50dd616f69bbcf2300ab271bc6c16239f"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav",
+    "file": "tmp/downloads/violinG4.wav",
+    "sha256": "ed2a89cf254432d2af073699fa43ebfa16cfbc5552c7fc964a184fc434eaaa39"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/Spic/VlnEns_Spic_A2_v1_rr1.wav",
+    "file": "tmp/downloads/spicA2.wav",
+    "sha256": "6f2e19935c0a9d57df4a28ba99e700aacc01fbfa605855851c142f36a1bf0c8f"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/Spic/VlnEns_Spic_D3_v1_rr1.wav",
+    "file": "tmp/downloads/spicD3.wav",
+    "sha256": "d94e088560784d6ecd6a927e8101d7e460e6d79168ab9eb52842c58891fae8da"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/Spic/VlnEns_Spic_A3_v1_rr1.wav",
+    "file": "tmp/downloads/spicA3.wav",
+    "sha256": "63ac2de6113b1f12822ea84a30a49c4a326e89027139b8a5e0369542ce6f74ad"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Violin Section/Spic/VlnEns_Spic_C4_v1_rr1.wav",
+    "file": "tmp/downloads/spicC4.wav",
+    "sha256": "b734950875dff1dd7cda7c4721901516560b99f5655c3ffd40b6dc43c16e9c2f"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav",
+    "file": "tmp/downloads/fluteC3.wav",
+    "sha256": "073631c8442b275d803e608e840c2ce6cad3b08320018e08510cf3cb57373154"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav",
+    "file": "tmp/downloads/fluteE3.wav",
+    "sha256": "831386b21a704a5fccf204b18a536d638ea191f1b56662200192241215e21abd"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav",
+    "file": "tmp/downloads/fluteA3.wav",
+    "sha256": "4ea04a7a2ba152752e1b475798619a62f2546f54972caa6ddcd88f29a2046c81"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav",
+    "file": "tmp/downloads/fluteC4.wav",
+    "sha256": "e88a0ff35e6b8c29fd88bc778a4c817d955b2c3a2934def97a7d093b72e2ae97"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav",
+    "file": "tmp/downloads/fluteE4.wav",
+    "sha256": "83d4eed0c54ebfe25fe9dfb0475fb90a88a43d11777bc2afac879b8b695e494c"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav",
+    "file": "tmp/downloads/fluteA4.wav",
+    "sha256": "cf3c1c30943b8b8ef8b5b9ced89430c014987a037204098d002f86e424391ba9"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Brass/F Horn/sus/MOHorn_sus_A2_v1_1.wav",
+    "file": "tmp/downloads/hornA2.wav",
+    "sha256": "897ffa7cfdf4e0413e4c80e7fa935f28e0a0971691e112f1516c6102da61809f"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
+    "file": "tmp/downloads/hornF2.wav",
+    "sha256": "d3dcfb6c90cb76954887eb56a85041d5e758bad21234ec0ed11e476d6f05352b"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
+    "file": "tmp/downloads/hornC3.wav",
+    "sha256": "d96bc1821e46352e620fc0e3eaa9bbc415824e0f84f19aac6373c54c6aaa34da"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Percussion/Glock/glock_medium_G6.wav",
+    "file": "tmp/downloads/bellG6.wav",
+    "sha256": "a2ba94e59119cd5272c1161fc8b8fbfb94c7b44de45a9a6cc5973b1c332103af"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Percussion/Timpani/Timpani1_Hit_v1_rr1_Sum.wav",
+    "file": "tmp/downloads/kettle1.wav",
+    "sha256": "a43d60795e9eab808866c22b6b6b42a64d3a13f6754838f0100a0a1e9a3029cd"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Percussion/Timpani/Timpani3_Hit_v1_rr1_Sum.wav",
+    "file": "tmp/downloads/kettle3.wav",
+    "sha256": "00319863ade67b49ec64566eecc801ac7c95e101860b7bb3263f25c7d6757392"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "VSCO 1 Percussion/drums/other/ethnic/giant/hand/EthnicLargeHand_hit_p_1.wav",
+    "file": "tmp/downloads/drump.wav",
+    "sha256": "a184ccad6bdc4c01610e0e5848e8e1fdd67d1453b033506288bb05f956b6d152"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "VSCO 1 Percussion/drums/other/ethnic/giant/hand/EthnicLargeHand_hit_f_1.wav",
+    "file": "tmp/downloads/drumf.wav",
+    "sha256": "aeb5e4e7c58d3728c833034772b983b22c20a429b5672ec60031b659a3319530"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "VSCO 1 Percussion/drums/other/ethnic/giant/hand/EthnicLargeHand_hit_mp_1.wav",
+    "file": "tmp/downloads/drummp.wav",
+    "sha256": "c38a15e637e3f4635388d2c519bc935ec138f6faf610d377ea6c67d609e1379c"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Cello Section/pizzT/pizzT_D2_v1_RR1.wav",
+    "file": "tmp/downloads/pluckD2.wav",
+    "sha256": "434925e6b7d154cfa7c17e89ccc8e4a126e01a970cabee22fe09a9fb0e462bb6"
+  },
+  {
+    "repo": "sgossner/VSCO-2-CE",
+    "path": "Strings/Cello Section/pizzT/pizzT_A2_v1_RR1.wav",
+    "file": "tmp/downloads/pluckA2.wav",
+    "sha256": "3ef328e9c07e58797bb65831edef89b1fc946013a736826b6e380776c91b1f83"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/bamboo-whip-191766.ogg",
+    "file": "tmp/downloads/f_quiver.ogg",
+    "sha256": "6abc1f31fff3d24caa8a225de6ef0bb98615f5693619f81ac500856ca4082a7c"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/drawing-a-sword-394338.ogg",
+    "file": "tmp/downloads/f_draw.ogg",
+    "sha256": "3ecfc0fd8d5a312eb9ba1c1c61b743990053a4f90434cfd713deae40b9ff322c"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/chain-drop-147589.ogg",
+    "file": "tmp/downloads/f_chain.ogg",
+    "sha256": "eb6b6668417bf644cbdf7f57fecb1c223ddc097603075006145e5be0eb2e81fe"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/fire-whoosh-244926.ogg",
+    "file": "tmp/downloads/f_ignite.ogg",
+    "sha256": "7da42195f814d5901053a0ea1fcf9f27e864cd6b2c67e7a072ede4b7242ea20b"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/sword-clash-326800.ogg",
+    "file": "tmp/downloads/f_steel.ogg",
+    "sha256": "dd9a8cfe12f3738e260bebc5b131e4a4255da15ffafcb9cf4d8d93f7b0d73fa9"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/mxl993-yarstick-swoosh-1-192053.ogg",
+    "file": "tmp/downloads/f_windrush.ogg",
+    "sha256": "14aa21ef3c1e3e91e7dfd1eb61d772d796247c5058b672470784e6bb1565b5b4"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/throwing-whip-effect-346373.ogg",
+    "file": "tmp/downloads/f_lash.ogg",
+    "sha256": "624989df9c29a256de924ae4b7f1d031897fc0e613f23cd7bdcb5437fb5d6cbd"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/sword-swing-390775.ogg",
+    "file": "tmp/downloads/f_swipe.ogg",
+    "sha256": "1585dbc341009565fac97f5e0ba8a8bfe7b186989e4ab3aca02d2e598c72c117"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/dino-hiss-dragon-roar-320345.ogg",
+    "file": "tmp/downloads/f_drake.ogg",
+    "sha256": "e7598aaf171625453c0452cddabbc3acdb20e7424ae1bd92576ac436c3d5cafd"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/dog-growling-mono-4824-401820.ogg",
+    "file": "tmp/downloads/f_snarl.ogg",
+    "sha256": "6c8d741bbb69a4c63ee0160df8dd63193ee735cfa3222d432887114d6a660baa"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/growling-beast-341178.ogg",
+    "file": "tmp/downloads/f_beast.ogg",
+    "sha256": "dc954f569d10ae94ca93f7a1b0ff48d946381f919e19c008df6510f3baa8aae6"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/dog-single-howl-155322.ogg",
+    "file": "tmp/downloads/f_howl.ogg",
+    "sha256": "ab17124d21ee820c56f19d7f71a142c021a6601a0c68ccddc0babd21d30ee107"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/pig-multiple-snorts-1-96k-hz-233184.ogg",
+    "file": "tmp/downloads/f_boar.ogg",
+    "sha256": "5d791d2b1eda66559aa0797821cdede5604a6e83608b87dac69b9dfc8778e15e"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/pig-moan-1-96k-hz-233187.ogg",
+    "file": "tmp/downloads/f_squeal.ogg",
+    "sha256": "c8e17dbdecf2e46ec03b78e6382f4db52abb0bb09c6f5e1ab7e5e297bc5db1c2"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/horse-gallop-197212.ogg",
+    "file": "tmp/downloads/f_hoof.ogg",
+    "sha256": "4dedc1f146a1339beba64d154141577ad4dfd8749c07093f57810a08694ae0c4"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/horse-blows-farm-400702.ogg",
+    "file": "tmp/downloads/f_snort.ogg",
+    "sha256": "c7d1e31c9de6c465874ff5274454feeb81d37fbbea439f14c521f59cd8d86063"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/horse-s-whinny-347036.ogg",
+    "file": "tmp/downloads/f_neigh.ogg",
+    "sha256": "04a97d85eeea5ea626bb63fd7f8d1edd98f5a410b704c20a8454d73b24205dfe"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/06-10-2014-huge-thunder-from-lightning-strike-336314.ogg",
+    "file": "tmp/downloads/f_thunder.ogg",
+    "sha256": "bdae1ee1a47ff9ba81afed937935f9bd605b349822339f4fff562a517c2236f2"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/thunder-crack-347853.ogg",
+    "file": "tmp/downloads/f_crack.ogg",
+    "sha256": "7d0fd2765b73b590ad3e7b500263727c0e630a616b3bebd8f778f95b716490c1"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/bird-flap-330966.ogg",
+    "file": "tmp/downloads/f_wing.ogg",
+    "sha256": "88113c08ad359b9c52c043d797d329ad2ab2c6c49f33d6e4a777007c92d56f4d"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/gull-73497.ogg",
+    "file": "tmp/downloads/f_gull.ogg",
+    "sha256": "0cf9ff29d56e62992417418efe3958250a646d1fa450918648e8db4637c251b0"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/owl-hooting-415153.ogg",
+    "file": "tmp/downloads/f_owl.ogg",
+    "sha256": "23129ddd8ce04bbf96b6e4bc9545583bd30a240fde89e2af2160a6d4e193f18b"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/piano-string-hit-short-1-148763.ogg",
+    "file": "tmp/downloads/f_pluck.ogg",
+    "sha256": "3ab407ac797d0acf698c94e10c08f64f52e766b738dabdc6d69249fec078ffa3"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/churchbell-1-426217.ogg",
+    "file": "tmp/downloads/f_belfry.ogg",
+    "sha256": "1f67f9d716eaa21526ba1b65de79c198f26fbdf4b994a839ce81a230b5f5ab75"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/copper-bell-396420.ogg",
+    "file": "tmp/downloads/f_chime.ogg",
+    "sha256": "99fd0e7f7beeda7f99a99193455ac78dc5a739e22fee7ce245b8fef6a8b64f9e"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/fire-burning-coal-147252.ogg",
+    "file": "tmp/downloads/f_coals.ogg",
+    "sha256": "90606fda6f0532e6c48abec805b9c18b3e8db2bc671a8b664311769993a47364"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/forest-footsteps-snapping-twigs-320512.ogg",
+    "file": "tmp/downloads/f_brush.ogg",
+    "sha256": "9ee9907fbd74d6b04500ed587b82ae4ef13381fce772a982ec8a398dae801c67"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/double-splash-166953.ogg",
+    "file": "tmp/downloads/f_water.ogg",
+    "sha256": "566f168261c55ce7dc676572860ea52b9afb38c7bef59a94c5f689ef3a8a96b6"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/taylor-guitar-harmonics-pluck-01-141524.ogg",
+    "file": "tmp/downloads/f_harmonics.ogg",
+    "sha256": "d12a8469b0f4e16f3513a6def3291333e602b3da46ed9e49283b1b415d5873b0"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/bird-wings-120107.ogg",
+    "file": "tmp/downloads/f_flock.ogg",
+    "sha256": "abb1599c169d0cde6a20443dd28a34b5aea87f6b88469e076c8daa65eeb1a15b"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/field/audio/bonfire-flames-234548.ogg",
+    "file": "tmp/downloads/f_fire.ogg",
+    "sha256": "668ac06a064e07ad4710ee35e1ca56857525e1ef8d7f0caeea93bf5d1f10f9c6"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/anvil-1.wav",
+    "file": "tmp/downloads/f_anvil-1.wav",
+    "sha256": "bf63adf28d4121da6ecd19243e9ee92d9414f0419980e69eb092529ed92e0933"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/anvil-2.wav",
+    "file": "tmp/downloads/f_anvil-2.wav",
+    "sha256": "da3558969aca48201ec19803ca39f38793a1961769b5733faf1a04bbd1e487de"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/anvil-3.wav",
+    "file": "tmp/downloads/f_anvil-3.wav",
+    "sha256": "4c32e948b6397122914a2b25f88eb8632cc2effa940c26392daf175505cd8f50"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/anvil-4.wav",
+    "file": "tmp/downloads/f_anvil-4.wav",
+    "sha256": "e1fc298eefff8455488d13996eee3548d7e12b0cbaac63ca875e566deb28f406"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/splash-run-1.wav",
+    "file": "tmp/downloads/f_splash-run-1.wav",
+    "sha256": "75016cea28432bc8914682e4ed7eb102194d234594d959cc1cbccc2a85ca7ce3"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/splash-run-2.wav",
+    "file": "tmp/downloads/f_splash-run-2.wav",
+    "sha256": "940d3db413f0694f33c719cf9b712043c057c1698779be7fd7028f147f338cd4"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/splash-run-3.wav",
+    "file": "tmp/downloads/f_splash-run-3.wav",
+    "sha256": "42902bdfb97809cc0466199ae13cb32734720a866dabb608ad03eeede70ff933"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/splash-run-4.wav",
+    "file": "tmp/downloads/f_splash-run-4.wav",
+    "sha256": "359e7e67d44b87da46fcf7f81cb9d3efdc0fb6e123ab0e92c9667727b2ad4ea1"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leaves-1.wav",
+    "file": "tmp/downloads/f_leaves-1.wav",
+    "sha256": "7855a4eac7b4591d71277b4054aeb744c8d3e21476e2444f9d9dfa9403d88e95"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leaves-2.wav",
+    "file": "tmp/downloads/f_leaves-2.wav",
+    "sha256": "145ff7b0d165ad552f250fb03e050430bb01af48576b561afe3e88d26f0c4a30"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leaves-3.wav",
+    "file": "tmp/downloads/f_leaves-3.wav",
+    "sha256": "5eb8f1eefb3b40d78e16082e7c4e6a7dfbc0fecc4c55d3e435765f50ba4da5ad"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leaves-4.wav",
+    "file": "tmp/downloads/f_leaves-4.wav",
+    "sha256": "278728d52962c41890bd24669ef5a7f2dc39bdac5e3f04dba25858bb6f042154"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/puddle-1.wav",
+    "file": "tmp/downloads/f_puddle-1.wav",
+    "sha256": "4c11904b8286213dfda38065edbf9688e2694a684ab67a0426ee93ca35134d50"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/puddle-2.wav",
+    "file": "tmp/downloads/f_puddle-2.wav",
+    "sha256": "e226876837200834b839bdda8d6fead256bdebfc7f2a77eaf4f2b3530764997d"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/puddle-3.wav",
+    "file": "tmp/downloads/f_puddle-3.wav",
+    "sha256": "9c95e478183359faa1f7bc19f99a55b6cc32c2ae46dab0a16bd2d1ffcbc29a32"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/puddle-4.wav",
+    "file": "tmp/downloads/f_puddle-4.wav",
+    "sha256": "25da7cff5b14102770ae56f06088353076ae61d6edd41b3cd73b378ca773c7d9"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/chain-1.wav",
+    "file": "tmp/downloads/f_chain-1.wav",
+    "sha256": "6bea14cc95726e8c59a349ab50ae8577b45ab2ebcdc790ff82dfb18cfc9fade2"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/chain-2.wav",
+    "file": "tmp/downloads/f_chain-2.wav",
+    "sha256": "bfec048c897a668ad17a7fee7bf1e7bb6bdc3fd11cd8772b1b4d6f33d873051d"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/chain-3.wav",
+    "file": "tmp/downloads/f_chain-3.wav",
+    "sha256": "f9abf257961e5a6eb129493f3778a3324b791e595b6f8e357392e36237e06c58"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/chain-4.wav",
+    "file": "tmp/downloads/f_chain-4.wav",
+    "sha256": "0441f4783a977927647413711c506e85d95dd3c19e4b16ee36fcc182e213ea39"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/grass-1.wav",
+    "file": "tmp/downloads/f_grass-1.wav",
+    "sha256": "c324333f5b0aea78fdf02b1238e414c1a7e94e0ae140fffcd21ea2df02d923ba"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/grass-2.wav",
+    "file": "tmp/downloads/f_grass-2.wav",
+    "sha256": "2f03bc9db6a0e8b0f8b26acc2e86e3fd6d854a168a1f1c83948ed905df45da44"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/grass-3.wav",
+    "file": "tmp/downloads/f_grass-3.wav",
+    "sha256": "5fb603f25b4ab2a182603a271182dae1d96591e742e533cbc56a0acc9dad9dd9"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/grass-4.wav",
+    "file": "tmp/downloads/f_grass-4.wav",
+    "sha256": "cfc5e9ccfb0407eb458949ef6ae04084bb876cd9704f9bebace9ef211486cefe"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/mud-1.wav",
+    "file": "tmp/downloads/f_mud-1.wav",
+    "sha256": "b63a6506b6876fa37be9ce74404fabbdb15e4f0b3e7df6262dd20055c1655fd3"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/mud-2.wav",
+    "file": "tmp/downloads/f_mud-2.wav",
+    "sha256": "bcfcc30c09ba2b5b4380aeba2f37b4ac8a28df5d3b9cd5282f1265116161e005"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/mud-3.wav",
+    "file": "tmp/downloads/f_mud-3.wav",
+    "sha256": "ce9e4cbff0d4da3db4494413d11d5c65f6d1035670e0fbb56fc74e6c8876e325"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/mud-4.wav",
+    "file": "tmp/downloads/f_mud-4.wav",
+    "sha256": "ca16b53e881052e75bbef00bede6bd26ec6846d4db3f9f5a615b7c9db62f499b"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leather-1.wav",
+    "file": "tmp/downloads/f_leather-1.wav",
+    "sha256": "adb84027ec9ae422203b7b5994ff755002e168343c751c5a502658c605f1a507"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leather-2.wav",
+    "file": "tmp/downloads/f_leather-2.wav",
+    "sha256": "fc92c86fcca8b7875c5fd0faf9d492f8a43b46b0c364dff7a143ff426a9eb825"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leather-3.wav",
+    "file": "tmp/downloads/f_leather-3.wav",
+    "sha256": "9708710c0fe3738b2227f04653f1e3e926484a75e903579706c1e7f3d1600a24"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/leather-4.wav",
+    "file": "tmp/downloads/f_leather-4.wav",
+    "sha256": "7b85184d105f88a5dacaf97410d8faa2b31babc8fbc441311a89c6a50a72b362"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/drop-1.wav",
+    "file": "tmp/downloads/f_drop-1.wav",
+    "sha256": "adb4f04577b112783b14064e55705d2a9739528dea4515b5895e618fc9f8feca"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/drop-2.wav",
+    "file": "tmp/downloads/f_drop-2.wav",
+    "sha256": "62af5d48eb4ed1f557afd6dd947f85c3f2143c2f9a6650d0e02204a592dc28b0"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/drop-3.wav",
+    "file": "tmp/downloads/f_drop-3.wav",
+    "sha256": "5394f85c75f8eb737eb8711da277a68f84e3f93896eaa790ba011e1c10d04cc8"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/drop-4.wav",
+    "file": "tmp/downloads/f_drop-4.wav",
+    "sha256": "c3b9d29352f7dc2c39ccfe8c85a9ef8ae7d7fec51426381e1fd15125b7cd6af2"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/ice-1.wav",
+    "file": "tmp/downloads/f_ice-1.wav",
+    "sha256": "acbc69ddb698e77ce5bb97d4028f035f0b08b2a11044f9a4a53e52472e9b4a2e"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/ice-2.wav",
+    "file": "tmp/downloads/f_ice-2.wav",
+    "sha256": "d33a98b2af87e1dc07f8e0c06c4b0a34ede61efab8e445a0915df6d9fe22493f"
+  },
+  {
+    "repo": "RezAIT00/rezsfx",
+    "path": "packs/cuts/audio/ice-3.wav",
+    "file": "tmp/downloads/f_ice-3.wav",
+    "sha256": "d8cc782455b11540b99c7da01dbad21e1cb595586a94f056a5e0d154c6ff3753"
+  }
+]

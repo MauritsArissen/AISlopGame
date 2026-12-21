@@ -1,0 +1,514 @@
+pub mod actions;
+pub mod actors;
+pub mod journal;
+pub mod movement;
+mod playback;
+
+use self::{
+    actors::{Actor, Actors, Role},
+    movement::{Controls, Driver},
+};
+use crate::{
+    content::Rules,
+    net::{
+        Endpoint, Link, VERSION,
+        replication::{HeroSummary, Snapshot, n, s},
+    },
+    terrain::Terrain,
+};
+use glam::{Vec2, vec2};
+use serde_json::{Value, json};
+use std::collections::VecDeque;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    Login,
+    Heroes,
+    World,
+}
+pub struct View {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub distance: f32,
+    pub target: Option<String>,
+    pub auto: bool,
+    pub aiming: Option<usize>,
+    pub reticle: Option<actions::Reticle>,
+    pub focus: String,
+    pub pin: Option<Vec2>,
+}
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            yaw: 0.,
+            pitch: 0.244,
+            distance: 7.08,
+            target: None,
+            auto: false,
+            aiming: None,
+            reticle: None,
+            focus: String::new(),
+            pin: None,
+        }
+    }
+}
+pub struct Effect {
+    pub data: Value,
+    pub age: f32,
+    pub from: Vec2,
+    pub to: Vec2,
+}
+pub struct Game {
+    pub options: crate::options::Options,
+    pub fps: f32,
+    pub mode: Mode,
+    pub online: bool,
+    pub busy: bool,
+    pub population: u32,
+    pub ping: f32,
+    pub transport: String,
+    pub motion_samples: u64,
+    pub error: String,
+    pub required: String,
+    pub user: String,
+    pub heroes: Vec<HeroSummary>,
+    pub link: Link,
+    token: String,
+    last_hero: String,
+    retry: f32,
+    resuming: bool,
+    next_ping: f32,
+    pub time: f32,
+    pub elapsed: f32,
+    pub snapshot: Snapshot,
+    pub actors: Actors,
+    pub driver: Driver,
+    pub view: View,
+    pub controls: Controls,
+    next_cast: f32,
+    queued: Option<actions::PendingCast>,
+    pub notices: VecDeque<(String, String)>,
+    pub toast: Option<(String, String, f32)>,
+    pub invitation: Option<(String, String, f32)>,
+    pub bubbles: Vec<(String, String, f32)>,
+    pub effects: Vec<Effect>,
+    pub sound: Vec<String>,
+}
+impl Game {
+    pub fn new(server: Endpoint) -> Self {
+        Self {
+            options: Default::default(),
+            fps: 0.,
+            mode: Mode::Login,
+            online: false,
+            busy: false,
+            population: 0,
+            ping: 0.,
+            transport: String::new(),
+            motion_samples: 0,
+            error: String::new(),
+            required: String::new(),
+            user: String::new(),
+            heroes: vec![],
+            link: Link::start(server),
+            token: String::new(),
+            last_hero: String::new(),
+            retry: 0.,
+            resuming: false,
+            next_ping: 0.,
+            time: 0.,
+            elapsed: 0.,
+            snapshot: Snapshot::default(),
+            actors: Actors::default(),
+            driver: Driver::default(),
+            view: View::default(),
+            controls: Controls::default(),
+            next_cast: 0.,
+            queued: None,
+            notices: VecDeque::new(),
+            toast: None,
+            invitation: None,
+            bubbles: vec![],
+            effects: vec![],
+            sound: vec![],
+        }
+    }
+    pub fn connection_name(&self) -> &str {
+        match self.transport.as_str() {
+            "QUIC" => "QUIC",
+            "WebSocket" if self.link.endpoint.local() => "Local",
+            "WebSocket" => "WSS",
+            _ => "Online",
+        }
+    }
+    pub fn login(&mut self, username: &str, password: String, create: bool) {
+        if self.busy || !self.online {
+            return;
+        }
+        self.error.clear();
+        self.busy = true;
+        self.send(json!({"t":if create{"register"}else{"login"},"v":VERSION,"username":username.trim(),"password":password}));
+    }
+    pub fn enter(&mut self, name: &str, c: usize, style: usize, create: bool, key: &str) {
+        if self.busy || !self.online {
+            return;
+        }
+        self.error.clear();
+        self.busy = true;
+        self.send(json!({"t":"enter","v":VERSION,"name":name.trim(),"c":c,"style":style,"create":create,"key":key}));
+    }
+    pub fn send(&self, m: Value) {
+        let _ = self.link.send(m);
+    }
+    pub fn logout(&mut self) {
+        let options = self.options;
+        *self = Self::new(self.link.endpoint.clone());
+        self.options = options;
+    }
+    pub fn reconnect(&mut self) {
+        self.link = Link::start(self.link.endpoint.clone());
+        self.error.clear();
+        self.retry = 0.;
+        self.online = false;
+        self.busy = false;
+    }
+    fn update_required(&mut self, version: &str) {
+        self.required = version.into();
+        self.error = format!("Update to Everchime {version} to enter this realm.");
+        self.retry = 0.;
+        self.token.clear();
+        self.online = false;
+        self.busy = false;
+        self.mode = Mode::Login;
+    }
+    pub(crate) fn message(&mut self, m: Value, r: &Rules, t: &Terrain) -> anyhow::Result<()> {
+        match s(&m["t"]) {
+            "hello" => {
+                self.transport = s(&m["transport"]).to_owned();
+                let version = s(&m["v"]);
+                if version != VERSION {
+                    self.update_required(version);
+                    return Ok(());
+                }
+                self.online = true;
+                self.error.clear();
+                self.population = n(&m["online"]) as u32;
+                if !self.token.is_empty() {
+                    self.busy = true;
+                    self.resuming = true;
+                    self.send(json!({"t":"resume","token":self.token,"v":VERSION}));
+                }
+            }
+            "roster" => {
+                self.token = s(&m["token"]).to_string();
+                self.user = s(&m["username"]).to_owned();
+                self.heroes = serde_json::from_value(m["heroes"].clone())?;
+                self.busy = false;
+                self.mode = Mode::Heroes;
+                if self.resuming && !self.last_hero.is_empty() {
+                    self.enter(&self.last_hero.clone(), 0, 0, false, "");
+                }
+                self.resuming = false;
+            }
+            "entered" => {
+                self.last_hero = s(&m["name"]).to_string();
+                self.snapshot = Snapshot::default();
+                self.actors = Actors::default();
+                self.driver = Driver::default();
+                self.effects.clear();
+                self.cancel_cast();
+                self.view.target = None;
+                self.view.auto = false;
+                self.next_ping = 0.;
+                self.elapsed = 0.;
+                self.invitation = None;
+            }
+            "state" | "delta" => {
+                self.snapshot.apply(&m, r)?;
+                self.actors.sync(&self.snapshot, r, t);
+                self.driver.sync(
+                    movement::Sample::from_hero(&self.snapshot.me, self.snapshot.time),
+                    t,
+                );
+                self.elapsed = 0.;
+                if self.mode != Mode::World {
+                    self.mode = Mode::World;
+                    self.busy = false;
+                    self.error.clear();
+                    self.log(
+                        "quest",
+                        &format!("Welcome to Bellhaven, {}.", self.snapshot.me.name),
+                    );
+                    self.log(
+                        "info",
+                        "WASD to move. Drag to look around. Press F to interact.",
+                    );
+                    if !self.snapshot.me.gear.contains_key("weapon") {
+                        self.log(
+                            "info",
+                            "Your weapon is in your bags. Press B and right-click it to equip.",
+                        );
+                    }
+                    self.log(
+                        "info",
+                        "Open Social with O to invite a friend. Esc shows controls.",
+                    );
+                }
+                if self
+                    .view
+                    .target
+                    .as_ref()
+                    .is_some_and(|id| !self.actors.all.contains_key(id))
+                {
+                    self.select(None)
+                }
+                if !self.snapshot.me.alive() {
+                    self.cancel_cast();
+                    self.view.auto = false;
+                }
+                self.population = self.snapshot.users.len() as u32;
+            }
+            "motion" if self.mode == Mode::World => {
+                self.motion_samples += 1;
+                self.driver.sync(serde_json::from_value(m)?, t);
+            }
+            "pong" => {
+                self.ping = ((self.time - n(&m["at"])) * 1000.).max(0.);
+            }
+            "offline" | "shutdown" => {
+                self.online = false;
+                self.cancel_cast();
+                self.view.auto = false;
+                self.busy = false;
+                self.controls = Controls::default();
+                let required = s(&m["required"]);
+                if !required.is_empty() {
+                    self.update_required(required)
+                }
+                if self.required.is_empty() {
+                    self.error = if self.mode == Mode::World {
+                        "Connection interrupted. Rejoining…".into()
+                    } else {
+                        "Realm offline. Reconnecting…".into()
+                    };
+                    self.retry = self.time + 3.5;
+                }
+            }
+            "rejected" => {
+                self.busy = false;
+                self.error = s(&m["reason"]).into();
+                if m["code"] == "version" {
+                    self.update_required(s(&m["required"]))
+                }
+                if self.resuming {
+                    self.token.clear();
+                    self.last_hero.clear();
+                    self.mode = Mode::Login;
+                    self.resuming = false
+                }
+            }
+            "chat" => {
+                let ch = s(&m["ch"]);
+                self.log(ch, &format!("[{ch}] {}   {}", s(&m["name"]), s(&m["text"])));
+                if ch != "whisper" {
+                    self.bubbles.push((
+                        s(&m["id"]).to_owned(),
+                        s(&m["text"]).to_owned(),
+                        self.time + 4.4,
+                    ))
+                }
+            }
+            "notice" => {
+                let (kind, text) = (s(&m["kind"]), s(&m["text"]));
+                if kind != "error" {
+                    self.log(kind, text)
+                }
+                if kind != "loot" {
+                    self.notify(kind, text)
+                }
+                self.sound.push(m["sound"].as_str().unwrap_or(kind).into());
+            }
+            "invite" => {
+                self.sound.push("invite".into());
+                self.invitation =
+                    Some((s(&m["from"]).into(), s(&m["name"]).into(), self.time + 30.));
+            }
+            "fx" => {
+                let kind = s(&m["type"]);
+                let mut from = vec2(n(&m["x"]), n(&m["z"]));
+                if let Some(a) = self.actors.all.get_mut(s(&m["a"])) {
+                    if matches!(kind, "cast" | "hurt") {
+                        a.motion.cast = 1.;
+                        // Pose by casting gesture. The newer spell families use
+                        // four-column sheets, so their indices are not five-wide.
+                        a.motion.spell = match n(&m["k"]) as usize {
+                            k @ 0..=19 => k % 5,
+                            20..=23 => 4,
+                            k @ 24..=39 => [4, 0, 1, 2][(k - 24) % 4],
+                            _ => 0,
+                        }
+                    }
+                    from = a.pos;
+                }
+                if m["from"].is_object() {
+                    from = vec2(n(&m["from"]["x"]), n(&m["from"]["z"]))
+                }
+                if let Some(b) = self.actors.all.get_mut(s(&m["b"])) {
+                    if kind == "hit" || kind == "hurt" {
+                        b.flash = 0.46
+                    } else if kind == "heal" {
+                        b.flash = 0.12
+                    }
+                }
+                let to = vec2(n(&m["x"]), n(&m["z"]));
+                if self.effects.len() < 512 {
+                    self.effects.push(Effect {
+                        data: m,
+                        age: 0.,
+                        from,
+                        to,
+                    })
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    pub fn update(&mut self, dt: f32, r: &Rules, t: &Terrain) {
+        self.time += dt;
+        for fx in &mut self.effects {
+            fx.age += dt
+        }
+        self.effects.retain(|fx| fx.age < 1.6);
+        self.bubbles.retain(|v| v.2 > self.time);
+        if self.invitation.as_ref().is_some_and(|v| v.2 < self.time) {
+            self.invitation = None
+        }
+        if self.toast.as_ref().is_some_and(|v| v.2 < self.time) {
+            self.toast = None
+        }
+        if self.retry > 0. && self.time >= self.retry {
+            self.reconnect()
+        }
+        for _ in 0..256 {
+            let Some(m) = self.link.poll() else { break };
+            if let Err(e) = self.message(m, r, t) {
+                self.error = format!("Invalid realm response. {e:#}");
+                self.mode = Mode::Login;
+                self.busy = false;
+                self.online = false;
+                break;
+            }
+        }
+        if self.mode != Mode::World || !self.online {
+            return;
+        }
+        if self.time >= self.next_ping {
+            self.next_ping = self.time + 3.;
+            self.send(json!({"t":"ping","at":self.time}));
+        }
+        self.elapsed += dt;
+        let step = dt.min(0.09);
+        self.view.yaw += self.controls.turn * step * 2.166;
+        if let Some(cmd) =
+            self.driver
+                .step(self.controls, self.view.yaw, step, &self.snapshot.me, t)
+        {
+            self.send(cmd)
+        }
+        self.controls.jump = false;
+        self.actors.tick(&self.snapshot, &self.driver, t, step);
+        if self.view.auto
+            && !self
+                .selected()
+                .is_some_and(|a| a.role == Role::Foe && a.active())
+        {
+            self.view.auto = false
+        }
+        self.ready_cast(r);
+        if let Some(slot) = self
+            .controls
+            .repeat
+            .or(self.view.auto.then_some(0))
+            .filter(|_| self.view.aiming.is_none() && self.queued.is_none())
+        {
+            let p = &self.snapshot.me;
+            if self.time >= self.next_cast && p.alive() && p.cooldown(slot) <= 0. && p.gcd <= 0. {
+                self.spell(r, slot, true)
+            }
+        }
+    }
+    pub fn log(&mut self, kind: &str, text: &str) {
+        self.notices.push_back((kind.into(), text.into()));
+        while self.notices.len() > 100 {
+            self.notices.pop_front();
+        }
+    }
+    pub fn notify(&mut self, kind: &str, text: &str) {
+        self.toast = Some((kind.into(), text.into(), self.time + 2.55));
+    }
+    pub fn selected(&self) -> Option<&Actor> {
+        self.actors.all.get(self.view.target.as_ref()?)
+    }
+    pub fn near(&self) -> Option<&Actor> {
+        self.actors.all.get(self.actors.near.as_ref()?)
+    }
+    pub fn select(&mut self, id: Option<String>) {
+        if self.view.target != id {
+            self.queued = None;
+            self.view.auto = false
+        }
+        self.view.target = id;
+    }
+    pub fn tab(&mut self, reverse: bool) {
+        let p = self.driver.pos;
+        let mut foes: Vec<_> = self
+            .actors
+            .all
+            .values()
+            .filter(|a| a.role == Role::Foe && a.hp > 0. && a.pos.distance_squared(p) < 31. * 31.)
+            .collect();
+        foes.sort_by(|a, b| {
+            a.pos
+                .distance_squared(p)
+                .total_cmp(&b.pos.distance_squared(p))
+        });
+        if reverse {
+            foes.reverse()
+        }
+        if foes.is_empty() {
+            return self.select(None);
+        }
+        let i = foes
+            .iter()
+            .position(|a| Some(&a.id) == self.view.target.as_ref())
+            .map(|i| (i + 1) % foes.len())
+            .unwrap_or_default();
+        self.select(Some(foes[i].id.clone()))
+    }
+    pub fn chat(&mut self, text: &str, channel: &str) {
+        let text = text.trim();
+        if text.is_empty() {
+            return;
+        }
+        let (command, body) = text.split_once(' ').unwrap_or((text, ""));
+        let id = |name: &str| {
+            self.snapshot
+                .users
+                .values()
+                .find(|p| p.name.eq_ignore_ascii_case(name))
+                .map(|p| p.id.clone())
+        };
+        match command{
+   "/leave"=>self.send(json!({"t":"leave"})),
+   "/invite"=>self.send(json!({"t":"invite","id":id(body)})),
+   "/w"|"/tell"=>{
+    let (to,msg)=body.split_once(' ').unwrap_or(("",""));
+    self.send(json!({"t":"chat","ch":"whisper","id":id(to),"text":msg}))
+   }
+   "/p"|"/s"|"/world"=>self.send(json!({"t":"chat","ch":match command{"/p"=>"party","/s"=>"local",_=>"world"},"text":body})),
+   _=>self.send(json!({"t":"chat","ch":channel,"text":text})),
+  }
+    }
+}

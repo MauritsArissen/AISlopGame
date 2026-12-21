@@ -1,0 +1,368 @@
+//! Silent native integration checks. All commands go through a disposable
+//! loopback server and the same client-side simulation used by the window.
+use crate::{
+    assets::Assets,
+    render::{
+        Display,
+        gpu::{FORMAT, Gpu, view},
+    },
+};
+use crate::{
+    content::Rules,
+    game::{Game, Mode},
+    net::Endpoint,
+    terrain::Terrain,
+};
+use anyhow::{Result, bail, ensure};
+use serde_json::json;
+use std::time::{Duration, Instant};
+#[path = "gallery.rs"]
+mod gallery;
+pub use gallery::gallery;
+
+struct CameraRig {
+    gpu: Gpu,
+    display: Display,
+}
+impl CameraRig {
+    fn new(assets: &Assets, r: &Rules, t: &Terrain) -> Result<Self> {
+        let gpu = Gpu::new(&Gpu::instance(), None)?;
+        let display = Display::new(&gpu, assets, FORMAT, r, t)?;
+        Ok(Self { gpu, display })
+    }
+    fn capture(
+        &mut self,
+        g: &mut Game,
+        r: &Rules,
+        t: &Terrain,
+        w: u32,
+        h: u32,
+        path: &str,
+    ) -> Result<()> {
+        let dst = self.gpu.target("Screenshot", w, h, FORMAT, 1);
+        let frame = view(&dst);
+        for _ in 0..2 {
+            let mut input = egui::RawInput::default();
+            if g.view.aiming.is_some() {
+                input
+                    .events
+                    .push(egui::Event::PointerMoved(egui::pos2(834., 431.)));
+                input.focused = true
+            }
+            self.display.frame(&self.gpu, &frame, w, h, input, g, r, t);
+        }
+        self.gpu.capture(&dst, std::path::Path::new(path))?;
+        println!("Captured {path}");
+        Ok(())
+    }
+}
+pub fn entrance(assets: &Assets, r: &Rules, t: &Terrain) -> Result<()> {
+    let mut rig = CameraRig::new(assets, r, t)?;
+    let mut g = Game::new(Endpoint::Local(1));
+    g.online = true;
+    rig.capture(&mut g, r, t, 1280, 720, "tmp/login.png")?;
+    g.mode = Mode::Heroes;
+    rig.display.ui.entrance.name = "Aelwyn".into();
+    rig.capture(&mut g, r, t, 1600, 900, "tmp/selection.png")?;
+    rig.display.ui.entrance.class = 1;
+    rig.capture(&mut g, r, t, 1024, 768, "tmp/selection2.png")
+}
+
+pub struct Fixture<'a> {
+    pub a: Game,
+    pub b: Game,
+    rules: &'a Rules,
+    terrain: &'a Terrain,
+    at: Instant,
+}
+impl<'a> Fixture<'a> {
+    pub fn check(&mut self, assets: &Assets, images: bool) -> Result<()> {
+        let mut rig = if images {
+            Some(CameraRig::new(assets, self.rules, self.terrain)?)
+        } else {
+            None
+        };
+        self.login()?;
+        self.group()?;
+        self.loadout()?;
+        if let Some(rig) = &mut rig {
+            rig.capture(
+                &mut self.a,
+                self.rules,
+                self.terrain,
+                1600,
+                900,
+                "tmp/town.png",
+            )?;
+            self.a.select(Some(self.b.snapshot.me.id.clone()));
+            rig.capture(
+                &mut self.a,
+                self.rules,
+                self.terrain,
+                1280,
+                720,
+                "tmp/party.png",
+            )?;
+            let hud = &mut rig.display.ui.hud;
+            hud.open(&mut self.a, crate::interface::Panel::Bags);
+            hud.item = "linen".into();
+            hud.preview = "linen".into();
+            rig.capture(
+                &mut self.a,
+                self.rules,
+                self.terrain,
+                1600,
+                900,
+                "tmp/bags.png",
+            )?;
+            rig.display
+                .ui
+                .hud
+                .open(&mut self.a, crate::interface::Panel::None);
+        }
+        self.quest(&mut rig)?;
+        self.fight()?;
+        self.reconnect()
+    }
+    pub fn new(first: Endpoint, second: Endpoint, rules: &'a Rules, terrain: &'a Terrain) -> Self {
+        Self {
+            a: Game::new(first),
+            b: Game::new(second),
+            rules,
+            terrain,
+            at: Instant::now(),
+        }
+    }
+    pub fn wait(&mut self, label: &str, condition: impl Fn(&Game, &Game) -> bool) -> Result<()> {
+        let start = Instant::now();
+        loop {
+            let now = Instant::now();
+            let dt = (now - self.at).as_secs_f32();
+            self.at = now;
+            self.a.update(dt, self.rules, self.terrain);
+            self.b.update(dt, self.rules, self.terrain);
+            if condition(&self.a, &self.b) {
+                return Ok(());
+            }
+            if start.elapsed().as_secs() > 14 {
+                bail!(
+                    "{label} timed out. First player {:?} {} at {:?}, second player {:?} {} at {:?}. Events {:?}",
+                    self.a.mode,
+                    self.a.error,
+                    self.a.driver.pos,
+                    self.b.mode,
+                    self.b.error,
+                    self.b.driver.pos,
+                    self.a.notices.back()
+                );
+            }
+            std::thread::sleep(Duration::from_millis(8));
+        }
+    }
+    pub fn login(&mut self) -> Result<()> {
+        self.wait("Connect", |a, b| a.online && b.online)?;
+        self.a.login("AelwynTest", "local-example-one".into(), true);
+        self.b.login("LioraTest", "local-example-two".into(), true);
+        self.wait("Account creation", |a, b| {
+            a.mode == Mode::Heroes && b.mode == Mode::Heroes
+        })?;
+        self.a.enter("Aelwyn", 0, 0, true, "");
+        self.b.enter("Liora", 1, 0, true, "");
+        self.wait("World entry", |a, b| {
+            a.mode == Mode::World && b.mode == Mode::World && a.population == 2 && b.population == 2
+        })?;
+        println!(
+            "Native clients entered Bellhaven on {} and {}.",
+            self.a.transport, self.b.transport
+        );
+        for game in [&self.a, &self.b] {
+            let expected = match game.link.endpoint {
+                Endpoint::LocalQuic { .. } => "QUIC",
+                Endpoint::Local(_) => "WebSocket",
+                Endpoint::Public => bail!("Tests require a temporary private realm"),
+            };
+            ensure!(game.transport == expected);
+        }
+        Ok(())
+    }
+    pub fn group(&mut self) -> Result<()> {
+        self.a
+            .send(json!({"t":"invite","id":self.b.snapshot.me.id}));
+        self.wait("Invite", |_, b| b.invitation.is_some())?;
+        self.b.send(json!({"t":"join","id":self.a.snapshot.me.id}));
+        self.wait("Party", |a, b| {
+            a.snapshot.party.len() == 2 && b.snapshot.party.len() == 2
+        })?;
+        self.a.chat("/p North road together?", "world");
+        self.wait("Party chat", |_, b| {
+            b.notices
+                .iter()
+                .any(|e| e.1.contains("North road together"))
+        })?;
+        self.b.controls.axis.x = -1.;
+        self.wait("Strafe", |_, b| b.driver.pos.x < -1.12)?;
+        let predicted = self.b.driver.pos;
+        self.b.controls.axis.x = 0.;
+        self.wait("Stop strafe", |_, b| {
+            b.snapshot.me.dx == 0. && b.snapshot.me.seq == b.driver.seq
+        })?;
+        ensure!(
+            predicted.distance(self.b.snapshot.me.pos()) < 0.08,
+            "Unexpected correction after stop: {}m",
+            predicted.distance(self.b.snapshot.me.pos())
+        );
+        println!(
+            "Stop correction measured {:.3} m.",
+            predicted.distance(self.b.snapshot.me.pos())
+        );
+        self.b.controls.jump = true;
+        self.wait("Jump height", |a, b| {
+            b.driver.lift > 0.8
+                && b.snapshot.me.lift > 0.9
+                && a.snapshot
+                    .users
+                    .get(&b.snapshot.me.id)
+                    .is_some_and(|p| p.lift > 0.9)
+        })?;
+        self.wait("Landing", |_, b| {
+            b.driver.lift == 0. && b.snapshot.me.lift == 0.
+        })?;
+        println!("Server, jumping player and party observer agreed on the jump and landing.");
+        if self.b.transport == "QUIC" {
+            ensure!(self.b.motion_samples > 0, "No motion datagrams");
+        }
+        println!("Two-player party, private chat channel and server movement confirmed.");
+        Ok(())
+    }
+    fn loadout(&mut self) -> Result<()> {
+        for hero in [&self.a.snapshot.me, &self.b.snapshot.me] {
+            ensure!(
+                hero.gear.len() == 3
+                    && hero.gear["shirt"] == "homespun"
+                    && hero.gear["pants"] == "trousers"
+                    && hero.gear["feet"] == "shoes",
+                "Wrong starter clothing"
+            );
+            ensure!(
+                hero.count(&format!("starter{}", hero.c)) == 1,
+                "Missing starter weapon"
+            );
+        }
+        self.b.send(json!({"t":"bind","slot":5,"action":"i:bread"}));
+        self.b
+            .send(json!({"t":"bind","slot":6,"action":"i:starter1"}));
+        self.wait("Bind item", |_, b| {
+            b.snapshot.me.bar[5] == "i:bread" && b.snapshot.me.bar[6] == "i:starter1"
+        })?;
+        self.b.hotkey(self.rules, 6);
+        self.wait("Equip and replicate weapon", |a, b| {
+            let equipped =
+                |gear: &crate::content::Gear| gear.get("weapon").is_some_and(|id| id == "starter1");
+            equipped(&b.snapshot.me.gear)
+                && a.snapshot
+                    .users
+                    .get(&b.snapshot.me.id)
+                    .is_some_and(|hero| equipped(&hero.gear))
+        })?;
+        self.b.hotkey(self.rules, 3);
+        ensure!(self.b.view.aiming == Some(6), "Missing ground spell");
+        self.b.view.reticle = Some(crate::game::actions::Reticle {
+            at: self.b.driver.pos,
+            radius: 5.,
+            valid: true,
+        });
+        self.b.confirm_ground();
+        self.wait("Astral Well", |a, b| {
+            [a, b].iter().all(|game| {
+                game.snapshot
+                    .fields
+                    .iter()
+                    .any(|f| f.kind == 28 && f.owner == b.snapshot.me.id && f.radius == 5.)
+            })
+        })?;
+        println!("Starting clothes, item binding, equipped weapon and shared ground spell passed.");
+        Ok(())
+    }
+    fn quest(&mut self, rig: &mut Option<CameraRig>) -> Result<()> {
+        self.a.controls.axis.y = 1.;
+        self.wait("Move to Orrin", |a, _| a.snapshot.me.z < 8.)?;
+        self.a.controls.axis.y = 0.;
+        self.wait("Orrin proximity", |a, _| {
+            a.near().is_some_and(|n| n.id == "orrin")
+        })?;
+        if let Some(rig) = rig {
+            rig.display.ui.hud.interact(&mut self.a, None);
+            rig.capture(
+                &mut self.a,
+                self.rules,
+                self.terrain,
+                1280,
+                720,
+                "tmp/orrin.png",
+            )?;
+            rig.display
+                .ui
+                .hud
+                .open(&mut self.a, crate::interface::Panel::None);
+        }
+        self.a.send(json!({"t":"talk","npc":"orrin"}));
+        self.a.send(json!({"t":"accept","npc":"orrin","id":"toll"}));
+        self.wait("Accept", |a, _| a.snapshot.me.active.contains_key("toll"))?;
+        self.a.controls.axis.y = 1.;
+        self.b.controls.axis.y = 1.;
+        self.wait("Ida", |a, _| a.snapshot.me.z <= -12.)?;
+        self.a.controls.axis.y = 0.;
+        self.a.send(json!({"t":"talk","npc":"ida"}));
+        self.a.send(json!({"t":"turnin","npc":"ida","id":"toll"}));
+        self.a.send(json!({"t":"accept","npc":"ida","id":"wood"}));
+        self.a.send(json!({"t":"use","id":"grips"}));
+        self.wait("North gate", |_, b| b.snapshot.me.z < -15.)?;
+        self.b.controls.axis.y = 0.;
+        self.wait("Quest reward", |a, _| {
+            a.snapshot.me.gear.contains_key("hands") && a.snapshot.me.active.contains_key("wood")
+        })?;
+        println!("Quest chain and equipping a reward passed.");
+        Ok(())
+    }
+    pub fn fight(&mut self) -> Result<()> {
+        self.a.controls.axis.y = 1.;
+        self.b.controls.axis.y = 1.;
+        self.wait("North road", |a, b| {
+            a.snapshot.me.z <= -23. && b.snapshot.me.z <= -23.
+        })?;
+        self.a.controls.axis.y = 0.;
+        self.b.controls.axis.y = 0.;
+        self.a.tab(false);
+        self.b.select(self.a.view.target.clone());
+        self.a.hotkey(self.rules, 2);
+        self.a.controls.repeat = Some(0);
+        self.b.controls.repeat = Some(0);
+        self.wait("Shared kill", |a, b| {
+            a.snapshot.me.kills >= 1 && b.snapshot.me.kills >= 1
+        })?;
+        self.a.controls.repeat = None;
+        self.b.controls.repeat = None;
+        ensure!(self.a.snapshot.me.active["wood"][0] >= 1);
+        println!("Target, cast, damage, kill and shared loot passed.");
+        Ok(())
+    }
+    pub fn reconnect(&mut self) -> Result<()> {
+        self.b.reconnect();
+        self.wait("Reconnect", |a, b| {
+            a.snapshot.party.is_empty()
+                && b.online
+                && b.mode == Mode::World
+                && !b.busy
+                && b.snapshot.party.is_empty()
+                && b.snapshot.me.kills >= 1
+        })?;
+        ensure!(
+            self.b.snapshot.me.bar[5] == "i:bread"
+                && self.b.snapshot.me.bar[6] == "i:starter1"
+                && self.b.snapshot.me.gear["weapon"] == "starter1",
+            "Missing loadout after reconnect"
+        );
+        println!("Authenticated reconnect, saved shortcuts, gear and group cleanup passed.");
+        Ok(())
+    }
+}

@@ -1,0 +1,147 @@
+// Deterministic reference scenes. They are produced entirely off-line from a
+// disposable Realm and are never registered as commands on the public server.
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {fixture} from '../tests/fixture.mjs'
+import {npcs} from '../shared/world.mjs'
+import {grant} from '../server/simulation/buffs.mjs'
+
+const scenes=[]
+const add=(name,settings={})=>{
+ const {c=0,style=0,point=[0,13],gear={},world=true,hero=['Calder','Liora','Ysra','Varen'][c]}=settings
+ const f=fixture({population:world}),p=f.add(hero,c,style)
+ Object.assign(p,{level:8,coins:843,xp:318,horse:true,talents:[2,2,1,0,2,0,0,0,0],...settings.heroState})
+ if(!settings.heroState?.inventory)Object.assign(p.inventory,{tide:1,mail:1,visor:1,grips:1,boots:1,feast:2,hood:1,sap:1,ore:9,fish:2,shard:8,bud:1,pack:1})
+ Object.assign(p.gear,gear)
+ f.place(p,{x:point[0],z:point[1]})
+ p.refresh();p.hp=p.maxHp
+ f.realm.time=settings.time??93
+ if(settings.npc){
+  const n=npcs.find(n=>n.id===settings.npc)
+  f.place(p,{x:n.x-1.6,z:n.z+.8})
+ }
+ const events=f.messages(p)
+ let target=null
+ let cast=()=>{}
+ if(settings.setup)({target=null,cast=()=>{}}=settings.setup(f,p)||{})
+ f.realm.broadcast()
+ const first=events.find(m=>m.t==='state')
+ events.length=0
+ cast()
+ f.realm.broadcast()
+ const last=events.find(m=>m.t==='state')
+ scenes.push({name,settings,first,last,effects:events.filter(m=>m.t==='fx'),target:target?.id||settings.npc||null})
+}
+const kit={head:'visor',hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',bag:'pack',weapon:'star0'}
+add('harbor',{heroState:{active:{toll:[0]}},point:[0,12]})
+add('leap',{c:3,style:1,point:[0,-28],gear:{weapon:'starter3'},distance:6.7,pitch:.31,yaw:1.75,
+ setup:({send,tick,mob},p)=>{
+  const wave=mob('wolf',1.8,p.z-1)
+  wave.threat.set(p.id,1)
+  wave.cast={x:p.x,z:p.z,left:.5,radius:3.2,title:'Raking rush',debuff:'bleed'}
+  send(p,'move',{seq:1,x:0,z:0,angle:Math.PI,jump:true})
+  tick(.35)
+  return {target:wave}
+ }
+})
+add('barrel',{c:0,point:[-18.18,2],distance:5.7,pitch:.19,yaw:2.79,setup:({send,tick},p)=>{
+ send(p,'move',{seq:1,x:0,z:0,angle:1.57,jump:true});tick(.35)
+ send(p,'move',{seq:2,x:1,z:0,angle:1.57});tick(.2)
+ send(p,'move',{seq:3,x:0,z:0,angle:1.57});tick(.5)
+}})
+add('twilight',{c:2,style:1,point:[0,15],time:622,gear:{weapon:'star2'},distance:6.7})
+add('outfitter',{panel:'Shop',npc:'tor',item:'mail',gear:{shirt:'tide',pants:'breeches',feet:'boots',hands:'grips'}})
+add('armor',{panel:'Bags',gear:kit,item:'hood'})
+for(let c=0;c<4;c++){
+ add('novice'+c,{c,gear:{weapon:'starter'+c},point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
+ add('book'+c,{c,panel:'Book'})
+}
+add('starter',{point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
+add('plain',{c:1,point:[0,9],yaw:3.37,pitch:.16,distance:4.7,heroState:{gear:{}}})
+add('weaver',{c:1,point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
+add('hunter',{c:3,style:1,point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
+add('keeper',{c:2,point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
+add('gear',{gear:kit,point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
+add('ride',{gear:{...kit,weapon:'star0'},point:[0,4],yaw:-2.15,pitch:.17,distance:5.4,heroState:{mounted:true}})
+add('recipes',{panel:'Trades',npc:'tor',info:'Smithing'})
+add('spells',{c:1,panel:'Book'})
+add('talents',{c:1,panel:'Book',page:1,heroState:{level:9,talents:[2,2,0,0,2,0,0,1,0]}})
+add('kit',{panel:'Bags',heroState:{level:1,coins:24,xp:0,horse:false,talents:Array(9).fill(0),inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,starter0:1}}})
+add('aim',{c:2,point:[0,-28],pitch:.45,distance:8.7,aim:true,gear:{weapon:'starter2'}})
+for(const [c,name] of ['kiln','well','garden','mine'].entries())add(name,{
+ c,point:[0,-28],pitch:.39,distance:9.6,world:false,gear:{weapon:'starter'+c},age:.33,
+ setup:({mob,send,tick},p)=>{
+  const t=mob('wolf',-.72,-34)
+  mob('wolf',1.72,-35);mob('boar',-2.6,-34.5)
+  return {target:t,cast:()=>{send(p,'cast',{slot:6,x:0,z:-34});tick(.1)}}
+ }
+})
+add('journal',{heroState:{active:{wood:[2,0],boars:[1],bud:[0,0]},done:['toll']},panel:'Journal',info:'wood'})
+add('atlas',{panel:'Map'})
+add('ways',{panel:'Paths',point:[3.5,-4.5],yaw:-.34,station:'way_haven',heroState:{attuned:['way_haven','way_cross','way_frost','way_lantern']}})
+add('square',{c:3,style:1,point:[0,18],distance:9.6,pitch:.4})
+add('market',{c:2,point:[-1,8.5],yaw:-1.19,distance:5.7,pitch:.19})
+add('ice',{c:1,point:[20,-196],yaw:0,distance:9.1,pitch:.22})
+add('spires',{c:0,point:[22,-281],yaw:.1,distance:10.1,pitch:.29})
+add('glass',{c:0,point:[269,-245],yaw:-.43,distance:6.7,pitch:.25})
+add('grove',{c:3,point:[-241,243],yaw:2.88,distance:8.7,pitch:.28})
+add('field',{c:2,point:[-243,51],yaw:1.75,distance:6.7,pitch:.26})
+add('lamp',{c:3,point:[262,-33],yaw:-.57,distance:8.2,pitch:.13})
+add('brine',{c:1,point:[258,265],yaw:3.64,distance:8.4,pitch:.19})
+add('moor',{c:2,point:[-241,-174],yaw:.77,distance:6.3,pitch:.13})
+add('tide',{c:3,point:[0,96],yaw:3.24,distance:6.3,pitch:.21})
+add('ferry',{c:0,point:[-205,90],yaw:-2.1,distance:8,pitch:.26})
+add('bestiary',{point:[-1,-31],yaw:1.23,distance:5.1,pitch:.23,world:false,setup:({mob})=>{
+ let wolf=mob('wolf',-5,-34);wolf.angle=.55
+ let boar=mob('boar',-6,-30);boar.angle=1.6
+ let white=mob('rime',-4,-28);white.angle=2.3
+ return {target:wolf}
+}})
+add('options',{panel:'Menu'})
+add('bank',{panel:'Vault',heroState:{bank:{visor:1,wing:1,star0:1,robe:1,sun:1,fish:3,ore:28,voice:1}},npc:'ness',item:'wing'})
+add('bridge',{c:3,point:[-32,3],yaw:1.55,distance:7.6,pitch:.24})
+add('fishing',{c:3,point:[-29,-5],yaw:1.7,distance:7.6,pitch:.29,setup:({send},p)=>({cast:()=>send(p,'gather',{index:6})})})
+add('smith',{npc:'tor',point:[2,8],distance:4.9})
+for(const [name,c,slot,age] of [
+ ['oathchain',0,2,.217],['sunrise',0,4,.48],['prism',1,1,.33],['horizon',1,3,.46],
+ ['lily',2,1,.29],['roots',2,3,.37],['fork',3,1,.16],['storm',3,4,.18],['hawk',3,5,.25]
+]){
+ add(name,{c,style:c===3?1:0,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:6.1,pitch:.27,
+  setup:({realm,mob,send},p)=>{
+   const target=mob('guard',1.45,-35.2)
+   mob('wolf',4.2,-34.2);mob('boar',-1.5,-35.9)
+   target.marks.set(p.id,{count:3,time:6})
+   return {target,cast:()=>{
+    send(p,'cast',{slot,target:target.id})
+    if(slot===4||slot===5)realm.tick(.05)
+   }}
+  }
+ })
+}
+add('battle',{c:2,style:1,gear:{weapon:'star2',pants:'breeches',hands:'grips'},world:false,point:[13,-84],age:.32,distance:8.7,pitch:.29,
+ setup:({realm,add,mob,send,join,place},p)=>{
+  const t=mob('king',14,-91)
+  t.angle=0;t.victim=p.id;t.threat.set(p.id,1)
+  t.cast={x:14,z:-86,left:.82,radius:4.7,title:'Winter toll'}
+  const ally=add('Sorin',0),ally2=add('Liora',1)
+  join(p,ally);p.inviteCd=0;join(p,ally2)
+  place(ally,{x:15.5,z:-89.2});place(ally2,{x:10,z:-85.9})
+  ally.level=9;ally2.level=9
+  ally.gear={...kit};ally.refresh();ally2.gear.weapon='star1'
+  ally.hp=230
+  return {target:t,cast:()=>{
+   send(ally,'cast',{slot:1,target:t.id})
+   send(ally2,'cast',{slot:0,target:t.id})
+   send(p,'cast',{slot:0,target:t.id})
+   grant(realm,p,'petals',6);grant(realm,p,'corona',5)
+  }}
+ }
+})
+const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
+const list=targets.length?scenes.filter(s=>targets.includes(s.name)):scenes
+if(!list.length)throw Error('Choose a gallery view: '+scenes.map(s=>s.name).join(' '))
+mkdirSync('tmp',{recursive:true})
+writeFileSync('tmp/scenes.json',JSON.stringify(list))
+const exe=process.env.EVERCHIME_EXE||'target/debug/Everchime'+(process.platform==='win32'?'.exe':'')
+const outcome=spawnSync(exe,['--gallery',...(process.argv.includes('--bench')?['--bench']:[])],{stdio:'inherit',windowsHide:true,env:{...process.env,EVERCHIME_TEST_SILENT:'1'}})
+if(outcome.status!==0)throw outcome.error||new Error('Gallery failed '+outcome.status)

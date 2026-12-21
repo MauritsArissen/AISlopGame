@@ -1,0 +1,470 @@
+//! Visual vocabulary shared by the entrance, unit frames and journals.
+use crate::{
+    actors::Look,
+    assets::Assets,
+    content::{Item, Rules},
+    render::studio::Portraits,
+};
+pub use egui::{
+    self, Align2, Color32 as Color, Context, FontFamily, FontId, Mesh, Pos2, Rect, Shape, Stroke,
+    StrokeKind, TextureId, Vec2, pos2 as pt, vec2 as v,
+};
+use egui::{Response, Sense, TextureHandle, Ui, epaint::Vertex};
+use std::f32::consts::TAU;
+
+pub const GOLD: Color = rgb(0xffdb87);
+pub const PALE: Color = rgb(0xfff1cf);
+pub const WHITE: Color = rgb(0xf8f3df);
+pub const MUTED: Color = rgb(0xb7bdc3);
+pub const RIM: Color = rgb(0xc89342);
+pub const BRASS: Color = rgb(0x80552d);
+pub const SHADE: Color = rgb(0x090c13);
+pub const GREEN: Color = rgb(0x81edab);
+pub const AQUA: Color = rgb(0x7adbf3);
+pub const RED: Color = rgb(0xff8a70);
+pub const LEFT: Align2 = Align2::LEFT_CENTER;
+pub const CENTER: Align2 = Align2::CENTER_CENTER;
+pub const RIGHT: Align2 = Align2::RIGHT_CENTER;
+pub const UV: Rect = Rect {
+    min: Pos2::ZERO,
+    max: pt(1., 1.),
+};
+pub const fn rgb(n: u32) -> Color {
+    Color::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8)
+}
+pub fn hex(s: &str) -> Color {
+    rgb(u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0xffefcd))
+}
+pub fn alpha(c: Color, a: u8) -> Color {
+    Color::from_rgba_unmultiplied(c.r(), c.g(), c.b(), a)
+}
+pub fn box_at(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    Rect::from_min_size(pt(x, y), v(w, h))
+}
+pub fn center(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    Rect::from_center_size(pt(x, y), v(w, h))
+}
+pub fn serif(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("Book".into()))
+}
+pub fn body(size: f32) -> FontId {
+    FontId::proportional(size)
+}
+pub fn slot_name(slot: &str) -> &str {
+    match slot {
+        "head" => "Head",
+        "shirt" => "Shirt",
+        "chest" => "Chest",
+        "pants" => "Legs",
+        "hands" => "Gloves",
+        "feet" => "Boots",
+        "weapon" => "Weapon",
+        "charm" => "Charm",
+        "ring" => "Ring",
+        "bag" => "Bag",
+        _ => "Item",
+    }
+}
+pub struct Art {
+    pub haven: TextureHandle,
+    pub heroics: TextureHandle,
+    pub arts: TextureHandle,
+    pub supplies: TextureHandle,
+    pub outfit: TextureHandle,
+    pub chimevale: TextureHandle,
+    pub spells: TextureHandle,
+    pub items: TextureHandle,
+}
+impl Art {
+    pub fn load(ctx: &Context, assets: &Assets) -> anyhow::Result<Self> {
+        let mut fonts = egui::FontDefinitions::default();
+        let ui = FontFamily::Proportional;
+        let heading = FontFamily::Name("Book".into());
+        for (family, name, paths) in [
+            (
+                ui.clone(),
+                "UI",
+                [
+                    "C:/Windows/Fonts/segoeui.ttf",
+                    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                ],
+            ),
+            (
+                heading,
+                "Display",
+                [
+                    "C:/Windows/Fonts/georgiab.ttf",
+                    "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+                ],
+            ),
+        ] {
+            let mut fallback = fonts.families[&ui].clone();
+            if let Some(data) = paths.iter().find_map(|p| std::fs::read(p).ok()) {
+                fonts
+                    .font_data
+                    .insert(name.to_string(), egui::FontData::from_owned(data).into());
+                fallback.insert(0, name.to_string())
+            }
+            fonts.families.insert(family, fallback);
+        }
+        ctx.set_fonts(fonts);
+        ctx.options_mut(|opt| {
+            opt.zoom_with_keyboard = false;
+            opt.max_passes = std::num::NonZeroUsize::new(1).unwrap()
+        });
+        ctx.style_mut(|s| {
+            s.visuals.override_text_color = Some(WHITE);
+            s.visuals.text_cursor.stroke = Stroke::new(2f32, GOLD);
+            s.visuals.selection.bg_fill = rgb(0x68401e);
+            s.visuals.selection.stroke = Stroke::new(1f32, GOLD);
+            s.animation_time = 0.1;
+        });
+        let read = |id: &str| -> anyhow::Result<TextureHandle> {
+            let img = assets.image(id)?;
+            let color = egui::ColorImage::from_rgba_unmultiplied(
+                [img.width() as usize, img.height() as usize],
+                img.as_raw(),
+            );
+            Ok(ctx.load_texture(id, color, egui::TextureOptions::LINEAR))
+        };
+        Ok(Self {
+            heroics: read("icons/heroics.png")?,
+            arts: read("icons/arts.png")?,
+            supplies: read("icons/supplies.png")?,
+            outfit: read("icons/outfit.png")?,
+            chimevale: ctx.load_texture(
+                "Chimevale",
+                egui::ColorImage::from_rgba_unmultiplied([2048, 2048], &assets.get("art/chart")?),
+                egui::TextureOptions::LINEAR,
+            ),
+            haven: read("art/haven.png")?,
+            spells: read("icons/spells.png")?,
+            items: read("icons/items.png")?,
+        })
+    }
+}
+pub struct Ink<'a> {
+    pub ui: &'a mut Ui,
+    pub art: &'a Art,
+    pub requests: &'a mut Portraits,
+    pub rules: &'a Rules,
+    pub screen: Rect,
+    pub class: usize,
+    pub tip: Option<(String, String, Color)>,
+    pub pointer: Option<Pos2>,
+    pub busy: bool,
+}
+impl Ink<'_> {
+    pub fn p(&self) -> &egui::Painter {
+        self.ui.painter()
+    }
+    pub fn under(&self, r: Rect) -> bool {
+        self.pointer.is_some_and(|p| r.contains(p))
+    }
+    pub fn block(&mut self, r: Rect) {
+        self.busy |= self.under(r)
+    }
+    pub fn sense(&mut self, r: Rect, drag: bool) -> Response {
+        self.block(r);
+        let id = self.ui.make_persistent_id((
+            r.left().round() as i32,
+            r.top().round() as i32,
+            r.width().round() as i32,
+            r.height().round() as i32,
+        ));
+        self.ui
+            .interact(
+                r,
+                id,
+                if drag {
+                    Sense::click_and_drag()
+                } else {
+                    Sense::click()
+                },
+            )
+            .on_hover_cursor(if drag {
+                egui::CursorIcon::Grab
+            } else {
+                egui::CursorIcon::PointingHand
+            })
+    }
+    pub fn flat(&self, r: Rect, c: Color) {
+        self.p().rect_filled(r, 0, c);
+    }
+    pub fn line(&self, a: Pos2, b: Pos2, w: f32, c: Color) {
+        self.p().line_segment([a, b], (w, c));
+    }
+    pub fn border(&self, r: Rect, width: f32, c: Color) {
+        self.p().rect_stroke(r, 3., (width, c), StrokeKind::Inside);
+    }
+    pub fn gradient(&self, r: Rect, top: Color, bot: Color, horizontal: bool) {
+        let mut m = Mesh::default();
+        for (i, p) in [
+            r.left_top(),
+            r.right_top(),
+            r.right_bottom(),
+            r.left_bottom(),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            m.colored_vertex(
+                p,
+                if if horizontal { i == 0 || i == 3 } else { i < 2 } {
+                    top
+                } else {
+                    bot
+                },
+            );
+        }
+        m.indices.extend([0, 1, 2, 0, 2, 3]);
+        self.p().add(m);
+    }
+    pub fn panel(&mut self, r: Rect) {
+        self.block(r);
+        for d in [12., 8., 5., 3.] {
+            self.p().rect_filled(
+                r.expand(d).translate(v(0., 3.)),
+                5.,
+                Color::from_black_alpha(42),
+            );
+        }
+        self.gradient(r, rgb(0x1d2735), rgb(0x0d111b), false);
+        self.gradient(
+            box_at(r.left() + 3., r.top() + 3., r.width() - 6., 67.),
+            alpha(rgb(0x704932), 75),
+            Color::TRANSPARENT,
+            false,
+        );
+        self.border(r.expand(2.), 2., SHADE);
+        self.border(r, 1.4, RIM);
+        self.border(r.shrink(3.), 1., alpha(BRASS, 190));
+        for x in [r.left() + 4., r.right() - 4.] {
+            for y in [r.top() + 4., r.bottom() - 4.] {
+                self.gem(pt(x, y), 4.4, RIM);
+            }
+        }
+    }
+    pub fn gem(&self, p: Pos2, size: f32, c: Color) {
+        let (x, y) = (v(size, 0.), v(0., size));
+        self.p().add(Shape::convex_polygon(
+            vec![p - x, p - y, p + x, p + y],
+            c,
+            (1., rgb(0x36210d)),
+        ));
+        self.p().add(Shape::convex_polygon(
+            vec![p - x * 0.68, p - y * 0.68, p + x * 0.35, p + y * 0.15],
+            alpha(Color::WHITE, 143),
+            Stroke::NONE,
+        ));
+    }
+    pub fn rule(&self, x: f32, y: f32, w: f32) {
+        let fade = alpha(RIM, 0);
+        self.gradient(box_at(x, y, w * 0.5, 1.2), fade, RIM, true);
+        self.gradient(box_at(x + w * 0.5, y, w * 0.5, 1.2), RIM, fade, true);
+        self.gem(pt(x + w * 0.5, y + 0.5), 4., GOLD);
+    }
+    pub fn print(
+        &self,
+        p: Pos2,
+        align: Align2,
+        text: impl AsRef<str>,
+        font: FontId,
+        c: Color,
+    ) -> Rect {
+        let galley = self.p().layout_no_wrap(text.as_ref().to_string(), font, c);
+        let r = align.anchor_size(p, galley.size());
+        self.p().galley_with_override_text_color(
+            r.min + v(0., 1.4),
+            galley.clone(),
+            Color::from_black_alpha(221),
+        );
+        self.p().galley(r.min, galley, c);
+        r
+    }
+    pub fn label(&self, p: Pos2, a: Align2, s: impl AsRef<str>, size: f32, c: Color) -> Rect {
+        self.print(p, a, s, body(size), c)
+    }
+    pub fn title(&self, p: Pos2, a: Align2, s: impl AsRef<str>, size: f32, c: Color) -> Rect {
+        self.print(p, a, s, serif(size), c)
+    }
+    pub fn wrap(&self, p: Pos2, width: f32, text: impl AsRef<str>, font: FontId, c: Color) -> f32 {
+        let g = self.p().layout(text.as_ref().to_string(), font, c, width);
+        let h = g.size().y;
+        self.p()
+            .galley_with_override_text_color(p + v(0., 1.5), g.clone(), Color::BLACK);
+        self.p().galley(p, g, c);
+        p.y + h
+    }
+    pub fn button(&mut self, r: Rect, text: &str, primary: bool, enabled: bool) -> bool {
+        let res = self.sense(r, false);
+        let hovered = res.hovered() && enabled;
+        let (top, bot) = if !enabled {
+            (0x2d3035, 0x151921)
+        } else if primary {
+            (0xb54022, 0x5d0d0e)
+        } else {
+            (0x394251, 0x141820)
+        };
+        let mid = r.top() + r.height() * 0.49;
+        self.gradient(
+            Rect::from_min_max(r.min, pt(r.right(), mid)),
+            rgb(top),
+            rgb(bot),
+            false,
+        );
+        self.gradient(
+            Rect::from_min_max(pt(r.left(), mid), r.max),
+            rgb(bot),
+            rgb(top).gamma_multiply(0.82),
+            false,
+        );
+        if hovered {
+            self.flat(
+                r,
+                if res.is_pointer_button_down_on() {
+                    Color::from_black_alpha(87)
+                } else {
+                    alpha(GOLD, 35)
+                },
+            )
+        }
+        self.border(r.expand(1.), 1.4, SHADE);
+        self.border(
+            r,
+            1.4,
+            if hovered {
+                PALE
+            } else if enabled {
+                RIM
+            } else {
+                BRASS
+            },
+        );
+        self.border(r.shrink(3.), 1., alpha(GOLD, 81));
+        self.title(
+            r.center() + v(0., -0.8),
+            CENTER,
+            text,
+            (r.height() * 0.41).clamp(12., 20.),
+            if enabled {
+                if hovered { Color::WHITE } else { PALE }
+            } else {
+                MUTED
+            },
+        );
+        enabled && res.clicked()
+    }
+    pub fn circle_pic(&self, id: TextureId, at: Pos2, r: f32) {
+        let mut m = Mesh::with_texture(id);
+        for i in 0..52 {
+            let uv = Vec2::angled(TAU * (i as f32) / 52.);
+            m.vertices.push(Vertex {
+                pos: at + uv * r,
+                uv: pt(0.5, 0.5) + uv * 0.5,
+                color: Color::WHITE,
+            });
+            if i >= 2 {
+                m.add_triangle(0, i - 1, i)
+            }
+        }
+        self.p().add(m);
+    }
+    pub fn portrait(&mut self, look: &Look, p: Pos2, r: f32, rim: Color) {
+        let id = self.requests.request(look, None);
+        self.p().circle_filled(p, r + 4., SHADE);
+        self.p().circle_filled(p, r + 3., BRASS);
+        self.p().circle_filled(p, r, rgb(0x364052));
+        self.circle_pic(id, p, r);
+        for (d, w, c) in [(2.8, 1., rim), (0., 2., rgb(0x4c3019)), (-1., 1.1, rim)] {
+            self.p().circle_stroke(p, r + d, (w, c));
+        }
+    }
+    pub fn tile(&self, id: TextureId, n: usize, cols: usize, rows: usize, r: Rect, c: Color) {
+        let uv = box_at((n % cols) as f32, (n / cols) as f32, 1., 1.).shrink(0.038);
+        let uv = Rect::from_min_max(
+            pt(uv.min.x / (cols as f32), uv.min.y / (rows as f32)),
+            pt(uv.max.x / (cols as f32), uv.max.y / (rows as f32)),
+        );
+        self.flat(r.expand(1.), SHADE);
+        self.p().image(id, r, uv, Color::WHITE);
+        self.border(r, 2., alpha(SHADE, 206));
+        self.border(r.expand(1.), 1.25, c);
+    }
+    pub fn spell(&self, c: usize, i: usize, r: Rect) {
+        match i {
+            0..=4 => self.tile(self.art.spells.id(), c * 5 + i, 5, 4, r, RIM),
+            5 => self.tile(self.art.heroics.id(), c, 4, 4, r, GOLD),
+            6..=9 => self.tile(self.art.arts.id(), c * 4 + i - 6, 4, 4, r, RIM),
+            _ => {}
+        }
+    }
+    pub fn item(&self, it: &Item, r: Rect) {
+        let c = hex(&self.rules.colors[it.q]);
+        if it.sheet == "supplies" {
+            let icon = if it.icon == 12 {
+                it.icon + self.class
+            } else {
+                it.icon
+            };
+            self.tile(self.art.supplies.id(), icon, 4, 4, r, c)
+        } else if it.sheet == "outfit" {
+            self.tile(self.art.outfit.id(), it.icon, 4, 4, r, c)
+        } else {
+            self.tile(self.art.items.id(), it.icon, 6, 6, r, c)
+        }
+    }
+    pub fn hint(
+        &mut self,
+        rect: Rect,
+        title: impl Into<String>,
+        desc: impl Into<String>,
+        c: Color,
+    ) {
+        if self.under(rect) {
+            self.tip = Some((title.into(), desc.into(), c));
+            self.busy = true
+        }
+    }
+    pub fn tooltip(&mut self) {
+        let (Some(pos), Some((name, desc, c))) = (self.pointer, self.tip.take()) else {
+            return;
+        };
+        let (w, pad) = (325., 13.);
+        let g = self.p().layout(desc, body(16.), PALE, w - 2. * pad);
+        let h = g.size().y + 56.;
+        let x = if pos.x + w > self.screen.right() - 23. {
+            pos.x - w - 18.
+        } else {
+            pos.x + 18.
+        };
+        let y = if pos.y + h + 16. > self.screen.bottom() {
+            pos.y - h - 9.
+        } else {
+            pos.y + 15.
+        };
+        let rect = box_at(x, y.max(5.), w, h);
+        self.panel(rect);
+        self.title(rect.min + v(pad, 24.), LEFT, name, 17., c);
+        self.p().galley(rect.min + v(pad, 41.), g, PALE);
+    }
+    pub fn ability_tip(&mut self, rect: Rect, c: usize, i: usize) {
+        if !self.under(rect) {
+            return;
+        }
+        let spell = &self.rules.spellbooks[c][i];
+        self.hint(
+            rect,
+            &spell.name,
+            format!(
+                "Level {}  ·  {} focus  ·  {}s recovery\n{}\n{}",
+                spell.level,
+                spell.cost,
+                spell.cd,
+                spell.target(),
+                spell.text
+            ),
+            GOLD,
+        )
+    }
+}

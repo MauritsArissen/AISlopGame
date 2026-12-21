@@ -1,0 +1,72 @@
+import {move,speed,height} from '../../shared/world.mjs'
+import {supportAt} from '../../shared/world/footprints.mjs'
+
+// A standing jump lasts .75 s on level terrain and peaks at 1.46 m.
+// Feet are simulated in world space, including when descending a slope.
+const impulse=7.8,gravity=20.8
+export function land(p){
+ p.lift=p.vy=p.jump=0
+}
+function jump(p){
+ if(p.jump>0||p.vy!==0)return
+ p.jump=.75;p.vy=impulse;p.gather=null
+}
+function advance(p,dx,dz,dt){
+ if(!dt||(!dx&&!dz))return
+ const step=dt*speed(p)
+ const raised=p.jump>0||p.lift>0
+ const feet=raised?height(p.x,p.z)+p.lift:undefined
+ move(p,dx*step,dz*step,feet)
+ if(raised)p.lift=Math.max(0,feet-height(p.x,p.z))
+}
+function valid(sample){
+ if(!Array.isArray(sample)||sample.length!==5)return false
+ const [seq,dt,x,z,takeoff]=sample
+ return Number.isSafeInteger(seq)&&seq>0&&Number.isFinite(dt)&&dt>=0&&dt<=.151&&
+   Number.isFinite(x)&&Number.isFinite(z)&&Math.hypot(x,z)<1.001&&typeof takeoff==='boolean'
+}
+export function input(p,m){
+ if(!p.hp||![m.x,m.z,m.angle].every(Number.isFinite)||!Number.isSafeInteger(m.seq)||m.seq<=p.seq||m.seq>p.seq+2048)return
+ const n=Math.max(1,Math.hypot(m.x,m.z))
+ if(!Number.isFinite(n))return
+ // Command batches include a short history. A late datagram can never replay
+ // a step already acknowledged or restart motion after a reliable key-up.
+ const timed=m.steps!==undefined
+ if(p.timed!==undefined&&p.timed!==timed)return
+ if(timed){
+  if(!Array.isArray(m.steps)||!m.steps.length||m.steps.length>5||m.warp!==p.warp)return
+  if(!m.steps.every((s,i)=>valid(s)&&s[0]===m.seq-m.steps.length+i+1))return
+  for(const [seq,seconds,x,z,takeoff] of m.steps){
+   if(seq<=p.seq)continue
+   const dt=Math.min(p.moveBudget,seconds)
+   p.moveBudget-=dt
+   if(takeoff)jump(p)
+   advance(p,x,z,dt)
+  }
+ }else if(m.jump===true)jump(p)
+ p.timed=timed
+ p.dx=m.x/n;p.dz=m.z/n;p.angle=m.angle%(2*Math.PI);p.seq=m.seq;p.moveTime=timed?.21:.38
+ if(p.dx||p.dz)p.gather=null
+}
+
+export function simulate(p,dt){
+ p.moveBudget=Math.min(.25,p.moveBudget+dt)
+ if((p.moveTime-=dt)<=0)p.dx=p.dz=0
+ // Server-ticked intent is available for the test harness and simple bots.
+ // A connection can use only one of these two input models.
+ if(!p.timed)advance(p,p.dx,p.dz,dt)
+ if(!p.lift&&!p.jump&&!p.vy)return
+ const floor=height(p.x,p.z),support=supportAt(p.x,p.z,floor)
+ const feet=floor+p.lift+p.vy*dt-gravity*dt*dt*.5
+ p.vy-=gravity*dt
+ if(feet<=support+.0001&&p.vy<=0){
+  land(p);p.lift=support-floor
+ }else{
+  p.lift=Math.max(0,feet-floor)
+  p.jump=Math.max(.07,p.jump-dt)
+ }
+}
+export function teleport(p){
+ p.warp++;p.dx=p.dz=p.moveTime=0
+ land(p)
+}

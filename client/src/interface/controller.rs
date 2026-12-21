@@ -1,0 +1,365 @@
+use super::{hud::Hud, skin::*};
+use crate::{
+    content::Rules,
+    game::{Game, actors::Role, movement::Controls},
+};
+use egui::{Event, Key, PointerButton};
+use serde_json::json;
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    #[default]
+    None,
+    Hero,
+    Bags,
+    Journal,
+    Book,
+    Trades,
+    Social,
+    Map,
+    Menu,
+    Talk,
+    Shop,
+    Vault,
+    Paths,
+}
+impl Panel {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Hero => "Character",
+            Self::Bags => "Bags",
+            Self::Journal => "Quest journal",
+            Self::Book => "Spellbook & talents",
+            Self::Trades => "Professions",
+            Self::Social => "Fellow travelers",
+            Self::Map => "The Chimevale",
+            Self::Menu => "Game menu",
+            Self::Talk => "Conversation",
+            Self::Shop => "Market",
+            Self::Vault => "Bellhaven vault",
+            Self::Paths => "Waystones",
+            Self::None => "",
+        }
+    }
+    pub fn needs_npc(self) -> bool {
+        matches!(self, Self::Talk | Self::Vault | Self::Shop)
+    }
+}
+pub const PANELS: [(Panel, Key, &str); 8] = [
+    (Panel::Hero, Key::C, "C"),
+    (Panel::Bags, Key::B, "B"),
+    (Panel::Journal, Key::J, "J"),
+    (Panel::Book, Key::K, "K"),
+    (Panel::Trades, Key::P, "P"),
+    (Panel::Social, Key::O, "O"),
+    (Panel::Map, Key::M, "M"),
+    (Panel::Menu, Key::Escape, "Esc"),
+];
+const ACTIONS: [Key; 11] = [
+    Key::Num1,
+    Key::Num2,
+    Key::Num3,
+    Key::Num4,
+    Key::Num5,
+    Key::Num6,
+    Key::Num7,
+    Key::Num8,
+    Key::Num9,
+    Key::R,
+    Key::H,
+];
+impl Hud {
+    pub fn toggle(&mut self, g: &mut Game, p: Panel) {
+        self.open(g, if self.panel == p { Panel::None } else { p })
+    }
+    pub fn open(&mut self, g: &mut Game, p: Panel) {
+        self.panel = p;
+        self.drag_binding = None;
+        self.refund = false;
+        if p != Panel::None {
+            g.cancel_cast()
+        }
+        self.item.clear();
+        self.preview.clear();
+        self.selected_slot.clear();
+        self.page = 0;
+        self.offset = 0;
+        self.info.clear();
+        self.chatting = false;
+        self.auto_run = false;
+        self.sell = false;
+        self.turn = -0.16;
+        if p == Panel::Map {
+            self.map_center = glam::Vec2::ZERO;
+            self.zoom = 1.
+        }
+        if p == Panel::Journal {
+            self.info = g.view.focus.clone()
+        }
+        g.sound.push(
+            match p {
+                Panel::None => "close",
+                Panel::Bags | Panel::Hero | Panel::Vault => "bag",
+                Panel::Shop => "shop",
+                _ => "open",
+            }
+            .into(),
+        );
+    }
+    pub fn interact(&mut self, g: &mut Game, id: Option<String>) {
+        let Some(a) = id
+            .as_ref()
+            .and_then(|i| g.actors.all.get(i))
+            .or_else(|| g.near())
+        else {
+            g.notify("error", "Move closer to a person or resource.");
+            return;
+        };
+        if a.pos.distance(g.driver.pos) > 4.78 {
+            g.notify("error", "Move closer.");
+            return;
+        }
+        let key = a.id.clone();
+        match a.role {
+            Role::Npc => {
+                self.npc = key;
+                g.send(json!({"t":"talk","npc":self.npc}));
+                g.select(Some(self.npc.clone()));
+                self.open(g, Panel::Talk)
+            }
+            Role::Landmark => g.send(json!({"t":"visit","id":key})),
+            Role::Resource(i) => g.send(json!({"t":"gather","index":i})),
+            Role::Waystone => {
+                self.npc = key;
+                g.send(json!({"t":"discover","id":self.npc}));
+                self.open(g, Panel::Paths)
+            }
+            _ => {}
+        }
+    }
+    pub fn key_controls(&mut self, ui: &mut Ink, g: &mut Game, r: &Rules) {
+        if self.panel == Panel::Paths
+            && r.waystones
+                .iter()
+                .find(|n| n.id == self.npc)
+                .is_none_or(|a| a.pos().distance(g.driver.pos) > 4.8)
+        {
+            self.open(g, Panel::None)
+        }
+        if self.panel.needs_npc()
+            && r.npc(&self.npc)
+                .is_none_or(|a| a.pos().distance(g.driver.pos) > 5.)
+        {
+            self.open(g, Panel::None)
+        }
+        if self.panel == Panel::Talk
+            && r.quests
+                .get(&self.info)
+                .is_some_and(|q| g.snapshot.me.done.contains(&q.id))
+        {
+            self.info.clear();
+        }
+        let keys = ui.ui.input(|i| {
+            i.events
+                .iter()
+                .filter_map(|e| {
+                    if let Event::Key {
+                        key,
+                        pressed: true,
+                        repeat: false,
+                        ..
+                    } = e
+                    {
+                        Some(*key)
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+        });
+        if !g.online || !g.snapshot.me.alive() {
+            g.controls = Controls::default();
+            self.auto_run = false;
+            return;
+        }
+        if self.chatting {
+            if keys.contains(&Key::Escape) {
+                self.chatting = false;
+                self.chat.clear();
+                ui.ui.memory_mut(|m| m.stop_text_input())
+            }
+            g.controls = Controls::default();
+            return;
+        }
+        let held = |k| ui.ui.input(|i| i.key_down(k));
+        for k in keys {
+            match k {
+                Key::Escape => {
+                    if self.drag_binding.take().is_some() {
+                        ui.ui.ctx().stop_dragging();
+                    } else if g.view.aiming.is_some() || g.queued_spell().is_some() {
+                        g.cancel_cast()
+                    } else if self.panel != Panel::None {
+                        self.open(g, Panel::None)
+                    } else if g.view.target.is_some() {
+                        g.select(None)
+                    } else {
+                        self.open(g, Panel::Menu)
+                    }
+                }
+                Key::Enter => {
+                    self.chatting = true;
+                    self.focus_chat = true;
+                }
+                Key::Tab => g.tab(ui.ui.input(|i| i.modifiers.shift)),
+                Key::F => {
+                    if self.panel.needs_npc() || self.panel == Panel::Paths {
+                        self.open(g, Panel::None)
+                    } else {
+                        self.interact(g, None)
+                    }
+                }
+                Key::Space => g.controls.jump = true,
+                Key::N => {
+                    if self.panel == Panel::Book && self.page == 1 {
+                        self.open(g, Panel::None)
+                    } else {
+                        self.open(g, Panel::Book);
+                        self.page = 1
+                    }
+                }
+                Key::K if self.panel == Panel::Book && self.page == 1 => self.page = 0,
+                Key::G => g.spell(r, 5, false),
+                Key::F11 => g.options.fullscreen = !g.options.fullscreen,
+                Key::T => {
+                    if g.has_enemy() {
+                        g.view.auto = !g.view.auto
+                    } else {
+                        g.view.auto = false;
+                        g.notify("error", "Select a living enemy first.")
+                    }
+                }
+                Key::Z => self.auto_run = !self.auto_run,
+                Key::F1 => g.select(Some(g.snapshot.me.id.clone())),
+                Key::F2 | Key::F3 | Key::F4 | Key::F5 => {
+                    let n = [Key::F2, Key::F3, Key::F4, Key::F5]
+                        .iter()
+                        .position(|v| *v == k)
+                        .unwrap();
+                    if let Some(id) = g
+                        .snapshot
+                        .party
+                        .iter()
+                        .filter(|v| **v != g.snapshot.me.id)
+                        .nth(n)
+                    {
+                        g.select(Some(id.clone()))
+                    }
+                }
+                _ => {
+                    if let Some((panel, _, _)) = PANELS.iter().find(|(_, key, _)| *key == k) {
+                        self.toggle(g, *panel)
+                    }
+                    if let Some(slot) = ACTIONS.iter().position(|key| *key == k) {
+                        g.hotkey(r, slot);
+                        if g.view.aiming.is_some() && self.panel != Panel::None {
+                            self.open(g, Panel::None)
+                        }
+                    }
+                }
+            }
+        }
+        if self.chatting || self.panel == Panel::Menu {
+            g.controls = Controls::default();
+            return;
+        }
+        if held(Key::W) || held(Key::S) {
+            self.auto_run = false
+        }
+        let key = |k| held(k) as u8 as f32;
+        g.controls.axis = glam::vec2(
+            key(Key::D) - key(Key::A),
+            if self.auto_run {
+                1.
+            } else {
+                key(Key::W) - key(Key::S)
+            },
+        );
+        g.controls.turn = key(Key::Q) - key(Key::E);
+        g.controls.repeat = ACTIONS[..9]
+            .iter()
+            .position(|k| held(*k))
+            .and_then(|key| g.snapshot.me.bound_spell(key))
+            .filter(|&id| {
+                !matches!(id, 5 | 6) && r.spellbooks[g.snapshot.me.c][id].aim != "ground"
+            });
+    }
+    pub fn orbit(&mut self, g: &mut Game, x: f32, y: f32) {
+        if x == 0. && y == 0. {
+            return;
+        }
+        self.orbit_moved = true;
+        g.view.yaw = (g.view.yaw - x * 0.0044 * g.options.camera_speed) % std::f32::consts::TAU;
+        g.view.pitch = (g.view.pitch + y * 0.0034 * g.options.camera_speed).clamp(-0.19, 1.31);
+    }
+    pub fn pointer(&mut self, ui: &mut Ink, g: &mut Game, target: Option<String>) {
+        let (left, right, down, press, wheel, focus) = ui.ui.input(|i| {
+            (
+                i.pointer.primary_clicked(),
+                i.pointer.secondary_clicked(),
+                i.pointer.button_down(PointerButton::Primary)
+                    || i.pointer.button_down(PointerButton::Secondary),
+                i.pointer.button_pressed(PointerButton::Primary)
+                    || i.pointer.button_pressed(PointerButton::Secondary),
+                i.raw_scroll_delta.y,
+                i.focused,
+            )
+        });
+        if !focus
+            || self.panel == Panel::Menu
+            || self.chatting
+            || !g.online
+            || !g.snapshot.me.alive()
+        {
+            self.drag_world = false;
+            return;
+        }
+        if g.view.aiming.is_some() {
+            self.drag_world = false;
+            if right {
+                g.cancel_aim()
+            } else if !ui.busy && left {
+                g.confirm_ground()
+            }
+            return;
+        }
+        if press && !ui.busy && !self.drag_world {
+            self.drag_world = true;
+            self.orbit_moved = false;
+        }
+        let ignore_click = self.drag_world && self.orbit_moved;
+        if !down {
+            self.drag_world = false;
+        }
+        if ui.busy {
+            return;
+        }
+        if wheel != 0. {
+            g.view.distance = (g.view.distance - wheel * 0.026).clamp(2.4, 16.)
+        }
+        if down || ignore_click || (!left && !right) {
+            return;
+        }
+        g.select(target);
+        if let Some(a) = g.selected() {
+            if right && a.role == Role::Foe {
+                g.view.auto = true;
+                g.spell(ui.rules, 0, false);
+            } else if right && a.role.interactable() {
+                self.interact(g, g.view.target.clone())
+            } else if right && a.role == Role::Player && a.id != g.snapshot.me.id {
+                g.send(json!({"t":"invite","id":a.id}))
+            }
+        }
+    }
+}

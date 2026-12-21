@@ -1,0 +1,340 @@
+use super::{
+    camera::Camera,
+    gpu::Gpu,
+    mesh::{Batch, Instance, Library, Mesh, MeshId},
+};
+use crate::{content::Rules, terrain::Terrain};
+use glam::{Mat4, Vec2, Vec3, Vec4Swizzles, vec2, vec3};
+use std::collections::BTreeSet;
+
+const TILE: i32 = 24;
+struct Decoration {
+    pos: Vec2,
+    inst: Instance,
+    near: MeshId,
+    far: MeshId,
+}
+struct Chunk {
+    center: Vec2,
+    ground: MeshId,
+    flora: Vec<Decoration>,
+    cover: Vec<Decoration>,
+}
+pub struct Landscape {
+    chunks: Vec<Chunk>,
+    buildings: Vec<Decoration>,
+    sails: Vec<Mat4>,
+    nodes: Vec<Decoration>,
+    town: MeshId,
+    mountains: MeshId,
+    wheel: MeshId,
+}
+fn terrain(g: &Gpu, t: &Terrain, x: i32, z: i32) -> Mesh {
+    let mut v = Vec::with_capacity(625);
+    let mut idx = Vec::with_capacity(3456);
+    let n = (TILE + 1) as u32;
+    for b in z..=z + TILE {
+        for a in x..=x + TILE {
+            let h = t.cell(a, b);
+            let normal = vec3(
+                t.cell(a - 1, b).floor - t.cell(a + 1, b).floor,
+                2.,
+                t.cell(a, b - 1).floor - t.cell(a, b + 1).floor,
+            )
+            .normalize();
+            let k = v.len() as u32;
+            let rock = (h.crag as f32 / 255.).max(((0.79 - normal.y) * 3.).clamp(0., 1.));
+            v.push([
+                a as f32,
+                h.floor,
+                b as f32,
+                normal.x,
+                normal.y,
+                normal.z,
+                0.,
+                0.,
+                h.dirt as f32 / 255.,
+                h.paving as f32 / 255.,
+                rock,
+                -3.,
+                0.,
+                0.,
+            ]);
+            if a > x && b > z {
+                idx.extend([k - n - 1, k - 1, k, k - n - 1, k, k - n])
+            }
+        }
+    }
+    Mesh::new(g, "Ground", &v, &idx)
+}
+fn model(p: Vec2, y: f32, yaw: f32, s: f32) -> Instance {
+    Instance::at(Mat4::from_scale_rotation_translation(
+        Vec3::splat(s),
+        glam::Quat::from_rotation_y(yaw),
+        vec3(p.x, y, p.y),
+    ))
+}
+impl Landscape {
+    pub fn new(g: &Gpu, lib: &mut Library, t: &Terrain, r: &Rules) -> Self {
+        let mut chunks = Vec::new();
+        let n = t.radius;
+        let mut seed = 590u32;
+        let mut random = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            seed as f32 / 4294967296.
+        };
+        let cover_ids = [lib.id("grass/0"), lib.id("grass/1")];
+        for z in (-n..n).step_by(TILE as usize) {
+            for x in (-n..n).step_by(TILE as usize) {
+                let center = vec2((x + 12) as f32, (z + 12) as f32);
+                let ground = lib.insert(&format!("tile/{x}/{z}"), terrain(g, t, x, z));
+                let mut cover = Vec::new();
+                for _ in 0..214 {
+                    let p = vec2(x as f32 + random() * 24., z as f32 + random() * 24.);
+                    let cell = t.at(p);
+                    if cell.dirt > 64
+                        || cell.floor < r.water + 0.12
+                        || t.blocked(p, 0.22, cell.floor)
+                        || p.distance(vec2(0., 3.)) < 7.
+                    {
+                        continue;
+                    }
+                    let flower = random()
+                        > if matches!(cell.zone(), 6 | 12) {
+                            0.69
+                        } else {
+                            0.86
+                        };
+                    let id = cover_ids[flower as usize];
+                    let tint = match cell.zone() {
+                        2 | 9 => [1., 0.6, 0.32],
+                        4 => [0.8, 0.66, 1.],
+                        6 => [1.18, 0.91, 0.59],
+                        7 => [1.26, 0.58, 0.4],
+                        8 => [1.35, 1.35, 1.8],
+                        10 | 11 => [0.81, 1.1, 0.91],
+                        12 => [1.11, 0.71, 1.39],
+                        13 => [1.19, 1.1, 0.97],
+                        _ => [0.86, 0.93, 0.93],
+                    };
+                    let inst = model(
+                        p,
+                        t.sample(p, false) - 0.055,
+                        random() * std::f32::consts::PI,
+                        0.35 + random() * if flower { 0.56 } else { 0.78 },
+                    )
+                    .shade(tint);
+                    cover.push(Decoration {
+                        pos: p,
+                        near: id,
+                        far: id,
+                        inst,
+                    })
+                }
+                chunks.push(Chunk {
+                    center,
+                    ground,
+                    cover,
+                    flora: Vec::new(),
+                });
+            }
+        }
+        let index = |p: Vec2| {
+            let q = ((p + Vec2::splat(n as f32)) / TILE as f32)
+                .floor()
+                .as_ivec2();
+            (q.y * (n * 2 / TILE) + q.x) as usize
+        };
+        for a in &r.trees {
+            let p = vec2(a.x, a.z);
+            let Some(cell) = chunks.get_mut(index(p)) else {
+                continue;
+            };
+            let prefix = if a.pine { "pine" } else { "oak" };
+            let id = |lod| lib.id(&format!("{prefix}/{}/{lod}", a.variant));
+            let cell_zone = t.at(p).zone();
+            let warm = matches!(cell_zone, 2 | 4 | 6) || a.variant == 1;
+            let tint = match cell_zone {
+                6 if a.variant != 1 => [1.33, 1.05, 0.54],
+                7 => [1.46, 0.48, 0.39],
+                8 => [1.24, 1.29, 1.71],
+                9 => [1.09, 0.56, 0.54],
+                10 | 11 => [0.89, 1.07, 0.94],
+                12 if a.variant % 2 == 0 => [1.19, 0.67, 1.52],
+                12 => [0.77, 0.94, 1.39],
+                13 => [1.21, 0.99, 1.12],
+                _ if a.pine => [0.89, 1., 1.06],
+                _ if warm => [1.32, 0.68, 0.45],
+                _ if a.variant == 0 => [1.08, 0.96, 0.79],
+                _ => [0.86, 1., 0.92],
+            };
+            cell.flora.push(Decoration {
+                pos: p,
+                near: id(0),
+                far: id(1),
+                inst: model(p, t.sample(p, false), a.yaw, a.s)
+                    .shade(tint)
+                    .cutaway(),
+            });
+        }
+        for a in &r.rocks {
+            let p = vec2(a.x, a.z);
+            let Some(cell) = chunks.get_mut(index(p)) else {
+                continue;
+            };
+            let id = lib.id(if a.s > 1.3 { "rock/1" } else { "rock/0" });
+            let tint = match t.at(p).zone() {
+                2 | 9 => [1.27, 0.78, 0.59],
+                8 => [1.22, 1.3, 1.47],
+                7 => [0.92, 0.65, 0.58],
+                12 => [0.89, 0.71, 1.17],
+                13 => [1.38, 1.25, 1.09],
+                _ => [1.; 3],
+            };
+            cell.flora.push(Decoration {
+                pos: p,
+                near: id,
+                far: id,
+                inst: model(p, t.sample(p, false), a.yaw, a.s)
+                    .shade(tint)
+                    .cutaway(),
+            });
+        }
+        let mut buildings = vec![];
+        let mut sails = vec![];
+        for a in &r.buildings {
+            let p = vec2(a.x, a.z);
+            let id = lib.id(&a.name);
+            let tint = match t.at(p).zone() {
+                8 => [1.05, 1.12, 1.19],
+                9 => [1.07, 0.88, 0.78],
+                12 => [0.98, 0.88, 1.17],
+                13 => [1.12, 1.14, 1.17],
+                _ => [1.; 3],
+            };
+            let mut inst = model(p, a.y, a.yaw, 1.).shade(tint);
+            if matches!(
+                a.kind.as_str(),
+                "market" | "relic" | "waystone" | "crossing" | "bridge"
+            ) {
+                inst = inst.cutaway()
+            }
+            if a.kind == "mill" {
+                sails.push(inst.world * Mat4::from_translation(vec3(0., 6.38, 4.27)))
+            }
+            buildings.push(Decoration {
+                pos: p,
+                inst,
+                near: id,
+                far: id,
+            });
+        }
+        let nodes = r
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(i, a)| {
+                let p = a.pos();
+                let id = lib.id(&format!("node/{}", a.kind));
+                let y = if a.kind == "fish" {
+                    r.water + 0.038
+                } else {
+                    t.sample(p, false)
+                };
+                Decoration {
+                    pos: p,
+                    inst: model(p, y, i as f32, 1.),
+                    near: id,
+                    far: id,
+                }
+            })
+            .collect();
+        Self {
+            chunks,
+            buildings,
+            sails,
+            nodes,
+            town: lib.id("town"),
+            mountains: lib.id("mountains"),
+            wheel: lib.id("sails"),
+        }
+    }
+
+    pub fn add(
+        &self,
+        b: &mut Batch,
+        c: &Camera,
+        quality: usize,
+        water: f32,
+        depleted: &BTreeSet<usize>,
+    ) {
+        let eye = c.eye.xz();
+        let dir = c.forward.xz();
+        let sight = [96_f32, 127., 165.][quality];
+        let grass = [18., 32., 43.][quality];
+        let identity = Instance::at(Mat4::IDENTITY);
+        if eye.length_squared() < (sight + 70.).powi(2) {
+            b.add(self.town, identity.cutaway())
+        }
+        b.add(
+            self.mountains,
+            Instance::at(Mat4::from_translation(vec3(eye.x * 0.93, 0., eye.y * 0.93))),
+        );
+        for patch in &self.chunks {
+            let delta = patch.center - eye;
+            let d = delta.length();
+            if d > sight + 28. || d > 45. && delta.dot(dir) < -22. {
+                continue;
+            }
+            b.add(patch.ground, identity);
+            if d <= sight + 14. {
+                for a in &patch.flora {
+                    let delta = a.pos - eye;
+                    let range = delta.length();
+                    if range > sight || (range > 39. && delta.dot(dir) < -6.) {
+                        continue;
+                    }
+                    b.add(
+                        if range < if quality == 0 { 27. } else { 46. } {
+                            a.near
+                        } else {
+                            a.far
+                        },
+                        a.inst,
+                    );
+                }
+            }
+            if d < grass + 18. {
+                for a in &patch.cover {
+                    let delta = a.pos - eye;
+                    if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
+                        b.add(a.near, a.inst)
+                    }
+                }
+            }
+        }
+        for a in &self.buildings {
+            if a.pos.distance(eye) < sight {
+                b.add(a.near, a.inst)
+            }
+        }
+        for &mat in &self.sails {
+            if mat.w_axis.xz().distance(eye) < sight {
+                b.add(
+                    self.wheel,
+                    Instance::at(mat * Mat4::from_rotation_z(c.params[0] * 0.33)),
+                );
+            }
+        }
+        for (i, a) in self.nodes.iter().enumerate() {
+            if a.pos.distance_squared(eye) < 55. * 55. && !depleted.contains(&i) {
+                b.add(a.near, a.inst)
+            }
+        }
+        let p = vec3(eye.x, water, eye.y);
+        let u = Vec3::X * 198.;
+        let v = Vec3::Z * 198.;
+        b.dynamic
+            .quad([p - u + v, p + u + v, p + u - v, p - u - v], [1.; 3], -4.);
+    }
+}

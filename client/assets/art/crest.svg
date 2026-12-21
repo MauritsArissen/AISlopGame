@@ -1,0 +1,17 @@
+<svg viewBox="0 0 120 104" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="a" x2="0" y2="100%"><stop stop-color="#fffddd"/><stop offset=".38" stop-color="#ffdc79"/><stop offset=".7" stop-color="#be7522"/><stop offset="1" stop-color="#ffe29a"/></linearGradient>
+ <radialGradient id="b"><stop stop-color="#86fbff"/><stop offset=".55" stop-color="#00b6f5"/><stop offset="1" stop-color="#023486"/></radialGradient>
+ <g id="wing" stroke="#38220c" stroke-width="1.5" stroke-linejoin="round" fill="url(#a)">
+  <path d="M47 48Q24 38 4 25Q9 45 37 52L13 47Q19 60 39 61L24 63Q35 73 47 68L38 78L54 72Z"/>
+  <path d="M22 18L47 38L41 40Z"/>
+ </g>
+</defs>
+<use href="#wing"/><use href="#wing" transform="translate(120 0) scale(-1 1)"/>
+<g fill="url(#a)" stroke="#452307" stroke-width="1.5">
+<path d="M60 2L66 32L78 15L74 34L88 26L79 47L91 53L77 61L78 79L68 76L60 100L52 76L42 79L43 61L29 53L41 47L32 26L46 34L42 15L54 32Z"/>
+<circle cx="60" cy="54" r="20" fill="#122d46"/><circle cx="60" cy="54" r="17"/>
+<path d="M60 23L73 53L60 86L47 53Z" fill="#492c15"/>
+<path d="M60 31L70 53L60 77L50 53Z" fill="url(#b)" stroke="#fff2b0"/>
+<path d="M60 33L60 53L51 53Z" fill="#eaffff" stroke="none"/>
+</g></svg>

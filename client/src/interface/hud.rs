@@ -1,0 +1,265 @@
+use super::{controller::Panel, skin::*, units::meter};
+use crate::{content::Rules, game::Game, render::camera::Camera, terrain::Terrain};
+use serde_json::json;
+
+#[derive(Default)]
+pub struct Hud {
+    pub panel: Panel,
+    pub drag_binding: Option<super::bindings::Drag>,
+    pub refund: bool,
+    pub info: String,
+    pub npc: String,
+    pub item: String,
+    pub selected_slot: String,
+    pub preview: String,
+    pub turn: f32,
+    pub page: usize,
+    pub offset: usize,
+    pub sell: bool,
+    pub auto_run: bool,
+    pub drag_world: bool,
+    pub orbit_moved: bool,
+    pub chatting: bool,
+    pub focus_chat: bool,
+    pub chat: String,
+    pub channel: usize,
+    pub chat_offset: usize,
+    pub zoom: f32,
+    pub map_center: glam::Vec2,
+}
+impl Hud {
+    pub fn show(
+        &mut self,
+        ui: &mut Ink,
+        g: &mut Game,
+        r: &Rules,
+        t: &Terrain,
+        cam: Camera,
+        quit: &mut bool,
+    ) {
+        self.key_controls(ui, g, r);
+        let hover = self.world_labels(ui, g, cam);
+        if g.options.show_fps {
+            ui.label(
+                pt(ui.screen.right() - 274., 34.),
+                RIGHT,
+                format!("{:.0} fps", g.fps),
+                16.,
+                PALE,
+            );
+        }
+        if self.panel == Panel::None {
+            self.frames(ui, g);
+            self.mini(ui, g, t);
+            self.objectives(ui, g);
+            self.chat_bar(ui, g);
+        }
+        if !matches!(self.panel, Panel::Map | Panel::Menu) {
+            self.actions(ui, g)
+        }
+        let x = ui.screen.center().x;
+        let y = ui.screen.bottom();
+        if self.panel == Panel::None {
+            if let Some(id) = g.view.aiming {
+                let spell = &r.spellbooks[g.snapshot.me.c][id];
+                let banner = center(x, y - 165., 529., 52.);
+                ui.p().rect_filled(banner, 4., alpha(SHADE, 213));
+                ui.border(banner, 1., RIM);
+                ui.title(
+                    banner.center() - v(0., 10.),
+                    CENTER,
+                    format!("{}  ·  {} m range", spell.name, spell.range),
+                    16.,
+                    GOLD,
+                );
+                ui.label(
+                    banner.center() + v(0., 11.),
+                    CENTER,
+                    "Left-click to place   ·   Right-click or Esc to cancel",
+                    15.,
+                    WHITE,
+                );
+            } else if let Some(task) = &g.snapshot.me.gather {
+                let bar = center(x, y - 179., 241., 26.);
+                meter(
+                    ui,
+                    bar,
+                    task.duration - task.left + g.elapsed,
+                    task.duration,
+                    GOLD,
+                    BRASS,
+                    &task.trade,
+                );
+                ui.border(bar.expand(2.), 1., RIM)
+            } else if let Some(a) = g.near() {
+                let r = center(x, y - 175., 276., 39.);
+                ui.p().rect_filled(r, 4., alpha(SHADE, 211));
+                ui.border(r, 1., RIM);
+                ui.title(r.center(), CENTER, format!("[F]   {}", a.name), 16., GOLD);
+                if ui.sense(r, false).clicked() {
+                    self.interact(g, None)
+                }
+            }
+            if (self.auto_run || g.view.auto) && g.view.aiming.is_none() {
+                ui.label(
+                    pt(x, y - 135.),
+                    CENTER,
+                    if self.auto_run {
+                        "Auto-run [Z]"
+                    } else {
+                        "Attacking [T]"
+                    },
+                    15.,
+                    GOLD,
+                );
+            }
+        }
+        if self.panel != Panel::None {
+            ui.tip = None;
+            self.panels(ui, g, quit);
+        }
+        if let Some((id, name, _)) = g.invitation.clone() {
+            let r = center(x, 147., 370., 111.);
+            ui.panel(r);
+            ui.title(
+                r.center_top() + v(0., 31.),
+                CENTER,
+                format!("{name} invites you to a party"),
+                16.,
+                GOLD,
+            );
+            for (i, key) in ["join", "decline"].into_iter().enumerate() {
+                if ui.button(
+                    box_at(r.left() + 23. + 165. * i as f32, r.top() + 54., 158., 38.),
+                    if i == 0 { "Accept" } else { "Decline" },
+                    i == 0,
+                    true,
+                ) {
+                    g.send(json!({"t":key,"id":id}));
+                    g.invitation = None
+                }
+            }
+        }
+        if let Some((kind, s, _)) = &g.toast {
+            let r = center(
+                x,
+                107.,
+                (s.chars().count() as f32 * 9.5 + 50.).max(216.),
+                36.,
+            );
+            ui.p().rect_filled(r, 5., alpha(SHADE, 174));
+            ui.title(
+                r.center(),
+                CENTER,
+                s,
+                16.,
+                if kind == "error" { RED } else { GOLD },
+            );
+        }
+        if !g.snapshot.me.alive() {
+            let cooldown = g.snapshot.me.dead;
+            ui.flat(ui.screen, alpha(rgb(0x261349), 117));
+            let r = Rect::from_center_size(ui.screen.center(), v(456., 158.));
+            ui.panel(r);
+            ui.title(
+                r.center() - v(0., 31.),
+                CENTER,
+                "Your bell falls silent",
+                25.,
+                PALE,
+            );
+            let label = if cooldown > 0. {
+                format!("Revive in {:.0}s", cooldown.ceil())
+            } else {
+                "Return to Bellhaven".to_owned()
+            };
+            if ui.button(
+                Rect::from_center_size(r.center() + v(0., 27.), v(253., 44.)),
+                &label,
+                true,
+                cooldown <= 0.,
+            ) {
+                g.send(json!({"t":"revive"}))
+            }
+        }
+        if !g.online {
+            let r = Rect::from_center_size(ui.screen.center(), v(467., 151.));
+            ui.panel(r);
+            ui.title(
+                r.center() - v(0., 29.),
+                CENTER,
+                "Reconnecting to Bellhaven…",
+                20.,
+                GOLD,
+            );
+            if ui.button(
+                center(r.center().x, r.center().y + 29., 161., 39.),
+                "Sign out",
+                false,
+                true,
+            ) {
+                g.logout()
+            }
+        }
+        self.drop_binding(ui, g);
+        self.aim_ground(ui, g, t, cam);
+        self.pointer(ui, g, hover)
+    }
+    pub fn close_button(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) -> bool {
+        if ui.button(
+            box_at(r.right() - 51., r.top() + 16., 34., 32.),
+            "×",
+            false,
+            true,
+        ) {
+            self.open(g, Panel::None);
+            true
+        } else {
+            false
+        }
+    }
+    fn panels(&mut self, ui: &mut Ink, g: &mut Game, quit: &mut bool) {
+        if self.panel == Panel::Map {
+            self.map(ui, g);
+            return;
+        }
+        if matches!(
+            self.panel,
+            Panel::Hero | Panel::Bags | Panel::Shop | Panel::Vault
+        ) {
+            self.equipment(ui, g);
+            return;
+        }
+        if self.panel == Panel::Talk {
+            self.conversation(ui, g);
+            return;
+        }
+        if self.panel == Panel::Journal {
+            self.journal(ui, g);
+            return;
+        }
+        let (w, h) = match self.panel {
+            Panel::Paths => (626., 652.),
+            Panel::Book => (1170., 636.),
+            Panel::Social => (759., 607.),
+            Panel::Trades => (825., 626.),
+            Panel::Menu => (856., 646.),
+            _ => (536., 563.),
+        };
+        let r = Rect::from_center_size(ui.screen.center(), v(w, h));
+        ui.panel(r);
+        ui.title(r.min + v(27., 33.), LEFT, self.panel.title(), 24., GOLD);
+        ui.rule(r.left() + 15., r.top() + 65., r.width() - 30.);
+        if self.close_button(ui, g, r) {
+            return;
+        }
+        match self.panel {
+            Panel::Book => self.book(ui, g, r),
+            Panel::Social => self.social(ui, g, r),
+            Panel::Trades => self.trades(ui, g, r),
+            Panel::Paths => self.paths(ui, g, r),
+            Panel::Menu => self.settings(ui, g, r, quit),
+            _ => {}
+        }
+    }
+}

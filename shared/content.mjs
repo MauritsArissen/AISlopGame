@@ -1,0 +1,152 @@
+import {frontier} from './frontier.mjs'
+import {CLASSES} from './classes.mjs'
+import {npcs,landmarks,nodes,spawns,dist,beasts} from './world.mjs'
+export const items={}
+function item(id,name,icon,q,price,details={}){
+ items[id]={name,icon,q,price,...details}
+}
+for(const [i,key] of ['lance','wand','bough','bow'].entries()){
+ item('starter'+i,'Initiate’s '+CLASSES[i].weapon,i+8,1,1,{sheet:'supplies',slot:'weapon',power:2,c:i})
+ item(key,'Dawnsteel '+CLASSES[i].weapon,i+4,2,65,{slot:'weapon',sheet:'outfit',power:9,c:i,level:2})
+ item('star'+i,'Eclipsed '+CLASSES[i].weapon,i+8,4,270,{slot:'weapon',sheet:'outfit',power:21,c:i,level:5})
+}
+const everyday={sheet:'supplies',note:'Everyday clothing. No stat bonuses.'}
+item('homespun','Homespun Tunic',12,1,1,{...everyday,slot:'shirt'})
+item('trousers','Cotton Trousers',6,1,1,{...everyday,slot:'pants'})
+item('shoes','Soft Shoes',7,1,1,{...everyday,slot:'feet'})
+item('linen','Millhand Linen Shirt',0,1,6,{sheet:'outfit',slot:'shirt',hp:4})
+item('tide','Tidewatch Sailcloth',1,2,39,{sheet:'outfit',slot:'shirt',armor:1,power:2,hp:8})
+item('breeches','Wayfarer Breeches',2,1,9,{sheet:'outfit',slot:'pants',armor:2})
+item('chausses','Chain Chausses',3,2,56,{sheet:'outfit',slot:'pants',armor:6,hp:12})
+item('grips','Falconer’s Gloves',6,1,16,{slot:'hands',armor:2,power:1})
+item('boots','Trail Boots',7,1,20,{slot:'feet',armor:3,hp:8})
+item('hood','Huntsman’s Hood',24,2,36,{slot:'head',armor:4,hp:12})
+item('mail','Riveted Mail',5,2,52,{slot:'chest',armor:9,hp:19})
+item('visor','Vigil Helm',4,3,118,{slot:'head',armor:9,power:4,level:3})
+item('jade','Jade Seal',28,2,55,{slot:'ring',hp:15,power:3})
+item('signet','Ferryman’s Toll',8,3,112,{slot:'ring',hp:22,power:6})
+item('robe','Vestments of Dusk',25,3,144,{slot:'chest',armor:12,hp:30,power:5})
+item('fists','Furnace Gauntlets',26,3,98,{slot:'hands',armor:6,power:7})
+item('wing','Striders of the West',27,4,220,{slot:'feet',armor:8,hp:26,power:8})
+item('sun','First Light',9,4,250,{slot:'charm',power:11,hp:32})
+item('voice','The Thirteenth Voice',22,5,850,{slot:'charm',power:19,hp:68,armor:12,note:'Once every 45s, a killing blow restores half your health.'})
+item('satchel','Canvas Satchel',10,1,35,{slot:'bag',slots:6})
+item('pack','Wayfarer’s Pack',29,3,154,{slot:'bag',slots:14})
+item('potion','Crimson Tonic',11,1,8,{heal:.48,note:'Restores 48% health. 14s recovery.'})
+item('focus','Stormwater',12,1,9,{focus:65,note:'Restores 65 focus. Shares tonic recovery.'})
+item('bread','Warm Loaf',13,1,3,{heal:.35,food:true,note:'Restores 35% health outside combat.'})
+item('feast','River Supper',14,2,14,{heal:1,food:true,note:'Restores all health outside combat. +6 power for 5 minutes.'})
+item('ore','Sun Copper',15,1,6)
+item('bud','Kingsleaf',16,1,5)
+item('lily','Dusk Lily',17,2,9)
+item('fish','Silverfin',12,1,6,{sheet:'outfit'})
+item('sap','King’s Resin',13,2,27,{sheet:'outfit',buff:'sap',note:'Receive 15% more healing from spells for 5 minutes.'})
+item('hide','Thick Pelt',18,1,7)
+item('fang','Chipped Fang',19,0,4)
+item('ingot','Bell Bronze',20,2,21)
+item('shard','Echo Crystal',21,2,17)
+item('core','Bell Heart',22,4,280)
+item('saddle','Chestnut Reins',30,3,160,{mount:true,note:'Learn to ride a chestnut horse. Use R outside combat.'})
+export const trades={bud:'Herbalism',lily:'Herbalism',ore:'Mining',fish:'Fishing'}
+export const recipes={
+ sap:['Alchemy',2,{lily:2,bud:1},2],
+ chausses:['Smithing',2,{ingot:2,hide:1},1],
+ potion:['Alchemy',1,{bud:2},3],focus:['Alchemy',1,{lily:1,bud:1},2],
+ sun:['Alchemy',4,{lily:4,shard:3,ingot:1},1],
+ ingot:['Smithing',1,{ore:2},1],fists:['Smithing',2,{ingot:2,hide:1},1],
+ pack:['Smithing',2,{hide:3,ingot:1},1],wing:['Smithing',4,{hide:4,ingot:2,shard:2},1],
+ feast:['Cooking',1,{fish:1,bud:1},2],
+ voice:['Smithing',5,{ingot:3,shard:4,core:1},1]
+}
+export const quests={}
+function quest(id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end){
+ quests[id]={id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end}
+}
+const main='The Thirteenth Toll', west='A Debt of Silver', field='The Miller’s Table', craft='Bronze & Bloom'
+quest('toll','The Missing Note',main,'orrin','ida',null,
+ 'At dawn the bell rang thirteen times. The last note had my daughter’s voice. She drowned ten winters ago. Ida heard it too. Find her at the north gate, before she takes the watch into the woods.',
+ [['talk','ida',1]],65,12,'grips','I heard more than a voice. Something out there answered.')
+quest('wood','A Howl in the Brass',main,'ida','ida','toll',
+ 'The wolves are chewing the bronze off our mile bells. Drive them off and listen at the cracked bell by the north road. If you hear your name, keep your mouth shut.',
+ [['kill','wolf',3],['visit','stone',1]],120,24,'hood','Three little cuts under the rim? That is a ferryman’s mark. Go west.')
+quest('river','The Empty Ferry',main,'ida','lark','wood',
+ 'Cross the western bridge. Lark keeps a ledger for every soul that crosses his river. Ask him when Orrin’s daughter came back.',
+ [['talk','lark',1]],100,20,'satchel','She never crossed back. But something paid her fare.')
+quest('names','Names in the Bark',main,'lark','fenn','river',
+ 'The names of the lost are carved on a marker in Briarwood. Find hers among them. Take the rubbing to Fenn at the fork near the Choir. Keep the duskfangs off the stone.',
+ [['visit','grave',1],['kill','dire',3]],210,34,'signet','Someone scratched the names away. That black dust comes from the kilns in Ember Rise.')
+quest('fire','The Shape of a Voice',main,'fenn','tor','names',
+ 'They cast the dead into new bells. Silence the choristers, then take a mould from the kiln on Ember Rise. Tor will know the smith’s hand.',
+ [['kill','shade',4],['visit','ember',1]],330,50,'robe','I know that hand. It was mine. I did not know what the bells would hold.')
+quest('silent','A Choir of One',main,'tor','fenn','fire',
+ 'The Voiceless carries my first tuning fork. He waits beside the ruined arcade high on Ember Rise. Bring his song to an end. Clear the ash sentinels first.',
+ [['kill','guard',2],['kill','cantor',1]],430,85,'class','A single note can split the seal. A second will wake the Bellringer.')
+quest('last','When the Bells Fall Still',main,'fenn','orrin','silent',
+ 'Touch the seal at the Broken Choir and defeat the Last Bellringer. Bring friends or prepare well. Step out of the red circles. Once the tower goes quiet, tell Orrin he can stop listening.',
+ [['visit','seal',1],['kill','king',1]],800,165,'sun','For the first time in ten winters I can remember her laugh. Let the bell stay broken.')
+quest('boars','Trotters in the Rye',field,'ness','pim',null,
+ 'Bristlebacks have rooted up Pim’s rye south of town. Thin the herd and check on him at the windmill. He owes me a sack of flour.',
+ [['kill','boar',3]],115,18,'boots','Flour? Those tusks took the whole field. We might still manage supper.')
+quest('fish','A Pinch of River Salt',field,'pim','pim','boars',
+ 'Follow the river west. Fish two silverfin from the ripples and pick kingsleaf on the way. We’ll cook here at the mill.',
+ [['gather','fish',2],['gather','bud',1]],135,25,'potion','That smell could wake a bear. Try my recipe when you like.')
+quest('wreck','The Smuggler’s Recipe',field,'pim','ness','fish',
+ 'My best recipe is still in a sea chest on the southern shore. Find the driftwood coffer and slip the page to Nesta. Tell her it’s worth a dozen sacks.',
+ [['visit','wreck',1],['craft','feast',1]],195,38,'pack','That rascal! This is my grandmother’s handwriting. Here, take her good pack.')
+quest('bud','Medicine for Miners',craft,'ama','ama',null,
+ 'Kingsleaf grows outside the gates. Gather two sprigs, then use my alchemy table to brew crimson tonic for the miners.',
+ [['gather','bud',2],['craft','potion',1]],120,20,'jade','Keep the spare tonics. They will do you more good on the road.')
+quest('metal','A Hammer for Healing',craft,'ama','tor','bud',
+ 'Tor needs bronze to mend the splints. Mine copper from the sparkling rocks east of Bellhaven. Smelt an ingot at his forge.',
+ [['gather','ore',2],['craft','ingot',1]],170,27,'mail','Strong and light. I’ll have these splints ready before nightfall.')
+quest('forge','Old Debts',craft,'tor','ama','metal',
+ 'Make a pair of furnace gauntlets at my forge. You’ll need bronze and a pelt. Show Ama a smith’s hands can save a life, too.',
+ [['craft','fists',1]],240,45,'visor','For all his grumbling, that man has a good heart.')
+quest('silver','The Last Tollkeeper',west,'lark','lark',null,
+ 'I dropped my silver till fleeing a pack of duskfangs. Drive them off the western path. Look for silver in their teeth.',
+ [['kill','dire',4]],175,40,'focus','A tusk? That great boar stole my silver again.')
+quest('jaw','A Saddle for Silver',west,'lark','lark','silver',
+ 'Old Copperjaw feeds beyond the bend to the southwest. Get my till back and you can have the horse. I’ll stick to boats.',
+ [['kill','alpha',1]],250,54,'saddle','Take care of Chestnut. He likes apples and hates deep water.')
+frontier(item,recipes,quest)
+export const gift=(q,c)=>q.gift==='class'?'star'+c:q.gift
+export const ready=(p,q)=>!!p.active[q.id]&&q.objectives.every((o,i)=>p.active[q.id][i]>=o[2])
+export const available=(p,q)=>!p.done.includes(q.id)&&!p.active[q.id]&&(!q.pre||p.done.includes(q.pre))
+export function objective([type,key]){
+ switch(type){
+  case 'kill':return 'Defeat '+beasts[key][0]
+  case 'gather':return 'Gather '+items[key].name
+  case 'craft':return 'Make '+items[key].name
+  case 'visit':return 'Inspect '+landmarks.find(n=>n.id===key).name
+  case 'talk':return 'Speak to '+npcs.find(n=>n.id===key).name
+ }
+}
+export function destinations(p,q,monsters,resources){
+ if(ready(p,q))return npcs.filter(n=>n.id===q.to)
+ if(!p.active[q.id])return npcs.filter(n=>n.id===q.from)
+ let goals=[]
+ for(let [i,[t,k,n]] of q.objectives.entries()){
+  if(p.active[q.id][i]>=n)continue
+  let choices=t==='talk'?npcs.filter(v=>v.id===k):t==='visit'?landmarks.filter(v=>v.id===k):
+   t==='craft'?npcs.filter(v=>v.station===recipes[k][0]):t==='gather'?nodes.filter((v,j)=>v.kind===k&&!resources?.includes(j)):
+   monsters?.filter(v=>v.type===k&&v.hp>0)||[]
+  if(t==='kill'&&!choices.length){
+   const seen=new Set(monsters?.map(v=>v.id))
+   choices=spawns.filter((v,j)=>v.type===k&&!seen.has('e'+j))
+   if(!choices.length)choices=spawns.filter(v=>v.type===k)
+  }
+  const near=choices.sort((a,b)=>dist(p,a)-dist(p,b))[0]
+  if(near)goals.push(near)
+ }
+ return goals
+}
+export function stats(p){
+ let cl=CLASSES[p.c],l=p.level-1
+ let hp=cl.maxHp+l*18+p.talents[0]*28,power=cl.power+l*2+p.talents[1]*4+(p.fed>0?6:0),armor=cl.armor+l+p.talents[0]*4,capacity=16
+ for(let id of Object.values(p.gear)){
+  let item=items[id]
+  if(!item)continue
+  hp+=item.hp||0;power+=item.power||0;armor+=item.armor||0;capacity+=item.slots||0
+ }
+ return {maxHp:hp,power,armor,capacity}
+}

@@ -1,0 +1,270 @@
+name: Everchime release and deployment
+
+on:
+  push:
+    tags: ['v*']
+  # Dispatch from main to deploy the current public build after VPS setup.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EVERCHIME_TEST_SILENT: '1'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Check the release tag
+        run: node tools/check-version.mjs "$env:GITHUB_REF_NAME"
+      - name: Select stable Windows Rust
+        run: rustup default stable-x86_64-pc-windows-msvc
+      - name: Compile the standalone game
+        run: cargo build --locked --release
+      - name: Test the game and updater
+        run: cargo test --locked --release --workspace
+      - name: Test the simulation, accounts, transport and launcher
+        env:
+          EVERCHIME_EXE: target/release/Everchime.exe
+        run: node --test "tests/*.test.mjs"
+      - name: Check two players with QUIC delay, packet loss and reordering
+        env:
+          EVERCHIME_EXE: target/release/Everchime.exe
+        run: node tools/native-test.mjs --jitter
+      - name: Package the Windows game and local QUIC server
+        run: node tools/release.mjs --built
+      - name: Play a silent two-client session from the unpacked release
+        run: node tools/verify-release.mjs
+      - name: Rehearse replacing a running Windows process with the full package
+        run: cargo test --release --locked -p everchime-update --lib -- install::rehearsal --ignored --nocapture
+      - name: Collect release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path upload
+          Copy-Item target/release/Everchime.exe upload/
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          Copy-Item -LiteralPath "releases/Everchime-$version.zip" -Destination upload/
+          Get-Content "releases/SHA256SUMS-$version.txt" | Where-Object { $_ -notmatch '  Everchime-realm-source-' } | Set-Content -Encoding ascii upload/windows.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-client-and-local-server
+          path: upload/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  verify-linux:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node tools/check-version.mjs "$GITHUB_REF_NAME"
+      - run: node --test tests/{actions,characters,combat,heroics,movement,multiplayer,questing,transport,visibility,world}.test.mjs
+      - name: Test installs, rollback and SQLite backups
+        run: python3 tests/deploy_test.py -v
+
+  gateway:
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            cpu: x64
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            cpu: arm64
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Build and exercise the Linux UDP gateway
+        env:
+          TARGET: ${{ matrix.target }}
+          CPU: ${{ matrix.cpu }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y musl-tools
+          rustup default stable
+          rustup target add "$TARGET"
+          export CC=musl-gcc
+          cargo build --release --locked --target "$TARGET" -p everchime-gate
+          gate="target/$TARGET/release/everchime-gate"
+          [[ "$("$gate" --version)" == "${GITHUB_REF_NAME#v}" ]]
+          cargo test --release --locked --target "$TARGET" -p everchime-gate -p everchime-wire
+          cp "$gate" "everchime-gate-$CPU"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gateway-${{ matrix.cpu }}
+          path: everchime-gate-${{ matrix.cpu }}
+          if-no-files-found: error
+          retention-days: 7
+
+  bundle-linux:
+    needs: [gateway, verify-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: gateway-*
+          merge-multiple: true
+          path: gateways
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: python3 tools/bundle-server.py "${GITHUB_REF_NAME#v}" gateways bundle
+      - name: Start the packaged Linux realm and check the QUIC listener
+        run: |
+          set -euo pipefail
+          mkdir unpacked
+          tar -xzf "bundle/Everchime-server-${GITHUB_REF_NAME#v}.tar.gz" -C unpacked
+          node tests/bundle.mjs unpacked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: linux-bundle
+          path: bundle/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [build, bundle-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: everchime-publish
+      cancel-in-progress: false
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-client-and-local-server
+          path: upload
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: linux-bundle
+          path: upload
+      - name: Verify the tag and publish all four assets together
+        working-directory: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$GH_REPO" == MauritsArissen/AISlopGame ]]
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          v="${GITHUB_REF_NAME#v}"
+          tr -d '\r' < windows.sha256 > "SHA256SUMS-$v.txt"
+          cat "Everchime-server-$v.tar.gz.sha256" >> "SHA256SUMS-$v.txt"
+          [[ "$(wc -l < "SHA256SUMS-$v.txt")" == 3 ]]
+          sha256sum --strict -c "SHA256SUMS-$v.txt"
+          # A delayed job for an older tag cannot supersede a newer realm.
+          latest=$(gh api "repos/$GH_REPO/releases" --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // ""')
+          if [[ -n "$latest" ]]; then
+            [[ "$latest" != "$GITHUB_REF_NAME" ]]
+            [[ "$(printf '%s\n' "$latest" "$GITHUB_REF_NAME" | sort -V | tail -1)" == "$GITHUB_REF_NAME" ]]
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "Everchime $v" \
+            --notes "For online play, save Everchime.exe to a writable folder and run it. For local testing, extract the full ZIP and use Play Everchime.bat. Keep your local saves private." \
+            Everchime.exe "Everchime-$v.zip" "Everchime-server-$v.tar.gz" "SHA256SUMS-$v.txt"
+          digest=$(gh api "repos/$GH_REPO/releases/tags/$GITHUB_REF_NAME" --jq '.assets[] | select(.name=="Everchime.exe") | .digest')
+          [[ "$digest" == "sha256:$(sha256sum Everchime.exe | cut -d' ' -f1)" ]]
+
+  deploy:
+    needs: [publish]
+    if: >-
+      always() && !cancelled() && vars.EVERCHIME_DEPLOY == 'true' &&
+      github.repository == 'MauritsArissen/AISlopGame' &&
+      (needs.publish.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: everchime-production
+      cancel-in-progress: false
+    timeout-minutes: 8
+    steps:
+      - name: Check the latest public client and matching server
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/latest" > release.json
+          tag=$(jq -er '.tag_name' release.json)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$tag" == "$GITHUB_REF_NAME" ]]
+          v="${tag#v}"
+          server="Everchime-server-$v.tar.gz"
+          for name in "Everchime.exe" "$server"; do
+            digest=$(jq -er --arg name "$name" '.assets[] | select(.name == $name and .state == "uploaded") | .digest' release.json)
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            gh release download "$tag" --pattern "$name"
+            printf '%s  %s\n' "${digest#sha256:}" "$name" | sha256sum --strict -c -
+          done
+          mv "$server" realm.tar.gz
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - name: Install using the VPS restricted SSH command
+        env:
+          HOST: ${{ secrets.EVERCHIME_HOST }}
+          PORT: ${{ secrets.EVERCHIME_PORT }}
+          DEPLOY_KEY: ${{ secrets.EVERCHIME_SSH_KEY }}
+          PINNED_HOSTS: ${{ secrets.EVERCHIME_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]+$ ]]
+          PORT=${PORT:-22}
+          [[ "$PORT" =~ ^[0-9]{1,5}$ ]]
+          printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
+          printf '%s\n' "$PINNED_HOSTS" > "$dir/known_hosts"
+          sum=$(sha256sum realm.tar.gz | cut -d' ' -f1)
+          ssh -T -p "$PORT" -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=20 \
+            "everchime-deploy@$HOST" "publish $VERSION $sum" < realm.tar.gz
+          curl --retry 4 --retry-all-errors --max-time 10 -fsS https://server.mauritsa.nl/health \
+            | jq -e --arg v "$VERSION" '.version == $v and .quic == 8788'
+      - name: Verify the public QUIC game connection from outside the VPS
+        run: |
+          set -euo pipefail
+          tar -xOzf realm.tar.gz bin/everchime-gate-x64 > everchime-gate
+          chmod 700 everchime-gate
+          [[ "$(./everchime-gate --version)" == "$VERSION" ]]
+          for delay in 0 2 4; do
+            sleep "$delay"
+            if ./everchime-gate --check; then exit 0; fi
+          done
+          echo "::error::Realm installed, but public QUIC failed. Check server.mauritsa.nl DNS, direct UDP 8788 and the game TLS certificate."
+          exit 1

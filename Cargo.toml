@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = ["client", "crates/update", "crates/wire", "crates/gateway"]
+default-members = ["client", "crates/gateway"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10.9"
+ureq = { version = "3.4", default-features = false, features = ["rustls"] }
+tokio = { version = "1.53", features = ["rt", "net", "time", "io-util", "sync", "macros"] }
+quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+everchime-wire = { path = "crates/wire" }
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+strip = "symbols"
+lto = "thin"
+

@@ -1,0 +1,411 @@
+use super::bindings::{Drag, bar_rect, key_rect};
+use super::{controller::PANELS, hud::Hud, skin::*, units::meter};
+use crate::game::Game;
+use egui::{Key, PointerButton};
+use serde_json::json;
+use std::f32::consts::TAU;
+
+fn glyph(ui: &Ink, p: Pos2, i: usize, c: Color) {
+    let at = |x: f32, y: f32| p + v(x, y);
+    let path = |pts: &[(f32, f32)]| {
+        ui.p().add(Shape::line(
+            pts.iter().map(|(x, y)| at(*x, *y)).collect(),
+            (1.7, c),
+        ));
+    };
+    let ring = |x: f32, y: f32, r: f32| {
+        ui.p().circle_stroke(at(x, y), r, (1.6, c));
+    };
+    let rect = |x: f32, y: f32, w: f32, h: f32| ui.border(box_at(p.x + x, p.y + y, w, h), 1.5, c);
+    match i {
+        0 | 5 => {
+            let dx = if i == 0 { 0. } else { -3. };
+            ring(dx, -4., 4.7);
+            path(&[
+                (dx - 9., 9.),
+                (dx - 8., 6.),
+                (dx - 4., 3.),
+                (dx + 4., 3.),
+                (dx + 8., 6.),
+                (dx + 9., 9.),
+                (dx - 9., 9.),
+            ]);
+            if i == 5 {
+                path(&[(5., -8.), (8., -6.), (8., -2.), (5., 0.)]);
+                path(&[(7., 3.), (11., 6.), (11., 9.)]);
+            }
+        }
+        1 => {
+            rect(-9., -6., 18., 15.);
+            rect(-4., -10., 8., 5.);
+            path(&[(-8., -3.), (-5., 0.), (5., 0.), (8., -3.)]);
+            rect(-2., -1., 4., 5.);
+        }
+        2 => {
+            rect(-9., -10., 18., 20.);
+            path(&[(-5., -9.), (-5., 9.)]);
+            path(&[(-2., -4.), (5., -4.)]);
+            path(&[(-2., 0.), (3., 0.)]);
+        }
+        3 => {
+            for s in [-1., 1.] {
+                path(&[(0., 9.), (s * 10., 5.), (s * 10., -9.), (0., -5.), (0., 9.)]);
+                path(&[(s * 3., -1.), (s * 7., -3.)]);
+            }
+        }
+        4 => {
+            path(&[(-10., -6.), (-6., -10.), (10., 6.), (6., 10.), (-10., -6.)]);
+            path(&[(-9., 9.), (-2., 2.)]);
+            path(&[(2., -2.), (7., -7.)]);
+            path(&[(2., -10.), (5., -9.), (9., -5.), (10., -2.)]);
+        }
+        6 => {
+            path(&[
+                (-10., 9.),
+                (-10., -7.),
+                (-3., -10.),
+                (3., -7.),
+                (10., -10.),
+                (10., 6.),
+                (3., 9.),
+                (-3., 6.),
+                (-10., 9.),
+            ]);
+            path(&[(-3., 6.), (-3., -10.)]);
+            path(&[(3., 9.), (3., -7.)]);
+        }
+        _ => {
+            let a = (0..=32)
+                .map(|i| p + Vec2::angled(TAU * i as f32 / 32.) * if i % 4 < 2 { 10. } else { 7.9 })
+                .collect();
+            ui.p().add(Shape::line(a, (1.6, c)));
+            ring(0., 0., 3.);
+        }
+    }
+}
+fn timer(ui: &Ink, r: Rect, remaining: f32, total: f32) {
+    if remaining < 0.015 {
+        return;
+    }
+    let fraction = (remaining / total.max(0.1)).min(1.);
+    let pivot = r.center();
+    let radial = |x: f32| {
+        let d = Vec2::angled(-TAU * (x + 0.25));
+        pivot + d * (r.width() * 0.5 / d.x.abs().max(d.y.abs()))
+    };
+    let mut m = Mesh::default();
+    let color = Color::from_black_alpha(172);
+    m.colored_vertex(pivot, color);
+    m.colored_vertex(radial(0.), color);
+    for i in 1..=48 {
+        m.colored_vertex(radial(fraction.min(i as f32 / 48.)), color);
+        m.add_triangle(0, i, i + 1);
+        if i as f32 >= fraction * 48. {
+            break;
+        }
+    }
+    ui.p().add(m);
+    if remaining > 1. {
+        ui.title(
+            pivot,
+            CENTER,
+            format!("{:.0}", remaining.ceil()),
+            21.,
+            Color::WHITE,
+        );
+    }
+}
+impl Hud {
+    pub fn actions(&mut self, ui: &mut Ink, g: &mut Game) {
+        let (x, y) = (ui.screen.center().x, ui.screen.bottom());
+        let bar = bar_rect(ui);
+        ui.panel(bar);
+        for point in [bar.left_center(), bar.right_center()] {
+            ui.gem(point, 11., GOLD);
+        }
+        let p = &g.snapshot.me;
+        let mut action = None;
+        let mut clear = None;
+        let line = key_rect(ui, 9).left() - 9.;
+        ui.line(
+            pt(line, bar.top() + 9.),
+            pt(line, bar.bottom() - 9.),
+            1.3,
+            BRASS,
+        );
+        ui.gem(pt(line, bar.center().y), 4., RIM);
+        for (i, key) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "R", "H"]
+            .into_iter()
+            .enumerate()
+        {
+            let r = key_rect(ui, i);
+            let response = ui.sense(r, i < 9);
+            let mut active = false;
+            let (cooldown, total, disabled, number) = if i == 9 {
+                let item = &ui.rules.items["saddle"];
+                ui.item(item, r);
+                ui.hint(
+                    r,
+                    "Chestnut mount",
+                    if p.horse {
+                        "Ride or dismount outside combat."
+                    } else {
+                        "Buy Chestnut Reins from Nesta or help Lark in Briarwood."
+                    },
+                    GOLD,
+                );
+                active = p.mounted;
+                (0., 1., !p.horse || p.combat > 0., String::new())
+            } else if i == 10 {
+                ui.tile(ui.art.items.id(), 31, 6, 6, r, RIM);
+                let seconds = if p.gear.get("charm").is_some_and(|s| s == "mariner") {
+                    45.
+                } else {
+                    90.
+                };
+                ui.hint(
+                    r,
+                    "Hearthstone",
+                    format!("Return to Bellhaven outside combat. {seconds}s recovery."),
+                    GOLD,
+                );
+                (p.home, seconds, p.combat > 0., String::new())
+            } else if let Some(id) = p.bound_spell(i) {
+                let a = &ui.rules.spellbooks[p.c][id];
+                ui.spell(p.c, id, r);
+                let cost = if p.free(id) { 0 } else { a.cost };
+                let cd = a.cooldown(p.talents[5]);
+                ui.hint(r,&a.name,format!("Level {}  ·  {} focus  ·  {:.2}s recovery\n{}\n{}\n\nDrag to move  ·  Right-click to clear",a.level,cost,cd,a.target(),a.text),GOLD);
+                let left = p.cooldown(id);
+                active = id == 0 && g.view.auto
+                    || g.view.aiming == Some(id)
+                    || id == 5 && p.anchor.is_some();
+                if a.level > p.level {
+                    (0., 1., true, format!("Lv {}", a.level))
+                } else if id == 5 && p.anchor.is_some() {
+                    (0., 1., false, "Back".to_owned())
+                } else {
+                    let muted = p.energy < cost as f32 || p.silenced(id);
+                    let need_enemy = a.aim == "enemy" && !g.has_enemy();
+                    if need_enemy {
+                        ui.flat(r, Color::from_black_alpha(43))
+                    }
+                    let (time, max) = if left > p.gcd {
+                        (left, cd)
+                    } else {
+                        (p.gcd, 0.64)
+                    };
+                    (time, max, muted, String::new())
+                }
+            } else if let Some(id) = p.bar[i]
+                .strip_prefix("i:")
+                .filter(|id| ui.rules.items.contains_key(*id))
+            {
+                let item = &ui.rules.items[id];
+                ui.item(item, r);
+                self.item_tip(ui, r, item);
+                let count = p.count(id);
+                let (left, max) = if item.food {
+                    (p.food, 5.)
+                } else if item.heal > 0. || item.focus > 0 {
+                    (p.tonic, 14.)
+                } else {
+                    (0., 1.)
+                };
+                (
+                    left,
+                    max,
+                    count == 0 || p.level < item.level || item.c.is_some_and(|c| c != p.c),
+                    count.to_string(),
+                )
+            } else {
+                ui.gradient(r, rgb(0x101621), rgb(0x202838), false);
+                ui.border(r, 1., BRASS);
+                ui.label(r.center(), CENTER, "+", 24., MUTED);
+                ui.hint(
+                    r,
+                    "Empty slot",
+                    "Drag an ability from the spellbook (K) or a usable item from your bag (B).",
+                    PALE,
+                );
+                (0., 1., false, String::new())
+            };
+            if disabled {
+                ui.flat(r, Color::from_black_alpha(156))
+            }
+            timer(ui, r, cooldown - g.elapsed, total);
+            if p.bound_spell(i)
+                .is_some_and(|id| g.queued_spell() == Some(id))
+            {
+                ui.border(r.expand(1.), 2.5, rgb(0x87e3ff));
+                ui.gem(r.center_top() + v(0., 2.), 5., WHITE);
+            } else if active || response.hovered() {
+                ui.border(r.expand(1.), 2., if active { GREEN } else { GOLD })
+            }
+            if response.is_pointer_button_down_on() {
+                ui.flat(r, alpha(GOLD, 47))
+            }
+            ui.flat(
+                box_at(r.min.x, r.min.y, 16., 19.),
+                Color::from_black_alpha(182),
+            );
+            ui.title(r.min + v(8., 9.), CENTER, key, 14., PALE);
+            if !number.is_empty() {
+                let w = number.len() as f32 * 8. + 6.;
+                ui.flat(
+                    box_at(r.max.x - w, r.max.y - 16., w, 16.),
+                    Color::from_black_alpha(182),
+                );
+                ui.title(r.max - v(3., 9.), RIGHT, number, 13., WHITE);
+            }
+            if i < 9 && !p.bar[i].is_empty() {
+                if response.drag_started_by(PointerButton::Primary) {
+                    self.drag_binding = Some(Drag::key(i, &p.bar[i]))
+                }
+                if response.secondary_clicked() && g.view.aiming.is_none() {
+                    clear = Some(i)
+                }
+            }
+            if response.clicked() {
+                action = Some(i)
+            }
+        }
+        if let Some(i) = clear {
+            g.send(json!({"t":"bind","slot":i,"action":""}))
+        }
+        let max = ui.rules.xp[p.level as usize];
+        let label = if p.level < ui.rules.cap {
+            format!("Level {}  ·  {} / {} XP", p.level, p.xp, max)
+        } else {
+            format!("Level {}  ·  Maximum", p.level)
+        };
+        let xp = center(x, y - 31., 669., 15.);
+        meter(
+            ui,
+            xp,
+            if p.level == ui.rules.cap { max } else { p.xp } as f32,
+            max as f32,
+            rgb(0xb170ec),
+            rgb(0x581b94),
+            &label,
+        );
+        ui.border(xp.expand(1.), 1., RIM);
+        if let Some(i) = action {
+            g.hotkey(ui.rules, i);
+            if g.view.aiming.is_some() && self.panel != super::Panel::None {
+                self.open(g, super::Panel::None)
+            }
+        }
+        let menu = box_at(ui.screen.right() - 365., y - 74., 339., 49.);
+        ui.panel(menu);
+        for (i, (panel, _, key)) in PANELS.into_iter().enumerate() {
+            let r = box_at(
+                menu.left() + 6. + i as f32 * 41.1,
+                menu.top() + 6.,
+                38.,
+                37.,
+            );
+            let response = ui.sense(r, false);
+            let high = response.hovered() || self.panel == panel;
+            ui.gradient(r, if high { BRASS } else { rgb(0x364052) }, SHADE, false);
+            ui.border(r, 1., if high { GOLD } else { BRASS });
+            glyph(ui, r.center(), i, if high { PALE } else { GOLD });
+            if i == 3 && g.snapshot.me.available_points() > 0 {
+                ui.gem(r.right_top(), 7., GOLD);
+            }
+            if i == 3 {
+                ui.hint(
+                    r,
+                    panel.title(),
+                    format!(
+                        "K   Spellbook   ·   N   Talents\n{} unspent talent points",
+                        g.snapshot.me.available_points()
+                    ),
+                    GOLD,
+                );
+            } else {
+                ui.hint(r, panel.title(), format!("Shortcut   {key}"), GOLD);
+            }
+            if response.clicked() {
+                self.toggle(g, panel)
+            }
+        }
+    }
+    pub fn chat_bar(&mut self, ui: &mut Ink, g: &mut Game) {
+        let bottom = ui.screen.bottom() - 25.;
+        let log = box_at(24., bottom - 168., 393., 168.);
+        let show = self.chatting || ui.under(log);
+        ui.gradient(
+            log,
+            Color::from_black_alpha(if show { 145 } else { 0 }),
+            alpha(SHADE, if show { 239 } else { 179 }),
+            false,
+        );
+        let clip = ui.p().with_clip_rect(log.shrink(5.));
+        let mut y = bottom - 48.;
+        let channels = ["world", "local", "party"];
+        for (ch, line) in g.notices.iter().rev().skip(self.chat_offset) {
+            let c = match ch.as_str() {
+                "world" => Color::WHITE,
+                "party" => AQUA,
+                "whisper" => rgb(0xe9a7ff),
+                "quest" | "level" => GOLD,
+                "loot" => GREEN,
+                _ => PALE,
+            };
+            let galley = clip.layout(line.clone(), body(16.), c, log.width() - 22.);
+            y -= galley.size().y + 3.;
+            let top = pt(log.left() + 11., y);
+            clip.galley_with_override_text_color(top + v(0., 1.3), galley.clone(), Color::BLACK);
+            clip.galley(top, galley, c);
+            if y < log.top() + 5. {
+                break;
+            }
+        }
+        if ui.under(log) {
+            let scroll = ui.ui.input(|i| i.raw_scroll_delta.y);
+            if scroll != 0. {
+                self.chat_offset = (self.chat_offset as i32 + scroll.signum() as i32 * 3)
+                    .clamp(0, g.notices.len().saturating_sub(1) as i32)
+                    as usize
+            }
+            ui.block(log);
+        }
+        if ui.button(
+            box_at(32., bottom - 39., 80., 32.),
+            ["World", "Local", "Party"][self.channel],
+            false,
+            true,
+        ) {
+            self.channel = (self.channel + 1) % 3
+        }
+        let r = box_at(117., bottom - 39., 290., 32.);
+        ui.flat(r, alpha(SHADE, 212));
+        ui.border(r, 1., if self.chatting { GOLD } else { BRASS });
+        let response = ui.ui.put(
+            r.shrink2(v(7., 3.)),
+            egui::TextEdit::singleline(&mut self.chat)
+                .id_salt("say")
+                .desired_width(277.)
+                .font(body(16.))
+                .frame(false)
+                .vertical_align(egui::Align::Center)
+                .hint_text("Press Enter to chat")
+                .char_limit(200),
+        );
+        if self.focus_chat {
+            response.request_focus();
+            self.focus_chat = false;
+            self.chatting = true
+        } else if response.lost_focus() {
+            if ui.ui.input(|i| i.key_pressed(Key::Enter)) {
+                g.chat(&self.chat, channels[self.channel]);
+                self.chat.clear();
+                self.chat_offset = 0;
+            }
+            self.chatting = false
+        } else if response.has_focus() {
+            self.chatting = true
+        }
+    }
+}

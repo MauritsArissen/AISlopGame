@@ -1,0 +1,162 @@
+// Cartographic pass of the native art compiler. Coordinates come from the
+// collision heightfield. All marks use world space even on the close radar.
+import {buildings,bridges,trees,rocks,limit,settlements,rng,water} from '../../../shared/world.mjs'
+const {abs,min,max,hypot,floor,ceil,round,sin,cos,sqrt}=Math
+const width=2048
+export const extent=limit+32
+const scale=width/(extent*2)
+const at=x=>width*.5+x*scale
+const ink=hex=>[hex>>16,(hex>>8)&255,hex&255]
+const shade=(c,f)=>[c[0]*f,c[1]*f,c[2]*f]
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+const colors=[0xbba35d,0x899450,0xaf7251,0x96a654,0x8b7b76,0xb7af61,0xd1a357,0x925941,0xc0caca,0x945445,0xaab76c,0x8fb163,0x746e8f,0xcdab83].map(ink)
+const path=ink(0xe8c789),rim=ink(0x926238),brine=ink(0x287b83),surf=ink(0x87c9b9)
+const rock=ink(0x8b7257),umber=ink(0x503320),parchment=ink(0xdeb675)
+const noise=(x,y)=>{
+ let v=Math.imul(x,1263671)^Math.imul(y,813271)
+ v=Math.imul(v^(v>>>15),44089)
+ return ((v^(v>>>13))&0xffff)/65536
+}
+function wash(x,y,size){
+ x/=size;y/=size
+ const a=floor(x),b=floor(y),u=x-a,v=y-b
+ return (noise(a,b)*(1-u)+noise(a+1,b)*u)*(1-v)+(noise(a,b+1)*(1-u)+noise(a+1,b+1)*u)*v
+}
+export function cartography(grid,radius){
+ const output=Buffer.alloc(width*width*4)
+ const stride=radius*2+1
+ const height=new Float32Array(stride*stride)
+ for(let i=0;i<height.length;i++)height[i]=grid.readFloatLE(i*12)
+ const sample=(x,y)=>{
+  const a=floor(x),b=floor(y),u=x-a,v=y-b,k=a+b*stride
+  return (height[k]*(1-u)+height[k+1]*u)*(1-v)+(height[k+stride]*(1-u)+height[k+1+stride]*u)*v
+ }
+ const cap=v=>max(0,min(255,round(v)))
+ function dot(x,y,c,f=1){
+  if(x<0||y<0||x>=width||y>=width)return
+  const p=(y*width+x)*4
+  output[p]=cap(c[0]*f+output[p]*(1-f));output[p+1]=cap(c[1]*f+output[p+1]*(1-f));output[p+2]=cap(c[2]*f+output[p+2]*(1-f));output[p+3]=255
+ }
+ function oval(x,y,w,h,tint,alpha=1){
+  for(let j=floor(y-h);j<=ceil(y+h);j++)for(let i=floor(x-w);i<=ceil(x+w);i++){
+   const k=((i-x)/w)**2+((j-y)/h)**2
+   if(k<=1.09)dot(i,j,tint,alpha*min(1,(1.09-k)*6.5))
+  }
+ }
+ function line(x,y,a,b,w,c,alpha=1){
+  const n=max(1,ceil(hypot(a-x,b-y)*1.71))
+  for(let i=0;i<=n;i++)oval(x+(a-x)*i/n,y+(b-y)*i/n,w,w,c,alpha)
+ }
+ function fill(points,c,alpha=1){
+  const range=points.map(p=>p[1])
+  for(let j=floor(min(...range));j<=ceil(max(...range));j++){
+   let l=Infinity,r=-Infinity
+   for(let i=0;i<points.length;i++){
+    const [x0,y0]=points[i],[x1,y1]=points[(i+1)%points.length]
+    if((j<y0)===(j<y1))continue
+    const u=x0+(x1-x0)*((j-y0)/(y1-y0))
+    l=min(l,u);r=max(r,u)
+   }
+   for(let i=ceil(l);i<=floor(r);i++)dot(i,j,c,alpha)
+  }
+ }
+ for(let y=0;y<width;y++)for(let x=0;x<width;x++){
+  const u=x/scale-extent+radius,v=y/scale-extent+radius
+  const grain=wash(x,y,13)-.5
+  const fleck=noise(x,y)-.5
+  const fog=wash(x,y,56)-.5
+  const rough=grain*.21+fleck*.052
+  const h=sample(u,v)+rough
+  const offset=(round(u)+round(v)*stride)*12
+  const cell=grid[offset+11]&127
+  const hill=(sample(u+1,v+1)-sample(u-1,v-1))*.145
+  let c
+  if(h<water){
+   const shine=cos(y*1.78+sin(x*.093)+grain)
+   c=mix(brine,surf,max(0,1.05+(h-water)*1.2+.22*shine))
+   if(shine>.76&&noise(floor(x/31),y)>.57)c=shade(c,1.15)
+   if(h>water-.132)c=shade(surf,1.25)
+  }else if(h<water+.147)c=umber
+  else{
+   const a=round(u+fog*33),b=round(v+grain*35)
+   const pigment=colors[grid[(a+b*stride)*12+11]&127]||colors[cell]
+   c=mix(colors[cell],pigment,.42)
+   if(h<water+.32)c=mix(c,parchment,.86)
+   const contour=h+60
+   const hatch=(contour%1.6<.086&&abs(hill)>.026)?.84:1
+   const slope=max(.54,min(1.34,.99+hill+.11*sin((x+y*.6)*.23)*abs(hill)))
+   c=shade(c,slope*hatch)
+   const d=grid[offset+8]/255+rough*.36
+   if(d>.14)c=mix(c,d<.44?rim:grid[offset+9]>128?parchment:path,min(1,d*1.84))
+  }
+  c=shade(c,1+grain*.14+fog*.19+fleck*.112)
+  const border=max(abs(u-radius),abs(v-radius))-limit
+  if(border>0)c=mix(c,umber,min(.68,border/35))
+  dot(x,y,c)
+ }
+ const rand=rng(391)
+ const which=t=>grid[(round(t.x+radius)+round(t.z+radius)*stride)*12+11]&127
+ function mound(t){
+  const x=at(t.x),y=at(t.z),r=2.93*t.s
+  const snow=which(t)===8
+  const color=snow?ink(0xdbe4dd):rock
+  oval(x,y,r,.49*r,umber,.57)
+  fill([[x-r,y],[x-r*.17,y-r*1.22],[x+r,y]],shade(color,.61))
+  fill([[x-r,y],[x-r*.17,y-r*1.22],[x+r*.04,y-.54*r],[x+.28*r,y]],shade(color,1.42))
+  line(x-r,y,x-.19*r,y-r*1.22,.84,umber,.66)
+ }
+ for(const t of rocks)mound(t)
+ for(const t of trees.slice().sort((a,b)=>a.z-b.z)){
+  const x=at(t.x),y=at(t.z),w=(t.pine?3.37:4.19)*t.s
+  let color=shade(colors[which(t)],.61+rand()*.16)
+  if([0,1,3,5,6,10,11].includes(which(t)))color=mix(color,ink(0x417035),t.variant===1?.26:.74)
+  oval(x+w*.43,y+w*.16,w*1.09,w*.54,umber,.34)
+  line(x,y,x,y-w*1.4,w*.19,umber)
+  if(t.pine){
+   for(let i=0;i<3;i++){
+    const f=w*(1-.18*i),b=y-(.34+i*.74)*w
+    fill([[x-f,b],[x,b-f*1.85],[x+f,b],[x,b-.18*f]],umber)
+    fill([[x-f*.87,b-1],[x,b-f*1.66],[x+f*.79,b-1]],shade(color,.93+i*.16))
+    line(x-.71*f,b-.27*f,x,b-f*1.47,.65,shade(color,1.9),.67)
+   }
+  }else{
+   for(let i=0;i<5;i++){
+    const a=1.256*i,x1=x+cos(a)*w*.467,y1=y-w*1.31+sin(a)*w*.427
+    oval(x1,y1,w*.69,w*.73,umber,.82)
+    oval(x1-.19,y1-.54,w*.617,w*.611,shade(color,.94-.16*sin(a)))
+    oval(x1-.19*w,y1-.27*w,w*.34,w*.267,shade(color,1.46),.74)
+   }
+  }
+ }
+ for(const b of bridges){
+  const x=at(b.x),y=at(b.z),w=2.63*scale,h=10.16*scale
+  const ray=(a,k,c,l,s,color)=>b.alongZ?line(x+a,y+k,x+c,y+l,s,color):line(x+k,y+a,x+l,y+c,s,color)
+  for(let i=-h;i<h;i+=1.24)ray(-w,i,w,i,1.24,i%4<1.26?rim:parchment)
+  for(const d of [-w,w])ray(d,-h,d,h,1.29,umber)
+ }
+ const center=ink(0x8c4931)
+ for(const [kind,u,v,q,w,d,r] of buildings){
+  const x=at(u),y=at(v),a=(q%2?d:w)*scale*.54,b=(q%2?w:d)*scale*.54
+  const roof=r===8?ink(0x466776):ink(0xae5133)
+  if(kind==='tower'||kind==='mill'||kind==='ruin'||kind==='gate'||kind==='well'){
+   const twin=kind==='ruin'||kind==='gate'
+   for(let i of twin?[-1,1]:[0]){
+    const x1=x+(q%2?0:i*a*.737),y1=y+(q%2?i*b*.737:0),s=twin?6:a
+    oval(x1+1.6,y1+2.7,s*1.06,s*1.1,umber,.51)
+    oval(x1,y1,s,s,umber)
+    oval(x1,y1,s-1.6,s-1.6,roof)
+    oval(x1-1.5,y1-1.5,s*.51,s*.51,shade(roof,1.52))
+    oval(x1,y1,1.85,1.85,parchment)
+   }
+   continue
+  }
+  fill([[x-a,y-b],[x+a+2,y-b+2],[x+a+2,y+b+4],[x-a,y+b+4]],umber,.55)
+  fill([[x-a,y-b],[x+a,y-b],[x+a,y+b],[x-a,y+b]],umber)
+  fill([[x-a+1,y-b+1],[x+a-1,y-b+1],[x+a-1,y+b-1],[x-a+1,y+b-1]],roof)
+  fill([[x-a+1,y-b+1],[x+a-1,y-b+1],[x+a*.25,y],[x-a*.25,y],[x-a+1,y+b-1]],shade(roof,1.48))
+  line(x-a*.45,y,x+a*.45,y,1.06,parchment)
+  if(kind!=='stall')oval(x-a*.51,y-b*.43,1.94,1.87,center)
+ }
+ return output
+}
+

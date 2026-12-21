@@ -1,0 +1,105 @@
+mod atlas;
+pub mod camera;
+mod effects;
+pub mod gpu;
+pub mod gui;
+pub mod landscape;
+pub mod mesh;
+pub mod pipeline;
+pub mod studio;
+mod world;
+
+use self::{
+    gpu::{Gpu, Target},
+    gui::Painter,
+    pipeline::Renderer,
+    studio::Studio,
+    world::World,
+};
+use crate::{
+    assets::Assets,
+    content::Rules,
+    game::{Game, Mode},
+    interface::Desktop,
+    terrain::Terrain,
+};
+use wgpu::{TextureFormat, TextureView};
+
+pub struct Display {
+    pub ui: Desktop,
+    painter: Painter,
+    pub renderer: Renderer,
+    studio: Studio,
+    scene: Option<Target>,
+    world: World,
+}
+impl Display {
+    pub fn new(
+        gpu: &Gpu,
+        assets: &Assets,
+        format: TextureFormat,
+        r: &Rules,
+        t: &Terrain,
+    ) -> anyhow::Result<Self> {
+        let mut renderer = Renderer::new(gpu, assets, 4)?;
+        let world = World::new(gpu, &mut renderer, t, r);
+        Ok(Self {
+            ui: Desktop::new(assets)?,
+            painter: Painter::new(gpu, format),
+            renderer,
+            studio: Studio::default(),
+            world,
+            scene: None,
+        })
+    }
+    pub fn frame(
+        &mut self,
+        gpu: &Gpu,
+        dst: &TextureView,
+        w: u32,
+        h: u32,
+        input: egui::RawInput,
+        g: &mut Game,
+        r: &Rules,
+        t: &Terrain,
+    ) -> egui::PlatformOutput {
+        let camera = if g.mode == Mode::World {
+            let resolution = [0.7, 0.875, 1.][g.options.quality];
+            let (w, h) = (
+                (w as f32 * resolution).round() as u32,
+                (h as f32 * resolution).round() as u32,
+            );
+            if self
+                .scene
+                .as_ref()
+                .is_none_or(|a| a.width != w || a.height != h)
+            {
+                let target = Target::new(gpu, w.max(1), h.max(1), self.renderer.samples);
+                self.painter.register(gpu, 0, &target.image);
+                self.scene = Some(target);
+            }
+            Some(self.world.render(
+                gpu,
+                &mut self.renderer,
+                self.scene.as_ref().unwrap(),
+                g,
+                r,
+                t,
+            ))
+        } else {
+            None
+        };
+        let output = self.ui.draw(input, w, h, g, r, t, camera);
+        self.studio.draw(
+            gpu,
+            &mut self.painter,
+            r,
+            &mut self.renderer,
+            &self.ui.portraits,
+            g.time,
+        );
+        let platform = output.platform_output.clone();
+        self.painter.finish(gpu, &self.ui.ctx, output, w, h, dst);
+        platform
+    }
+}

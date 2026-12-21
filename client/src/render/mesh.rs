@@ -1,0 +1,160 @@
+use super::gpu::Gpu;
+use crate::assets::Assets;
+use anyhow::{Result, ensure};
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3};
+use std::collections::HashMap;
+use wgpu::{Buffer, BufferUsages, VertexAttribute, VertexBufferLayout, VertexStepMode};
+
+pub const STRIDE: usize = 14;
+pub const ATTRS: [VertexAttribute; 5] =
+    wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x2,3=>Float32x3,4=>Float32x3];
+pub fn layout() -> VertexBufferLayout<'static> {
+    VertexBufferLayout {
+        array_stride: STRIDE as u64 * 4,
+        step_mode: VertexStepMode::Vertex,
+        attributes: &ATTRS,
+    }
+}
+#[derive(Clone, Copy, Pod, Zeroable)]
+#[repr(C)]
+pub struct Instance {
+    pub world: Mat4,
+    pub tint: [f32; 4],
+    pub info: [f32; 4],
+}
+impl Instance {
+    pub fn at(world: Mat4) -> Self {
+        Self {
+            world,
+            tint: [1., 1., 1., 1.],
+            info: [0.; 4],
+        }
+    }
+    pub fn shade(mut self, color: [f32; 3]) -> Self {
+        self.tint[..3].copy_from_slice(&color);
+        self
+    }
+    pub fn cutaway(mut self) -> Self {
+        self.info[2] = 1.;
+        self
+    }
+    pub fn skin(mut self, start: usize, flash: f32) -> Self {
+        self.info[0] = start as f32;
+        self.info[1] = flash;
+        self
+    }
+}
+pub struct Mesh {
+    pub vertices: Buffer,
+    pub indices: Buffer,
+    pub n: u32,
+}
+impl Mesh {
+    fn upload(g: &Gpu, name: &str, v: &[u8], i: &[u8]) -> Self {
+        Self {
+            vertices: g.buffer(name, BufferUsages::VERTEX, v),
+            indices: g.buffer(name, BufferUsages::INDEX, i),
+            n: (i.len() / 4) as u32,
+        }
+    }
+    pub fn new(g: &Gpu, name: &str, v: &[[f32; 14]], i: &[u32]) -> Self {
+        Self::upload(g, name, bytemuck::cast_slice(v), bytemuck::cast_slice(i))
+    }
+}
+pub type MeshId = usize;
+pub struct Library {
+    pub meshes: Vec<Mesh>,
+    lookup: HashMap<String, MeshId>,
+}
+impl Library {
+    pub fn load(g: &Gpu, assets: &Assets) -> Result<Self> {
+        let mut models = Self {
+            meshes: vec![],
+            lookup: HashMap::new(),
+        };
+        for file in assets.names().filter(|n| n.starts_with("mesh/")) {
+            let bytes = assets.get(file)?;
+            let n = u32::from_le_bytes(bytes[..4].try_into()?) as usize;
+            ensure!(
+                n.is_multiple_of(56)
+                    && n + 4 < bytes.len()
+                    && (bytes.len() - 4 - n).is_multiple_of(12),
+                "Invalid mesh {file}"
+            );
+            models.insert(
+                &file[5..],
+                Mesh::upload(g, file, &bytes[4..4 + n], &bytes[4 + n..]),
+            );
+        }
+        Ok(models)
+    }
+    pub fn id(&self, name: &str) -> MeshId {
+        *self
+            .lookup
+            .get(name)
+            .unwrap_or_else(|| panic!("No mesh for {name}"))
+    }
+    pub fn insert(&mut self, name: &str, mesh: Mesh) -> MeshId {
+        let id = self.meshes.len();
+        self.lookup.insert(name.to_owned(), id);
+        self.meshes.push(mesh);
+        id
+    }
+}
+
+// One instance range per shared mesh. A skeleton can be referenced by an
+// arbitrary number of equipped parts and only uploads once per view.
+#[derive(Default)]
+pub struct Batch {
+    pub groups: Vec<Vec<Instance>>,
+    pub bones: Vec<Mat4>,
+    pub dynamic: Geometry,
+    pub glow: Geometry,
+}
+impl Batch {
+    pub fn reset(&mut self, count: usize) {
+        self.groups.resize_with(count, Vec::new);
+        for list in &mut self.groups {
+            list.clear()
+        }
+        self.bones.clear();
+        self.bones.push(Mat4::IDENTITY);
+        self.dynamic.clear();
+        self.glow.clear();
+    }
+    pub fn pose(&mut self, palette: &[Mat4]) -> usize {
+        let start = self.bones.len();
+        self.bones.extend_from_slice(palette);
+        start
+    }
+    pub fn add(&mut self, id: MeshId, instance: Instance) {
+        self.groups[id].push(instance)
+    }
+}
+#[derive(Default, Debug)]
+pub struct Geometry {
+    pub v: Vec<[f32; 14]>,
+    pub idx: Vec<u32>,
+}
+impl Geometry {
+    pub fn clear(&mut self) {
+        self.v.clear();
+        self.idx.clear()
+    }
+    pub fn vertex(&mut self, p: Vec3, n: Vec3, uv: [f32; 2], c: [f32; 3], tex: f32) -> u32 {
+        let i = self.v.len() as u32;
+        self.v.push([
+            p.x, p.y, p.z, n.x, n.y, n.z, uv[0], uv[1], c[0], c[1], c[2], tex, 0., 0.,
+        ]);
+        i
+    }
+    pub fn quad(&mut self, v: [Vec3; 4], c: [f32; 3], tex: f32) {
+        let j = self.v.len() as u32;
+        let n = (v[1] - v[0]).cross(v[2] - v[0]).normalize_or_zero();
+        for (p, uv) in v.into_iter().zip([[0., 0.], [1., 0.], [1., 1.], [0., 1.]]) {
+            self.vertex(p, n, uv, c, tex);
+        }
+        self.idx.extend([j, j + 1, j + 2, j, j + 2, j + 3]);
+    }
+}

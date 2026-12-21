@@ -1,0 +1,232 @@
+use crate::assets::Assets;
+use anyhow::{Result, ensure};
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::{BTreeMap, HashMap};
+
+pub type Gear = BTreeMap<String, String>;
+pub type Bag = BTreeMap<String, u32>;
+pub type Recipe = (String, u32, Bag, u32);
+pub type Objective = (String, String, u32);
+pub type Beast = (String, u32, u32, u32, u32, u32, String);
+pub type Zone = (String, f32, f32, String);
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Class {
+    pub name: String,
+    pub role: String,
+    pub weapon: String,
+    pub color: String,
+    pub intro: String,
+}
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Item {
+    pub name: String,
+    pub icon: usize,
+    pub q: usize,
+    pub price: u32,
+    pub slot: String,
+    pub c: Option<usize>,
+    pub level: u32,
+    pub power: u32,
+    pub armor: u32,
+    pub hp: u32,
+    pub slots: u32,
+    pub note: String,
+    pub heal: f32,
+    pub food: bool,
+    pub focus: u32,
+    pub mount: bool,
+    pub sheet: String,
+    pub buff: String,
+}
+#[derive(Deserialize, Debug)]
+pub struct Quest {
+    pub id: String,
+    pub title: String,
+    pub chain: String,
+    pub from: String,
+    pub to: String,
+    pub pre: Option<String>,
+    pub story: String,
+    pub objectives: Vec<Objective>,
+    pub labels: Vec<String>,
+    pub xp: u32,
+    pub coin: u32,
+    pub gift: String,
+    pub end: String,
+}
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+pub struct Site {
+    pub id: String,
+    pub name: String,
+    pub role: String,
+    pub say: String,
+    pub face: usize,
+    pub c: usize,
+    pub x: f32,
+    pub z: f32,
+    pub angle: Option<f32>,
+    pub shop: Vec<String>,
+    pub station: String,
+    pub kind: String,
+    #[serde(rename = "type")]
+    pub species: String,
+}
+impl Site {
+    pub fn pos(&self) -> glam::Vec2 {
+        glam::vec2(self.x, self.z)
+    }
+}
+#[derive(Deserialize)]
+pub struct Building {
+    pub name: String,
+    pub kind: String,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub yaw: f32,
+}
+#[derive(Deserialize)]
+pub struct Block {
+    pub cutaway: bool,
+    pub x: f32,
+    pub z: f32,
+    pub w: f32,
+    pub d: f32,
+    pub base: f32,
+    pub h: f32,
+}
+#[derive(Deserialize)]
+pub struct Scatter {
+    pub x: f32,
+    pub z: f32,
+    pub s: f32,
+    pub yaw: f32,
+    #[serde(default)]
+    pub pine: bool,
+    #[serde(default)]
+    pub variant: u32,
+}
+#[derive(Deserialize)]
+pub struct Rig {
+    pub width: f32,
+    pub stature: f32,
+    #[serde(default)]
+    pub fine: bool,
+    #[serde(default)]
+    pub job: String,
+}
+#[derive(Deserialize)]
+pub struct Spell {
+    pub id: usize,
+    pub name: String,
+    pub text: String,
+    pub cd: f32,
+    pub cost: u32,
+    pub range: f32,
+    pub radius: f32,
+    pub aim: String,
+    pub level: u32,
+}
+impl Spell {
+    pub fn target(&self) -> String {
+        let label = match self.aim.as_str() {
+            "ground" => "Ground",
+            "ally" => "Ally",
+            "self" => "Self",
+            _ => "Enemy",
+        };
+        let reach = if self.range > 0. {
+            format!(" · {} m", self.range)
+        } else {
+            String::new()
+        };
+        let area = if self.radius > 0. {
+            format!(" · {} m area", self.radius)
+        } else {
+            String::new()
+        };
+        format!("{label}{reach}{area}")
+    }
+    pub fn cooldown(&self, quick: u32) -> f32 {
+        if matches!(self.id, 7 | 8) {
+            self.cd * (1. - 0.06 * quick as f32)
+        } else {
+            self.cd
+        }
+    }
+}
+#[derive(Deserialize)]
+pub struct Talent {
+    pub name: String,
+    pub text: String,
+    pub max: u32,
+    pub parent: Option<usize>,
+    pub required: u32,
+}
+#[derive(Deserialize)]
+pub struct Rules {
+    pub spellbooks: Vec<Vec<Spell>>,
+    pub trees_of_talents: Vec<Vec<Talent>>,
+    pub version: String,
+    pub actor_fields: Vec<String>,
+    pub classes: Vec<Class>,
+    pub cap: u32,
+    pub xp: Vec<u32>,
+    pub slots: Vec<String>,
+    pub colors: Vec<String>,
+    pub qualities: Vec<String>,
+    pub items: BTreeMap<String, Item>,
+    pub trades: BTreeMap<String, String>,
+    pub recipes: BTreeMap<String, Recipe>,
+    pub quests: BTreeMap<String, Quest>,
+    pub extent: f32,
+    pub radius: i32,
+    pub limit: f32,
+    pub water: f32,
+    pub grades: Vec<String>,
+    pub zones: Vec<Zone>,
+    pub buildings: Vec<Building>,
+    pub blocks: Vec<Block>,
+    pub trees: Vec<Scatter>,
+    pub rocks: Vec<Scatter>,
+    pub npcs: Vec<Site>,
+    pub nodes: Vec<Site>,
+    pub landmarks: Vec<Site>,
+    pub spawns: Vec<Site>,
+    pub beasts: HashMap<String, Beast>,
+    pub rigs: HashMap<String, Rig>,
+    pub skins: HashMap<String, String>,
+    pub waystones: Vec<Site>,
+    pub buffs: Value,
+}
+impl Rules {
+    pub fn read(assets: &Assets) -> Result<Self> {
+        let data: Self = serde_json::from_slice(&assets.get("rules")?)?;
+        ensure!(
+            data.version == env!("CARGO_PKG_VERSION"),
+            "Game data has the wrong version"
+        );
+        ensure!(
+            data.classes.len() == 4
+                && data.spellbooks.len() == data.classes.len()
+                && data.trees_of_talents.len() == data.classes.len()
+                && data
+                    .spellbooks
+                    .iter()
+                    .all(|book| book.len() == 10 && book.iter().enumerate().all(|(i, s)| i == s.id))
+                && data.trees_of_talents.iter().all(|tree| tree.len() == 9),
+            "Incomplete spell or talent definitions"
+        );
+        Ok(data)
+    }
+    pub fn npc(&self, id: &str) -> Option<&Site> {
+        self.npcs.iter().find(|n| n.id == id)
+    }
+    pub fn skin<'a>(&'a self, kind: &'a str) -> &'a str {
+        self.skins.get(kind).map(String::as_str).unwrap_or(kind)
+    }
+}

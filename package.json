@@ -1,0 +1,21 @@
+{
+  "name": "everchime",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "engines": {"node": ">=24.7.0"},
+  "scripts": {
+    "start": "node tools/local.mjs",
+    "server": "node server/index.mjs",
+    "client": "cargo run -p everchime --release --locked",
+    "build": "cargo build --release --locked",
+    "test": "cargo test --locked --workspace && cargo build --locked && node --test tests/*.test.mjs",
+    "release": "node tools/release.mjs",
+    "verify": "node tools/verify-release.mjs",
+    "playtest": "node tools/native-test.mjs",
+    "gallery": "node tools/gallery.mjs",
+    "loadtest": "node tools/load-test.mjs",
+    "bench": "node tools/benchmark.mjs",
+    "audiotest": "cargo run -p everchime --locked -- --audit-sound"
+  }
+}

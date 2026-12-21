@@ -1,0 +1,607 @@
+mod mixer;
+use crate::{
+    assets::Assets,
+    content::Gear,
+    game::{Game, Mode},
+    net::replication::{n, s},
+    terrain::Terrain,
+};
+use anyhow::Result;
+use glam::{Vec2, vec2};
+use mixer::{Clip, Command, Faders, Hit, Mixer};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    sync::{
+        Arc,
+        mpsc::{SyncSender, sync_channel},
+    },
+};
+
+const SPELLS: [&str; 20] = [
+    "verdict",
+    "dawn",
+    "oathchain",
+    "defiance",
+    "sunrise",
+    "thread",
+    "prism",
+    "afterimage",
+    "horizon",
+    "midnight",
+    "bond",
+    "lily",
+    "fang",
+    "roots",
+    "rain",
+    "skyneedle",
+    "fork",
+    "snare",
+    "feather",
+    "tempest",
+];
+fn files(assets: &Assets) -> Result<Vec<(String, &'static [u8])>> {
+    let mut files = Vec::new();
+    for name in assets
+        .names()
+        .filter(|n| n.starts_with("audio/") && n.ends_with(".ogg"))
+    {
+        let Cow::Borrowed(bytes) = assets.get(name)? else {
+            anyhow::bail!("Audio needs seekable data")
+        };
+        files.push((name[6..name.len() - 4].to_string(), bytes))
+    }
+    files.sort_by_key(|(name, _)| {
+        if name == "music/lantern-road" {
+            0
+        } else if name.starts_with("effects/") || name.starts_with("cues/") {
+            1
+        } else if name.starts_with("ambience/") {
+            3
+        } else if name.starts_with("music/") {
+            4
+        } else {
+            2
+        }
+    });
+    Ok(files)
+}
+pub fn audit(assets: &Assets) -> Result<()> {
+    mixer::audit(files(assets)?)
+}
+
+#[derive(Default)]
+struct Movement {
+    mounted: bool,
+    air: bool,
+    alive: bool,
+    left: bool,
+    step: f32,
+    harvest: f32,
+    gear: Gear,
+}
+pub struct Audio {
+    _stream: rodio::OutputStream,
+    tx: SyncSender<Command>,
+    seed: u32,
+    when: HashMap<&'static str, f32>,
+    movement: Movement,
+    initial: bool,
+    now: f32,
+    active: bool,
+    update: f32,
+    foley: f32,
+    toll: f32,
+    battle: f32,
+    theme: usize,
+}
+impl Audio {
+    pub fn start(assets: &Assets) -> Result<Self> {
+        anyhow::ensure!(
+            std::env::var_os("EVERCHIME_TEST_SILENT").is_none(),
+            "Silent test"
+        );
+        let (_stream, handle) = rodio::OutputStream::try_default()?;
+        let (tx, rx) = sync_channel(256);
+        handle.play_raw(Mixer::new(rx))?;
+        let incoming = files(assets)?;
+        let loader = tx.clone();
+        std::thread::Builder::new()
+            .name("Everchime score".into())
+            .spawn(move || {
+                for (name, bytes) in incoming {
+                    if let Ok(clip) = Clip::decode(bytes)
+                        && loader.send(Command::Load(name, Arc::new(clip))).is_err()
+                    {
+                        break;
+                    }
+                }
+            })?;
+        Ok(Self {
+            _stream,
+            tx,
+            seed: 0xfee1,
+            when: HashMap::new(),
+            movement: Default::default(),
+            initial: false,
+            now: 0.,
+            active: false,
+            update: 0.,
+            foley: 7.,
+            toll: 19.,
+            battle: 0.,
+            theme: 0,
+        })
+    }
+    fn random(&mut self) -> f32 {
+        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.seed >> 8) as f32 / 16_777_216.
+    }
+    fn gate(&mut self, name: &'static str, time: f32) -> bool {
+        let next = self.when.entry(name).or_default();
+        if *next > self.now {
+            return false;
+        }
+        *next = self.now + time;
+        true
+    }
+    fn play(&mut self, key: &str, bus: usize, volume: f32, pan: f32, delay: f32, speed: f32) {
+        if volume < 0.009 || !self.active {
+            return;
+        }
+        let _ = self.tx.try_send(Command::Play(Hit {
+            sound: key.into(),
+            pan: pan.clamp(-1., 1.),
+            speed,
+            volume,
+            bus,
+            delay,
+        }));
+    }
+    fn one(&mut self, key: &str, vol: f32, pan: f32) {
+        let speed = 0.974 + 0.052 * self.random();
+        self.play(key, 3, vol, pan, 0., speed);
+    }
+    fn take(&mut self, base: &str, first: usize, len: usize, vol: f32, pan: f32) {
+        let index = first + (self.random() * len as f32) as usize;
+        self.one(&format!("{base}{index}"), vol, pan);
+    }
+    fn interface(&mut self, id: &str) {
+        if !self.active {
+            return;
+        }
+        let (path, vol) = match id {
+            "quest" | "invite" | "revive" | "level" | "accepted" if self.gate("quest", 0.26) => {
+                (format!("cues/{id}"), 1.03)
+            }
+            "loot" if self.gate("loot", 0.27) => ("effects/handleSmallLeather2".into(), 0.93),
+            "drink" => ("foley/sip".into(), 0.86),
+            "forge" => ("foley/anvil-2".into(), 0.77),
+            "water" => ("foley/splash".into(), 0.85),
+            "coin" | "shop" if self.gate("coins", 0.19) => ("effects/handleCoins".into(), 1.1),
+            "open" if self.gate("book", 0.12) => {
+                self.play("effects/bookFlip2", 4, 0.84, 0.05, 0.091, 1.);
+                ("effects/bookOpen".into(), 0.9)
+            }
+            "close" if self.gate("close", 0.16) => ("effects/bookClose".into(), 0.41),
+            "bag" => ("effects/clothBelt".into(), 0.79),
+            "click" if self.gate("click", 0.09) => ("effects/metalClick".into(), 0.59),
+            _ => return,
+        };
+        self.play(&path, 4, vol, 0., 0., 1.)
+    }
+    fn location(g: &Game, at: Vec2, own: bool) -> (f32, f32) {
+        let d = at - g.driver.pos;
+        let range = d.length();
+        let volume = if own {
+            1.
+        } else {
+            0.73 * (1. - range / 33.).clamp(0., 1.).powf(1.5)
+        };
+        let pan = (d.x * g.view.yaw.cos() - d.y * g.view.yaw.sin()) / range.max(3.)
+            * if own { 0.49 } else { 0.9 };
+        (volume, pan)
+    }
+    fn background(&mut self, g: &Game, t: &Terrain) {
+        let me = &g.snapshot.me;
+        let world = g.mode == Mode::World;
+        let pos = if world { g.driver.pos } else { vec2(0., 13.) };
+        let zone = t.at(pos).zone();
+        let forest = matches!(zone, 1 | 6 | 11);
+        let dark = matches!(zone, 4 | 8 | 12);
+        let night =
+            ((g.snapshot.time * std::f32::consts::TAU / 1200.).cos() * -1.6 - 0.39).clamp(0., 1.);
+        let tide = (1. - (pos.y - 95.).abs() / 28.).clamp(0., 1.);
+        let mut nearest = 25f32;
+        for x in -5..=5 {
+            for z in -5..=5 {
+                let d = vec2(x as f32, z as f32) * 4.;
+                if t.at(pos + d).floor < -0.5 {
+                    nearest = nearest.min(d.length())
+                }
+            }
+        }
+        let river = (1. - nearest / 23.).clamp(0., 1.) * (1. - tide);
+        let anvil = vec2(9., 10.);
+        let forge = (1. - anvil.distance(pos) / 14.).clamp(0., 1.);
+        if world && me.combat > 0. {
+            self.battle = self.now + 4.1
+        }
+        let battle = self.battle > self.now && world;
+        self.theme = if battle {
+            3
+        } else if dark || zone == 2 {
+            2
+        } else if zone == 0 {
+            0
+        } else {
+            1
+        };
+        let mut state = Faders {
+            volume: g.options.sound,
+            beds: [0.; 11],
+        };
+        if !self.active {
+            state.volume[0] = 0.
+        }
+        state.beds[self.theme] = if world && !me.alive() { 0.3 } else { 0.95 };
+        state.beds[4..].copy_from_slice(&[
+            if dark {
+                0.06
+            } else if forest {
+                0.86
+            } else {
+                0.55
+            } * (1. - night)
+                * (1. - tide),
+            if dark { 0.77 } else { 0.36 },
+            night * if forest { 0.92 } else { 0.62 },
+            river * 0.94,
+            tide * 0.91,
+            if dark { 0.5 } else { 0. },
+            forge * 0.73,
+        ]);
+        let _ = self.tx.try_send(Command::Adjust(state));
+        if self.now > self.foley {
+            self.foley = self.now + 8. + self.random() * 14.;
+            let pan = self.random() * 1.5 - 0.75;
+            if tide > 0.2 {
+                self.play("foley/gull", 2, tide * 0.37, pan, 0., 1.)
+            } else if dark {
+                self.play("foley/wraith", 2, 0.26, pan, 0., 0.89)
+            } else if forest || night > 0.5 {
+                self.play(
+                    if night > 0.5 {
+                        "foley/owl"
+                    } else {
+                        "foley/howl"
+                    },
+                    2,
+                    0.33,
+                    pan,
+                    0.,
+                    1.,
+                )
+            } else if forge > 0.14 && world {
+                let (_, pan) = Self::location(g, anvil, false);
+                for i in 0..3 {
+                    self.play(
+                        &format!("foley/anvil-{}", i + 1),
+                        2,
+                        0.46 * forge,
+                        pan,
+                        i as f32 * 0.93,
+                        1.,
+                    )
+                }
+            }
+        }
+        if self.now > self.toll && zone == 0 {
+            self.toll = self.now + 63. + self.random() * 52.;
+            self.play("magic/toll", 2, 0.56, 0.35, 0., 1.);
+        }
+    }
+    fn movement(&mut self, g: &Game, t: &Terrain, dt: f32) {
+        let p = &g.snapshot.me;
+        let started = self.initial;
+        self.initial = true;
+        if started && self.movement.mounted != p.mounted {
+            self.one("effects/clothBelt", 0.83, 0.);
+            self.one(
+                if p.mounted {
+                    "foley/neigh"
+                } else {
+                    "foley/snort"
+                },
+                0.5,
+                0.1,
+            );
+        }
+        if started && !self.movement.alive && p.alive() {
+            self.interface("revive")
+        }
+        self.movement.mounted = p.mounted;
+        self.movement.alive = p.alive();
+        if p.gear != self.movement.gear {
+            self.movement.gear = p.gear.clone();
+            if started {
+                self.one("effects/metalLatch", 0.64, -0.05);
+                self.take("effects/beltHandle", 1, 2, 0.52, 0.05)
+            }
+        }
+        if !p.alive() {
+            return;
+        }
+        if let Some(task) = &p.gather {
+            if self.now >= self.movement.harvest {
+                self.movement.harvest = self.now + 0.64;
+                let key = match task.trade.as_str() {
+                    "Mining" => "foley/anvil-",
+                    "Fishing" => "foley/puddle-",
+                    _ => "foley/leaves-",
+                };
+                self.take(key, 1, 4, 0.83, 0.12);
+                if task.trade == "Mining" {
+                    self.take("effects/impactMining_00", 0, 3, 0.39, -0.05)
+                }
+            }
+        } else {
+            self.movement.harvest = 0.
+        }
+        let jump = g.driver.air > 0.;
+        if jump && !self.movement.air {
+            self.take("effects/cloth", 1, 3, 0.47, 0.)
+        }
+        let landed = self.movement.air && !jump;
+        self.movement.air = jump;
+        if jump {
+            return;
+        }
+        let beat = if p.mounted { 0.48 } else { 0.281 };
+        if g.driver.moving() {
+            self.movement.step += dt
+        } else {
+            self.movement.step = beat * 0.81
+        }
+        if landed || self.movement.step >= beat {
+            self.movement.step %= beat;
+            let pan = if self.movement.left { -0.096 } else { 0.096 };
+            self.movement.left = !self.movement.left;
+            let c = t.at(g.driver.pos);
+            let gain = if landed { 0.92 } else { 0.57 };
+            let wet = !c.bridge() && c.floor < -0.14;
+            if p.mounted {
+                self.take("foley/hoof", 1, 4, 0.74, pan)
+            }
+            if !p.mounted || wet {
+                if c.bridge() {
+                    self.take("effects/footstep_wood_00", 0, 5, gain, pan)
+                } else if wet {
+                    self.take(
+                        if c.floor < -0.48 {
+                            "foley/splash-run-"
+                        } else {
+                            "foley/puddle-"
+                        },
+                        1,
+                        4,
+                        gain,
+                        pan,
+                    )
+                } else if c.paving > 90 && c.dirt > 120 {
+                    self.take("effects/footstep0", 0, 4, gain * 0.76, pan)
+                } else if c.crag > 130 || c.dirt > 120 {
+                    self.take("effects/footstep_concrete_00", 0, 5, gain * 0.6, pan)
+                } else {
+                    self.take(
+                        match c.zone() {
+                            1 | 6 => "foley/leaves-",
+                            5 => "foley/mud-",
+                            _ => "foley/grass-",
+                        },
+                        1,
+                        4,
+                        gain,
+                        pan,
+                    )
+                }
+            }
+            if landed {
+                self.take("effects/impactSoft_heavy_00", 0, 2, 0.43, 0.)
+            } else if self.random() < 0.54 {
+                self.take(
+                    if p.c == 0 {
+                        "foley/chain-"
+                    } else {
+                        "foley/leather-"
+                    },
+                    1,
+                    4,
+                    0.16,
+                    -pan,
+                )
+            }
+        }
+    }
+    fn combat(&mut self, g: &Game, r: &crate::content::Rules) {
+        for fx in g.effects.iter().rev().take_while(|fx| fx.age == 0.) {
+            let m = &fx.data;
+            let kind = s(&m["type"]);
+            let (a, b) = (s(&m["a"]), s(&m["b"]));
+            let own = a == g.snapshot.me.id || b == g.snapshot.me.id;
+            let (gain, pan) = Self::location(g, if kind == "cast" { fx.from } else { fx.to }, own);
+            if gain < 0.015 {
+                continue;
+            }
+            match kind {
+                "cast" => {
+                    let k = n(&m["k"]) as usize;
+                    if let Some(spell) = SPELLS.get(k) {
+                        self.one(&format!("magic/{spell}"), gain * 1.14, pan)
+                    } else if let Some(pair) = [
+                        ("dawn", "toll"),
+                        ("afterimage", "midnight"),
+                        ("lily", "rain"),
+                        ("feather", "storm"),
+                        ("dawn", "defiance"),
+                        ("oathchain", "verdict"),
+                        ("sunrise", "dawn"),
+                        ("toll", "verdict"),
+                        ("horizon", "prism"),
+                        ("thread", "prism"),
+                        ("afterimage", "horizon"),
+                        ("midnight", "thread"),
+                        ("roots", "rain"),
+                        ("feather", "lily"),
+                        ("bond", "heal"),
+                        ("fang", "roots"),
+                        ("snare", "fork"),
+                        ("feather", "skyneedle"),
+                        ("feather", "afterimage"),
+                        ("skyneedle", "tempest"),
+                    ]
+                    .get(k.saturating_sub(20))
+                    {
+                        self.play(&format!("magic/{}", pair.0), 3, gain * 0.81, pan, 0., 0.91);
+                        self.play(
+                            &format!("magic/{}", pair.1),
+                            3,
+                            gain * 0.72,
+                            pan * 0.66,
+                            0.22,
+                            1.09,
+                        );
+                    }
+                }
+                "comet" => self.play("foley/slam", 3, gain * 0.83, pan, 0., 0.84),
+                "evade" => self.one("foley/swoosh", gain * 0.75, pan),
+                "field" if self.gate("field", 0.31) => {
+                    let name = match n(&m["k"]) as u32 {
+                        24 => "magic/toll",
+                        28 => "magic/thread",
+                        32 => "magic/heal",
+                        _ => "magic/storm",
+                    };
+                    self.play(name, 3, gain * 0.37, pan, 0., 1.1)
+                }
+                "dive" if self.gate("hawk", 0.31) => self.one("foley/swoosh", gain * 0.65, pan),
+                "echo" if self.gate("echo", 0.19) => {
+                    self.play("magic/thread", 3, gain * 0.5, -pan, 0.16, 1.14)
+                }
+                "hit" if self.gate("hit", 0.062) => {
+                    let crit = m["crit"] == true;
+                    let name = if crit { "heavy" } else { "medium" };
+                    let index = (self.random() * 2.) as u8;
+                    self.play(
+                        &format!("effects/impactPunch_{name}_00{index}"),
+                        3,
+                        gain * if crit { 0.68 } else { 0.45 },
+                        pan,
+                        0.121,
+                        1.,
+                    );
+                    if crit {
+                        self.play(
+                            "effects/impactMetal_medium_000",
+                            3,
+                            gain * 0.48,
+                            pan,
+                            0.127,
+                            1.,
+                        )
+                    }
+                }
+                "hurt" if self.gate("hurt", 0.094) => {
+                    if n(&m["n"]) > 0. {
+                        self.take("effects/impactPunch_heavy_00", 0, 3, gain * 0.57, pan)
+                    } else {
+                        self.one("foley/ring", gain * 0.68, pan)
+                    }
+                }
+                "death" if self.gate("fall", 0.172) => {
+                    self.play("effects/dropLeather", 3, gain * 0.51, pan, 0.28, 0.67)
+                }
+                "heal" if self.gate("heal", 0.74) => self.one("magic/heal", gain * 0.38, pan),
+                "arc" if self.gate("arc", 0.054) => self.take("foley/ice-", 1, 3, gain * 0.59, pan),
+                "slam" if self.gate("slam", 0.2) => self.one("foley/slam", gain * 0.91, pan),
+                "storm" if self.gate("storm", 0.26) => self.one("magic/storm", gain * 0.73, pan),
+                "home" if own => self.interface("revive"),
+                _ => {}
+            }
+            let ending = kind == "death";
+            if !(ending || kind == "hurt" && self.random() < 0.44) {
+                continue;
+            }
+            let Some(foe) = g.snapshot.foes.get(if ending { b } else { a }) else {
+                continue;
+            };
+            if !self.gate(
+                if ending { "death" } else { "creature" },
+                if ending { 0.23 } else { 2.44 },
+            ) {
+                continue;
+            }
+            let skin = r.skin(&foe.kind);
+            let id = match (skin, ending) {
+                ("boar" | "alpha", true) => "squeal",
+                ("boar" | "alpha", _) => {
+                    if self.random() > 0.5 {
+                        "boar1"
+                    } else {
+                        "boar2"
+                    }
+                }
+                ("wolf" | "dire", true) => "beast",
+                ("wolf" | "dire", _) => {
+                    if self.random() > 0.5 {
+                        "snarl2"
+                    } else {
+                        "snarl1"
+                    }
+                }
+                ("shade" | "cantor", _) => "wraith",
+                _ => "roar",
+            };
+            self.play(
+                &format!("foley/{id}"),
+                3,
+                gain * if ending { 0.63 } else { 0.46 },
+                pan,
+                0.,
+                if matches!(skin, "dire" | "king" | "alpha") {
+                    0.8
+                } else {
+                    1.
+                },
+            );
+        }
+    }
+    pub fn tick(
+        &mut self,
+        g: &Game,
+        t: &Terrain,
+        r: &crate::content::Rules,
+        dt: f32,
+        focused: bool,
+    ) {
+        self.now += dt;
+        let active = focused && !g.options.mute;
+        if active != self.active || self.now >= self.update {
+            self.active = active;
+            self.update = self.now + 0.06;
+            self.background(g, t)
+        }
+        if !active {
+            return;
+        }
+        if g.mode == Mode::World {
+            self.movement(g, t, dt);
+            self.combat(g, r);
+        } else {
+            self.initial = false
+        }
+        for id in &g.sound {
+            self.interface(id)
+        }
+    }
+}

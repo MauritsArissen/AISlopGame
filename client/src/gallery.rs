@@ -1,0 +1,113 @@
+use super::CameraRig;
+use crate::{
+    assets::Assets,
+    content::Rules,
+    game::Game,
+    interface::Panel,
+    net::{Endpoint, replication::s},
+    render::gpu::{FORMAT, view},
+    terrain::Terrain,
+};
+use anyhow::{Result, ensure};
+use serde_json::Value;
+
+pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<()> {
+    let mut rig = CameraRig::new(assets, r, t)?;
+    let scenes: Vec<Value> = serde_json::from_slice(&std::fs::read("tmp/scenes.json")?)?;
+    let panel = |label: &str| match label {
+        "Book" => Panel::Book,
+        "Journal" => Panel::Journal,
+        "Talk" => Panel::Talk,
+        "Vault" => Panel::Vault,
+        "Shop" => Panel::Shop,
+        "Map" => Panel::Map,
+        "Trades" => Panel::Trades,
+        "Menu" => Panel::Menu,
+        "Bags" => Panel::Bags,
+        "Social" => Panel::Social,
+        "Paths" => Panel::Paths,
+        _ => Panel::None,
+    };
+    for record in scenes {
+        let id = s(&record["name"]);
+        ensure!(id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+        let v = &record["settings"];
+        let num = |key: &str, f: f32| v[key].as_f64().map(|n| n as f32).unwrap_or(f);
+        let mut g = Game::new(Endpoint::Local(1));
+        g.online = true;
+        g.message(record["first"].clone(), r, t)?;
+        g.time = num("pose", 1.3);
+        g.view.yaw = num("yaw", 0.);
+        g.view.distance = num("distance", 7.08);
+        g.view.pitch = num("pitch", 0.244);
+        g.view.target = record["target"].as_str().map(String::from);
+        let age = num("age", 0.);
+        for event in record["effects"].as_array().unwrap() {
+            g.message(event.clone(), r, t)?;
+        }
+        g.message(record["last"].clone(), r, t)?;
+        for e in &mut g.effects {
+            e.age = age
+        }
+        for _ in 0..12 {
+            g.actors.tick(&g.snapshot, &g.driver, t, age / 12.)
+        }
+        let hud = &mut rig.display.ui.hud;
+        *hud = Default::default();
+        hud.open(&mut g, panel(s(&v["panel"])));
+        hud.page = num("page", 0.) as usize;
+        if v["aim"].as_bool().unwrap_or(false) {
+            g.view.aiming = Some(6)
+        }
+        hud.npc = s(&v["npc"]).to_owned();
+        hud.item = s(&v["item"]).to_owned();
+        hud.preview = hud.item.clone();
+        hud.info = s(&v["info"]).to_owned();
+        if v["station"].is_string() {
+            hud.npc = s(&v["station"]).to_owned();
+        }
+        rig.capture(&mut g, r, t, 1600, 900, &format!("tmp/gallery/{id}.png"))?;
+        if bench {
+            for quality in [2, 0] {
+                g.options.quality = quality;
+                let dst = rig.gpu.target("Benchmark", 1920, 1080, FORMAT, 1);
+                let frame = view(&dst);
+                let mut samples = Vec::new();
+                let mut start = std::time::Instant::now();
+                for i in 0..131 {
+                    if i == 11 {
+                        rig.gpu.d.poll(wgpu::PollType::wait_indefinitely())?;
+                        start = std::time::Instant::now();
+                    }
+                    let a = std::time::Instant::now();
+                    g.time += 1. / 100.;
+                    g.actors.tick(&g.snapshot, &g.driver, t, 0.01);
+                    rig.display.frame(
+                        &rig.gpu,
+                        &frame,
+                        1920,
+                        1080,
+                        egui::RawInput::default(),
+                        &mut g,
+                        r,
+                        t,
+                    );
+                    if i >= 11 {
+                        samples.push(a.elapsed().as_secs_f32() * 1000.)
+                    }
+                }
+                rig.gpu.d.poll(wgpu::PollType::wait_indefinitely())?;
+                samples.sort_by(f32::total_cmp);
+                println!(
+                    "{} 1080p quality {}   {:.1} fps   {:.2} ms median   {:.2} ms p95",
+                    id,
+                    quality,
+                    120. / start.elapsed().as_secs_f32(),
+                    samples[60],
+                    samples[114]
+                );
+            }
+        }
+    }
+    Ok(())
+}
