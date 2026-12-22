@@ -27,6 +27,9 @@ for(let [path,expected] of Object.entries(manifest)){
 const exe=join(extracted,'client','Everchime.exe')
 const runtime=join(extracted,'runtime','node.exe')
 assert(!existsSync(join(extracted,'client','index.html')))
+for(const path of ['todo.txt','README.md','deploy/README.md','deploy/site/index.html','docs/RELEASING.md']){
+ assert(manifest[path],`Missing release instructions or host file: ${path}`)
+}
 assert(existsSync(exe)&&existsSync(runtime)&&existsSync(join(extracted,'bin','everchime-gate.exe')))
 const env={...process.env,BUILD_DIR:extracted,EVERCHIME_TEST_SILENT:'1',EVERCHIME_EXE:exe}
 const run=(tool,args)=>execFileSync(tool,args,{windowsHide:true,stdio:'inherit',env,timeout:150000})

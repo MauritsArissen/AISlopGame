@@ -1,0 +1,52 @@
+Everchime | Realm operator handoff
+
+The existing production host already accepts automatic releases. A game update
+needs no manual install when the checks below pass. Keep this note for a host
+move or a repair. In the Windows ZIP, Play Everchime.bat always starts a
+separate private realm. For the shared realm use https://mmorpg.mauritsa.nl/.
+
+For Maurits
+
+1. Keep EVERCHIME_DEPLOY set to true in repository variables. Keep the SSH
+   destination, port and pinned host key in the three repository secrets listed
+   in docs/RELEASING.md. The production environment holds the dedicated SSH
+   deploy key and the release signing key. Never send either private key to a
+   VPS assistant or paste it into chat.
+2. Push main with a fresh version. GitHub Actions checks Windows and Linux,
+   ships the signed build, verifies the live realm and creates its tag. No
+   manual tag or upload is needed. Leave already published versions intact.
+3. Check https://server.mauritsa.nl/health and the first entry on
+   https://mmorpg.mauritsa.nl/. Both should match the new tag. A connected
+   player gets a version notice, updates, relaunches and signs in again.
+   Players should save the online EXE in a writable location.
+4. If a delivery fails, read the failed job and the receiver logs first.
+   Retry the failed jobs with the original build after fixing the host. A
+   change to already published game files needs a higher patch version.
+
+Prompt for the assistant on my Linux VPS
+
+Please check the existing Everchime installation in /opt/Everchime against
+deploy/README.md at the checkout I supplied from MauritsArissen/AISlopGame.
+First inspect what is live. Preserve other nginx sites, local TLS settings,
+SSH access, every player save, backups and existing versioned downloads.
+If the checks pass, report the version and leave the setup running.
+
+Check the dedicated Node 24 installation, everchime.service, backup.py, the
+restricted everchime-deploy receiver and the permissions described in the
+guide. Check that the Node listener stays on 127.0.0.1:8787 and the native
+QUIC gateway listens on UDP 8788. Check the provider and host firewall if
+UDP is inaccessible. Confirm the systemd certificate paths and renewals.
+Check nginx on TCP 443 for mmorpg.mauritsa.nl and server.mauritsa.nl.
+The former serves the site and versions.json. The latter serves /health,
+the secure WebSocket fallback at /play, /download and /releases/ from the
+versioned downloads directory. Use the existing restricted SSH deployment
+path. Do not copy any game release signing material to this machine.
+
+Before repairing a mismatch, back up affected configuration and check the
+SQLite backups in /opt/Everchime/data/backups. Follow the supplied guide for
+the smallest necessary repair. Validate nginx with nginx -t before reloading.
+Do not reset the database or overwrite an immutable release. Verify the
+service status, local and public health responses, releases/current and
+downloads/latest links, version list, manifest and download sizes. Report
+any external DNS, firewall or GitHub setting I need to change, omitting all
+keys, tokens, certificates and player data.
