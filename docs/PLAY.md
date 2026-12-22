@@ -116,7 +116,7 @@ Try your first guild order in Bellhaven.
 
 1. Open **U**, select **Woodworking** and find the **Little Bench Plane**. Cut four Honeyleaf Oaks. Use **P** to turn the first log into boards at Edwin Elm’s bench. At Woodworking rank 2, combine two boards and one Bell Bronze to make the plane. Smelt two Sun Copper at Tor’s forge, or buy the bronze from Beau Brass if you have spare copper.
 2. Use the plane from your bag to keep it permanently. Turn the remaining logs into boards. A perfect result or three regular jobs will earn a **Silken Shaving**.
-3. At Woodworking rank 3, combine the shaving with two boards and a Thick Pelt and a tin of Fiddlehead Polish to make **Galloping Gert**. Wren Little sells both ingredients for 15 copper in total. Mark her in **U**. Bring the finished order to Wren Little for 136 copper and a guild seal.
+3. Mark Wren Little in **U** and buy a Thick Pelt and Fiddlehead Polish from her for 15 copper total. At Woodworking rank 3, combine both with the shaving and two boards to make **Galloping Gert**. Bring it to Wren for 136 copper and a guild seal.
 4. Open **U → Collection** to summon Thimble. Each new order unlocks a companion. Repeat orders pay copper and experience. At 3, 6, 9 and 12 different seals, equip new riding looks, ending with Nightbloom. Learn Chestnut Reins before riding.
 
 Traveling merchants have envelope markers on the minimap. They pause when you talk to them and pay extra for a requested material.

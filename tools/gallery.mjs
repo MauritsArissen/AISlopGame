@@ -3,7 +3,7 @@
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fixture} from '../tests/fixture.mjs'
-import {rooms,indoors,nodes,solid,lineOfSight,npcs,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
+import {rooms,indoors,nodes,solid,lineOfSight,npcs,spawns,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
 import {items,recipes} from '../shared/content.mjs'
 import {guilds,barding} from '../shared/catalog/guilds.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
@@ -528,6 +528,56 @@ for(const [name,set,c,weapon,point,yaw,pitch,distance,barding,time] of journeys)
   add('wide-'+name,{...sample,width:2560,height:1080})
   add('game-'+name,{...sample,hidden:false})
  }
+}
+// Face each hunt in its real home, keeping surrounding creatures in view.
+const hunts=[
+ ['roe',0,'rosen','rosepoint',-.22],['pretender',2,'briar','petalstaff',.64],
+ ['mayor',3,'vale','brushbow',1.73],['memoria',2,'night','eggstaff',-.47],
+ ['bailiff',1,'silken','planetwand',-.33],['ouro',0,'cinder','lionsun',.97],
+ ['lutra',3,'briar','finbow',2.92]
+]
+for(const [id,c,set,weapon,yaw] of hunts){
+ const home=spawns.find(p=>p.type===id)
+ const dx=Math.sin(yaw),dz=Math.cos(yaw)
+ const x=home.x+2.42*dx-1.86*dz,z=home.z+2.42*dz+1.86*dx
+ const opts={c,point:[x,z],yaw,pitch:.176,distance:4.584,gear:outfitFor(set,weapon),heroState:{level:18,angle:Math.atan2(home.x-x,home.z-z)},
+  setup:({realm},p)=>{
+   const target=realm.mobs.find(a=>a.type===id)
+   target.angle=Math.atan2(p.x-target.x,p.z-target.z)
+   return {target}
+  }}
+ add('hunt-'+id,opts)
+ add('range-'+id,{...opts,hidden:true})
+}
+// A class from each of the four orders, sharing the same party state
+// that the online client reads. Face the lens across the town square.
+for(const [title,point,yaw] of [
+ ['guard',[49,-434],.045],['crossing',[-446,-137],-3.065],
+ ['voyage',[445,19],.126],['orchard',[52,-381],-2.898],
+ ['theatre',[418,323],.12],['travelers',[0,-28],3.16]
+]){
+ const members=[
+  ['Calder',0,0,'rosen','rosepoint',0,0,''],
+  ['Liora',1,0,'night','planetwand',-1.42,-.19,'velvetwing'],
+  ['Ysra',2,0,'briar','eggstaff',1.62,-.139,''],
+  ['Varen',3,1,'silken','prismbow',-2.96,-.54,'quince']
+ ]
+ function party(f,p){
+  for(const [name,c,style,set,weapon,u,v,companion] of members){
+   const q=p.name===name?p:f.add(name,c,style)
+   if(q!==p){p.inviteCd=0;f.join(p,q)}
+   q.gear=outfitFor(set,weapon)
+   q.appearance={...stylesOfHeroes.presets[c+style*4],hide:true}
+   q.level=18;q.refresh();q.hp=q.maxHp
+   q.angle=yaw-.15*u
+   q.deliveries=patronage()
+   q.companion=companion
+   f.place(q,{x:point[0]+u*Math.cos(yaw)+v*Math.sin(yaw),z:point[1]-u*Math.sin(yaw)+v*Math.cos(yaw)})
+  }
+ }
+ const opts={c:0,point,yaw,pitch:.086,distance:5.82,world:false,setup:party}
+ add(title, {...opts,hidden:true})
+ add('party-'+title,opts)
 }
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))

@@ -50,6 +50,18 @@ execute('tar.exe',['-czf',join(work,serverArchive),'VERSION','server','shared'],
 for(const entry of ['deploy/everchime.conf','deploy/everchime.service','deploy/receive.py','deploy/backup.py','deploy/README.md','deploy/site/index.html','docs/RELEASING.md','tools/local.mjs','docs/ART.md','docs/AUDIO.md'])copy(entry)
 copy('tools/package/Play Everchime.bat','Play Everchime.bat')
 copy('deploy/todo.txt','todo.txt')
+// Source-only references in the operator notes should resolve even from
+// the portable bundle, which deliberately omits the authoring workspace.
+for(const doc of ['docs/ART.md','docs/RELEASING.md']){
+ const path=join(bundle,doc)
+ const linked=readFileSync(path,'utf8').replace(/\]\(([^):#]+)\)/g,(link,ref)=>{
+  const local=join(dirname(doc),ref)
+  if(existsSync(join(bundle,local)))return link
+  assert(!local.startsWith('..')&&existsSync(join(root,local)),'Missing reference '+ref)
+  return '](https://github.com/MauritsArissen/AISlopGame/blob/v'+VERSION+'/'+local.replaceAll('\\','/')+')'
+ })
+ writeFileSync(path,linked)
+}
 copy('docs/PLAY.md','README.md')
 writeFileSync(join(bundle,'README.md'),readFileSync(join(bundle,'README.md'),'utf8').replaceAll('(../','(./'))
 copy('tools/licenses/node-v'+runtime+'.txt','runtime/LICENSE.txt')

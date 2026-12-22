@@ -18,7 +18,9 @@
 | `server/simulation` | Authoritative movement, combat, professions, items, waystones, quests and parties |
 | `server/storage` | SQLite accounts, ownership, characters and reconnect grants |
 | `server/transport` | Account protocol, gateway pipe, movement datagrams, WebSocket framing and per-player changes |
-| `shared` | Versioned definitions of the world, classes, items, story and replication fields |
+| `shared` | Versioned classes, story, appearance and replication fields |
+| `shared/world` | Terrain, towns, interior plans, obstacle volumes, ecology and resource sites |
+| `shared/catalog` | Item definitions, recipes, equipment sets, guild orders and collection rewards |
 | `tools/art` and `tools/audio` | Art compilation and development-only sound authoring |
 | `deploy` | nginx sample, systemd unit, SSH installer and SQLite startup backup |
 
@@ -32,11 +34,27 @@ The standalone client connects to `server.mauritsa.nl` over UDP 8788 using [QUIC
 - [QUIC datagrams](https://www.rfc-editor.org/rfc/rfc9221.html) carry running input and authoritative position samples. The input payload is 23–47 bytes with up to five recent steps. The reply is 40 bytes. The two codecs are in `crates/wire/src/motion.rs` and `server/transport/motion.mjs`. These sizes exclude network and QUIC overhead.
 - A failed initial QUIC connection allows an encrypted WebSocket connection to `/play` through nginx on TCP 443. The client chooses a route before sending credentials. The same account checks, simulation and persistence apply. The private TCP listener also exposes `/health`. It can serve only health when `EVERCHIME_FALLBACK=0`. Keep the fallback enabled during upgrades from 0.2.0.
 
+### Nearby state
+
+`server/simulation/visibility.mjs` groups players in 24 m cells at each simulation pass. Dormant camps wake within 65 m plus the edge of the cells. Returning enemies, scheduled attacks, health and corpse timers still advance. The broadcast pass indexes observers again and tests the exact 58 m radius before sending creature data. It shares ordinary fields while preserving per-player marks and loot rights. `tests/proximity.test.mjs` checks the result against full distance scans.
+
+`shared/protocol.mjs` fixes the order of the 28 public actor fields. Append new fields and update both the Rust decoder and JavaScript tests. The last three fields describe the active companion, mount appearance and customization choices. `client/src/game/company.rs` follows a trail of positions through doorways. A companion is cosmetic. A combat summon has its own server state.
+
 ## Abilities and equipment
 
 `shared/spellbook.mjs` defines stable spell IDs, cast requirements, icon indices, talent branches and a starter bar. Nine saved keys hold spell or item references. Mount and Hearthstone have fixed controls. The realm checks item ownership, training, levels, talent prerequisites, cooldowns and focus before applying an action. Trainers validate class, distance, line of sight, level, combat state and payment. They add the learned ID without changing a shortcut. A direct attack requires an explicit living enemy. A ground cast sends coordinates. The realm checks range and visibility and publishes its location and lifetime to nearby players.
 
 New heroes wear three zero-stat clothing items. Starter weapons and two upgrades live in their bags. Existing heroes keep their gear. The realm normalizes saved bars and talent ranks on login. A shortcut to an empty stack remains valid for the next refill. Saves from 0.3.0 have no learned list. The first login keeps the first two spells, discards untrained bindings and preserves custom item bindings. Characters displaced by a new building or cliff return to nearby open ground.
+
+The appearance choices in `shared/appearance.mjs` are stable indices. An older save gets its original class and body preset. The server validates each index before storing it. `inns.mjs` checks the host, room, line of sight, combat state and fee for changes. Lodging stores an innkeeper ID. At recall or revival the realm resolves that host to a safe floor position, defaulting to Bellhaven. Helmet visibility is cosmetic and independent of the equipped slot.
+
+`shared/catalog/vestments.mjs` derives bonuses from the actual occupied slots. The compiler exports the same thresholds to the item guide for comparison previews. Sources come from the same merchant stock, encounter drops, quest flags and recipe tables used by the realm. The guide links a component to its uses and chooses a nearby reachable source. Its previews and pins cannot change inventory or attributes.
+
+## Professions and orders
+
+`server/simulation/professions.mjs` starts a timed job after checking range, line of sight and requirements. One optional technique input is judged against server time. Public work data contains the site index, duration and start time. An index above the last gatherable addresses an NPC in the static table. The owner also sees the timing window, result and batch count. Movement and combat cancel work. Before awarding each batch the realm checks the station, rank, ingredients and resulting bag capacity again. `inventory.mjs` performs the full exchange in a copy. Materials use the reagent roll.
+
+`guilds.mjs` persists a permanent tool per trade and a count toward the next bonus material. The customer validates the item and deducts it before paying. Delivery counts determine seals and riding rewards. The server rechecks unlocked appearance IDs at login. A recipe chain should be reachable from an ordinary starter inventory. The first woodworking order in `tests/guilds.test.mjs` uses that restriction.
 
 ## Encounters and rewards
 
@@ -51,6 +69,16 @@ The offline compiler runs from `client/build.rs` with Node. It samples the heigh
 Regions follow waterways, passes and irregular ridgelines. The renderer and simulation use the same heightfield triangles and curved bridge deck. `tools/art/world/trails.mjs` builds an eight-way graph of reversible steps. The map searches it in small batches, favors roads, and recomputes when a player goes off course. Following the path is always manual. Postal merchants use a separate set of authored roads. The server advances their shared positions and replicates only nearby stops and motion.
 
 World geometry is partitioned into 24 metre tiles. The renderer chooses foliage detail by distance and quality. Instances reference a joint palette. The same face and slot selections feed world poses, party portraits and the rotating preview. Preview state is temporary until the realm validates an equipment change.
+
+### Towns and buildings
+
+`shared/world/rooms.mjs` transforms local furniture placements and wall spans by the same quarter turn as the door. Actor positions, gathering stations, camera cutaways and the compiler use those coordinates. `streets.mjs` connects porches to existing roads. The stair and upper-floor surfaces in `terraces.mjs` are mirrored in `client/src/terrain.rs` so prediction and the server agree between terrain samples. The ceiling and each wall have their own draw visibility. Camera occlusion never removes a gameplay obstacle. The lighting pass ranks nearby lamps and fires and limits their influence across room boundaries.
+
+### Meshes, poses and pictures
+
+`tools/art/render/cage.mjs` validates connected surfaces before subdivision. Each animated vertex has up to four influences. `client/src/actors` builds a 30-joint pose. World and studio passes use the same poses, inverse binds and equipment visibility. The shader supports both rigid attachments and weighted vertices. `tools/art/render/packing.mjs` separates vertex byte lanes and stores local triangle index deltas at 16 or 32 bits. `render/mesh/decode.rs` reverses this layout when loading the EC03 pack. Keep the shader, layout, pack reader and the [motion checks](art/MODELING.md) in sync.
+
+For F12, `render/photo.rs` copies the resolved 3D colour target before compositing labels and chat. The main thread submits the copy. A single worker handles readback and PNG encoding. `node tools/native-test.mjs --capture` tests the real copy on a graphics adapter at two aspect ratios, using `tmp/photos`.
 
 ## Route and motion references
 
@@ -79,5 +107,7 @@ Online clients use a fixed download host and asset name. `https://server.maurits
 `tests/` covers server rules, full quest chains, travel geometry, multiplayer, storage and packaging. Rust tests cover movement, a live account and UI flow, package parsing, transfer integrity and recovery. The opt-in Windows rehearsal exercises replacement of a running test executable. The integration harness uses two Rust clients against an in-memory realm. Run `node tools/native-test.mjs --jitter` to add delay, loss and reordering or `--websocket` to exercise the fallback. Use `--mixed` to play one account on each route in the same party. The gateway integration test also accepts `EVERCHIME_TEST_PLAYERS` and `EVERCHIME_TEST_STEPS` for local load checks. Screenshots from that harness and from scripted encounters are stored by version in `snapshots/`.
 
 Set `EVERCHIME_WALK_ALL=1` when running the Node tests to check every directed walking edge and four chase directions per spawn. The regular suite samples the longer map checks.
+
+For realm performance, run `node tools/benchmark.mjs 64 190` with no flag, `--routes` or `--hunts` to compare a crowd, players traveling and players fighting. `node tools/load-test.mjs 64 15` uses separate loopback WebSocket clients. For the live transport run the gateway integration test with 64 players and 400 steps. These are local workloads and do not predict VPS latency.
 
 See [the play guide](PLAY.md), [server setup](../deploy/README.md) and [release guide](RELEASING.md).

@@ -2,9 +2,31 @@
 
 The native Rust client draws the playable world, character portraits and equipment previews with a real-time wgpu renderer. The authoring tools build the sculpted characters, clothing, structures, props and foliage from original meshes. The map is drawn from the actual heightfield, roads, bridges and buildings during the build. The illustration at login, icons and material sheets are generated art. The same equipped model appears in the world and character frame.
 
+## v0.5.0 art direction
+
+Use [harvest.png](../client/assets/icons/harvest.png) as the painting reference for new icons. Read [AGENTS.md](../AGENTS.md) and [the model brief](art/MODELING.md) first. The approved treatment is a single bold object, matte gouache facets, a strong outer contour and a few groups of light and dark on a brushy blue ground. Inspect at bag size. Every item has its own painting. A change of colour, badge or border does not make an icon unique.
+
+The new item atlases were painted with the built-in image generation tool. [Recorded art prompts](art/ICON-SHEETS.md) describe their order and visual references. The 405 item IDs occupy 408 distinct cells because the starter tunic has four class dyes. The compiler reserves each cell and the client tests also compare decoded art. [The contact sheet](../snapshots/0.5.0/items.png) shows what the game actually crops at 32 pixels.
+
+| Sheet | Contents |
+| --- | --- |
+| harvest | Timber, flowers, ore, fish, excavated and hunted materials |
+| workbench | Prepared parts for the seven workshop trades |
+| provisions | Food, elixirs and treatments for tools |
+| stories, heirlooms | Quest objects, rings, charms and bags |
+| armory | Nine weapons for each class |
+| vestments | Six outfits of six wearable pieces each |
+| castoffs | Sellable finds |
+| guilds | Permanent tools, materials found with them and commissioned articles |
+| company | Twelve companions and four riding looks |
+
+For models, start with a connected control cage and shape the silhouette from all sides. See `tools/art/models/people/body.mjs`, `tools/art/models/destrier.mjs` and `tools/art/models/wild/` for the bodies. The shoulder, wrist, pelvis and ankle use blended joints. Separable clothes follow the underlying surface. The shared mount and rider tests cover seated contacts through the stride. Inspect straps and armour in the moving client as well.
+
+Buildings use a local plan shared with collision. `tools/art/world/homes.mjs` builds the shell, while `woodwork.mjs`, `keepsakes.mjs` and `fireside.mjs` furnish the rooms. Timber thickness, joinery, heraldry and wear should match the owner and place. For in-game checks, run `node tools/gallery.mjs arrival canopy lanterns watch oath reflection inside collection gearlook` with `EVERCHIME_EXE` set to the built game. F10 hides the interface in play and F12 saves the world without chat or labels.
+
 ## v0.4.0 passes, wildlife and equipment
 
-`client/assets/icons/passes.png` is a 4 × 4 atlas made with the built-in image generation tool using `items.png` and `outfit.png` as visual references. Match those sheets for future inventory icons. Use a dark blue painted field, strong contours, a single large silhouette and a few broad planes of colour. Check the result at bag and buff sizes. A glossy surface, white rim or fine decorative texture becomes noise at those sizes.
+`client/assets/icons/passes.png` is a 4 × 4 atlas made with the built-in image generation tool using `items.png` and `outfit.png` as visual references. This records the original sources for that release. Follow the current harvest reference for new work. Use a dark blue painted field, strong contours, a single large silhouette and a few broad planes of colour. Check the result at bag and buff sizes. A glossy surface, white rim or fine decorative texture becomes noise at those sizes.
 
 | Row | Left to right |
 | --- | --- |

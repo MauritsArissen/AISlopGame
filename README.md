@@ -1,22 +1,26 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Four classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 55 quests, practice six professions and explore 14 regions connecting 13 settlements.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Four classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 99 quests, practice 12 professions and explore 17 regions connecting 19 settlements. The current level cap is 18.
 
-![Bellhaven market](snapshots/0.4.0/harbor.png)
+[![Four travelers in Crownfast](snapshots/0.5.0/guard.png)](snapshots/0.5.0/guard.png)
 
 ## Play
 
-- **[Download the online game](https://mmorpg.mauritsa.nl/)** after the host publishes a release. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
+- **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.4.0 illustrated guide](docs/0.4.0.md) · [Screenshots](snapshots/0.4.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [Screenshots](snapshots/0.5.0/) · [Releasing](docs/RELEASING.md)
 
-## On the road in 0.4.0
+## On the road in 0.5.0
 
 New heroes know two spells. Find your class trainer with **K** for two free lessons, including your first ground spell. Loot sparkling enemies with **F**. Each nearby party member has a personal share.
 
-Travel west to Pennywick to investigate a disputed election or head southeast to the Rookery and apply for a job already held by a crab. Seven postal merchants travel the roads. Watch for an envelope on the minimap.
+Walk into Bellhaven’s Tin Cup and ask Min Nutmeg about a breakfast reservation for a giant. Set your Hearthstone at any of 16 inns. Explore the battlements of Crownfast, the canopy walks at Thornweald and the open-air markets of Sunsilk. The three new provinces also have seven new boss hunts.
 
-[![Taking the road through the highlands](snapshots/0.4.0/highpass.png)](snapshots/0.4.0/highpass.png)
+Open **I** to search 405 items, see where to find them and preview whole outfits. Use **P** to practice a trade and **U** to follow a guild order from your first tool to your first traveling companion. Each of the 12 orders unlocks a companion. Earning all 12 seals also unlocks Nightbloom.
+
+[![Approaching the south gate of Crownfast](snapshots/0.5.0/wide-arrival.png)](snapshots/0.5.0/wide-arrival.png)
+
+Press **F10** for a clear view and **F12** to save a photo. [Browse the previous release](docs/0.4.0.md) for a tour of the older settlements.
 
 ## Build from source
 
@@ -40,13 +44,15 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.4.0
+node tools/check-version.mjs v0.5.0
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check
 ```
 
-The packager preserves every existing version under `releases/`. Use an empty output directory on a fresh checkout for a repeat build of the same version. The tests use disposable local worlds with no audio device. A push to `main` with a version that has no tag yet runs [the release workflow](.github/workflows/release.yml). It builds a Windows executable, a private-play ZIP, a Linux server archive and checksums. Nothing is published on GitHub. The production step signs a release manifest, sends the game and the realm to the VPS through a restricted SSH receiver and verifies the downloads and a QUIC connection from outside the VPS. `https://server.mauritsa.nl/releases/versions.json` lists the latest version and its history. For production, use the Actions server archive with both Linux gateway binaries. The local `Everchime-realm-source` archive contains only the JavaScript realm and its data definitions.
+The packager preserves every existing version under `releases/`. Use an empty output directory on a fresh checkout for a repeat build of the same version. The tests use disposable local worlds with no audio device. A push to `main` with a version that has no tag yet runs [the release workflow](.github/workflows/release.yml). It builds a Windows executable, a private-play ZIP, a Linux server archive and checksums. The game downloads are hosted on the VPS. The production step signs a release manifest, sends the game and the realm to the VPS through a restricted SSH receiver and verifies the downloads and a QUIC connection from outside the VPS. `https://server.mauritsa.nl/releases/versions.json` lists the latest version and its history. For production, use the Actions server archive with both Linux gateway binaries. The local `Everchime-realm-source` archive contains only the JavaScript realm and its data definitions.
+
+For VPS setup or troubleshooting, see [the operator checklist](deploy/todo.txt). The ZIP includes the same file at its top level.
 
 See [the architecture guide](docs/ARCHITECTURE.md), [the VPS guide](deploy/README.md), [art sources](docs/ART.md), [audio credits](docs/AUDIO.md) and [third-party notices](client/assets/licenses/THIRD-PARTY.txt).
 
