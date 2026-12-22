@@ -203,7 +203,10 @@ function interior(room){
   instance('wall/'+side,'wall',x+nx*depth/2,z+nz*depth/2,y,angle,
    ()=>wall({...room,w:width},!i),{room:id,wall:[nx,nz]})
  }
- for(const a of room.furnishings)instance('furnishing/'+a.name,'furnishing',a.x,a.z,y+.022,(q+a.turn)*Math.PI/2,()=>furnishing(a.name),{room:id})
+ for(const a of room.furnishings){
+  const key=a.name+(['hearth','bed'].includes(a.name)?'/'+town:'')
+  instance('furnishing/'+key,'furnishing',a.x,a.z,y+.022,(q+a.turn)*Math.PI/2,()=>furnishing(a.name,town),{room:id})
+ }
 }
 for(const spec of world.buildings){
  const [kind,x,z,q,w,d,roof]=spec

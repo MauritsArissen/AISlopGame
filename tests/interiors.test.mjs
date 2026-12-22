@@ -42,16 +42,17 @@ test('every residential building has a traversable furnished interior and solid 
 test('interior furniture meshes occupy their reserved space',()=>{
  const seen=new Set()
  for(const room of rooms)for(const o of room.furnishings){
-  if(seen.has(o.name))continue
-  seen.add(o.name)
-  const {v,idx}=furnishing(o.name)
+  const key=o.name+(['hearth','bed'].includes(o.name)?'/'+room.town:'')
+  if(seen.has(key))continue
+  seen.add(key)
+  const {v,idx}=furnishing(o.name,room.town)
   assert(v.every(Number.isFinite)&&idx.length>300,o.name)
   const [w,d]=(o.turn+room.q)%2?[o.d,o.w]:[o.w,o.d]
   for(let i=0;i<v.length;i+=14){
    assert(Math.abs(v[i])<=w*.5+.17&&Math.abs(v[i+2])<=d*.5+.17,o.name)
   }
  }
- assert(seen.size>=20)
+ assert(seen.size>=50)
 })
 
 test('every road, including the three castle gates, can be walked both ways without jumping',()=>{

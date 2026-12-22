@@ -4,6 +4,9 @@ import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {goblet,wine,slab,rose,arcade,span,sides,oak,walnut,heart,honey,gilt,iron,steel,chalk,linen} from './joinery.mjs'
 import {gem} from '../models/regalia.mjs'
+import {keepsakes} from './keepsakes.mjs'
+import {localStyle} from './homes.mjs'
+import {fireside} from './fireside.mjs'
 const {cos,sin,abs}=Math
 const teal='197777',claret='98223c',midnight='222139'
 const colors=[claret,'42666b','b56529','737f3d',midnight,'69445d']
@@ -74,7 +77,7 @@ function seat(m,royal=false){
   else for(let j=-2;j<=2;j++)gem(m,j*.249,.89,.061,.031,honey)
  })
 }
-function bed(m){
+function bed(m,region){
  for(const [x,z] of feet){
   const h=z<0?1.22:.73
   m.loft([[0,.099],[.095,.11],[.157,.081],[h-.176,.09],[h-.121,.106],[h-.054,.055],[h+.024,.092],[h+.13,.023]].map(([y,r])=>[y,r,r,x*.574,z*1.231]),8,walnut,6,{power:.68})
@@ -95,7 +98,7 @@ function bed(m){
  const points=[[-.659,.29],[-.653,.47],[-.602,.596],[-.541,.662],[-.37,.68],[-.13,.685],[.151,.676],[.39,.68],[.574,.65],[.655,.561],[.664,.342]]
  const p=(j,k)=>[points[j][0]+.021*cos(k*1.62+j),points[j][1]+.027*cos(j*2.7+k*1.81),-.562+(k/14)*1.712+.034*sin(j*2.14)]
  for(let i=0;i<points.length-1;i++)for(let j=0;j<14;j++){
-  const c=[0,2,12].includes(j)?honey:j===1?walnut:dye(teal,1+.07*sin(j*.91+i))
+  const c=[0,2,12].includes(j)?honey:j===1?walnut:dye(region.cloth,1+.07*sin(j*.91+i))
   m.face(p(i,j),p(i,j+1),p(i+1,j+1),p(i+1,j),c,15)
  }
  m.tube(points.map((_,i)=>[...p(i,0),.044]),linen,15,7)
@@ -261,9 +264,9 @@ function coals(m,y,r){
   })
  }
 }
-function hearth(m){
+function hearth(m,region,town){
  m.light(0,.713,.728,5.61,2.4,'ff7126',.124)
- const rock='938184'
+ const rock=dye(region.plaster,.742)
  for(const s of sides){
   for(let j=0;j<3;j++)slab(m,s*.852,.117+.316*j,0,.411,.308,1.018,dye(rock,.81+.073*cos(j)),4,.128)
  }
@@ -274,7 +277,7 @@ function hearth(m){
  })
  slab(m,0,.009,0,2.144,.173,1.192,'75666d',4)
  slab(m,0,1.644,0,2.194,.164,1.161,walnut,6,.26)
- m.loft([[1.804,1.074,.527],[1.997,.989,.494],[2.744,.611,.346,0,-.154],[3.928,.531,.293,0,-.181]],12,chalk,5,{power:.243,u:2,v:1.266,smooth:false})
+ m.loft([[1.804,1.074,.527],[1.997,.989,.494],[2.744,.611,.346,0,-.154],[3.928,.531,.293,0,-.181]],12,region.plaster,5,{power:.243,u:2,v:1.266,smooth:false})
  m.tube([[-.603,.207,.205,.117],[.571,.343,.215,.132]],heart,6,7)
  m.tube([[.431,.187,.241,.104],[-.46,.332,.021,.133]],walnut,6,7)
  m.at(T(0,.179,.119),()=>coals(m,0,1.35))
@@ -283,7 +286,7 @@ function hearth(m){
   wine(m,s*.897,1.808,.422,.547,s<0?teal:claret)
  }
  for(let j=0;j<4;j++)m.tube([[-.819,.286+j*.105,.442,.019],[.822,.286+j*.105,.442,.019]],iron,13,6)
- rose(m,0,2.201,.534,.233,walnut,honey)
+ fireside(m,region,town)
 }
 
 function bench(m,job){
@@ -399,15 +402,15 @@ function orrery(m){
   gem(m,0,0,-.013,.159,'ffbc44')
  })
 }
-const plans={
+const plans={...keepsakes,
  bed,chest,seat:m=>seat(m),throne:m=>seat(m,true),column,brazier,
  dresser:m=>cupboard(m,true),shelf:m=>cupboard(m),cask,
  bar:m=>tavern(m,true),table:m=>tavern(m,false),hearth,loom,rack,orrery,anvil,
  ...Object.fromEntries(['elixirs','bench','desk','board'].map(job=>[job,m=>bench(m,job)]))
 }
-export function furnishing(id){
+export function furnishing(id,town='haven'){
  if(!Object.hasOwn(plans,id))throw Error('Missing furnishing '+id)
  const m=new Mesh()
- plans[id](m)
+ plans[id](m,localStyle(town),town)
  return m
 }

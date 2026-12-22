@@ -3,7 +3,7 @@
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fixture} from '../tests/fixture.mjs'
-import {nodes,solid,lineOfSight,npcs,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
+import {rooms,indoors,nodes,solid,lineOfSight,npcs,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
 import {items,recipes} from '../shared/content.mjs'
 import {guilds,barding} from '../shared/catalog/guilds.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
@@ -418,6 +418,22 @@ for(let i=0;i<8;i++){
  add('fence'+i,{...settings,yaw:1.55,distance:6.11,heroState:{mounted:true},run:1,air:i*.75/8,phase:Math.PI*i/4})
  add('ambleform'+i,{...settings,yaw:1.52,distance:4.71,run:1,slow:1,phase:Math.PI*i/4})
  add('sprint'+i,{...settings,yaw:1.52,distance:4.71,run:1,phase:Math.PI*i/4})
+}
+// Photograph furnishings from open floor at normal eye level. Looking
+// diagonally past the hero keeps the carved detail in view.
+for(const kind of ['mirror','wheel','pantry','washstand','lectern','topiary','clock','harp','bolts']){
+ const spots=rooms.filter(r=>r.furnishings.some(o=>o.name===kind))
+ outer:for(const room of spots.sort((a,b)=>b.w-a.w)){
+  const a=room.furnishings.find(o=>o.name===kind)
+  for(const twist of [.27,-.32,.52,-.65,0,1.04,-1.05])for(const side of [1,-1]){
+   const yaw=(room.q+a.turn)*Math.PI/2+twist
+   const x=a.x+2.42*Math.sin(yaw)-.96*Math.cos(yaw)*side
+   const z=a.z+2.42*Math.cos(yaw)+.96*Math.sin(yaw)*side
+   if(indoors(x,z)!==room||solid(x,z,.55))continue
+   add('craftsman-'+kind,{c:2,point:[x,z],world:false,yaw,pitch:a.h>1.84?.136:.297,distance:3.817,age:.89})
+   break outer
+  }
+ }
 }
 for(const [name,npc,lodging] of [['register','dorrit',''],['regular','burl','burl']]){
  add(name,{npc,panel:'Talk',world:false,c:2,heroState:{lodging},setup:({place},p)=>{

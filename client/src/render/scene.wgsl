@@ -72,7 +72,18 @@ fn animated(v: Vertex) -> Fragment {
         object=object*joints[u32(inst.info.x+v.attributes.y)];
     }
     var out: Fragment;
-    var pos=(object*vec4f(v.pos,1.)).xyz;
+    var local=v.pos;
+    var normal=v.normal;
+    if(v.attributes.x == -27.){
+        // A two-second pendulum. Rotate glass, bob and rod together from
+        // the pivot in the assembled clock, independent of house bearing.
+        let a=.146*sin(3.14159265*scene.params.x+object[3].x*.72);
+        let turn=mat2x2f(cos(a),sin(a),-sin(a),cos(a));
+        let pivot=vec2f(0.,1.489);
+        local=vec3f(pivot+turn*(local.xy-pivot),local.z);
+        normal=vec3f(turn*normal.xy,normal.z);
+    }
+    var pos=(object*vec4f(local,1.)).xyz;
     let wind=v.attributes.z;
     if(wind!=0. && inst.info.x==0.){
         let t=scene.params.x;
@@ -87,10 +98,10 @@ fn animated(v: Vertex) -> Fragment {
         pos+=amp*vec3f(sin(phase*1.41),1.46*cos(phase)+sin(phase*2.39),cos(phase*.79));
     }
     out.pos=pos;
-    out.normal=(object*vec4f(v.normal,0.)).xyz;
+    out.normal=(object*vec4f(normal,0.)).xyz;
     out.clip=scene.vp*vec4f(pos,1.);
     out.uv=v.uv;
-    out.kind=i32(v.attributes.x);
+    out.kind=select(i32(v.attributes.x),12,v.attributes.x == -27.);
     if(inst.info.w>.5){
         var tone=vec3f(1.);
         if(out.kind == -10){tone=pigment(inst.tint.x);}
