@@ -66,6 +66,7 @@ fn key(code: KeyCode) -> Option<Key> {
         K::F3 => Key::F3,
         K::F4 => Key::F4,
         K::F5 => Key::F5,
+        K::F10 => Key::F10,
         K::F11 => Key::F11,
         K::F12 => Key::F12,
         _ => return None,

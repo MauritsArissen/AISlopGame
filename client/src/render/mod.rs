@@ -6,6 +6,7 @@ pub mod gui;
 pub mod landscape;
 mod lighting;
 pub mod mesh;
+mod photo;
 pub mod pipeline;
 pub mod studio;
 mod world;
@@ -32,6 +33,7 @@ pub struct Display {
     pub renderer: Renderer,
     studio: Studio,
     scene: Option<Target>,
+    saving: Option<photo::Print>,
     world: World,
 }
 impl Display {
@@ -51,6 +53,7 @@ impl Display {
             studio: Studio::default(),
             world,
             scene: None,
+            saving: None,
         })
     }
     pub fn frame(
@@ -91,6 +94,7 @@ impl Display {
             None
         };
         let output = self.ui.draw(input, w, h, g, r, t, camera);
+        self.photos(gpu, g);
         self.studio.draw(
             gpu,
             &mut self.painter,

@@ -83,6 +83,20 @@ impl Gpu {
         })
     }
     pub fn capture(&self, texture: &Texture, path: &Path) -> Result<()> {
+        let image = self.readback(texture)()?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?
+        }
+        image.save(path)?;
+        Ok(())
+    }
+    // Queue the copy during this frame so subsequent frames can reuse the
+    // target. The returned work can wait for the GPU on a background thread.
+    pub(super) fn readback(
+        &self,
+        texture: &Texture,
+    ) -> impl FnOnce() -> Result<image::RgbaImage> + Send + 'static + use<> {
+        debug_assert_eq!(texture.format(), FORMAT);
         let (w, h) = (texture.width(), texture.height());
         let pitch = (w * 4).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
         let dst = self.d.create_buffer(&BufferDescriptor {
@@ -109,20 +123,19 @@ impl Gpu {
         dst.slice(..).map_async(MapMode::Read, move |r| {
             let _ = sender.send(r);
         });
-        self.d.poll(PollType::wait_indefinitely())?;
-        receiver.recv()??;
-        let buf = dst.slice(..).get_mapped_range();
-        let bytes: Vec<u8> = buf
-            .chunks_exact(pitch as usize)
-            .flat_map(|row| row[..w as usize * 4].iter().copied())
-            .collect();
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?
+        let device = self.d.clone();
+        move || {
+            device.poll(PollType::wait_indefinitely())?;
+            receiver.recv()??;
+            let buf = dst.slice(..).get_mapped_range();
+            let bytes: Vec<u8> = buf
+                .chunks_exact(pitch as usize)
+                .flat_map(|row| row[..w as usize * 4].iter().copied())
+                .collect();
+            drop(buf);
+            dst.unmap();
+            image::RgbaImage::from_raw(w, h, bytes).context("Incomplete frame")
         }
-        image::save_buffer(path, &bytes, w, h, image::ColorType::Rgba8)?;
-        drop(buf);
-        dst.unmap();
-        Ok(())
     }
 }
 pub fn extent(w: u32, h: u32) -> Extent3d {
@@ -137,7 +150,7 @@ pub fn view(t: &Texture) -> TextureView {
 }
 
 pub struct Target {
-    _color: Texture,
+    pub(super) color: Texture,
     pub image: TextureView,
     pub depth: TextureView,
     pub multi: Option<TextureView>,
@@ -151,7 +164,7 @@ impl Target {
         let depth = view(&g.target("Depth", w, h, DEPTH, samples));
         let multi = (samples > 1).then(|| view(&g.target("MSAA", w, h, FORMAT, samples)));
         Self {
-            _color: color,
+            color,
             image,
             depth,
             multi,

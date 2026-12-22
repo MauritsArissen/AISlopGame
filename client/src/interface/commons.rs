@@ -225,12 +225,13 @@ impl Hud {
             ("I  ·  U", "Item guide · Guild orders"),
             ("P O M", "Professions, social, map"),
             ("Enter", "Chat   ·   /r reply"),
+            ("F10  ·  F12", "Hide UI · Save photo"),
             ("Esc", "Close or clear target"),
         ]
         .into_iter()
         .enumerate()
         {
-            let y = a.y + 147. + 26. * i as f32;
+            let y = a.y + 143. + 24. * i as f32;
             ui.label(pt(x, y), LEFT, key, 16., GOLD);
             ui.label(pt(x + 143., y), LEFT, label, 16., WHITE);
         }

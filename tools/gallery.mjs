@@ -493,6 +493,42 @@ for(const [name,x,z,yaw,pitch=.21,distance=6.75] of [
  ['lanternroad',445,19,.113,.161,8.17],['afterhours',0,8,-.138,.19,7.2],
  ['reednight',15,434,2.597],['moonpier',-446,-112,-1.31,.068,8.85]
 ])add(name,{world:false,c:2,point:[x,z],yaw,pitch,distance,time:599})
+// Keep a selection of occupied streets at player height for the release
+// guide. F10 hides the same interface players can hide on the live realm.
+const outfitFor=(set,weapon)=>({...Object.fromEntries(['head','shirt','chest','pants','hands','feet'].map(slot=>[slot,set+slot])),weapon})
+const journeys=[
+ ['arrival','rosen',0,'rosepoint',[49,-380],.12,.071,8.48,'rosesteed',96],
+ ['parade','rosen',0,'rosepoint',[54,-432],.44,.119,7.37,'rosesteed',108],
+ ['watch','rosen',0,'rosepoint',[66,-408.5],.231,.266,7.38,'',82],
+ ['oath','rosen',0,'rosepoint',[49,-471],.203,.239,6.39,'',599],
+ ['shrike','briar',2,'capstaff',[-479.5,-89],2.72,.073,5.4,'',95],
+ ['canopy','briar',2,'petalstaff',[-446,-112],-1.31,-.034,8.85,'palfrey',116],
+ ['greenwood','briar',2,'petalstaff',[-446,-142],-3.065,.047,8.66,'palfrey',93],
+ ['lanterns','silken',1,'planetwand',[445,19],.113,.122,7.841,'coursier',115],
+ ['daybreak','silken',1,'planetwand',[445,48],.025,.105,8.76,'coursier',81],
+ ['bazaarwalk','silken',1,'planetwand',[446,1],-.604,.052,6.57,'',97],
+ ['spark','night',3,'royalbow',[418,323],.117,.067,7.49,'',116],
+ ['harp','night',3,'royalbow',[23,-462],1.07,.229,5.69,'',599],
+ ['marshlight','night',3,'royalbow',[-279,147],.537,.162,6.86,'nightbloom',605],
+ ['unicorn','night',3,'royalbow',[-446,-142],2.13,.089,5.72,'nightbloom',604],
+ ['campfire','vale',0,'rookpike',[-11.3,-5.7],1.98,.273,6.39,'',599],
+ ['wharf','vale',3,'leafbow',[15,434],2.597,.195,6.31,'',139],
+ ['wildflower','rosen',0,'rosepoint',[49,-380],2.25,.126,5.63,'rosesteed',96],
+ ['twelve','night',3,'royalbow',[0,-28],2.12,.154,5.42,'nightbloom',126],
+]
+for(const [name,set,c,weapon,point,yaw,pitch,distance,barding,time] of journeys){
+ const gear=outfitFor(set,weapon)
+ const angle=Math.PI+(name==='shrike'?-.47:name==='canopy'?-1.49:name==='greenwood'?Math.PI:name==='wharf'?-.5:name==='harp'?1.04:0)
+ const appearance={...stylesOfHeroes.presets[c],hide:!['arrival','watch','parade','oath','wildflower'].includes(name)}
+ const companion=barding?'':['dapple','cockle','quince','pebble'][c]
+ const heroState={level:18,mounted:!!barding,barding,companion,angle,appearance,deliveries:patronage()}
+ const sample={gear,heroState,c,world:false,point,yaw,pitch,distance,time,pose:1.324,phase:1.73,run:barding?.77:0,hidden:true}
+ add(name,sample)
+ if(['arrival','canopy','lanterns','oath','watch'].includes(name)){
+  add('wide-'+name,{...sample,width:2560,height:1080})
+  add('game-'+name,{...sample,hidden:false})
+ }
+}
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))
 if(!list.length||missing.length)throw Error('Unknown gallery views: '+missing.join(' '))

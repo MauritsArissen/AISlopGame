@@ -5,6 +5,8 @@ use serde_json::json;
 #[derive(Default)]
 pub struct Hud {
     pub panel: Panel,
+    pub hidden: bool,
+    pub photograph: bool,
     pub(super) guide: super::guide::Guide,
     pub editing: bool,
     pub hovered_interaction: Option<String>,
@@ -49,6 +51,23 @@ impl Hud {
         quit: &mut bool,
     ) {
         self.key_controls(ui, g, r);
+        if self.hidden {
+            // Menus, chat, targeting and recovery always remain usable.
+            if !g.online
+                || !g.snapshot.me.alive()
+                || self.panel != Panel::None
+                || self.chatting
+                || self.editing
+                || g.view.aiming.is_some()
+            {
+                self.hidden = false;
+            } else {
+                self.hovered_interaction = None;
+                ui.ui.ctx().set_cursor_icon(egui::CursorIcon::None);
+                self.pointer(ui, g, None);
+                return;
+            }
+        }
         if matches!(self.panel, Panel::None | Panel::Map) {
             self.update_trail(g, r, t);
         }

@@ -237,8 +237,18 @@ fn first_session_through_native_interface() {
     assert_eq!(p.game.snapshot.me.c, 1);
     assert_eq!(p.game.snapshot.me.style, 1);
     assert_eq!(p.game.snapshot.me.look().appearance, Some(design));
+    p.press(Key::F10);
+    assert!(p.ui.hud.hidden);
+    p.press(Key::F12);
+    assert!(std::mem::take(&mut p.ui.hud.photograph));
+    assert!(p.ui.hud.hidden);
+    p.press(Key::Escape);
+    assert!(!p.ui.hud.hidden);
+    assert_eq!(p.ui.hud.panel, Panel::None);
+    p.press(Key::F10);
     p.press(Key::I);
     assert_eq!(p.ui.hud.panel, Panel::Guide);
+    assert!(!p.ui.hud.hidden);
     p.click(507., 146.);
     p.text("Order of the Rose");
     assert_eq!(p.ui.hud.guide.selected, "rosenchest");

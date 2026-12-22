@@ -255,6 +255,7 @@ impl Hud {
         let held = |k| ui.ui.input(|i| i.key_down(k));
         for k in keys {
             match k {
+                Key::Escape if self.hidden => self.hidden = false,
                 Key::Escape => {
                     if self.unit_menu.take().is_some() {
                         continue;
@@ -303,7 +304,13 @@ impl Hud {
                 Key::U => self.toggle(g, Panel::Guild),
                 Key::I => self.toggle(g, Panel::Guide),
                 Key::G => g.spell(r, 5, false),
+                Key::F10 => {
+                    self.open(g, Panel::None);
+                    g.cancel_aim();
+                    self.hidden = !self.hidden;
+                }
                 Key::F11 => g.options.fullscreen = !g.options.fullscreen,
+                Key::F12 => self.photograph = true,
                 Key::T => {
                     if g.has_enemy() {
                         g.view.auto = !g.view.auto
@@ -428,7 +435,7 @@ impl Hud {
         if wheel != 0. {
             g.view.distance = (g.view.distance - wheel * 0.026).clamp(2.4, 16.)
         }
-        if down || ignore_click || (!left && !right) {
+        if self.hidden || down || ignore_click || (!left && !right) {
             return;
         }
         g.select(target);

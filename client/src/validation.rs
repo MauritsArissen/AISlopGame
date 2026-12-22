@@ -118,6 +118,7 @@ impl<'a> Fixture<'a> {
                 900,
                 "tmp/town.png",
             )?;
+            let print = rig.display.photo(&rig.gpu, "tmp/photos".into())?;
             self.a.select(Some(self.b.snapshot.me.id.clone()));
             rig.capture(
                 &mut self.a,
@@ -127,6 +128,41 @@ impl<'a> Fixture<'a> {
                 720,
                 "tmp/party.png",
             )?;
+            let path = print
+                .join()
+                .map_err(|_| anyhow::anyhow!("Photo failed"))??;
+            let image = image::open(&path)?;
+            ensure!(image.width() == 1600 && image.height() == 900);
+            ensure!(image.to_rgba8().pixels().all(|p| p[3] == 255));
+            println!("Captured clean world to {}", path.display());
+            rig.capture(
+                &mut self.a,
+                self.rules,
+                self.terrain,
+                2560,
+                1080,
+                "tmp/wide-hud.png",
+            )?;
+            let print = rig.display.photo(&rig.gpu, "tmp/photos".into())?;
+            let wide = print
+                .join()
+                .map_err(|_| anyhow::anyhow!("Wide photo failed"))??;
+            let image = image::open(&wide)?;
+            ensure!(image.width() == 2560 && image.height() == 1080 && wide != path);
+            // Health and chat are drawn after the world is resolved.
+            let ui = image::open("tmp/wide-hud.png")?.to_rgba8();
+            let clean = image.to_rgba8();
+            let mut changed = 0;
+            for (p, q) in clean.pixels().zip(ui.pixels()) {
+                if p.0[..3] != q.0[..3] {
+                    changed += 1
+                }
+            }
+            ensure!(
+                changed > 1000 && changed < clean.len() / 8,
+                "Unexpected difference between photo and screen ({changed} pixels)"
+            );
+            println!("Captured ultrawide world to {}", wide.display());
             let hud = &mut rig.display.ui.hud;
             hud.open(&mut self.a, crate::interface::Panel::Bags);
             hud.item = "linen".into();
