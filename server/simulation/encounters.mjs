@@ -1,7 +1,7 @@
 // An attack freezes its ground coordinates when the wind-up begins.
 // The same shape goes to every observer. Bosses alternate their signature
 // with their family's attack, giving a party a chance to change formation.
-import {dist,lineOfSight,limit} from '../../shared/world.mjs'
+import {dist,lineOfSight,inside} from '../../shared/world.mjs'
 import {location,hurt} from './impact.mjs'
 import {grant} from './buffs.mjs'
 
@@ -16,6 +16,13 @@ const families={
 }
 // The radius of a line is its half-width. Rings leave a safe inner circle.
 const signatures={
+ ermine:['Mitten thief','line','bleed',1.17,1.71,true],
+ boreal:['Ice hoof','ring','chill',6.9,1.83,true],
+ brash:['Thin ice','fan','chill',6.1,1.94],
+ petrel:['Icicle rain','volley','bleed',1.97,1.75],
+ highking:['The crown breaks','ring','chill',11.9,2.1,true],
+ whiteout:['Eye of the gale','volley','chill',3.04,2.25],
+ sungold:['Burning horizon','fan','silence',14.2,2.14],
  boar:['Bristle charge','line','bleed',1.25,2.1,true],
  dire:['Snapping jaws','fan','bleed',5.7,1.98],
  guard:['Cold front','fan','chill',6.9,1.91],
@@ -90,7 +97,7 @@ export function windup(realm,a,target){
     if(c.extra.length===2)break
     const spread=sign*radius*1.76
     const p={x:c.x+spread*v,z:c.z-spread*u}
-    if(Math.max(Math.abs(p.x),Math.abs(p.z))<=limit&&lineOfSight(a,p))c.extra.push(pair(p))
+    if(inside(p.x,p.z)&&lineOfSight(a,p))c.extra.push(pair(p))
    }
   }
   a.followUp=true

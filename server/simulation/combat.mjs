@@ -1,6 +1,6 @@
 import {creature} from './visibility.mjs'
 import {teleport} from './movement.mjs'
-import {dist,move,beasts,bosses,solid,limit,lineOfSight} from '../../shared/world.mjs'
+import {dist,move,beasts,bosses,solid,inside,lineOfSight} from '../../shared/world.mjs'
 import {windup,resolveAttack} from './encounters.mjs'
 import {approach,chase,homeward,wander} from './navigation.mjs'
 import {spellbooks} from '../../shared/spellbook.mjs'
@@ -77,7 +77,7 @@ export function cast(r,p,m){
  let a=p
  if(aim==='ground'){
   const {x,z}=m
-  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>limit||Math.abs(z)>limit||solid(x,z,.12))return p.fail('Choose open ground.')
+  if(!Number.isFinite(x)||!Number.isFinite(z)||!inside(x,z)||solid(x,z,.12))return p.fail('Choose open ground.')
   a={x,z}
  }else if(aim==='enemy'){
   a=creature(r,m.target)

@@ -48,6 +48,7 @@ struct Fragment {
     @location(5) sun_pos: vec3f,
     @location(6) flash: f32,
     @location(7) @interpolate(flat) cutaway: f32,
+    @location(8) district: vec2f,
 }
 fn pigment(rgb:f32)->vec3f{
     return vec3f((vec3u(u32(rgb))>>vec3u(16,8,0))&vec3u(255))/255.;
@@ -84,7 +85,8 @@ fn animated(v: Vertex) -> Fragment {
         normal=vec3f(turn*normal.xy,normal.z);
     }
     var pos=(object*vec4f(local,1.)).xyz;
-    let wind=v.attributes.z;
+    out.district=v.attributes.yz;
+    let wind=select(v.attributes.z,0.,v.attributes.x == -3.);
     if(wind!=0. && inst.info.x==0.){
         let t=scene.params.x;
         let w=sin(t*1.72+pos.x*.62+pos.z*.43)+.4*sin(t*3.1+pos.z*1.3);
@@ -143,7 +145,7 @@ fn shade_at(f:Fragment,n:vec3f)->f32{
     return mix(v,1.,smoothstep(.404,.498,edge));
 }
 fn fog(c:vec3f,d:f32)->vec3f{
-    let amount=smoothstep(8.,159.,d)*.86;
+    let amount=smoothstep(12.,193.,d)*.628+smoothstep(102.,419.,d)*.359;
     let tint=mix(vec3f(.79,.852,.89),vec3f(.22,.29,.45),scene.params.y);
     return select(mix(c,tint,amount),c,scene.params.z>.5);
 }
@@ -334,33 +336,21 @@ fn lamplight(pos:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
         let stratum=sin(pos.y*1.77+pos.x*.19+pos.z*.14+noise*.88);
         let face=rock*vec3f(.74,.67,.82)*(1.+steep*(stratum*.072+noise*.12));
         grass=mix(grass,face,max(f.col.z,steep));
-        // Broad changes in pigment follow the same passes as the world map.
-        let u=pos.x-15.*sin(pos.z*.039)-7.*cos(pos.z*.083);
-        let v=pos.z-15.*sin(pos.x*.034)-8.*cos(pos.x*.073)+10.*sin((pos.x+pos.z)*.017);
-        let estuary=pos.z-7.*cos(pos.x*.08);
-        // Blend over the actual watersheds at the edge of the old map.
-        // On the south coast, the rivers separate the dunes from the fen.
-        let rose=smoothstep(-21.,21.,-323.+12.*sin(pos.x*.034)+9.*cos(pos.x*.068)-.34*max(0.,abs(pos.x)-274.)-126.*smoothstep(530.,636.,abs(pos.x))-pos.z);
-        let west=smoothstep(-25.,26.,-318.+15.*sin(pos.z*.039)+8.*cos(pos.z*.083)-pos.x);
-        let east=smoothstep(-29.,27.,pos.x-316.-14.*cos(pos.z*.043)-9.*sin(pos.z*.093));
-        let westBank=-84.-6.*sin((pos.z-3.)*.06)-2.*sin(pos.z*.12);
-        let eastBank=153.+9.*sin(pos.z*.046)-6.*cos(pos.z*.021);
-        let morrow=max(west,smoothstep(295.,357.,pos.z-18.*cos(pos.x*.046))*smoothstep(-16.,12.,westBank-pos.x))*(1.-rose);
-        let silk=max(east,smoothstep(293.,338.,pos.z+14.*sin(pos.x*.035))*smoothstep(-14.,14.,pos.x-eastBank))*(1.-rose);
-        let frontier=max(rose,max(morrow,silk));
-        let frost=smoothstep(102.,149.,-v)*(1.-smoothstep(92.,141.,abs(u)))*(1.-frontier);
-        let ash=smoothstep(98.,148.,u)*smoothstep(83.,142.,-v);
-        let amber=smoothstep(91.,156.,-u)*(1.-smoothstep(51.,109.,abs(v)));
-        let fen=smoothstep(94.,164.,-u)*smoothstep(39.,102.,-v);
-        let veil=smoothstep(101.,141.,estuary)*smoothstep(48.,125.,-u);
-        let salt=smoothstep(103.,168.,estuary)*smoothstep(121.,188.,u);
-        grass=mix(grass,grass*vec3f(1.32,1.02,.71)+vec3f(.09,.033,.0),amber);
-        grass=mix(grass,grass*vec3f(1.13,.77,.71)+vec3f(.04,.01,.03),fen);
-        grass=mix(grass,grass*vec3f(.96,.85,1.51)+vec3f(.074,.006,.136),veil);
-        grass=mix(grass,(grass*.31+rock*.69)*vec3f(1.12,.64,.59),ash);
-        grass=mix(grass,mix(dirt,rock,.38)*vec3f(1.13,1.17,1.21),salt*.77);
+        // The landscape compiler supplies the blend across each natural
+        // boundary, including the two separate bodies of snow and ice.
+        let frost=max(f.uv.x,0.);
+        let silk=max(-f.uv.x,0.);
+        let morrow=max(f.uv.y,0.);
+        let downs=max(-f.uv.y,0.);
+        let rose=max(f.district.x,0.);
+        let amber=max(-f.district.x,0.);
+        let fen=max(f.district.y,0.);
+        let veil=max(-f.district.y,0.);
+        grass=mix(grass,grass*vec3f(1.25,1.04,.76)+vec3f(.065,.022,.0),amber);
+        grass=mix(grass,grass*vec3f(1.13,.77,.71)+vec3f(.04,.01,.03),fen*.68);
+        grass=mix(grass,mix(grass*vec3f(1.24,1.14,.62),dirt*vec3f(1.19,1.11,.86),.24+noise*.22),downs);
         let orchard=mix(meadow*vec3f(1.09,.79,.78)+vec3f(.12,.06,.02),moss*vec3f(1.13,1.03,.82),noise);
-        let grove=mix(meadow*vec3f(.41,.70,1.36),moss*vec3f(.56,.93,1.31),noise)+vec3f(.014,.045,.112);
+        let grove=mix(meadow*vec3f(.59,.83,1.14),moss*vec3f(.56,.83,1.12),noise)+vec3f(.024,.043,.049)+veil*vec3f(.116,.011,.158);
         grass=mix(grass,mix(orchard,face*vec3f(1.21,.97,1.06),steep),rose);
         grass=mix(grass,mix(grove,face*vec3f(.69,1.06,1.09),steep),morrow);
         let wave=sin(pos.x*1.18+pos.z*2.41+4.*sin(pos.x*.107+pos.z*.483)+noise*3.1);
@@ -370,7 +360,7 @@ fn lamplight(pos:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
         grass=mix(grass,mix(mix(sand,grove,oasis),sandstone,steep),silk);
         let snow=rock*vec3f(.39,.43,.48)+vec3f(.54,.56,.59);
         let elevation=pos.y+noise*5.7+rock.r*3.1;
-        let peak=smoothstep(27.,36.,elevation)*(1.-ash)*(1.-frontier);
+        let peak=smoothstep(67.,83.,elevation)*(1.-silk);
         grass=mix(grass,snow,max(frost,peak)*smoothstep(.39,.8,n.y+noise*.09));
         grass=mix(grass,dirt*vec3f(1.16,1.13,1.18),.96*(1.-smoothstep(-.49,.045,pos.y))*(1.-f.col.y));
         let road=mix(dirt*vec3f(.9,.89,.94),dirt*vec3f(.89,.68,.44),silk);
@@ -390,16 +380,16 @@ fn lamplight(pos:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
         if(layer>=16){
             if(brush.a<.42){discard;}
             n=normalize(n*.35+vec3f(.15,.83,0.));
-            let bloom=layer==16 && f.col.r>1.02 && f.col.g<.5 && pos.z < -284.;
+            let bloom=layer==16 && f.col.r>1.02 && f.col.g<.5 && pos.x< -1590.;
             c*=brush.rgb*vec3f(.96,.915,1.);
             if(bloom){
                 c=mix(vec3f(.52,.095,.15),vec3f(1.24,.827,.907),clamp(brush.g*1.1-.08,0.,1.));
                 c*=.93+.18*cos(pos.x*3.+pos.y*3.1+pos.z*2.7);
             }
-            let hoarfrost=smoothstep(114.,178.,-pos.z)*(1.-smoothstep(89.,126.,abs(pos.x)))*(1.-smoothstep(289.,329.,-pos.z));
-            c=mix(c,vec3f(.811,.898,1.)*(.6+.59*brush.g),hoarfrost*smoothstep(.16,.66,brush.g));
-            let indigo=smoothstep(119.,158.,pos.z)*smoothstep(61.,141.,-pos.x)*(1.-smoothstep(298.,343.,max(-pos.x,pos.z)));
-            c=mix(c,c.zxy*vec3f(1.05,.82,1.12)+vec3f(.12,.06,.12),indigo*.74);
+            let winter=pos.z< -862. && pos.x< -910. && (pos.x< -2232. || pos.z< -1192.);
+            if(winter && layer==17){
+                c=mix(c,vec3f(.811,.898,1.)*(.6+.59*brush.g),smoothstep(.16,.66,brush.g));
+            }
         }else if(layer>=12){
             let l=dot(brush.rgb,vec3f(.3,.5,.2));
             c*=mix(vec3f(.75+l*.55),brush.rgb*1.65,.32);

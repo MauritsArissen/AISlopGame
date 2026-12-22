@@ -130,6 +130,9 @@ impl World {
         let b = &mut self.batch;
         b.reset(r.library.meshes.len());
         self.terrain.add(
+            gpu,
+            &mut r.library,
+            t,
             b,
             &cam,
             g.options.quality,

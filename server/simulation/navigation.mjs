@@ -2,11 +2,11 @@
 // the way, search a small area around that encounter and keep the corners
 // until the destination moves. Pets and enemies use the same ground rules.
 import {blockedPath} from '../../shared/world/footprints.mjs'
-import {solid,walkable,limit,lineOfSight,dist} from '../../shared/world.mjs'
+import {solid,walkable,inside,lineOfSight,dist} from '../../shared/world.mjs'
 
 const grid=.8, offsets=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
 function clear(a,x,z,planning=false){
- if(Math.abs(x)>limit||Math.abs(z)>limit||blockedPath(a,x,z,.36))return false
+ if(!inside(x,z)||blockedPath(a,x,z,.36))return false
  if(planning&&solid(x,z,.399))return false
  const dx=x-a.x,dz=z-a.z,n=Math.ceil(Math.hypot(dx,dz)/.20)
  let u=a.x,v=a.z

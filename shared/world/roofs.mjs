@@ -4,7 +4,7 @@ import {rooms,localPoint} from './rooms.mjs'
 import {ground} from './terrain.mjs'
 const {abs,min,max,ceil,floor,hypot}=Math
 export const roofPitch={haven:.94,cross:.79,marsh:1.31,frost:1.4,kiln:.58,lantern:.77,tide:.74,veil:.92,
- crown:.9,penny:1.14,rookery:.83,kettle:1.2,moss:.81,rose:.87,arbor:1.34,silk:.72,fox:.86,lion:.87,reed:.86,chord:1.04,wren:1.28,brass:.67}
+ crown:.9,penny:1.14,rookery:.83,kettle:1.2,moss:.81,rose:.87,arbor:1.34,silk:.72,fox:.86,lion:.87,reed:.86,chord:1.04,wren:1.28,brass:.67,sleet:1.26,firn:1.47}
 export const domeProfile=[[0,.94],[.037,1],[.09,1.016],[.164,1.008],[.312,.926],[.456,.792],[.598,.596],[.712,.371],[.773,.245],[.854,.168],[.933,.097],[1,.029]]
 export function roofPlan(room){
  const {town,kind,ceiling}=room,inn=kind==='inn',hall=kind==='hall'

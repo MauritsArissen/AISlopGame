@@ -1,6 +1,7 @@
 // Author an activity for each community and habitat. Search a small ring
 // around that site for solid, level, dry ground beside the trails.
-import {platformAt,settlements,ground,foothold,pathDistance,bridgeAt,shoreline,dist,limit,zone} from './terrain.mjs'
+import {spatial,inside} from './geography.mjs'
+import {platformAt,settlements,ground,foothold,pathDistance,bridgeAt,shoreline,dist,zone} from './terrain.mjs'
 import {isPool} from '../catalog/harvest.mjs'
 import {rooms,indoors} from './rooms.mjs'
 import {npcs,waystones,landmarks} from './sites.mjs'
@@ -15,6 +16,7 @@ const footprints={
  banner:[.42,5.64], hutch:[2.38,1.68], orchard:[2.68,1.54], cairn:[2.05,2.15]
 }
 const villages={
+ sleet:['net','banner','cairn'],firn:['cairn','cookpot','mailbox'],
  chord:['memorial','pavise','banner'],wren:['starcap','washing','hutch'],brass:['glass','banner','cookpot'],
  rose:['banner','pavise','memorial'],arbor:['starcap','orchard','hiveyard'],
  silk:['mailbox','cookpot','drums'],fox:['hutch','orchard'],lion:['glass','banner'],reed:['net','net','mailbox'],
@@ -25,6 +27,8 @@ const villages={
  penny:['hutch','orchard'],rookery:['mailbox','net'],kettle:['cookpot','cairn'],moss:['washing','starcap']
 }
 const habitats={
+ ermine:['earth'],boreal:['rub'],brash:['holt'],petrel:['bower'],
+ highking:['rub','cairn','pavise'],whiteout:['bower','cairn','memorial'],sungold:['glass','banner','bower'],
  chough:['bower'],lanternhart:['rub','banner'],vespers:['memorial','bower','banner'],
  whisk:['earth'],widow:['hatch','starcap'],rootsong:['rub','starcap','memorial'],
  emberasp:['molt'],bronzeax:['hatch','glass'],hourglass:['glass','molt','pavise'],
@@ -51,6 +55,7 @@ const habitats={
 const {sin,cos,abs}=Math
 export function encampments(camps,spawns,nodes){
  const props=[]
+ const nearNode=spatial(nodes,11),nearSpawn=spatial(spawns,7),nearProp=spatial([],10)
  const safe=[...waystones,...npcs,...landmarks,...rooms.map(r=>r.approach)]
  function build(origin,kinds,range,settled=false){
   for(const [j,kind] of kinds.entries()){
@@ -61,14 +66,15 @@ export function encampments(camps,spawns,nodes){
     const d=range*(.85+.049*(i%9)),x=origin.x+d*sin(angle),z=origin.z+d*cos(angle)
     if(inArena(x,z,12+radius))continue
     const p={x,z}
-    if(Math.max(abs(x),abs(z))>limit-9||Math.hypot(x,z)<32)continue
+    if(!inside(x,z,9)||Math.hypot(x,z)<32)continue
     if(!foothold(x,z)||ground(x,z)<.06||pathDistance(x,z)<radius+2.99||shoreline(x,z)<radius+8.8||bridgeAt(x,z,4.5))continue
     if(streetEdge(x,z)<radius+1||indoors(x,z)||platformAt(x,z,radius+2)||occupied(x,z,radius+1.28)||safe.some(v=>dist(v,p)<radius+3.1))continue
-    if(nodes.some(v=>dist(v,p)<radius+(isPool(v.kind)?7.31:2.68)))continue
-    if(spawns.some(v=>dist(v,p)<radius+3.02)||props.some(v=>dist(v,p)<5.4+radius))continue
+    if(nearNode(x,z).some(v=>dist(v,p)<radius+(isPool(v.kind)?7.31:2.68)))continue
+    if(nearSpawn(x,z).some(v=>dist(v,p)<radius+3.02)||nearProp(x,z).some(v=>dist(v,p)<5.4+radius))continue
     if(!settled&&settlements.some(v=>dist(v,p)<v.r+2.1))continue
     if([[1,1],[-1,-1],[-1,1],[1,-1]].some(([u,v])=>abs(ground(x+u*w*.44,z+v*w*.44)-ground(x,z))>.43))continue
     props.push({kind,x,z,w,h,region:zone(x,z),yaw:Math.atan2(origin.x-x,origin.z-z),site:origin.id||origin.type})
+    nearProp.insert(props.at(-1))
     block(x,z,w,w,h,true)
     break
    }

@@ -8,6 +8,10 @@ function resident(town,use,u,v,id,name,role,face,c,say,station='',shop=[]){
  const angle=room.q*Math.PI/2+Math.atan2(-u,room.d/2-v)
  residents.push({id,name,role,...localPoint(room,u,v),angle,face,c,say,station,shop,town,room:room.id,mirror:use==='tavern'})
 }
+resident('sleet','tavern',-1.42,.4,'runa','Runa Flint','The Last Match',114,1,
+ 'The second blanket is free. The first is mine.','Cooking',['bread','feast','potion','smokeeel'])
+resident('firn','tavern',-1.42,.4,'berg','Berg Bright','The Dancing Auk',115,3,
+ 'I have a fire in every room. In the kitchen I have a pie in every fire.','Cooking',['bread','feast','stew','focus'])
 resident('chord','tavern',-1.42,.4,'sopra','Sopra Crane','The Quiet Hour',111,1,
  'The bells here are on a strict diet. No iron after midnight.','Cooking',['bread','feast','potion','rubytart'])
 resident('wren','tavern',-1.42,.4,'beech','Beech Rye','The Upright Log',112,2,

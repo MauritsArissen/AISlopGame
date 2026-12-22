@@ -4,7 +4,7 @@ import {buildings} from './buildings.mjs'
 import {dist,settlements} from './terrain.mjs'
 
 const stock={
- chord:['paper'],brass:['spice'],
+ sleet:['paper'],firn:['rope'],chord:['paper'],brass:['spice'],
  haven:['fruit','paper','dyes'],cross:['honey'],marsh:['roots'],kiln:['gems'],
  lantern:['catch','fruit'],tide:['catch','rope'],veil:['roots'],penny:['honey'],
  rookery:['catch'],moss:['dyes'],rose:['roses','dyes','paper'],arbor:['roots','honey'],

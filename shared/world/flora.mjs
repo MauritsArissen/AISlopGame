@@ -1,4 +1,4 @@
-import {rng,limit,pathDistance,ground,bridgeAt,shoreline,settlements,zone,crag,steep} from './terrain.mjs'
+import {rng,bounds,width,depth,pathDistance,ground,bridgeAt,shoreline,settlements,zone,crag,steep} from './terrain.mjs'
 import {highlandHunts} from './highroads.mjs'
 import {isPool} from '../catalog/harvest.mjs'
 import {garden} from './streets.mjs'
@@ -35,7 +35,7 @@ function reserve(x,z){
 export const crownRadius=(s,pine,variant)=>s*(pine?4.21:variant===4?2.54:4.68)+.17
 function rooted(x,z,s){
  const floor=ground(x,z)
- if(floor>22.1||steep(x,z))return false
+ if(floor>51||steep(x,z))return false
  for(let i=0;i<8;i++){
   const angle=i*Math.PI/4
   if(abs(ground(x+s*.88*sin(angle),z+s*.88*cos(angle))-floor)>s*.55)return false
@@ -51,22 +51,27 @@ function plant(x,z,s,pine,variant=Math.floor(rand()*4)){
 for(const [x,z,s,v] of garden){
  if(streetEdge(x,z)>crownRadius(s,false,v)&&pathDistance(x,z)>2.78+crownRadius(s,false,v)&&!occupied(x,z,s*2.35)&&ground(x,z)>-.19&&!npcs.some(n=>hypot(n.x-x,n.z-z)<3.1))plant(x,z,s,false,v)
 }
-for(let i=0;i<222000;i++){
- const span=i<80300?1160:limit*2+56
- const x=(rand()-.5)*span,z=(rand()-.5)*span
- if(i>=80300&&max(abs(x),abs(z))<=580||z>530)continue
- if(reserve(x,z)||bridgeAt(x,z,4)||shoreline(x,z)<8.6)continue
- const id=zone(x,z),scar=crag(x,z)
- const rock=rand()<.052+scar*.329
- const forest=[1,7,8,12,15].includes(id)
+// Dense oak cover follows the diagonal isthmus. Open grassland has
+// separate belts of orchard, windbreak and exposed hillside. Small ripples
+// in the canopy are independent of larger gaps that frame the skyline.
+for(let i=0;i<331000;i++){
+ const x=bounds.west+rand()*width,z=bounds.north+rand()*depth
+ if(shoreline(x,z)<8.6||reserve(x,z)||bridgeAt(x,z,7))continue
+ const id=zone(x,z)
+ const woods=id===15||id===12,alpine=id===8||id===9||id===17
+ const belt=sin(x*.027+z*.016)+cos(z*.03-x*.014)+.52*cos(z*.051+x*.044)
  const thicket=sin(x*.109)*cos(z*.083)+.52*cos(z*.14+x*.065)
- if(!rock&&thicket<-.14&&!forest&&rand()<.7)continue
- const pine=rand()<([7,8,9].includes(id)?.86:id===15||id===16?0:id===14?.13:forest?.5:.23)
- // Trees by a lane grow shorter. Keep a second margin for moving boughs.
+ const rockRoll=rand()
+ const exposed=alpine&&id!==9?.16:id===16?.18:.058
+ const rock=rockRoll<exposed||rockRoll<exposed+.29&&rockRoll<exposed+crag(x,z)*.29
+ if(!rock){
+  const density=woods?.89+thicket*.22:alpine?.36:id===16?.026:id===13?.074:id===1?.7:.21
+  if(rand()>density+(thicket*.12+belt*.25)*(id===16?.19:1))continue
+ }
+ const pine=rand()<(alpine?.95:id===7?.64:woods?.043:id===14?.13:id===16||id===13?0:.19)
  const path=pathDistance(x,z)
- const grove=!rock&&id>=14&&path>14&&thicket>.12&&sin(x*.048+z*.016)+cos(z*.057)>1.05
- const growth=grove?(id===15?2.19:1.66):1
- const s=rock?.53+rand()*1.97:Math.min((.75+rand()*(forest?1.18:.86))*growth,(path-3.34)/(pine?4.21:4.68))
+ const growth=woods?1.31+max(0,belt)*.36:alpine?1.15:id===14?1.18:.97
+ const s=rock?.53+rand()*1.97:Math.min((.79+rand()*(woods?1.12:.87))*growth,(path-3.34)/(pine?4.21:4.68))
  if(!rock&&s<.667)continue
  const crown=rock?1.1*s:crownRadius(s,pine)
  const room=rock?crown:(pine?1.69:2.54)*s

@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
 import {serialize,attach} from '../server/simulation/character.mjs'
-import {roads,bridges,bridgeAt,solid,ground,height,water,zone,zones,waystones,trees,rocks,limit,
- spawns,bosses,landmarks,nodes,npcs,buildings,pathDistance,settlements,dist,river,channel} from '../shared/world.mjs'
+import {roads,bridges,bridgeAt,solid,ground,height,water,zone,zones,waystones,trees,rocks,width,depth,
+ spawns,bosses,landmarks,nodes,npcs,buildings,pathDistance,settlements,dist,bridgePoint} from '../shared/world.mjs'
 
 test('every road has a continuous dry route including the full width of every crossing',()=>{
  const crossed=new Set()
@@ -20,14 +20,14 @@ test('every road has a continuous dry route including the full width of every cr
  }
  assert.equal(crossed.size,bridges.length)
  for(const b of bridges){
-  for(let i=-11;i<11;i+=.25)for(const d of [-2,-1,0,1,2]){
-   const x=b.x+(b.alongZ?d:i),z=b.z+(b.alongZ?i:d)
+  for(let i=-b.half-1;i<b.half+1;i+=.25)for(const s of [-1,-.5,0,.5,1]){
+   const [x,z]=bridgePoint(b,i,s*(b.halfWidth-(b.stone?.9:.59)))
    assert(height(x,z)>water&&!solid(x,z),'Blocked bridge at '+[x,z])
   }
  }
 })
 test('new districts have inhabitants, hunt sites and dry accessible waystones',()=>{
- assert(limit>=336)
+ assert(width>=4800&&depth>=2688)
  assert.equal(waystones.length,settlements.length)
  const cells=zones.map(()=>({hunt:0,resources:0,landmark:0}))
  for(const [key,all] of [['hunt',spawns],['resources',nodes],['landmark',landmarks]]){
@@ -57,9 +57,8 @@ test('tree trunks, broad canopies and mining outcrops clear main roads, homes an
   for(const n of [...npcs,...landmarks,...waystones])assert(dist(n,p)>1.4,'Crowded '+n.name)
  }
  for(const p of nodes.filter(v=>v.kind==='fish')){
-  const bank=p.x>95?channel(p.z):river(p.z)
-  const x=p.x+Math.sign(p.x-bank)*4.05
-  assert(!solid(x,p.z)&&ground(x,p.z)>water)
+  const [x,z]=p.bank
+  assert(!solid(x,z)&&ground(x,z)>water)
   assert(!bridgeAt(p.x,p.z,4))
  }
 })

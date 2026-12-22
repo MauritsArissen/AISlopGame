@@ -292,6 +292,58 @@ pub struct Lamp {
     pub pulse: f32,
     pub room: usize,
 }
+#[derive(Deserialize, Clone, Copy, Debug, Default)]
+pub struct Bounds {
+    pub west: i32,
+    pub north: i32,
+    pub east: i32,
+    pub south: i32,
+}
+impl Bounds {
+    pub fn origin(self) -> glam::Vec2 {
+        glam::vec2(self.west as f32, self.north as f32)
+    }
+    pub fn end(self) -> glam::Vec2 {
+        glam::vec2(self.east as f32, self.south as f32)
+    }
+    pub fn span(self) -> glam::Vec2 {
+        self.end() - self.origin()
+    }
+    pub fn stride(self) -> i32 {
+        self.east - self.west + 1
+    }
+    pub fn count(self) -> usize {
+        (self.stride() * (self.south - self.north + 1)) as usize
+    }
+    pub fn contains(self, p: glam::Vec2) -> bool {
+        p.cmpge(self.origin()).all() && p.cmple(self.end()).all()
+    }
+}
+#[derive(Deserialize, Clone, Copy, Debug)]
+pub struct Bridge {
+    pub x: f32,
+    pub z: f32,
+    pub dx: f32,
+    pub dz: f32,
+    pub half: f32,
+    #[serde(rename = "halfWidth")]
+    pub half_width: f32,
+    pub rise: f32,
+    pub base: f32,
+    pub stone: bool,
+}
+impl Bridge {
+    pub fn deck(self, p: glam::Vec2) -> Option<f32> {
+        let delta = p - glam::vec2(self.x, self.z);
+        let direction = glam::vec2(self.dx, self.dz);
+        let d = delta.dot(direction);
+        if d.abs() >= self.half || direction.perp_dot(delta).abs() >= self.half_width {
+            return None;
+        }
+        let k = (d / self.half * std::f32::consts::FRAC_PI_2).cos();
+        Some(self.base + self.rise * if self.stone { k * k } else { k })
+    }
+}
 #[derive(Deserialize)]
 pub struct Rules {
     pub lights: Vec<Lamp>,
@@ -317,11 +369,11 @@ pub struct Rules {
     pub searches: HashMap<String, Search>,
     pub guaranteed_drops: HashMap<String, Vec<String>>,
     pub chance_drops: HashMap<String, Vec<String>>,
-    pub extent: f32,
-    pub radius: i32,
-    pub bridges: Vec<(f32, f32, bool)>,
+    pub bounds: Bounds,
+    pub regions: Vec<Zone>,
+    pub bridges: Vec<Bridge>,
     pub platforms: Vec<Platform>,
-    pub limit: f32,
+    pub deep_water: f32,
     pub water: f32,
     pub grades: Vec<String>,
     pub zones: Vec<Zone>,

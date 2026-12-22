@@ -15,8 +15,9 @@ fn radar(ui: &Ink, g: &Game, at: Pos2, r: f32) {
     let mut m = Mesh::with_texture(ui.art.chimevale.id());
     for i in 0..96 {
         let dir = Vec2::angled(TAU * (i as f32) / 96.);
-        let uv =
-            pt(0.5, 0.5) + (v(g.driver.pos.x, g.driver.pos.y) + dir * 29.) / (ui.rules.extent * 2.);
+        let world = ui.rules.bounds;
+        let p = (g.driver.pos + glam::vec2(dir.x, dir.y) * 29. - world.origin()) / world.span();
+        let uv = pt(p.x, p.y);
         m.vertices.push(Vertex {
             pos: at + dir * r,
             uv,
@@ -258,17 +259,23 @@ impl Hud {
         }
     }
     pub fn map(&mut self, ui: &mut Ink, g: &mut Game) {
+        let world = ui.rules.bounds;
+        let ratio = world.span().x / world.span().y;
+        let width = (ui.screen.width() - 94.)
+            .min((ui.screen.height() - 158.) * ratio)
+            .clamp(580., 1530.);
+        let sheet = v(width, width / ratio);
         let box_ = super::layout::window(
             ui,
             &mut g.options,
             Panel::Map,
-            Rect::from_center_size(ui.screen.center(), v(854., 850.)),
+            Rect::from_center_size(ui.screen.center(), sheet + v(48., 116.)),
         );
         ui.panel(box_);
         ui.title(
             box_.center_top() + v(0., 32.),
             CENTER,
-            "The Chimevale",
+            "The Everchime Atlas",
             26.,
             GOLD,
         );
@@ -301,12 +308,12 @@ impl Hud {
             "Follow the dots to your pin or tracked quest. Favors roads and bridges.",
             GOLD,
         );
-        let map = Rect::from_center_size(box_.center() + v(0., 5.), Vec2::splat(740.));
+        let map = Rect::from_center_size(box_.center() + v(0., 5.), sheet);
         let res = ui.sense(map, true);
-        let mut span = ui.rules.limit * 2. + 11.;
+        let mut span = world.span().x;
         let clamp_view = |p: glam::Vec2, zoom: f32| {
-            let bounds = glam::Vec2::splat((ui.rules.limit + 5.5) * (1. - zoom.recip()));
-            p.clamp(-bounds, bounds)
+            let margin = world.span() * (0.5 / zoom);
+            p.clamp(world.origin() + margin, world.end() - margin)
         };
         self.map_center = clamp_view(self.map_center, self.zoom);
         if let Some(at) = ui.pointer.filter(|p| map.contains(*p)) {
@@ -314,7 +321,7 @@ impl Hud {
             let relative = glam::vec2(delta.x, delta.y) * (span / map.width());
             let old = self.zoom;
             let wheel = ui.ui.input(|i| i.raw_scroll_delta.y);
-            self.zoom = (old * (wheel * 0.0038).exp()).clamp(1., 13.);
+            self.zoom = (old * (wheel * 0.0038).exp()).clamp(1., 38.);
             self.map_center += relative * (old.recip() - self.zoom.recip());
             if res.dragged() {
                 let d = res.drag_motion();
@@ -323,8 +330,7 @@ impl Hud {
             self.map_center = clamp_view(self.map_center, self.zoom);
             if res.clicked() {
                 let v = self.map_center + relative / self.zoom;
-                let bound = glam::Vec2::splat(ui.rules.limit);
-                g.view.pin = Some(v.clamp(-bound, bound))
+                g.view.pin = Some(v.clamp(world.origin(), world.end()))
             }
             if res.secondary_clicked() {
                 g.view.pin = None
@@ -335,12 +341,30 @@ impl Hud {
             let d = (p - self.map_center) * (map.width() / span);
             map.center() + v(d.x, d.y)
         };
-        let uv = Rect::from_center_size(
-            pt(0.5, 0.5) + v(self.map_center.x, self.map_center.y) / (ui.rules.extent * 2.),
-            Vec2::splat(span / (ui.rules.extent * 2.)),
-        );
+        let middle = (self.map_center - world.origin()) / world.span();
+        let uv = Rect::from_center_size(pt(middle.x, middle.y), Vec2::splat(self.zoom.recip()));
         ui.p().image(ui.art.chimevale.id(), map, uv, Color::WHITE);
         ui.border(map.expand(3.), 2., RIM);
+        let scale_distance = [1000., 500., 200., 100., 50., 20., 10.]
+            .into_iter()
+            .find(|d| d * map.width() / span <= 148.)
+            .unwrap_or(10.);
+        let length = scale_distance * map.width() / span;
+        let at = map.left_bottom() + v(20., -14.);
+        for (size, c) in [(4., SHADE), (1.6, PALE)] {
+            ui.line(at, at + v(length, 0.), size, c);
+            for k in [0., 0.5, 1.] {
+                let end = at + v(k * length, 0.);
+                ui.line(end, end - v(0., 6.), size, c);
+            }
+        }
+        ui.label(
+            at + v(length * 0.5, -17.),
+            CENTER,
+            format!("{scale_distance:.0} m"),
+            13.,
+            PALE,
+        );
         let inside = map.shrink(11.);
         // At valley scale, a few pixels can put a pin on the wrong side
         // of a river. Prefer a nearby symbol when clicking on a place.
@@ -362,28 +386,8 @@ impl Hud {
                 inside.contains(p)
             })
         }
-        // Broad plates on the valley chart, local names and places of
-        // interest on the trail chart. Each level keeps the towns visible.
-        let valley = self.zoom < 1.99;
-        let plates: &[(f32, f32)] = &[
-            (4., -47.),
-            (-76., -23.),
-            (67., 8.),
-            (-8., -35.),
-            (24., -88.),
-            (-3., 74.),
-            (-226., -39.),
-            (-222., -220.),
-            (0., -252.),
-            (225., -246.),
-            (227., -24.),
-            (24., 216.),
-            (-205., 214.),
-            (230., 224.),
-            (-119., -558.),
-            (-536., 84.),
-            (494., -195.),
-        ];
+        // Reveal local names and activities as individual sites separate.
+        let valley = self.zoom < 2.1;
         let caption = |ui: &Ink, p: Pos2, text: &str, size: f32, color: Color| {
             let glyphs = ui.p().layout_no_wrap(text.into(), serif(size), color);
             let off = p - glyphs.size() * 0.5;
@@ -396,50 +400,38 @@ impl Hud {
             }
             ui.p().galley(off, glyphs, color)
         };
-        if self.zoom < 3.36 {
-            for (i, (name, x, z, _)) in ui.rules.zones.iter().enumerate() {
-                if (1..=5).contains(&i) && valley || !valley && i == 0 {
-                    continue;
-                }
-                let (x, z) = plates.get(i).copied().unwrap_or((*x, *z));
-                let pos = transform(glam::vec2(x, z));
-                let size = if valley { 16. } else { 16.5 };
-                let width = ui
+        if valley {
+            for (name, x, z, grade) in &ui.rules.regions {
+                let pos = transform(glam::vec2(*x, *z));
+                let size = if width > 1100. { 20. } else { 16. };
+                let length = ui
                     .p()
                     .layout_no_wrap(name.into(), serif(size), PALE)
                     .size()
                     .x;
-                if !inside.shrink2(v(width * 0.5 + 2., 23.)).contains(pos) {
+                if !inside.shrink2(v(length * 0.5 + 3., 26.)).contains(pos) {
                     continue;
                 }
                 caption(ui, pos, name, size, PALE);
-                if i > 0 {
-                    caption(
-                        ui,
-                        pos + v(0., 17.),
-                        &format!("Lv. {}", ui.rules.grades[i]),
-                        13.,
-                        GOLD,
-                    )
-                }
+                caption(ui, pos + v(0., size), &format!("Lv. {grade}"), 14., GOLD)
             }
         }
         if !valley {
-            if self.zoom >= 2.2 {
-                for (name, x, z, r, level) in &ui.rules.districts {
-                    if *r < 50. {
+            if self.zoom >= 3.8 {
+                for (name, x, z, _, level) in &ui.rules.districts {
+                    if *level == 0 {
                         continue;
                     }
                     let pos = transform(glam::vec2(*x, *z));
-                    if inside.shrink2(v(82., 24.)).contains(pos) {
-                        caption(ui, pos, name, 16., PALE);
-                        caption(ui, pos + v(0., 17.), &format!("Lv. {level}"), 13., GOLD);
+                    if inside.shrink2(v(80., 38.)).contains(pos) {
+                        caption(ui, pos - v(0., 28.), name, 16., PALE);
+                        caption(ui, pos - v(0., 11.), &format!("Lv. {level}"), 13., GOLD);
                     }
                 }
             }
             for site in &ui.rules.camps {
                 let pos = transform(site.pos());
-                if !inside.contains(pos) || (!site.boss && self.zoom < 2.61) {
+                if !inside.contains(pos) || (!site.boss && self.zoom < 6.5) {
                     continue;
                 }
                 snap(site.pos());
@@ -469,7 +461,7 @@ impl Hud {
                     RED,
                 );
             }
-            if self.zoom > 3. {
+            if self.zoom > 9. {
                 for site in &ui.rules.landmarks {
                     let pos = transform(site.pos());
                     if !inside.contains(pos) {
@@ -542,7 +534,7 @@ impl Hud {
                 if let Some(m) = quest {
                     caption(ui, pos + v(13., -8.), m, 18., GOLD)
                 }
-                if !valley && inside.shrink2(v(63., 25.)).contains(pos) {
+                if self.zoom > 6. && inside.shrink2(v(63., 25.)).contains(pos) {
                     caption(ui, pos - v(0., 21.), &n.outpost, 14., PALE)
                 }
                 ui.hint(
@@ -555,7 +547,7 @@ impl Hud {
             }
             if let Some(mark) = quest {
                 caption(ui, pos, mark, 20., GOLD);
-            } else if n.mirror && self.zoom > 2.42 {
+            } else if n.mirror && self.zoom > 9. {
                 // Innkeepers use the same stone as the action bar.
                 ui.icon(
                     "items",

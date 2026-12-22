@@ -137,7 +137,7 @@ impl Art {
             arts: read("icons/arts.png")?,
             chimevale: ctx.load_texture(
                 "Chimevale",
-                egui::ColorImage::from_rgba_unmultiplied([2048, 2048], &assets.get("art/chart")?),
+                egui::ColorImage::from_rgba_unmultiplied([4000, 2240], &assets.get("art/chart")?),
                 egui::TextureOptions::LINEAR,
             ),
             haven: read("art/haven.png")?,

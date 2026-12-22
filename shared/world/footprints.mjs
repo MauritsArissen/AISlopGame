@@ -1,10 +1,11 @@
+import {archCount,deckHeight} from './waterways.mjs'
 import {dressStreets} from './civic.mjs'
 import {linkStreets} from './streets.mjs'
 import {balustrades,displays} from './terraces.mjs'
 import {siege,monuments} from './capitals.mjs'
 import {roofAt} from './roofs.mjs'
 import {roomAt} from './rooms.mjs'
-import {height,bridges} from './terrain.mjs'
+import {height,bridges,bridgePoint} from './terrain.mjs'
 import {buildings,furniture,barrels,barrelShape,lamps,fences,railSpacing} from './sites.mjs'
 
 export const blocks=[]
@@ -65,11 +66,18 @@ for(const [x,z,n,dx,dz] of fences){
   if(i+1<n)block(a+dx*railSpacing/2,b+dz*railSpacing/2,dx?railSpacing:.128,dz?railSpacing:.128,.983,true)
  }
 }
-// Rail collision follows the arched plank mesh. Short segments preserve
-// the slope and keep the open approaches free at both ends.
-for(const b of bridges)for(const side of [-2.513,2.513])for(let i=-16;i<16;i++){
- const offset=(i+.5)*.625
- block(b.x+(b.alongZ?side:offset),b.z+(b.alongZ?offset:side),b.alongZ?.14:.625,b.alongZ?.625:.14,1.103,true)
+// Short segments follow the actual deck, including diagonal viaducts.
+for(const b of bridges){
+ if(b.stone)for(let i=0;i<=archCount(b);i++)for(const side of [-1,1]){
+  const d=b.half*(i*2/archCount(b)-1),end=!i||i===archCount(b)
+  const [x,z]=bridgePoint(b,d,side*(b.halfWidth+.71))
+  block(x,z,end?1.54:1.26,end?1.54:1.26,deckHeight(d,b)+(end?8.2:3.72)-height(x,z),true)
+ }
+ const n=Math.ceil(2*b.half/(b.stone?.27:.625)),len=b.half*2/n
+ for(const side of [-1,1])for(let i=0;i<n;i++){
+  const [x,z]=bridgePoint(b,(i+.5)*len-b.half,side*(b.halfWidth-(b.stone?.14:.077)))
+  block(x,z,b.stone?.29:b.alongZ?.14:len,b.stone?.29:b.alongZ?len:.14,b.stone?1.18:1.103,true)
+ }
 }
 for(const [x,z] of lamps)block(x,z,.38,.38,4,true)
 // Keep normal ground navigation separate from three-dimensional movement.

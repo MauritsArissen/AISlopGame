@@ -7,7 +7,7 @@ import {bell,flag,lamp,wood,oak,stone,steel} from './structures.mjs'
 const {cos,sin,abs}=Math
 const sides=[-1,1]
 const chalk='f2dac2',slate='56718b',midnight='222b45',brass='c3873a'
-const colors={penny:'8c352c',rookery:'1a6579',kettle:'36649e',moss:'722580',marsh:'973633',
+const colors={sleet:'36568b',firn:'357c8a',penny:'8c352c',rookery:'1a6579',kettle:'36649e',moss:'722580',marsh:'973633',
   cross:'b56523',frost:'274375',kiln:'bf5526',lantern:'176c77',tide:'26478e',veil:'6a3783',crown:'783948',watch:'2b4384'}
 export function district([kind,x,z],towns){
  if(['gate','ruin','stall','well'].includes(kind))return ''

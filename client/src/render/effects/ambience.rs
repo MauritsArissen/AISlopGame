@@ -77,7 +77,7 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
             }
             let zone = brush.t.at(cell).zone();
             let count = match zone {
-                8 => 17,
+                8 | 17 => 17,
                 4 | 9 | 12 | 15 => 5,
                 14 => 6,
                 16 => 4,
@@ -103,7 +103,7 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
                 let size = hash(id + 3);
                 let angle = time * (0.95 + hash(id + 4) * 0.43) + TAU * phase;
                 match zone {
-                    8 => {
+                    8 | 17 => {
                         let u = (phase + time * (0.13 + size * 0.058)).fract();
                         let p = at
                             + vec3(

@@ -3,7 +3,7 @@ import {overlooks} from './terraces.mjs'
 import {merchants} from './merchants.mjs'
 import {residents} from './residents.mjs'
 import {frontiers} from './provinces.mjs'
-import {settlements} from './terrain.mjs'
+import {settlements,place,local} from './atlas.mjs'
 
 export const npcs=[
  {id:'orrin',name:'Keeper Orrin',role:'Bell keeper',x:-2.3,z:7,face:8,c:0,say:'When the great bell split, every shadow in the valley heard it. Listen.'},
@@ -13,14 +13,14 @@ export const npcs=[
  {id:'ida',name:'Ida Venn',role:'Hunt captain',x:3,z:-13,face:16,c:3,say:'Wolves near the north road. Boars in the south. Mind your footing.'},
  {id:'lark',name:'Lark of the Ferry',role:'River warden',x:-60,z:4.7,face:17,c:2,say:'We used to count our crossings by the sound of the bells.'},
  {id:'pim',name:'Pim Barley',role:'Miller & cook',x:5,z:46,face:18,c:0,station:'Cooking',shop:['bread','fish','feast'],say:'Listen to the sails. Same creak as my knees.'},
- {id:'fenn',name:'Scholar Fenn',role:'Historian',x:25,z:-51,face:19,c:1,say:'The Choir was built to keep one voice quiet. We have been singing the wrong song.'}
+ {id:'fenn',name:'Scholar Fenn',role:'Historian',...place('scholar'),face:19,c:1,say:'The Choir was built to keep one voice quiet. We have been singing the wrong song.'}
 ]
 export const landmarks=[
  {id:'stone',name:'Cracked mile bell',x:3,z:-33},
- {id:'grave',name:'Ferryman’s marker',x:-79,z:-26},
- {id:'ember',name:'Kiln of echoes',x:68,z:-17},
- {id:'seal',name:'Seal of the Choir',x:14,z:-74},
- {id:'wreck',name:'Driftwood coffer',x:19,z:70}
+ {id:'grave',name:'Ferryman’s marker',...place('grave',7,14)},
+ {id:'ember',name:'Kiln of echoes',...place('kilnGate',-11,11)},
+ {id:'seal',name:'Seal of the Choir',...place('choir',0,20)},
+ {id:'wreck',name:'Driftwood coffer',x:19,z:87}
 ]
 
 // Bell keepers are the anchors of each new settlement. Their orientation and
@@ -32,21 +32,21 @@ keeper('mira','Mira Wren','Cartographer',-26.75,.53,20,1,
  'The roads are marked in gold. Walk up to a waystone and listen to its note. After that it can always call you back.', ['tide','pack','atlas','focus'])
 keeper('sol','Sol Merrin','Stable master',14.7,18.75,21,3,
  'A good horse can hear rain four valleys off. Mine can hear the lid come off the apple barrel.', ['saddle','bread','boots'],'',-1.6)
-keeper('wyn','Wyn Thistle','Apiarist',-186.7,16.3,22,2,
+keeper('wyn','Wyn Thistle','Apiarist',...local('cross',3.3,4.3),22,2,
  'The golden hives sleep through winter. When the keepers sound the warning bell, the whole orchard wakes.', ['bud','lily','potion','sap','caravan'],'Alchemy',-2.5)
-keeper('rook','Rook Fenner','Marsh watch',-213.3,-174.4,23,3,
+keeper('rook','Rook Fenner','Marsh watch',...local('marsh',-3.3,-4.4),23,3,
  'Those red trees were ships once. Run your fingers over the bark. You can still feel the rivets.', ['potion','focus','wing','signet'],'',.82)
-keeper('isol','Isolde Greycliff','Rime archivist',15.8,-199.4,24,1,
+keeper('isol','Isolde Greycliff','Rime archivist',...local('frost',-4.2,2.6),24,1,
  'In a hard frost the library reads itself aloud. This morning the dead were asking for their names.', ['focus','sap','feast','robe'],'',2.2)
-keeper('cato','Cato Voss','Glasswright',222.8,-199.2,25,0,
+keeper('cato','Cato Voss','Glasswright',...local('kiln',3.8,3.8),25,0,
  'There is a thin line between a window and a mirror. A little silver, a little fire, and you are looking back at yourself.', ['ingot','chausses','potion','fists'],'Smithing',-2.2)
-keeper('rell','Captain Rell','Lamplighter',232.2,8.5,26,3,
+keeper('rell','Captain Rell','Lamplighter',...local('lantern',3.2,-3.5),26,3,
  'Every house along the Strand puts out a lamp when a ship is lost. Count the lights before you offer to sail.', ['fish','bread','focus','saddle','tide'],'Cooking',-.8)
-keeper('bea','Bea Saltfin','Coast cook',-4.1,171.5,27,0,
+keeper('bea','Bea Saltfin','Coast cook',...local('tide',-4.1,-3.5),27,0,
  'When the sea ran backward the fishermen filled their boots with pearls. I filled my cellar with salt.', ['feast','bread','fish','potion','boots'],'Cooking',.76)
-keeper('linn','Linn Moss','Grove tender',-194.4,179.6,28,2,
+keeper('linn','Linn Moss','Grove tender',...local('veil',3.6,3.6),28,2,
  'The trees drink the starlight here. Leave a cup outside overnight and see what swims in it.', ['lily','bud','focus','sap','sun'],'Alchemy',-2.36)
-keeper('hart','Marshal Hart','Salt guard',226.2,171.3,29,0,
+keeper('hart','Marshal Hart','Salt guard',...local('crown',-3.8,-3.7),29,0,
  'The sea gave us a crown. We have spent three generations looking for a way to give it back.', ['potion','feast','sap','fists','visor'],'Smithing',.85)
 // Trainers keep their own discipline on both sides of the network.
 for(const [id,name,c,x,z,face,angle,say] of [
@@ -61,30 +61,30 @@ for(const [id,name,c,x,z,face,angle,say] of [
  keeper(id,name,['Sunwarden','Riftweaver','Thornkeeper','Stormstrider','Shadehand','Tidecaller','Forgeheart'][c]+' trainer',x,z,face,[0,1,2,3,3,2,0][c],say,[],'',angle)
  npcs.at(-1).trainer=c
 }
-keeper('mott','Mott Halfpenny','Acting mayor',-159,-33,34,0,
+keeper('mott','Mott Halfpenny','Acting mayor',...local('penny',-5,2),34,0,
  'The council elected a goose. I stood for treasurer and lost to a button.', ['bread','focus'],'Cooking',1.8)
-keeper('nibs','Deputy Nibs','Toll clerk',-149,-38,35,3,
+keeper('nibs','Deputy Nibs','Toll clerk',...local('penny',5,-3),35,3,
  'All petitions must be legible. Webbed signatures are acceptable.',[],'',-1)
-keeper('flint','Piper Flint','Postmistress',94,48,36,3,
+keeper('flint','Piper Flint','Postmistress',...local('rookery',-4,-2),36,3,
  'If it pecks you, that counts as a signature.', ['potion','atlas','bread'],'',1.1)
-keeper('brass','Brass Tallow','Weather cook',75,-254,37,0,
+keeper('brass','Brass Tallow','Weather cook',...local('kettle',-5,-2),37,0,
  'Breakfast at dawn. Second breakfast when we can see the first one.', ['bread','feast','focus'],'Cooking',1.4)
-keeper('rush','Rush Fen','Night gardener',-284,144,38,2,
+keeper('rush','Rush Fen','Night gardener',...local('moss',-4,-3),38,2,
  'The moths ate the washing. They left a note asking for more purple.', ['sap','lily'],'Alchemy',.8)
-keeper('dell','Corporal Dell','Watch post',-124,-140,23,3,'I can see the whole valley from here. I wish it could see me waving.', ['potion','focus'])
-keeper('tess','Tess Cindertin','Field smith',189,-99,25,0,'I charge double for cursed kettles.', ['ingot','potion'],'Smithing',1.4)
-keeper('gull','Gulliver Salt','Beach patrol',25,261,17,2,'If you hear a shell shouting for help, keep walking.', ['fish','bread','focus'])
-keeper('rosamund','Rosamund Vale','Rose marshal',45,-451,46,0,
+keeper('dell','Corporal Dell','Watch post',...local('westwatch',2,-4),23,3,'I can see the whole valley from here. I wish it could see me waving.', ['potion','focus'])
+keeper('tess','Tess Cindertin','Field smith',...local('cinderpost',-4,-4),25,0,'I charge double for cursed kettles.', ['ingot','potion'],'Smithing',1.4)
+keeper('gull','Gulliver Salt','Beach patrol',...local('gullpoint',2,-4),17,2,'If you hear a shell shouting for help, keep walking.', ['fish','bread','focus'])
+keeper('rosamund','Rosamund Vale','Rose marshal',...local('rose',-4,-5),46,0,
  'The roses are blooming inside the armour. The last three pairs of greaves we sent out came back full of bees.', ['potion','feast','saddle'],'',.7)
-keeper('marlow','Marlow Stave','Master of timber',-440,-108,47,2,
+keeper('marlow','Marlow Stave','Master of timber',...local('arbor',6,4),47,2,
  'A tree this old remembers every chair. Sit down politely.', ['silk','bread','focus'],'Woodworking',-2)
-keeper('zuri','Zuri Sunchaser','Keeper of wells',441,-11,48,1,
+keeper('zuri','Zuri Sunchaser','Keeper of wells',...local('silk',-4,-5),48,1,
  'The sun is a poor accountant. Every evening it leaves us a little more gold.', ['caravan','potion','atlas'],'',.64)
-keeper('velvet','Velvet Paws','Ranger for hire',-404,339,49,3,
+keeper('velvet','Velvet Paws','Ranger for hire',...local('fox',5,4),49,3,
  'The foxes have appointed a solicitor. I would like to see his papers.', ['hide','lily'],'Leatherworking',-2.23)
-keeper('jax','Jax Copperpin','Jewel setter',419,331,50,0,
+keeper('jax','Jax Copperpin','Jewel setter',...local('lion',3,-5),50,0,
  'I set stones all day. They keep trying to get back into the dunes.', ['amber','shard','heart'],'Jewelcrafting',-.56)
-keeper('kit','Kit Kipper','Smokehouse cook',11,437,51,2,
+keeper('kit','Kit Kipper','Smokehouse cook',...local('reed',-5,-4),51,2,
  'The tides bring whole banquets. I just keep the gulls out of the soup.', ['fish','bread','feast'],'Cooking',.76)
 keeper('hester','Hester Hem','Guild tailor',-3,21,52,1,
  'A stitch at dawn saves a very cold afternoon.', ['linen','homespun','trousers'],'Tailoring',2.6)
@@ -94,35 +94,37 @@ keeper('beauregard','Beau Brass','Jewel setter',15,1,54,0,
  'Bring me a stone and I can make the light stay in it.', ['jade','ingot'],'Jewelcrafting',-.85)
 keeper('laurel','Laurel Lace','Tanner',-10.6,-12.76,55,2,
  'Strong leather, soft leather. I can even make you shoes that agree which way to go.', ['hide','grips'],'Leatherworking',1.31)
+keeper('orca','Captain Oriel','Ice pilot',...local('sleet',-5,6),116,0,
+ 'When the great whales sing, the ice answers. Last night it answered in my voice.', ['potion','feast','saddle'],'',1.8)
+keeper('melt','Pella Wick','Lamplighter of the rookery',...local('firn',6,-5),117,2,
+ 'The light in the tower has no wick. Someone has to tell it a story every night.', ['potion','focus','thistle'],'',-.2)
 npcs.push(...residents,...merchants)
 for(const [id,name,role,c,x,z,face,say] of [
- ['alto','Sister Alto','Keeper of the rests',1,27,-647,108,'Please keep the noise down. The bells are nesting.'],
- ['mossbell','Nella Mossbell','Root doctor',2,-633,-153,109,'When the forest has a toothache it sends for me.'],
- ['attar','Attar Brass','Well inspector',3,629,-73,110,'If it casts a shadow, it owes us water. Those are the rules.']
+ ['alto','Sister Alto','Keeper of the rests',1,...local('chord',-5,-5),108,'Please keep the noise down. The bells are nesting.'],
+ ['mossbell','Nella Mossbell','Root doctor',2,...local('wren',5,5),109,'When the forest has a toothache it sends for me.'],
+ ['attar','Attar Brass','Well inspector',3,...local('brass',-5,-5),110,'If it casts a shadow, it owes us water. Those are the rules.']
 ])npcs.push({id,name,role,c,x,z,face,say,shop:[],station:'',angle:2.66})
 for(const n of npcs)if(['dell','tess','gull'].includes(n.id)){
  n.outpost={dell:'Westwatch',tess:'Cinder Post',gull:'Gull Point'}[n.id]
 }
 landmarks.push(
- {id:'podium',name:'The mayor’s soapbox',x:-152,z:-26,form:'ballot'},
- {id:'nest',name:'Mislaid postbag',x:53,z:34,form:'satchel'},
- {id:'pot',name:'The boiling spring',x:96,z:-155,form:'spring'},
- {id:'laundry',name:'Moonlit washing line',x:-263,z:215,form:'washing'},
- {id:'hive',name:'The gilded hive',x:-250,z:54,form:'hive'},
- {id:'figure',name:'The red figurehead',x:-245,z:-179,form:'wreck'},
- {id:'ledger',name:'The Book of Frost',x:10,z:-271,form:'book'},
- {id:'lens',name:'Mirror of Cinders',x:273,z:-249,form:'glass'},
- {id:'wick',name:'The last lamp',x:265,z:-38,form:'beacon'},
- {id:'chalk',name:'Chalk tide marks',x:76,z:256,form:'wreck'},
- {id:'moth',name:'The midnight cup',x:-243,z:250,form:'flower'},
- {id:'crown',name:'The drowned throne',x:255,z:261,form:'bell'}
+ {id:'podium',name:'The mayor’s soapbox',...place('penny',2,9),form:'ballot'},
+ {id:'nest',name:'Mislaid postbag',...place('letterbox',2,3),form:'satchel'},
+ {id:'pot',name:'The boiling spring',...place('springs',1,0),form:'spring'},
+ {id:'laundry',name:'Moonlit washing line',...place('laundry',-3,1),form:'washing'},
+ {id:'hive',name:'The gilded hive',...place('orchard',16,1),form:'hive'},
+ {id:'figure',name:'The red figurehead',...place('marsh',-35,-9),form:'wreck'},
+ {id:'ledger',name:'The Book of Frost',...place('index',-11,20),form:'book'},
+ {id:'lens',name:'Mirror of Cinders',...place('crucible',-5,14),form:'glass'},
+ {id:'wick',name:'The last lamp',...place('wickless',-9,11),form:'beacon'},
+ {id:'chalk',name:'Chalk tide marks',...place('surf',-16,-4),form:'wreck'},
+ {id:'moth',name:'The midnight cup',...place('thorn',6,-15),form:'flower'},
+ {id:'crown',name:'The drowned throne',...place('queen',-7,-15),form:'bell'}
 )
 landmarks.push(...overlooks)
-landmarks.push(...frontiers.map(([id,name,x,z,,form])=>({id,name,x,z,form})))
-const stoneNames=['Bellhaven','Honeycross','Redfen Watch','Greycliff','Glassworks','Lamplight','Tidecross','Veilgrove','Salt Keep','Pennywick','The Rookery','Kettletop','Mosswake']
-const offsets=[[4.64,-7.95],[-4,-3.9],[4,4],[4,-4],[-4,-4],[-4,4],[4,4],[-4,-4],[4,4],[-4,-3],[4,4],[4,-4],[-4,4]]
-export const waystones=settlements.map(({id,x,z,name,stone},i)=>({
- id:'way_'+id,name:name||stoneNames[i],kind:id,x:x+(stone||offsets[i])[0],z:z+(stone||offsets[i])[1]
+landmarks.push(...frontiers.map(([id,name,x,z,form])=>({id,name,x,z,form})))
+export const waystones=settlements.map(({id,x,z,name,stone})=>({
+ id:'way_'+id,name,kind:id,x:x+stone[0],z:z+stone[1]
 }))
 // Static furniture footprints use the same positions as the art compiler.
 export const furniture=[
@@ -135,7 +137,7 @@ export const furniture=[
  ['braziers',-2.98,-14.04,.66,.68,1.26],['braziers',2.98,-14.04,.66,.68,1.26],
  ['press',-5.45,-.76,1.44,1.55,1.82]
 ]
-export const lamps=[[-3.63,10,1],[3.67,7,-1],[-3.43,-9,1],[3.7,-9,-1],[4.32,25,-1],[-4.158,26,1],[-20,6.1,1],[-20,-.35,1],[18,6.51,-1],[16,-.368,-1],[-3.8,43,1],[5.01,33,-1],[-160,-29,1],[-147,-35,-1],[94,43,1],[105,51,-1],[74,-247,1],[87,-254,-1],[-285,141,1],[-274,153,-1]]
+export const lamps=[[-3.63,10,1],[3.67,7,-1],[-3.43,-9,1],[3.7,-9,-1],[4.32,25,-1],[-4.158,26,1],[-20,6.1,1],[-20,-.35,1],[18,6.51,-1],[16,-.368,-1],[-3.8,43,1],[5.01,33,-1],[...local('penny',-6,6),1],[...local('penny',7,3),-1],[...local('rookery',-4,-7),1],[...local('rookery',7,1),-1],[...local('kettle',-6,5),1],[...local('kettle',7,-2),-1],[...local('moss',-5,-6),1],[...local('moss',6,6),-1]]
 // Each run starts at its first post, then steps along a cardinal axis.
 export const railSpacing=2.38
 export const fences=[

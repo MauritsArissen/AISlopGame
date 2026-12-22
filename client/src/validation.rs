@@ -193,7 +193,11 @@ impl<'a> Fixture<'a> {
             at: Instant::now(),
         }
     }
-    pub fn wait(&mut self, label: &str, condition: impl Fn(&Game, &Game) -> bool) -> Result<()> {
+    pub fn wait(
+        &mut self,
+        label: &str,
+        condition: impl Fn(&mut Game, &mut Game) -> bool,
+    ) -> Result<()> {
         let start = Instant::now();
         loop {
             let now = Instant::now();
@@ -201,7 +205,7 @@ impl<'a> Fixture<'a> {
             self.at = now;
             self.a.update(dt, self.rules, self.terrain);
             self.b.update(dt, self.rules, self.terrain);
-            if condition(&self.a, &self.b) {
+            if condition(&mut self.a, &mut self.b) {
                 return Ok(());
             }
             if start.elapsed().as_secs() > 14 {
@@ -377,7 +381,7 @@ impl<'a> Fixture<'a> {
         });
         self.b.confirm_ground();
         self.wait("Astral Well", |a, b| {
-            [a, b].iter().all(|game| {
+            [&*a, &*b].iter().all(|game| {
                 game.snapshot
                     .fields
                     .iter()
@@ -433,6 +437,28 @@ impl<'a> Fixture<'a> {
         println!("Quest chain and equipping a reward passed.");
         Ok(())
     }
+    // The test camera faces north. Walk the two clients independently since
+    // the wolf can die on either side of the road, or well outside loot range.
+    fn approach_target(&mut self, label: &str, distance: f32) -> Result<()> {
+        self.wait(label, |a, b| {
+            let mut arrived = true;
+            for g in [a, b] {
+                let Some(target) = g.selected() else {
+                    return false;
+                };
+                let delta = target.pos - g.driver.pos;
+                if delta.length() > distance {
+                    g.controls.axis = glam::vec2(delta.x, -delta.y).normalize();
+                    arrived = false;
+                } else {
+                    g.controls.axis = glam::Vec2::ZERO;
+                    let me = &g.snapshot.me;
+                    arrived &= me.dx == 0. && me.dz == 0. && g.driver.seq == me.seq;
+                }
+            }
+            arrived
+        })
+    }
     pub fn fight(&mut self) -> Result<()> {
         self.a.controls.axis.y = 1.;
         self.b.controls.axis.y = 1.;
@@ -449,6 +475,7 @@ impl<'a> Fixture<'a> {
         })?;
         self.a.tab(false);
         self.b.select(self.a.view.target.clone());
+        self.approach_target("Approach the wolf for Oathchain", 12.)?;
         self.a.hotkey(self.rules, 2);
         self.a.controls.repeat = Some(0);
         self.b.controls.repeat = Some(0);
@@ -458,6 +485,7 @@ impl<'a> Fixture<'a> {
         self.a.controls.repeat = None;
         self.b.controls.repeat = None;
         ensure!(self.a.snapshot.me.active["wood"][0] >= 1);
+        self.approach_target("Walk to the fallen wolf", 3.2)?;
         let id = self.a.view.target.clone().expect("target");
         let mut hud = crate::interface::hud::Hud::default();
         for (index, player) in [&mut self.a, &mut self.b].into_iter().enumerate() {

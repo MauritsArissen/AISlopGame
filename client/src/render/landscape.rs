@@ -7,6 +7,8 @@ use crate::{content::Rules, terrain::Terrain};
 use glam::{Mat4, Vec2, Vec3, Vec4Swizzles, vec2, vec3};
 use std::collections::BTreeSet;
 
+mod ground;
+const HORIZON: [f32; 3] = [224., 310., 406.];
 const TILE: i32 = 24;
 const SIGHT: [f32; 3] = [96., 127., 165.];
 
@@ -28,6 +30,7 @@ struct Decoration {
     far: MeshId,
 }
 enum Section {
+    Bridge,
     Outside,
     Floor,
     Furnishing(Vec2),
@@ -111,9 +114,9 @@ impl Tuft {
 }
 struct Chunk {
     center: Vec2,
-    ground: MeshId,
+
     flora: Vec<Decoration>,
-    cover: Vec<Tuft>,
+
     buildings: Vec<Structure>,
     // IDs stay in server order even when spatially grouped.
     nodes: Vec<(usize, Decoration, bool)>,
@@ -121,61 +124,101 @@ struct Chunk {
 pub struct Landscape {
     chunks: Vec<Chunk>,
     views: [Vec<glam::IVec2>; 3],
-    side: i32,
+    size: glam::IVec2,
+    fine: ground::Ring,
+    distant: ground::Ring,
+    cover: Vec<Understory>,
+    grass: [MeshId; 2],
     rooms: Vec<crate::content::Room>,
     sails: Vec<Mat4>,
     town: MeshId,
-    mountains: MeshId,
     wheel: MeshId,
 }
-// Every ground tile uses the same winding and diagonal. Allocate that
-// index buffer once for the entire landscape.
-fn grid_indices(g: &Gpu) -> wgpu::Buffer {
-    let n = (TILE + 1) as u16;
-    let mut idx = Vec::with_capacity((TILE * TILE * 6) as usize);
-    for row in 1..n {
-        for col in 1..n {
-            let k = row * n + col;
-            idx.extend([k - n - 1, k - 1, k, k - n - 1, k, k - n]);
-        }
-    }
-    g.buffer(
-        "Ground triangles",
-        wgpu::BufferUsages::INDEX,
-        bytemuck::cast_slice(&idx),
-    )
+// Only materialize grass inside the current camera neighbourhood.
+// Independent seeds preserve the exact same meadow on every visit.
+struct Understory {
+    tile: glam::IVec2,
+    blades: Vec<Tuft>,
 }
-fn terrain(g: &Gpu, t: &Terrain, x: i32, z: i32, indices: &wgpu::Buffer) -> Mesh {
-    let mut v = Vec::with_capacity(625);
-    for b in z..=z + TILE {
-        for a in x..=x + TILE {
-            let h = t.cell(a, b);
-            let normal = vec3(
-                t.cell(a - 1, b).floor - t.cell(a + 1, b).floor,
-                2.,
-                t.cell(a, b - 1).floor - t.cell(a, b + 1).floor,
-            )
-            .normalize();
-            let rock = (h.crag as f32 / 255.).max(((0.79 - normal.y) * 3.).clamp(0., 1.));
-            v.push([
-                a as f32,
-                h.floor,
-                b as f32,
-                normal.x,
-                normal.y,
-                normal.z,
-                0.,
-                0.,
-                h.dirt as f32 / 255.,
-                h.paving as f32 / 255.,
-                rock,
-                -3.,
-                0.,
-                0.,
-            ]);
+fn meadow(
+    t: &Terrain,
+    rooms: &[crate::content::Room],
+    water: f32,
+    cover_ids: [MeshId; 2],
+    center: Vec2,
+) -> Vec<Tuft> {
+    let x = center.x as i32 - 12;
+    let z = center.y as i32 - 12;
+    let mut seed = 590u32 ^ (x as u32).wrapping_mul(2792511) ^ (z as u32).wrapping_mul(190483);
+    let mut random = || {
+        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        seed as f32 / 4294967296.
+    };
+    let mut cover = Vec::new();
+    let near_rooms = rooms.iter().any(|room| {
+        (center - vec2(room.x, room.z))
+            .abs()
+            .cmple(vec2(room.w, room.d) * 0.5 + Vec2::splat(12.))
+            .all()
+    });
+    for _ in 0..214 {
+        let p = vec2(x as f32 + random() * 24., z as f32 + random() * 24.);
+        let cell = t.at(p);
+        if cell.dirt > 64
+            || cell.floor() < water + 0.12
+            || cell.near_platform()
+            || cell.bridge()
+            || t.blocked(p, 0.28, cell.floor())
+            || near_rooms && t.room(p) != 0
+            || cell.zone() == 16 && random() < 0.92
+            || matches!(cell.zone(), 8 | 9 | 17)
+            || p.distance(vec2(0., 3.)) < 7.
+        {
+            continue;
         }
+        // Tall tufts perched on near-vertical walls float at one edge.
+        let h = t.sample(p, false);
+        if (h - t.sample(p + Vec2::X * 0.48, false)).abs() > 0.29
+            || (h - t.sample(p + Vec2::Y * 0.48, false)).abs() > 0.29
+        {
+            continue;
+        }
+        let flower = random()
+            > if matches!(cell.zone(), 6 | 12 | 14 | 15) {
+                0.69
+            } else {
+                0.86
+            };
+        let id = cover_ids[flower as usize];
+        let tint = match cell.zone() {
+            2 | 9 => [1., 0.6, 0.32],
+            4 => [0.8, 0.66, 1.],
+            6 => [1.18, 0.91, 0.59],
+            7 => [1.26, 0.58, 0.4],
+            8 | 17 => [1.35, 1.35, 1.8],
+            10 | 11 => [0.81, 1.1, 0.91],
+            12 => [1.11, 0.71, 1.39],
+            13 => [1.19, 1.1, 0.97],
+            14 if flower => [1.27, 0.73, 0.82],
+            14 => [1.13, 0.93, 0.80],
+            15 => [0.48, 0.88, 1.27],
+            16 => [1.33, 0.82, 0.45],
+            _ => [0.86, 0.93, 0.93],
+        };
+        let (sin, cos) = (random() * std::f32::consts::PI).sin_cos();
+        let scale = 0.35 + random() * if flower { 0.56 } else { 0.78 };
+        cover.push(Tuft {
+            pos: p,
+            y: h - 0.055,
+            scale,
+            cos: cos * scale,
+            sin: sin * scale,
+            tint,
+            mesh: id,
+        });
     }
-    Mesh::ground(g, &v, indices)
+
+    cover
 }
 fn model(p: Vec2, y: f32, yaw: f32, s: f32) -> Instance {
     Instance::at(Mat4::from_scale_rotation_translation(
@@ -187,83 +230,12 @@ fn model(p: Vec2, y: f32, yaw: f32, s: f32) -> Instance {
 impl Landscape {
     pub fn new(g: &Gpu, lib: &mut Library, t: &Terrain, r: &Rules) -> Self {
         let mut chunks = Vec::new();
-        let indices = grid_indices(g);
-        let n = t.radius;
-        let mut seed = 590u32;
-        let mut random = || {
-            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-            seed as f32 / 4294967296.
-        };
-        let cover_ids = [lib.id("grass/0"), lib.id("grass/1")];
-        for z in (-n..n).step_by(TILE as usize) {
-            for x in (-n..n).step_by(TILE as usize) {
-                let center = vec2((x + 12) as f32, (z + 12) as f32);
-                let ground = lib.insert(&format!("tile/{x}/{z}"), terrain(g, t, x, z, &indices));
-                let mut cover = Vec::new();
-                let near_rooms = r.rooms.iter().any(|room| {
-                    (center - vec2(room.x, room.z))
-                        .abs()
-                        .cmple(vec2(room.w, room.d) * 0.5 + Vec2::splat(12.))
-                        .all()
-                });
-                for _ in 0..214 {
-                    let p = vec2(x as f32 + random() * 24., z as f32 + random() * 24.);
-                    let cell = t.at(p);
-                    if cell.dirt > 64
-                        || cell.floor < r.water + 0.12
-                        || cell.near_platform()
-                        || t.blocked(p, 0.28, cell.floor)
-                        || near_rooms && t.room(p) != 0
-                        || cell.zone() == 16 && random() < 0.87
-                        || p.distance(vec2(0., 3.)) < 7.
-                    {
-                        continue;
-                    }
-                    // Tall tufts perched on near-vertical walls float at one edge.
-                    let h = t.sample(p, false);
-                    if (h - t.sample(p + Vec2::X * 0.48, false)).abs() > 0.29
-                        || (h - t.sample(p + Vec2::Y * 0.48, false)).abs() > 0.29
-                    {
-                        continue;
-                    }
-                    let flower = random()
-                        > if matches!(cell.zone(), 6 | 12 | 14 | 15) {
-                            0.69
-                        } else {
-                            0.86
-                        };
-                    let id = cover_ids[flower as usize];
-                    let tint = match cell.zone() {
-                        2 | 9 => [1., 0.6, 0.32],
-                        4 => [0.8, 0.66, 1.],
-                        6 => [1.18, 0.91, 0.59],
-                        7 => [1.26, 0.58, 0.4],
-                        8 => [1.35, 1.35, 1.8],
-                        10 | 11 => [0.81, 1.1, 0.91],
-                        12 => [1.11, 0.71, 1.39],
-                        13 => [1.19, 1.1, 0.97],
-                        14 if flower => [1.27, 0.73, 0.82],
-                        14 => [1.13, 0.93, 0.80],
-                        15 => [0.48, 0.88, 1.27],
-                        16 => [1.33, 0.82, 0.45],
-                        _ => [0.86, 0.93, 0.93],
-                    };
-                    let (sin, cos) = (random() * std::f32::consts::PI).sin_cos();
-                    let scale = 0.35 + random() * if flower { 0.56 } else { 0.78 };
-                    cover.push(Tuft {
-                        pos: p,
-                        y: h - 0.055,
-                        scale,
-                        cos: cos * scale,
-                        sin: sin * scale,
-                        tint,
-                        mesh: id,
-                    });
-                }
+        let bounds = t.bounds;
+        let size = bounds.span().as_ivec2() / TILE;
+        for z in (bounds.north..bounds.south).step_by(TILE as usize) {
+            for x in (bounds.west..bounds.east).step_by(TILE as usize) {
                 chunks.push(Chunk {
-                    center,
-                    ground,
-                    cover,
+                    center: vec2((x + 12) as f32, (z + 12) as f32),
                     flora: Vec::new(),
                     buildings: Vec::new(),
                     nodes: Vec::new(),
@@ -271,10 +243,8 @@ impl Landscape {
             }
         }
         let index = |p: Vec2| {
-            let q = ((p + Vec2::splat(n as f32)) / TILE as f32)
-                .floor()
-                .as_ivec2();
-            (q.y * (n * 2 / TILE) + q.x) as usize
+            let q = ((p - bounds.origin()) / TILE as f32).floor().as_ivec2();
+            (q.y * size.x + q.x) as usize
         };
         for a in &r.trees {
             let p = vec2(a.x, a.z);
@@ -283,7 +253,10 @@ impl Landscape {
             };
             let cell_zone = t.at(p).zone();
             let id = |lod| {
-                if !a.pine && matches!(cell_zone, 14..=16) {
+                if !a.pine
+                    && (matches!(cell_zone, 14 | 16)
+                        || cell_zone == 15 && a.variant == 3 && a.s < 1.6)
+                {
                     return lib.id(&format!("regional/{cell_zone}/{}/{lod}", a.variant));
                 }
                 let prefix = if a.pine { "pine" } else { "oak" };
@@ -293,8 +266,8 @@ impl Landscape {
             let tint = match cell_zone {
                 6 if a.variant != 1 => [1.33, 1.05, 0.54],
                 7 => [1.46, 0.48, 0.39],
-                8 => [1.24, 1.29, 1.71],
-                9 => [1.09, 0.56, 0.54],
+                8 | 17 => [1.24, 1.29, 1.71],
+                9 => [1.14, 1.06, 1.35],
                 10 | 11 => [0.89, 1.07, 0.94],
                 12 if a.variant % 2 == 0 => [1.19, 0.67, 1.52],
                 12 => [0.77, 0.94, 1.39],
@@ -324,7 +297,7 @@ impl Landscape {
             let id = lib.id(if a.s > 1.3 { "rock/1" } else { "rock/0" });
             let tint = match t.at(p).zone() {
                 2 | 9 => [1.27, 0.78, 0.59],
-                8 => [1.22, 1.3, 1.47],
+                8 | 17 => [1.22, 1.3, 1.47],
                 7 => [0.92, 0.65, 0.58],
                 12 => [0.89, 0.71, 1.17],
                 13 => [1.38, 1.25, 1.09],
@@ -353,7 +326,7 @@ impl Landscape {
             let p = vec2(a.x, a.z);
             let id = lib.id(&a.name);
             let tint = match t.at(p).zone() {
-                8 => [1.05, 1.12, 1.19],
+                8 | 17 => [1.05, 1.12, 1.19],
                 9 => [1.07, 0.88, 0.78],
                 12 => [0.98, 0.88, 1.17],
                 13 => [1.12, 1.14, 1.17],
@@ -366,7 +339,7 @@ impl Landscape {
             let inst = model(p, a.y, a.yaw, 1.).shade(tint);
             // Roof volumes already retract the camera, and the active room
             // lifts its whole upper storey. Never dissolve a walkable surface.
-            let inst = if matches!(a.kind.as_str(), "upper" | "floor") {
+            let inst = if matches!(a.kind.as_str(), "upper" | "floor" | "bridge") {
                 inst
             } else {
                 inst.cutaway()
@@ -375,6 +348,7 @@ impl Landscape {
                 sails.push(inst.world * Mat4::from_translation(vec3(0., 6.38, 4.27)))
             }
             let section = match a.kind.as_str() {
+                "bridge" => Section::Bridge,
                 "floor" => Section::Floor,
                 "ceiling" => Section::Ceiling,
                 "wall" => Section::Wall(Vec2::from_array(a.wall)),
@@ -420,18 +394,30 @@ impl Landscape {
         }
         Self {
             chunks,
-            side: n * 2 / TILE,
-            views: SIGHT.map(view_offsets),
+            size,
+            fine: ground::Ring::new(g, lib, SIGHT[2], false),
+            distant: ground::Ring::new(g, lib, HORIZON[2], true),
+            cover: (0..81)
+                .map(|_| Understory {
+                    tile: glam::IVec2::MIN,
+                    blades: Vec::new(),
+                })
+                .collect(),
+            grass: [lib.id("grass/0"), lib.id("grass/1")],
+            views: HORIZON.map(view_offsets),
             rooms: r.rooms.clone(),
             sails,
             town: lib.id("town"),
-            mountains: lib.id("mountains"),
             wheel: lib.id("sails"),
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn add(
-        &self,
+        &mut self,
+        gpu: &Gpu,
+        library: &mut Library,
+        terrain: &Terrain,
         b: &mut Batch,
         c: &Camera,
         quality: usize,
@@ -447,28 +433,42 @@ impl Landscape {
         if eye.length_squared() < (sight + 70.).powi(2) {
             b.add(self.town, identity.cutaway())
         }
-        b.add(
-            self.mountains,
-            Instance::at(Mat4::from_translation(vec3(eye.x * 0.93, 0., eye.y * 0.93))),
-        );
-        // Visit a camera-sized window, even on a continent-sized grid.
-        let center = (eye / TILE as f32).floor().as_ivec2() + glam::IVec2::splat(self.side / 2);
+        // World space remains stationary. Even the far silhouette is
+        // sampled from the very same mountains the player can visit.
+        let center = ((eye - terrain.bounds.origin()) / TILE as f32)
+            .floor()
+            .as_ivec2();
         for offset in &self.views[quality] {
             let at = center + *offset;
-            if at.min_element() < 0 || at.max_element() >= self.side {
+            if at.min_element() < 0 || at.cmpge(self.size).any() {
                 continue;
             }
-            let patch = &self.chunks[(at.y * self.side + at.x) as usize];
+            let patch = &self.chunks[(at.y * self.size.x + at.x) as usize];
             let delta = patch.center - eye;
             let d = delta.length();
             // The diagonal of half a tile is just under 17m.
             // Keep off-axis houses for cutaways and shadow casting.
+            if d > HORIZON[quality] + 28. {
+                continue;
+            }
+            for bridge in patch
+                .buildings
+                .iter()
+                .filter(|a| matches!(a.section, Section::Bridge))
+            {
+                b.add(bridge.mesh, bridge.inst)
+            }
             if d > sight + 28. {
+                if delta.dot(dir) >= -22. {
+                    b.add(self.distant.tile(gpu, library, terrain, at), identity);
+                }
                 continue;
             }
             if d <= sight + 17. {
                 for a in &patch.buildings {
-                    if a.visible(c.eye.truncate(), sight, active_room, &self.rooms) {
+                    if !matches!(a.section, Section::Bridge)
+                        && a.visible(c.eye.truncate(), sight, active_room, &self.rooms)
+                    {
                         b.add(a.mesh, a.inst)
                     }
                 }
@@ -494,7 +494,7 @@ impl Landscape {
             if d > 45. && delta.dot(dir) < -22. {
                 continue;
             }
-            b.add(patch.ground, identity);
+            b.add(self.fine.tile(gpu, library, terrain, at), identity);
             if d <= sight + 17. {
                 for a in &patch.flora {
                     let delta = a.pos - eye;
@@ -513,7 +513,13 @@ impl Landscape {
                 }
             }
             if d < grass + 18. {
-                for a in &patch.cover {
+                let k = (at.y.rem_euclid(9) * 9 + at.x.rem_euclid(9)) as usize;
+                let lawn = &mut self.cover[k];
+                if lawn.tile != at {
+                    lawn.tile = at;
+                    lawn.blades = meadow(terrain, &self.rooms, water, self.grass, patch.center)
+                }
+                for a in &lawn.blades {
                     let delta = a.pos - eye;
                     if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
                         b.add(a.mesh, a.instance())
@@ -530,8 +536,8 @@ impl Landscape {
             }
         }
         let p = vec3(eye.x, water, eye.y);
-        let u = Vec3::X * 198.;
-        let v = Vec3::Z * 198.;
+        let u = Vec3::X * (HORIZON[quality] + 28.);
+        let v = Vec3::Z * (HORIZON[quality] + 28.);
         b.dynamic
             .quad([p - u + v, p + u + v, p + u - v, p - u - v], [1.; 3], -4.);
     }

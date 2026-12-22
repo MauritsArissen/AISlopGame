@@ -1,3 +1,4 @@
+import {towns} from '../shared/world/atlas.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {height,rooms,roofs,roofAt,lineOfSight,indoors} from '../shared/world.mjs'
@@ -9,7 +10,8 @@ import {floor} from '../tools/art/world/homes.mjs'
 
 test('Crownfast west walk to cottage tiles, across the ridge, then down into the street',()=>{
  const {tick,add,place,send,realm}=fixture(),p=add()
- place(p,{x:20,z:-408.85})
+ const {x,z}=towns.rose
+ place(p,{x:x-29,z:z+37.15})
  let seq=0
  function step(x,z,jump=false){
   seq++
@@ -19,7 +21,7 @@ test('Crownfast west walk to cottage tiles, across the ridge, then down into the
  for(let i=0;i<22;i++)step(0,-1,!i)
  const surface=()=>roofAt(p.x,p.z)
  const feet=()=>height(p.x,p.z)+p.lift
- assert(p.z<-415&&p.z>-415.2)
+ assert(p.z<z+31&&p.z>z+30.8)
  assert.equal(p.jump,0)
  assert(Math.abs(feet()-surface().top)<.001)
  assert(!indoors(p.x,p.z,p.lift))
@@ -32,7 +34,7 @@ test('Crownfast west walk to cottage tiles, across the ridge, then down into the
   assert.equal(p.jump,0)
   assert(Math.abs(feet()-surface().top)<.001)
  }
- assert(p.z<-419)
+ assert(p.z<z+27)
  for(let i=0;i<17;i++)step(-1,0)
  assert(!surface()&&p.jump>0&&p.lift>2)
  step(0,0)

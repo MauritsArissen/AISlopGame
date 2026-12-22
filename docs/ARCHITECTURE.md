@@ -68,7 +68,11 @@ The offline compiler runs from `client/build.rs` with Node. It samples the heigh
 
 Regions follow waterways, passes and irregular ridgelines. The renderer and simulation use the same heightfield triangles and curved bridge deck. `tools/art/world/trails.mjs` builds an eight-way graph of reversible steps. The map searches it in small batches, favors roads, and recomputes when a player goes off course. Following the path is always manual. Postal merchants use a separate set of authored roads. The server advances their shared positions and replicates only nearby stops and motion.
 
-World geometry is partitioned into 24 metre tiles. The renderer chooses foliage detail by distance and quality. Instances reference a joint palette. The same face and slot selections feed world poses, party portraits and the rotating preview. Preview state is temporary until the realm validates an equipment change.
+The world uses metres, with positive Z pointing south. `shared/world/geography.mjs` defines the rectangular bounds and converts chart marks to world coordinates. `atlas.mjs` holds settlement and landmark anchors. `coasts.mjs` and `waterways.mjs` define the distance fields. `highlands.mjs` adds ridges. Both the bridge meshes and server collision follow the same local axes and arch profiles. Set a new map revision and add a migration in `character.mjs` when old player coordinates would become unsafe.
+
+Terrain vertices use signed 16-bit heights in units of 1/128 metre and four bytes of surface data. Both sides interpolate the same two triangles per square. The travel chart fills outward from the starter square, retaining only reciprocal links. Long routes use the 12 metre graph in `terrain/trails/guides.rs` to estimate the distance around mountains and sounds. Each actual step still follows the walkable metre graph.
+
+World geometry is partitioned into 24 metre tiles. The client keeps reusable rings of near and far ground buffers, with a matching edge vertex every metre. Grass is generated deterministically near the camera. The renderer chooses foliage detail by distance and quality. Instances reference a joint palette. The same face and slot selections feed world poses, party portraits and the rotating preview. Preview state is temporary until the realm validates an equipment change.
 
 ### Towns and buildings
 

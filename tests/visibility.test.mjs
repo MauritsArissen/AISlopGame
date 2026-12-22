@@ -1,16 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {nodes,bridge,ground,water,lineOfSight,river,channel,solid} from '../shared/world.mjs'
+import {nodes,bridge,ground,water,lineOfSight,solid} from '../shared/world.mjs'
 import {fixture} from './fixture.mjs'
 
 test('pools are submerged, clear of the bridge and within reach of a bank',()=>{
- for(const n of nodes.filter(n=>n.kind==='fish')){
+ for(const n of nodes.filter(n=>n.bank)){
   assert(!bridge(n.x,n.z))
   assert(ground(n.x,n.z)<water-.1)
-  const center=n.x>95?channel(n.z):river(n.z)
-  const bank=n.x+Math.sign(n.x-center)*4.1
-  assert(ground(bank,n.z)>water&& !solid(bank,n.z))
-  assert(!bridge(bank,n.z))
+  const [x,z]=n.bank
+  assert(ground(x,z)>water&&!solid(x,z))
+  assert(!bridge(x,z)&&Math.hypot(n.x-x,n.z-z)<4.3&&lineOfSight({x,z},n))
  }
 })
 test('building, tree trunks and gate towers block spells, the gate arch is clear',()=>{

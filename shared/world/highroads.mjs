@@ -1,65 +1,30 @@
-// The outer roads form three long routes with smaller loops. Enter each
-// through a pass in the former mountains. The switchbacks across the two
-// northern rivers and across the estuary stay straight on their decks.
-export const lodges=[
- {id:'chord',name:'Highchord Abbey',x:32,z:-642,r:32,h:12.4,stone:[-5,5]},
- {id:'wren',name:'Wrenwood',x:-638,z:-158,r:33,h:6.3,stone:[5,-5]},
- {id:'brass',name:'The Brass Well',x:634,z:-68,r:35,h:5.7,stone:[5,5]}
-]
-// Display a more precise name on the minimap without changing the
-// province used for vegetation, ground colour and profession materials.
+import {local,towns,sites} from './atlas.mjs'
+import {chart} from './geography.mjs'
+
+export const lodges=[towns.chord,towns.wren,towns.brass]
+// Small area names appear while travelling. Their catchments are for
+// storytelling, never boundaries for terrain or character movement.
+const area=(name,anchor,r,level)=>[name,...local(anchor),r,level]
+const wild=(name,u,v,r,level)=>[name,...chart(u,v),r,level]
 export const districts=[
- ['Highchord Abbey',32,-642,42,11],['Wrenwood',-638,-158,42,12],['The Brass Well',634,-68,44,14],
- ['Vesper Pass',176,-559,125,11],['The Nesting Cliffs',392,-638,129,11],
- ['Candle Downs',-185,-614,128,13],['The Silent Choir',-399,-647,113,14],
- ['The Hem',-593,-268,123,12],['Whiskerbank',-635,-28,111,12],
- ['Wrenwater',-635,195,123,14],['The Walking Grove',-651,397,118,16],
- ['The Coalglass Sea',635,248,172,14],['The Toll Road',618,-244,149,16],
- ['Court of Dust',643,-519,122,18]
-]
-export const passes=[
- [[-331,-476],[-298,-531],[-245,-560],[-206,-620],[-137,-642],[-73,-642],[32,-642],[106,-642],[198,-642],[252,-616],[282,-546],[306,-479]],
- [[-206,-620],[-251,-670],[-326,-684],[-381,-638],[-459,-624],[-507,-583],[-559,-635],[-609,-610],[-664,-540],[-647,-465],[-592,-441],[-549,-391],[-569,-327],[-612,-282],[-608,-227],[-638,-183],[-638,-158],[-638,-132],[-690,-82],[-688,-5],[-628,41],[-628,151],[-582,209],[-606,274],[-688,321],[-688,391],[-597,452],[-540,406],[-485,371]],
- [[-489,-112],[-539,-97],[-575,-143],[-616,-158],[-638,-158],[-666,-158],[-708,-211],[-676,-267],[-612,-282]],
- [[-431,-456],[-453,-532],[-507,-583]],
- [[-688,-5],[-611,-6],[-579,-29],[-539,-97]],
- [[-582,209],[-527,211],[-469,244]],
- [[-606,274],[-557,334],[-597,452]],
- [[252,-616],[317,-675],[396,-659],[425,-601],[483,-568],[545,-600],[609,-548],[671,-501],[627,-428],[566,-388],[579,-296],[625,-251],[674,-177],[633,-123],[634,-91],[634,-68],[634,-38],[592,19],[649,49],[649,157],[605,202],[557,250],[623,320],[686,342],[673,412],[588,448],[521,401],[456,361]],
- [[671,-501],[645,-492],[627,-428]],
- [[483,-374],[566,-388]],
- [[501,-57],[554,-113],[596,-68],[634,-68],[662,-68],[691,-96],[674,-177]],
- [[557,250],[491,255],[444,225]],
- [[605,202],[669,237],[686,342]],
- [[483,-568],[451,-421]],
- [[32,-642],[32,-607],[71,-575],[72,-532],[104,-492],[115,-446]],
- [[-137,-642],[-204,-578],[-245,-560]],
- [[198,-642],[228,-579],[282,-546]]
-]
-export const crests=[
- [[-728,-522],[-675,-444],[-684,-308],[-591,-248],[-557,-187],[-601,-111],[-553,-34],[-582,35]],
- [[-704,148],[-658,211],[-638,268],[-539,318],[-643,391],[-674,462]],
- [[-538,-698],[-510,-638],[-387,-541],[-318,-603],[-231,-593],[-134,-525],[-117,-430]],
- [[-20,-739],[-34,-668],[-8,-585],[92,-532],[113,-597],[89,-684],[134,-731]],
- [[196,-525],[273,-590],[379,-571],[391,-499],[499,-520],[540,-643],[604,-673]],
- [[601,-551],[566,-489],[649,-391],[593,-322],[687,-268],[602,-177],[541,-156],[606,-84],[531,38]],
- [[701,139],[642,198],[621,274],[546,308],[618,384],[542,459]]
-]
-export const highLakes=[[-367,-581,27,17],[337,-573,31,25],[-626,-363,35,27],[-618,-44,22,18],[-622,365,31,18],[498,-480,16,17],[545,-204,27,43],[571,132,34,17],[570,378,21,26]]
-export const frontierHomes=[
- ['inn',17,-652,1,10,8,8],['house',47,-653,3,9,7,9,'library'],['tower',51,-630,0,6,6,8],['stall',18,-632,0,5,3,8],
- ['mill',-654,-172,1,7,7,9],['house',-626,-173,0,9,7,8,'woodshop'],['inn',-655,-145,1,10,8,9],['house',-624,-143,2,8,7,9,'apothecary'],
- ['forge',650,-80,3,9,7,9],['stall',620,-80,0,5,3,8],['tower',650,-54,0,6,6,8],['inn',618,-54,1,10,8,8],
- ['ruin',-385,-679,0,16,5,8],['ruin',-679,424,1,15,4,8],['ruin',659,-524,3,16,5,8]
-]
-export const relicSites=[
- ['choirglass','The Bell Without a Tower',-383,-689,11,'chapel'],
- ['weft','Heart of Wrenwood',-691,425,5.6,'bark'],
- ['diadem','The King’s Footprint',670,-522,9,'dial']
+ ...Object.values(towns).map(t=>[t.name,t.x,t.z,t.r+12,0]),
+ area('Vesper Pass','garrison',125,11),area('The Nesting Cliffs','feathers',123,11),
+ area('Candle Downs','oldhart',132,13),area('The Silent Choir','abbeyFall',141,14),
+ area('The Hem','bark',107,12),area('Whiskerbank','vixen',117,12),
+ area('Wrenwater','dream',118,14),area('The Walking Grove','harrow',102,16),
+ area('The Coalglass Sea','serpent',139,14),area('The Toll Road','collector',146,16),
+ area('Court of Dust','thirst',122,18),area('The Shuttered Observatory','islet',95,17),
+ area('The Whale Lamp','northBeacon',90,11),area('The Westwind Archive','fort',136,13),
+ area('Cradle of Hail','cradle',85,16),area('The Sweetwater','orchard',111,4),
+ area('The Rattle','goose',76,3),area('High Water','gullpoint',63,5),
+ area('The Unfinished Symphony','choir',109,6),area('The First Kiln','kilnGate',60,4),
+ wild('Northwind Viaduct',1075,319,138,10),wild('The Lionway',1341,366,98,14),
+ wild('The Hounds’ Teeth',1571,676,122,6),wild('Sunset Vale',1440,672,123,4),
+ wild('Woodgate',1121,780,110,7),wild('Monarch’s Spine',414,888,100,12),
+ wild('The Lost Orchard',534,854,134,11),wild('North of Summer',357,429,97,9),
+ wild('Gannet’s Rest',783,672,135,7),wild('The Saffron Sea',1354,231,160,14)
 ]
 
-// The long roads are safe between packs. Each route starts with forage
-// thieves, leads into a guarded pass and ends with a solitary named hunt.
 export const highlandBeasts={
  chough:['Vesper courser',22,11,836,43,209,'plume'],
  lanternhart:['Waxhorn stag',20,13,1214,51,262,'antler'],
@@ -71,15 +36,17 @@ export const highlandBeasts={
  bronzeax:['Burnished porter',23,16,1741,69,387,'carapace'],
  hourglass:['The Thirst of Kings',24,18,7350,88,2320,'venom']
 }
-// The last column is the fighting floor. Keep the centre clear so the
-// ground warning and the server's view of cover agree across the arena.
-export const highlandHunts=[['vespers',-384,-659,10.5],['rootsong',-673,404,6],['hourglass',646,-509,8]]
-export const inArena=(x,z,r=13)=>highlandHunts.some(([,a,b])=>(x-a)**2+(z-b)**2<r*r)
-export const deepCamps={
- chough:[[101,-546],[62,-606],[142,-592],[238,-547],[305,-594],[358,-640],[398,-582],[487,-624],[548,-545],[-93,-593]],
- lanternhart:[[-102,-674],[-170,-626],[-244,-648],[-276,-699],[-294,-582],[-339,-540],[-418,-612],[-480,-648],[-507,-535],[-563,-599]],
- whisk:[[-547,-67],[-575,-191],[-617,-117],[-678,-192],[-669,-39],[-562,20],[-585,-285],[-711,-338],[-690,-424],[-585,-511]],
- widow:[[-684,24],[-594,54],[-643,168],[-550,180],[-579,249],[-653,304],[-586,321],[-676,367],[-568,418],[-704,451],[-573,-368]],
- emberasp:[[543,-73],[612,-114],[695,-49],[623,33],[695,180],[602,232],[573,307],[640,368],[554,432],[671,304]],
- bronzeax:[[690,-137],[612,-207],[645,-280],[572,-350],[683,-385],[600,-448],[554,-524],[533,-436],[696,-579],[666,-641],[616,-610]]
+const arena=(id,anchor)=>[id,...local(anchor),sites[anchor].h]
+export const highlandHunts=[arena('vespers','abbeyFall'),arena('rootsong','harrow'),arena('hourglass','thirst')]
+export const reachBeasts={
+ ermine:['Snowboot stoat',21,11,804,42,207,'brush'],
+ boreal:['Boreal stag',20,12,1006,48,247,'antler'],
+ brash:['Ice floe otter',25,11,856,44,221,'shell'],
+ petrel:['Rimewing',22,13,1210,49,259,'plume'],
+ highking:['The King in the Ice',20,14,4150,61,1370,'antler'],
+ whiteout:['Gale, the Last Snow',22,16,5180,71,1660,'plume'],
+ sungold:['The Sun’s Witness',22,17,5860,76,1840,'plume']
 }
+export const reachHunts=[arena('highking','fort'),arena('whiteout','cradle'),arena('sungold','islet')]
+const circles=[...highlandHunts,...reachHunts]
+export const inArena=(x,z,r=13)=>circles.some(([,a,b])=>(x-a)**2+(z-b)**2<r*r)

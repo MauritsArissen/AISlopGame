@@ -84,6 +84,11 @@ profiles.push(
  ['cc9265','edc99f','809ea9','siren',1.03,1.02,['902d45','432638','efc884','aadcdf','756d73','d08e4e'],{job:'vendor',glasses:true,fine:true}],
  ['693a2d','341c29','bc953e','buns',.98,.959,['617a32','3f382b','d5a840','94c98d','67735a','a81d4a'],{job:'vendor',smile:.74,fine:true}],
  ['b57253','713a2a','668259','mane',1.11,1.04,['2f6272','453650','ffb264','ff7f5a','754950','9d3f25'],{job:'vendor',beard:'walrus',smile:.54}])
+profiles.push(
+ ['c07c5a','f1d7ae','6199d1','trails',.94,1.03,['426780','293556','e9c177','8ad5dd','937258','725773'],{job:'vendor',fine:true,freckles:true,smile:.58}],
+ ['e9b288','913937','628ba1','elder',1.16,.94,['9f4337','254164','ecc887','c4e7fb','654754','852936'],{job:'vendor',beard:'walrus',smile:.79}],
+ ['8c5340','242939','6bd9d1','mane',1.07,1.055,['254578','192748','b9dbe5','e4c371','597798','a6413c'],{job:'captain',beard:'fork',scar:true,brow:-.17}],
+ ['ba785a','eadbbb','65b9c9','buns',.95,.987,['376c83','354160','ffa853','f2edc0','a87d75','8c3561'],{job:'keeper',fine:true,glasses:true,smile:.51}])
 const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
  id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
 }))

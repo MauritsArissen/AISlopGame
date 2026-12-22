@@ -2,19 +2,6 @@ import {Mesh,dye} from '../render/mesh.mjs'
 import {T,TAU,PI} from '../render/math.mjs'
 import {rng} from '../../../shared/world.mjs'
 const {sin,cos}=Math
-export function mountains(){
- let m=new Mesh(),random=rng(484)
- for(let row=0;row<2;row++)for(let i=0;i<64;i++){
-  const a=TAU*(i+random()*.83)/64,r=212+row*43+random()*21
-  const x=sin(a)*r,z=cos(a)*r,h=(17+random()*59+row*13)*(z>80?.39:1),w=28+random()*23
-  let radii=Array.from({length:15},()=>.65+.65*random())
-  m.at(T(x,-4,z),()=>m.loft([[0,w],[h*.46,w*.73,w*.64,-w*.06,3],[h*.73,w*.43,w*.46,-w*.04,2],[h*.91,w*.172,w*.21,w*.061,-2],[h,w*.045,w*.054,w*.088]],15,'627894',10,{
-   smooth:false,warp:([x,y,z],a,j,i)=>[x*radii[i],y*(.95+.13*sin(i*7)),z*radii[i]],
-   shade:(c,j,i)=>dye(j===3||j===2&&radii[i]<.85?'d9ecf7':c,.91+.2*sin(i*3))
-  }))
- }
- return m
-}
 export function rockModel(a){
  const m=new Mesh(),random=rng(146+a)
  let radial=Array.from({length:11},()=>.79+random()*.31)
@@ -70,4 +57,3 @@ export function grass(flower){
  for(let j=0;j<3;j++)m.card(0,flower?.386:.268,0,1.31,flower?1.1:.88,PI*j/3,j*.16-.17,0,flower?19:18,flower?'ffffff':'c6e7ab',1.18)
  return m
 }
-

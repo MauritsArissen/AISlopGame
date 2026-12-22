@@ -21,7 +21,7 @@ import {wardrobe} from './models/head.mjs'
 import {styles} from '../../shared/appearance.mjs'
 import {identity} from './models/people/identity.mjs'
 import {localTree} from './world/biomes.mjs'
-import {oak,spruce,rockModel,grass,mountains} from './world/landscape.mjs'
+import {oak,spruce,rockModel,grass} from './world/landscape.mjs'
 import {stronghold} from './world/citadels.mjs'
 import {pageant} from './world/pageant.mjs'
 import {gardenArt} from './world/gardens.mjs'
@@ -32,7 +32,8 @@ import {furnishing} from './world/woodwork.mjs'
 import {structure,sails} from './world/structures.mjs'
 import {district,localTower,trim} from './world/skyline.mjs'
 import {trails} from './world/trails.mjs'
-import {cartography,extent} from './world/cartography.mjs'
+import {landGrid} from './world/land-grid.mjs'
+import {cartography} from './world/cartography.mjs'
 import {habitats} from './world/habitats.mjs'
 import {campsite} from './world/camps.mjs'
 import {market} from './world/market.mjs'
@@ -40,6 +41,7 @@ import {relic,waystone} from './world/relics.mjs'
 import {geometry} from './render/packing.mjs'
 import {resource} from './world/resources.mjs'
 import {stall} from './world/stalls.mjs'
+import {viaduct} from './world/viaduct.mjs'
 import {details,crossing} from './world/props.mjs'
 import * as world from '../../shared/world.mjs'
 import * as rules from '../../shared/classes.mjs'
@@ -149,7 +151,6 @@ mesh('tool/pick',pick())
 mesh('tool/rod',fishingRod())
 mesh('tool/sickle',sickle())
 for(const [tool,m] of Object.entries(workshop()))mesh('tool/'+tool,m)
-mesh('mountains',mountains())
 mesh('town',details())
 mesh('market',market())
 mesh('crossing',crossing())
@@ -157,7 +158,13 @@ mesh('waystone',waystone())
 mesh('sails',sails())
 for(const [kind,trade] of Object.entries(content.trades))mesh('node/'+kind,resource(kind,trade))
 const buildings=[{kind:'market',name:'market',x:0,z:0,y:0,yaw:0}]
-for(const {x,z,alongZ} of world.bridges)buildings.push({name:'crossing',kind:'bridge',x,z,y:0,yaw:alongZ?-Math.PI*.5:0})
+for(const b of world.bridges){
+ if(b.stone)viaduct(b,(name,model,x,z,yaw)=>{
+  mesh(name,model)
+  buildings.push({name,kind:'bridge',x,z,y:0,yaw})
+ })
+ else buildings.push({name:'crossing',kind:'bridge',x:b.x,z:b.z,y:0,yaw:b.alongZ?-Math.PI*.5:0})
+}
 for(const {x,z} of world.waystones)buildings.push({name:'waystone',kind:'waystone',x,z,y:world.ground(x,z),yaw:Math.atan2(-x,-z)})
 for(const {x,z,kind,region,yaw} of world.scenery){
  const name='camp/'+kind+(Object.hasOwn(habitats,kind)||['glass','jaws','hiveyard','orchard','starcap'].includes(kind)?'':'/'+region)
@@ -238,37 +245,15 @@ for(const spec of world.buildings){
  }
 }
 function terrainGrid(){
- const {ground,height,zone,bridge,pathDistance,smooth,clamp,limit,river}=world
- const {max,hypot,sin,cos,abs}=Math
- const radius=Math.ceil((limit+34)/24)*24
- const width=radius*2+1
- const buffer=Buffer.alloc(width*width*12)
- let k=0
- for(let z=-radius;z<=radius;z++)for(let x=-radius;x<=radius;x++){
-  const y=ground(x,z),cell=zone(x,z)
-  const town=world.paving?.(x,z)??1-smooth(15,24,hypot(x,z-3))
-  const path=pathDistance(x,z)+.19*sin(.85*x+z*1.1)+.09*cos(2.4*z)
-  const paved=1-smooth(1.13+town*.88,2.52+town*.86,path)
-  const center=1-smooth(5.4,8.2,hypot(x,z-3))
-  const lane=1-smooth(-.52,.62,world.streetEdge(x,z)+.096*sin(2.1*x+.49*z))
-  const dirt=max(lane,paved,center,world.shoreline(x,z)<10?1-smooth(-.2,.46,y):0)
-  const crag=world.crag?.(x,z)??max(smooth(32,86,x)*.7,smooth(-48,-81,z)*.92,smooth(96,133,hypot(x,z)))
-  buffer.writeFloatLE(y,k)
-  buffer.writeFloatLE(height(x,z),k+4)
-  buffer[k+8]=Math.round(255*clamp(dirt,0,1))
-  buffer[k+9]=Math.round(255*clamp(town,0,1))
-  buffer[k+10]=Math.round(255*clamp(crag,0,1))
-  buffer[k+11]=cell+(bridge(x,z)?128:0)+(world.platformAt(x,z,1)?64:0)
-  k+=12
- }
+ const buffer=landGrid()
  put('terrain',buffer,true)
  put('trails',trails(),true)
- put('art/chart',cartography(buffer,radius),true)
- return radius
+ put('art/chart',cartography(buffer),true)
 }
+terrainGrid()
 const {CLASSES,VERSION,slots,colors,qualities,levelCap,xpFor}=rules
 const {items,trades,recipes,quests,objective}=content
-const {water,trees,rocks,limit,blocks,zones,npcs,landmarks,nodes,spawns,beasts,roads}=world
+const {water,trees,rocks,blocks,zones,npcs,landmarks,nodes,spawns,beasts,roads}=world
 for(const q of Object.values(quests))q.labels=q.objectives.map(objective)
 // Map pins sit at an actual spawn, even if a ridge displaced the whole camp.
 let firstSpawn=0
@@ -297,7 +282,7 @@ const data={
   const pitch=stairs?t.rise/t.run:0
   return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}
  }),
- extent,bridges:world.bridges.map(b=>[b.x,b.z,b.alongZ]),radius:terrainGrid(),grades:world.grades,water,limit,buildings,rooms:world.rooms.map(({id,x,z,q,w,d,ceiling})=>({id,x,z,w:q%2?d:w,d:q%2?w:d,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
+ bounds:world.bounds,regions:world.regions,bridges:world.bridges,grades:world.grades,water,deep_water:world.deepWater,buildings,rooms:world.rooms.map(({id,x,z,q,w,d,ceiling})=>({id,x,z,w:q%2?d:w,d:q%2?w:d,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
  camps,couriers:world.couriers.map(({stops,...n})=>({...n,stops:stops.filter(([, ,wait])=>wait>=7).map(([x,z])=>[x,z])})),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}
 }

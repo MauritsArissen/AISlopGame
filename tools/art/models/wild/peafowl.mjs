@@ -4,6 +4,9 @@ import {hue,hair,shade,surface,cream,leather,stud,patch,band,metal,gold} from '.
 import {jewel} from '../people/insignia.mjs'
 const {cos,sin,abs}=Math
 const paint={
+ petrel:['385080','252953','4a88a0','e6ecda','a8eafe','291f47'],
+ whiteout:['cfe3e9','323861','8fb9e6','5f71bc','97f7fb','3a4070'],
+ sungold:['e79924','582148','b83839','f7a037','fff38a','2e2339'],
  chough:['4d2947','231d32','825273','ce6f41','ffa848','2c1832'],
  vespers:['eee1b8','442341','912847','a01636','ffc25c','453344'],
  plume:['10549f','18316a','18877c','3cbe86','77d8d1','122851'],
@@ -40,7 +43,7 @@ const profiles=[
 // follows the central shaft so the pattern survives a half-open fan.
 function train(a,i){
  const [p,d,w,c,e,eye]=paint[a.kind],s=(i-6)/6
- const len=((a.kind==='chough'?1.21:a.kind==='vespers'?1.9:1.68)-.366*s*s)*(a.kind==='lancer'&&i%2?.873:1)
+ const len=((a.kind==='petrel'?.91:a.kind==='whiteout'?2.17:a.kind==='sungold'?2.05:a.kind==='chough'?1.21:a.kind==='vespers'?1.9:1.68)-.366*s*s)*(a.kind==='lancer'&&i%2?.873:1)
  const span=.162-.039*s*s
  const shape=(k,l,z=0)=>{
   const width=span*(.114+.251*k+.665*fall(k-.846,.126))*sat((1-k)*26)

@@ -82,7 +82,7 @@ impl Mesh {
         let bytes = bytemuck::cast_slice(v);
         Self {
             bounds: super::visibility::Bounds::from_vertices(bytes),
-            vertices: g.buffer("Ground", BufferUsages::VERTEX, bytes),
+            vertices: g.data_buffer("Ground cache", BufferUsages::VERTEX, bytes.len() as u64),
             n: (indices.size() / 2) as u32,
             indices: indices.clone(),
             format: wgpu::IndexFormat::Uint16,

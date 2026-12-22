@@ -2,7 +2,7 @@
 //! Collision still resolves on the realm. Both use the same exported footprints.
 use crate::{
     assets::Assets,
-    content::{Platform, Room, Rules},
+    content::{Bounds, Bridge, Platform, Room, Rules},
 };
 use anyhow::{Result, ensure};
 use glam::{Vec2, Vec3, vec2, vec3};
@@ -14,14 +14,16 @@ pub const MAX_GRADE: f32 = 0.94;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Cell {
-    pub floor: f32,
-    pub walk: f32,
+    elevation: i16,
     pub dirt: u8,
     pub paving: u8,
     pub crag: u8,
     pub region: u8,
 }
 impl Cell {
+    pub fn floor(self) -> f32 {
+        self.elevation as f32 / 128.
+    }
     pub fn zone(&self) -> usize {
         (self.region & 63) as usize
     }
@@ -42,11 +44,11 @@ struct Obstacle {
     room: usize,
 }
 pub struct Terrain {
-    pub radius: i32,
-    pub limit: f32,
+    pub bounds: Bounds,
+    pub deep_water: f32,
     pub cells: Vec<Cell>,
     pub trails: trails::Chart,
-    bridges: Vec<(f32, f32, bool)>,
+    bridges: Vec<Bridge>,
     platforms: Vec<Platform>,
     rooms: Vec<Room>,
     covers: roofs::Covers,
@@ -56,7 +58,7 @@ impl Terrain {
     pub fn load(a: &Assets, r: &Rules) -> Result<Self> {
         let bytes = a.get("terrain")?;
         ensure!(
-            bytes.len() == ((r.radius * 2 + 1).pow(2) * 12) as usize,
+            bytes.len() == r.bounds.count() * std::mem::size_of::<Cell>(),
             "Terrain size mismatch"
         );
         let mut grid: HashMap<_, Vec<_>> = HashMap::new();
@@ -78,16 +80,16 @@ impl Terrain {
             }
         }
         Ok(Self {
-            radius: r.radius,
-            limit: r.limit,
+            bounds: r.bounds,
+            deep_water: r.deep_water,
             bridges: r.bridges.clone(),
             platforms: r.platforms.clone(),
             rooms: r.rooms.clone(),
             covers: roofs::Covers::new(&r.roofs),
-            trails: trails::Chart::load(a, r.limit as i32)?,
+            trails: trails::Chart::load(a, r.bounds)?,
             grid,
             cells: bytes
-                .as_chunks::<12>()
+                .as_chunks::<6>()
                 .0
                 .iter()
                 .map(|sample| bytemuck::pod_read_unaligned(sample))
@@ -95,8 +97,9 @@ impl Terrain {
         })
     }
     pub fn cell(&self, x: i32, z: i32) -> Cell {
-        let r = self.radius;
-        let idx = (z.clamp(-r, r) + r) * (r * 2 + 1) + x.clamp(-r, r) + r;
+        let b = self.bounds;
+        let idx =
+            (z.clamp(b.north, b.south) - b.north) * b.stride() + x.clamp(b.west, b.east) - b.west;
         self.cells[idx as usize]
     }
     pub fn at(&self, p: Vec2) -> Cell {
@@ -105,7 +108,7 @@ impl Terrain {
     pub fn sample(&self, p: Vec2, walk: bool) -> f32 {
         let base = p.floor();
         let (x, z) = (base.x as i32, base.y as i32);
-        let h = |x, z| self.cell(x, z).floor;
+        let h = |x, z| self.cell(x, z).floor();
         // Platforms use an exact footprint and continuous stair pitch.
         // The extra cell around them only narrows the lookup.
         if walk
@@ -122,15 +125,8 @@ impl Terrain {
                 || self.cell(x, z + 1).bridge()
                 || self.cell(x + 1, z + 1).bridge())
         {
-            for &(a, b, along_z) in &self.bridges {
-                let (d, w) = if along_z {
-                    (p.y - b, p.x - a)
-                } else {
-                    (p.x - a, p.y - b)
-                };
-                if w.abs() < 2.59 && d.abs() < 10. {
-                    return 0.21 + 1.28 * (d * std::f32::consts::PI / 20.).cos();
-                }
+            if let Some(y) = self.bridges.iter().find_map(|s| s.deck(p)) {
+                return y;
             }
         };
         let uv = p - base;
@@ -158,7 +154,8 @@ impl Terrain {
         {
             return false;
         }
-        (side.floor - low.floor).powi(2) + (high.floor - side.floor).powi(2) > MAX_GRADE * MAX_GRADE
+        (side.floor() - low.floor()).powi(2) + (high.floor() - side.floor()).powi(2)
+            > MAX_GRADE * MAX_GRADE
     }
     pub fn point(&self, p: Vec2) -> Vec3 {
         vec3(p.x, self.sample(p, true), p.y)
@@ -260,6 +257,9 @@ impl Terrain {
         let base = self.sample(*p, true);
         let next = self.sample(to, true);
         let distance = p.distance(to);
+        if next <= self.deep_water && next < base {
+            return;
+        }
         if next > base.max(*feet) + 0.00001
             && (next > base + distance * MAX_GRADE + 0.00001 || self.steep((*p + to) * 0.5))
         {
@@ -282,10 +282,20 @@ impl Terrain {
     }
     pub fn step(&self, p: &mut Vec2, delta: Vec2, mut feet: f32) -> f32 {
         let steps = (delta.length() / 0.28).ceil().max(1.);
-        for _ in 0..steps as usize {
-            let q = (*p + delta / steps).clamp(Vec2::splat(-self.limit), Vec2::splat(self.limit));
+        // Accumulating tiny f32 displacements far from the origin causes
+        // centimetres of drift on a long deck. Rebase only a blocked axis.
+        let mut origin = *p;
+        for i in 1..=steps as usize {
+            let advance = delta * (i as f32 / steps);
+            let q = (origin + advance).clamp(self.bounds.origin(), self.bounds.end());
             self.advance(p, vec2(q.x, p.y), &mut feet);
             self.advance(p, vec2(p.x, q.y), &mut feet);
+            if p.x != q.x {
+                origin.x = p.x - advance.x;
+            }
+            if p.y != q.y {
+                origin.y = p.y - advance.y;
+            }
         }
         feet
     }
@@ -295,8 +305,13 @@ impl Terrain {
 impl Terrain {
     pub(crate) fn level_ground() -> Self {
         Self {
-            radius: 24,
-            limit: 23.,
+            bounds: Bounds {
+                west: -24,
+                east: 24,
+                north: -24,
+                south: 24,
+            },
+            deep_water: -1.65,
             bridges: Vec::new(),
             platforms: Vec::new(),
             rooms: Vec::new(),
@@ -315,7 +330,7 @@ mod tests {
     fn steep_triangle_cannot_be_climbed_by_strafing() {
         let mut t = Terrain::level_ground();
         for (i, c) in t.cells.iter_mut().enumerate() {
-            c.floor = (i % 49 + i / 49) as f32 * 0.79;
+            c.elevation = (i % 49 + i / 49) as i16 * 101;
         }
         let mut p = Vec2::ZERO;
         assert!(t.steep(p));
@@ -367,32 +382,34 @@ mod tests {
         let assets = Assets::bundled().unwrap();
         let rules = Rules::read(&assets).unwrap();
         let t = Terrain::load(&assets, &rules).unwrap();
-        assert_eq!(t.bridges.len(), 24);
-        for &(x, z, along_z) in &t.bridges {
+        assert_eq!(t.bridges.iter().filter(|b| b.stone).count(), 2);
+        for b in &t.bridges {
+            let (x, z) = (b.x, b.z);
             let at = vec2(x, z);
-            let across = if along_z { Vec2::Y } else { Vec2::X };
-            let side = vec2(across.y, across.x);
+            let across = vec2(b.dx, b.dz);
+            let side = across.perp();
+            let reach = b.half + 2.;
             for dir in [-1., 1.] {
-                let mut p = at - across * 9.92 * dir;
-                t.step(&mut p, across * 19.84 * dir, f32::NEG_INFINITY);
+                let mut p = at - across * reach * dir;
+                t.step(&mut p, across * 2. * reach * dir, f32::NEG_INFINITY);
                 assert!(
-                    p.distance(at + across * 9.92 * dir) < 0.01,
-                    "Blocked deck {x} {z}"
+                    p.distance(at + across * reach * dir) < 0.01,
+                    "Blocked deck {x} {z} at {p:?}"
                 );
                 let mut p = at;
-                let edge = at + side * dir * 3.21;
+                let edge = at + side * dir * (b.half_width + 0.63);
                 t.step(&mut p, edge - at, f32::NEG_INFINITY);
-                assert!((1.79..2.21).contains(&p.distance(at)));
+                assert!((b.half_width - 1.11..b.half_width - 0.37).contains(&p.distance(at)));
                 let deck = t.sample(at, true);
-                assert!((deck - 1.49).abs() < 0.01);
-                assert!(t.support(at + side * dir * 2.50, deck) > deck + 1.);
+                assert!((deck - b.base - b.rise).abs() < 0.01);
+                assert!(t.support(at + side * dir * (b.half_width - 0.1), deck) > deck + 1.);
                 let delta = edge - p;
                 t.step(&mut p, delta, deck + 1.40);
                 assert!(p.distance(edge) < 0.01);
                 let delta = at - p;
                 let jump = t.sample(p, true) + 1.46;
                 t.step(&mut p, delta, jump);
-                assert!(p.distance(at) > 2.59);
+                assert!(p.distance(at) > b.half_width);
             }
         }
     }

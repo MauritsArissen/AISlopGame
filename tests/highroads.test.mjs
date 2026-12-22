@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
-import {beasts,camps,spawns,lineOfSight,waystones,trees,rooms,dist,limit,landmarks} from '../shared/world.mjs'
+import {beasts,camps,spawns,lineOfSight,waystones,trees,rooms,dist,width,depth,inside,landmarks} from '../shared/world.mjs'
 import {highlandBeasts,highlandHunts,lodges,districts} from '../shared/world/highroads.mjs'
 import {quests} from '../shared/content.mjs'
 import {appearance,styles} from '../shared/appearance.mjs'
@@ -10,7 +10,7 @@ import {stun} from '../server/simulation/impact.mjs'
 import {costume} from '../tools/art/models/hero.mjs'
 
 test('each high road has a lodge, travel stop, hunting ground and quest finale',()=>{
- assert(limit>=744)
+ assert(width*depth>12e6)
  for(const [i,town] of lodges.entries()){
   assert(rooms.some(r=>r.town===town.id&&r.use==='tavern'))
   assert(waystones.some(s=>s.kind===town.id&&dist(town,s)<10))
@@ -29,7 +29,7 @@ test('each high road has a lodge, travel stop, hunting ground and quest finale',
   const dens=camps.filter(a=>a.type===key)
   assert(dens.length>=(highlandHunts.some(([id])=>id===key)?1:8))
  }
- for(const [name,x,z,r] of districts)assert(r>0&&Math.max(Math.abs(x),Math.abs(z))<limit,name)
+ for(const [name,x,z,r] of districts)assert(r>0&&inside(x,z),name)
  assert(trees.filter(t=>t.s>2.6).length>=30)
 })
 test('a fan snapshots its direction, leaves a rear opening and respects cover',()=>{

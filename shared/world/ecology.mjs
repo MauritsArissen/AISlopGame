@@ -1,13 +1,16 @@
 import {resources} from './foraging.mjs'
-import {zone,ground,approachable,bridgeAt,limit,pathDistance,dist,settlements} from './terrain.mjs'
+import {zone,ground,approachable,bridgeAt,inside,pathDistance,dist,settlements} from './terrain.mjs'
 import {npcs,waystones,landmarks} from './sites.mjs'
 import {encampments} from './encampments.mjs'
-import {wilds,namedHunts,huntingGrounds} from './wilds.mjs'
+import {wilds,namedHunts} from './wilds.mjs'
 import {indoors} from './rooms.mjs'
 import {occupied} from './footprints.mjs'
 
-import {highlandBeasts,highlandHunts,deepCamps} from './highroads.mjs'
+import {highlandBeasts,highlandHunts,reachBeasts,reachHunts,inArena} from './highroads.mjs'
+import {local} from './atlas.mjs'
+import {chart,ink,rng,spatial,bounds,width,depth} from './geography.mjs'
 export const beasts={
+ ...reachBeasts,
  ...highlandBeasts,
  gander:['Tollgatherer goose',16,3,155,15,62,'hide'],
  reeve:['His Worship, Honk III',16,4,451,21,188,'hide'],
@@ -55,87 +58,119 @@ export const skins={
  raider:'guard',castaway:'shade',dune:'wolf',tide:'boar',dusk:'dire',weaver:'shade',ivory:'guard',choir:'cantor',
  orchard:'alpha',redmast:'king',index:'cantor',crucible:'king',wickless:'cantor',surf:'alpha',thorn:'dire',queen:'king'
 }
-export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0]),...highlandHunts.map(a=>a[0])]
+export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0]),...highlandHunts.map(a=>a[0]),...reachHunts.map(a=>a[0])]
 export const spawns=[],camps=[]
-const {sin,cos,hypot,abs,max}=Math
-const safe=[...waystones,...npcs]
-function encounter(type,x,z,n,r,region){
+const {sin,cos,hypot,floor}=Math
+const safe=spatial([...waystones,...npcs],14)
+const squares=spatial(settlements,t=>t.r+4)
+const pins=spatial(landmarks,4)
+const near=spatial([],18),dens=spatial([],66)
+const rand=rng(126431)
+function encounter(type,x,z,n,r,scatter=false){
  const boss=bosses.includes(type)
- let count=0
- for(let i=0;i<n*30&&count<n;i++){
+ const first=spawns.length
+ const district=zone(x,z)
+ let centre
+ for(let i=0;i<n*(scatter?5:30)&&spawns.length<first+n;i++){
   const a=i*2.39996,d=i<n?r*Math.sqrt(i/n):r*(.58+(i%13)*.067)+.78+(i/n)*.16
   const p={type,x:x+sin(a)*d,z:z+cos(a)*d}
-  if(region!==undefined&&(zone(p.x,p.z)!==region||max(abs(p.x),abs(p.z))>=limit-7))continue
-  if(!approachable(p.x,p.z)||indoors(p.x,p.z)||settlements.some(q=>q.id!=='haven'&&dist(q,p)<q.r+2)||occupied(p.x,p.z,boss?2.45:1.55)||ground(p.x,p.z)<-.15||bridgeAt(p.x,p.z,2))continue
-  if(safe.some(v=>dist(p,v)<11)||landmarks.some(v=>dist(p,v)<2.5))continue
-  if(spawns.some(v=>dist(p,v)<(boss||bosses.includes(v.type)?5.45:3.72)))continue
-  if(!boss&&beasts[type][2]>=3&&pathDistance(p.x,p.z)<3.05)continue
-  spawns.push(p);count++
+  if(!inside(p.x,p.z,7)||ground(p.x,p.z)<-.15||bridgeAt(p.x,p.z,2))continue
+  if(!boss&&(inArena(p.x,p.z,20)||pathDistance(p.x,p.z)<(hypot(p.x,p.z)<102?5.3:10.1)))continue
+  if(scatter&&zone(p.x,p.z)!==district)continue
+  if(squares(p.x,p.z).some(q=>dist(q,p)<q.r+2)||indoors(p.x,p.z)||occupied(p.x,p.z,boss?2.45:1.55))continue
+  if(safe(p.x,p.z).some(v=>dist(p,v)<12)||pins(p.x,p.z).some(v=>dist(p,v)<2.5))continue
+  if(near(p.x,p.z).some(v=>dist(p,v)<(boss||bosses.includes(v.type)?16:5.2)))continue
+  if(!approachable(p.x,p.z))continue
+  spawns.push(p)
+  near.insert(p)
+  centre??=p
  }
+ const count=spawns.length-first
  if(!count){
-  if(region!==undefined)return false
-  throw Error('Empty camp at '+x+', '+z)
+  if(!scatter)throw Error('Empty camp of '+type+' at '+x+', '+z)
+  return false
  }
- camps.push({type,x,z,count})
+ const camp={type,x:centre.x,z:centre.z,count}
+ camps.push(camp)
+ dens.insert(camp)
  return true
 }
-const camp=encounter
-camp('wolf',-6,-30,6,10);camp('wolf',16,-35,5,11);camp('wolf',-25,-46,5,14)
-camp('boar',-10,39,7,13);camp('boar',32,16,5,9);camp('boar',-22,62,5,9)
-camp('dire',-74,-14,7,14);camp('dire',-79,30,7,11);camp('alpha',-90,44,1,0)
-camp('shade',45,-18,6,13);camp('shade',64,10,5,11);camp('shade',-12,-70,5,12)
-camp('guard',68,-26,5,10);camp('guard',33,-79,6,14);camp('guard',-3,-82,4,9)
-camp('cantor',72,-27,1,0);camp('king',14,-90,1,0)
+// The northern hunt and the mill field introduce a single family each.
+// A detour west leads to Copperjaw. The kiln and abbey form the longer loop.
+encounter('wolf',-13,-40,5,11)
+encounter('boar',-12,44,5,10)
+for(const [type,spot,x=0,z=0] of [
+ ['alpha','grave',-9,9],['cantor','kilnGate'],['king','choir'],
+ ['reeve','goose'],['hermit','letterbox',9,-5],['flue','springs',-8,6],['couture','laundry',4,8],
+ ...['orchard','redmast','index','crucible','wickless','surf','thorn','queen'].map(id=>[id,id])
+])encounter(type,...local(spot,x,z),1,6)
+for(const [type,x,z] of [...namedHunts,...highlandHunts,...reachHunts])encounter(type,x,z,1,7)
 
-// Each district has two ordinary populations and a named encounter. Their
-// positions are hand-authored. The deterministic scatter only opens spacing.
-const districts=[
- ['orchard',-266,53,'tusker',[[-143,26],[-175,48],[-215,-14],[-278,-26]],'honey',[[-139,-22],[-231,31],[-256,68],[-287,34]]],
- ['redmast',-285,-235,'warden',[[-144,-98],[-172,-151],[-258,-200],[-268,-254]],'fenwolf',[[-270,-129],[-140,-211],[-199,-236],[-234,-279]]],
- ['index',21,-291,'rime',[[-12,-126],[-23,-194],[58,-157],[-29,-251]],'echo',[[37,-225],[58,-270],[89,-206],[-15,-292]]],
- ['crucible',278,-263,'slag',[[129,-167],[183,-198],[238,-166],[287,-210]],'glass',[[209,-251],[258,-242],[270,-294],[181,-276]]],
- ['wickless',274,-49,'raider',[[204,34],[247,55],[272,-15],[303,21]],'castaway',[[196,-67],[224,-27],[250,-81],[278,-72]]],
- ['surf',92,260,'dune',[[45,143],[-40,142],[-19,218],[46,209]],'tide',[[24,240],[80,284],[112,249],[101,165]]],
- ['thorn',-249,265,'dusk',[[-153,152],[-222,136],[-258,187],[-179,205]],'weaver',[[-230,221],[-207,282],[-262,243],[-286,286]]],
- ['queen',262,276,'ivory',[[203,157],[269,169],[214,222],[184,287]],'choir',[[249,224],[293,254],[247,296],[198,248]]]
-]
-for(const [boss,x,z,a,first,b,second] of districts){
- camp(boss,x,z,1,1)
- for(const [type,spots] of [[a,first],[b,second]])for(const [sx,sz] of spots)camp(type,sx,sz,7,14)
-}
-for(const [type,x,z] of [['honey',-126,59],['dire',-84,65],['warden',-94,-195],['echo',-86,-281],['guard',100,-46],
- ['shade',114,31],['dune',111,127],['slag',73,-135],['rime',92,-305],['ivory',276,128],['dusk',-100,145],['fenwolf',-294,-92]]){
- camp(type,x,z,5,12)
-}
+// These dens are the first sights on each quest circuit. Reserve them
+// before filling remote country so the objectives stay close together.
+for(const [type,spot,x,z] of [
+ ['wolf','haven',16,-52],['wolf','haven',-25,-54],['boar','mill',24,13],['boar','mill',-27,43],
+ ['dire','grave',20,27],['dire','grave',-25,5],['dire','ferry',-20,24],
+ ['shade','haven',44,-18],['shade','kilnGate',-32,14],['shade','scholar',-24,20],
+ ['guard','kilnGate',-18,24],['guard','scholar',42,-7],['guard','choir',24,27],
+ ['gander','penny',-34,-39],['gander','goose',29,28],['crab','letterbox',-35,-7],['crab','rookery',-37,-30],
+ ['ram','kettle',-26,33],['ram','springs',24,23],['moth','laundry',-28,8],['moth','moss',-38,29],
+ ['tusker','cross',-38,27],['honey','orchard',46,-14],['warden','marsh',44,-29],['fenwolf','redmast',31,23],
+ ['rime','frost',-34,-39],['echo','index',-22,27],['slag','kiln',44,-18],['glass','crucible',-34,20],
+ ['raider','lantern',26,-42],['castaway','wickless',31,23],['dune','tide',-36,23],['tide','surf',31,-24],
+ ['dusk','veil',-36,38],['weaver','thorn',-4,-35],['ivory','crown',-34,39],['choir','queen',27,-28],
+ ['fisher','reed',39,28],['doe','rose',-76,24],['stag','rose',52,62],['vixen','rose',-32,-79],
+ ['plume','feathers',41,13],['lancer','garrison',-29,-31],['marten','arbor',-49,-53],['silverfox','fox',48,-27],
+ ['hart','bark',42,-16],['silkback','dream',-25,39],['vine','dream',49,24],['sunbird','silk',-57,39],
+ ['dung','silk',42,51],['lapis','brass',-39,25],['krait','dial',-37,34],['mirage','dunealtar',-28,-23],
+ ['chough','chord',-37,34],['lanternhart','chapel',32,20],['whisk','wren',-35,28],['widow','bark',-28,17],
+ ['emberasp','brass',-32,-43],['bronzeax','diadem',-39,22],['ermine','sleet',-44,32],
+ ['brash','northBeacon',28,23],['boreal','fort',35,-15],['petrel','firn',-31,31]
+])encounter(type,...local(spot,x,z),5,15,true)
 
-// The new hamlets have a short loop through an ordinary camp and a
-// separate named encounter, so a walk to the boss needn't pull the camp.
-camp('gander',-185,-23,6,12);camp('gander',-193,-49,5,11);camp('reeve',-223,-36,1,1)
-camp('crab',53,34,6,12);camp('crab',70,63,5,11);camp('hermit',90,83,1,1)
-camp('fiddler',41,286,6,13);camp('fiddler',-9,261,5,11)
-camp('ram',57,-232,5,13);camp('ram',114,-263,5,11);camp('flue',99,-157,1,1)
-camp('copperhorn',186,-126,6,12);camp('copperhorn',255,-198,5,12)
-camp('moth',-251,159,5,10);camp('moth',-297,178,5,11);camp('couture',-257,211,1,1)
-camp('lanternfly',198,-76,5,10);camp('lanternfly',-142,-132,5,10)
-
-for(const [type,x,z] of [...namedHunts,...highlandHunts]){
- const first=spawns.length
- if(!encounter(type,x,z,1,7,zone(x,z)))throw Error('No safe boss site for '+type)
- camps.at(-1).x=spawns[first].x;camps.at(-1).z=spawns[first].z
-}
-for(const [type,spots] of Object.entries(huntingGrounds)){
- const area=['doe','stag','vixen','plume','lancer'].includes(type)?14:
-  ['sunbird','dung','lapis','krait','mirage'].includes(type)?16:type==='fisher'?11:15
- for(const [x,z] of spots){
-  const first=spawns.length
-  if(!encounter(type,x,z,6,15,area))continue
-  const closest=spawns.slice(first).sort((a,b)=>dist(a,{x,z})-dist(b,{x,z}))[0]
-  Object.assign(camps.at(-1),{x:closest.x,z:closest.z})
+// The landscape dictates the long arcs. A change of prey hints when a
+// traveller has crossed a saddle into more dangerous country. Each group
+// has a home, a patch of open land between neighbours and a safe bypass.
+function population(x,z,id){
+ const [u,v]=ink(x,z)
+ switch(id){
+  case 1:return ['dire','dire','wolf']
+  case 2:return ['shade','guard']
+  case 3:return ['wolf','boar']
+  case 4:return v>675?['shade','guard','dire']:['guard','raider']
+  case 5:return v>813?['boar','crab','crab']:['wolf','boar']
+  case 6:return u>1340?['gander','tusker','honey']:['honey','tusker']
+  case 7:return ['fenwolf','warden','lanternfly']
+  case 8:return u>459?['ram','echo','rime']:['echo','rime']
+  case 9:return ['slag','glass','copperhorn']
+  case 10:return ['raider','castaway','lanternfly']
+  case 11:return u>1380?['tide','fiddler','dune']:['fisher','fisher','fiddler']
+  case 12:return ['weaver','dusk','moth']
+  case 13:return ['choir','ivory']
+  case 14:
+   if(u<372&&v<670)return ['chough','lanternhart','chough','doe']
+   return v>665?['doe','stag','vixen','lanternhart']:['lancer','vixen','plume','stag','doe']
+  case 15:
+   if(v>727&&u>1112)return ['moth','dusk','fisher']
+   if(v>654&&u<1112)return ['hart','vine','silkback','widow']
+   if(v<438)return ['silverfox','whisk','marten','hart']
+   if(u<1075)return ['whisk','widow','marten','hart','vixen']
+   return ['silverfox','marten','vine','silkback','hart']
+  case 16:
+   if(v<244)return ['lapis','bronzeax','krait','mirage']
+   return v>357?['dung','emberasp','krait','sunbird','mirage']:['sunbird','dung','emberasp','bronzeax']
+  case 17:
+   if(u>785)return ['brash','ermine','boreal']
+   return u<377?['petrel','ermine','petrel']:['petrel','boreal','brash','boreal']
  }
 }
-
-for(const [type,spots] of Object.entries(deepCamps)){
- for(const [x,z] of spots)encounter(type,x,z,5,16,zone(x,z))
+for(let i=0;i<19650;i++){
+ const x=bounds.west+rand()*width,z=bounds.north+rand()*depth
+ if(hypot(x,z)<121||ground(x,z)<.06||pathDistance(x,z)<15||!approachable(x,z))continue
+ if(dens(x,z).some(p=>hypot(p.x-x,p.z-z)<51))continue
+ const id=zone(x,z),list=population(x,z,id)
+ if(!list)continue
+ encounter(list[floor(rand()*list.length)],x,z,3+floor(rand()*4),14+rand()*7,true)
 }
 export const nodes=resources(spawns)
 export const scenery=encampments(camps,spawns,nodes)

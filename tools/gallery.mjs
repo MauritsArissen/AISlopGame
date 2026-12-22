@@ -6,6 +6,9 @@ import {fixture} from '../tests/fixture.mjs'
 import {rooms,indoors,nodes,solid,lineOfSight,npcs,spawns,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
 import {items,recipes} from '../shared/content.mjs'
 import {guilds,barding} from '../shared/catalog/guilds.mjs'
+import {local,towns} from '../shared/world/atlas.mjs'
+import {bridgePoint,stoneSpan,sunSpan,snow as snowBridge} from '../shared/world/waterways.mjs'
+import {chart} from '../shared/world/geography.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 
 const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
@@ -132,41 +135,41 @@ add('available',{novice:true,heroState:{level:1,coins:24},panel:'Journal',page:1
 add('fieldwork',{heroState:{active:{petition:[1],fire:[4,1],post:[1,0],tea:[1,1]},done:['vote']},panel:'Journal',info:'petition'})
 add('journal',{heroState:{active:{wood:[2,0],boars:[1],bud:[0,0]},done:['toll']},panel:'Journal',info:'wood'})
 add('atlas',{panel:'Map'})
-add('compass',{panel:'Map',pin:[-280,147]})
-add('switchbacks',{panel:'Map',pin:[-154,-35],zoom:3.47,mapx:-80,mapz:-19})
-add('byway',{point:[-92,1],pin:[-154,-35],time:123,gear:{bag:'pack'},yaw:1.923})
-add('trails',{panel:'Map',zoom:2.86,mapx:-181,mapz:-9,point:[-153,-42],heroState:{active:{petition:[1]}}})
-add('marketmap',{panel:'Map',zoom:7.6})
+add('compass',{panel:'Map',pin:local('moss',0,0)})
+add('switchbacks',{panel:'Map',pin:local('penny',0,0),zoom:10.4,mapx:-144,mapz:-43})
+add('byway',{point:local('ferry',-23,-12),pin:local('penny',0,0),time:123,gear:{bag:'pack'},yaw:1.923})
+add('trails',{panel:'Map',zoom:2.86,mapx:-181,mapz:-9,point:local('penny',1,-7),heroState:{active:{petition:[1]}}})
+add('marketmap',{panel:'Map',zoom:24})
 add('ways',{panel:'Paths',point:[3.5,-4.5],yaw:-.34,station:'way_haven',heroState:{attuned:['way_haven','way_cross','way_frost','way_lantern']}})
 add('square',{c:3,style:1,point:[0,18],distance:9.6,pitch:.4})
 add('market',{c:2,point:[-1,8.5],yaw:-1.19,distance:5.7,pitch:.19})
-add('ice',{c:1,point:[20,-196],yaw:0,distance:9.1,pitch:.22})
-add('spires',{c:0,point:[22,-281],yaw:.1,distance:10.1,pitch:.29})
-add('glass',{c:0,point:[269,-245],yaw:-.43,distance:6.7,pitch:.25})
-add('grove',{c:3,point:[-241,243],yaw:2.88,distance:8.7,pitch:.28})
-add('field',{c:2,point:[-247,46],yaw:1.75,distance:6.7,pitch:.26})
-add('lamp',{c:3,point:[262,-33],yaw:-.57,distance:8.2,pitch:.13})
-add('brine',{c:1,point:[258,265],yaw:3.64,distance:8.4,pitch:.19})
-add('moor',{c:2,point:[-241,-174],yaw:.77,distance:6.3,pitch:.13})
-add('tide',{c:3,point:[0,96],yaw:3.24,distance:6.3,pitch:.21})
-add('ferry',{c:0,point:[-205,90],yaw:-2.1,distance:8,pitch:.26})
+add('ice',{c:1,point:local('frost',0,6),yaw:0,distance:9.1,pitch:.22})
+add('spires',{c:0,point:local('index',1,10),yaw:.1,distance:10.1,pitch:.29})
+add('glass',{c:0,point:local('crucible',-9,18),yaw:-.43,distance:6.7,pitch:.25})
+add('grove',{c:3,point:local('thorn',8,-22),yaw:2.88,distance:8.7,pitch:.28})
+add('field',{c:2,point:local('orchard',19,-7),yaw:1.75,distance:6.7,pitch:.26})
+add('lamp',{c:3,point:local('wickless',-12,16),yaw:-.57,distance:8.2,pitch:.13})
+add('brine',{c:1,point:local('queen',-4,-11),yaw:3.64,distance:8.4,pitch:.19})
+add('moor',{c:2,point:local('marsh',-31,-4),yaw:.77,distance:6.3,pitch:.13})
+add('tide',{c:3,point:local('mill',-11,49),yaw:3.24,distance:6.3,pitch:.21})
+add('ferry',{c:0,point:local('orchard',61,37),yaw:-2.1,distance:8,pitch:.26})
 add('bestiary',{point:[-1,-31],yaw:1.23,distance:5.1,pitch:.23,world:false,setup:({mob})=>{
  let wolf=mob('wolf',-5,-34);wolf.angle=.55
  let boar=mob('boar',-6,-30);boar.angle=1.6
  let white=mob('rime',-4,-28);white.angle=2.3
  return {target:wolf}
 }})
-for(const [name,x,z,yaw,dist] of [['penny',-154,-30,0,9],['rookery',98,53,.34,9],['moss',-280,149,.44,10],['kettle',80,-248,0,10],['pass',-96,-53,1.3,9],['saddle',0,-27,1.61,6.35],['outpost',-125,-135,.45,10],['cairn',193,-96,.3,10]])add(name,{c:2,point:[x,z],yaw,distance:dist,pitch:.225,heroState:{mounted:name==='saddle'}})
+for(const [name,x,z,yaw,dist] of [['penny',...local('penny',0,5),0,9],['rookery',...local('rookery',0,3),.34,9],['moss',...local('moss',0,2),.44,10],['kettle',...local('kettle',0,4),0,10],['pass',...local('grave',-10,-13),1.3,9],['saddle',0,-27,1.61,6.35],['outpost',...local('westwatch',1,1),.45,10],['cairn',...local('cinderpost',0,3),.3,10]])add(name,{c:2,point:[x,z],yaw,distance:dist,pitch:.225,heroState:{mounted:name==='saddle'}})
 // Street approaches to the civic landmarks. Use the same camera limits as play.
 for(const [name,x,z,yaw,range,pitch,dist] of [
- ['perch',108,55,4.68,14.4,-.14,9.3],['lanternspire',237,-8,3.63,17,-.147,9.21],
- ['redwatch',-130,-129,2.23,11.31,-.129,9.12],['mothspire',-191,162,5.79,12,-.118,8.95],
- ['timepiece',8,-216,.564,20,-.163,9.8],['crucible',210,-194,2.37,13.27,-.11,9.12],
- ['watchlantern',193,-99,.42,13.79,-.117,9.7],['marsh',-219,-161,2.37,11,-.108,8.9],
- ['belfry',-154,-35,.42,12.18,.08,9.1],
- ['greensign',89,44,.473,6.51,-.092,6.76],['snowline',68,-249,1.731,8,-.139,9.3],
- ['branches',-277,136,.02,10,-.04,7],['gosling',-144,-39,-1.18,7.2,-.073,7.4],
- ['bellfield',-166,-29,1.79,11,-.16,8.7],['highpass',-96,-53,2.601,0,.09,7.3]
+ ['perch',...local('rookery',10,5),4.68,14.4,-.14,9.3],['lanternspire',...local('lantern',8,-20),3.63,17,-.147,9.21],
+ ['redwatch',...local('westwatch',-4,7),2.23,11.31,-.129,9.12],['mothspire',...local('veil',7,-14),5.79,12,-.118,8.95],
+ ['timepiece',...local('frost',-12,-14),.564,20,-.163,9.8],['crucible',...local('kiln',-9,9),2.37,13.27,-.11,9.12],
+ ['watchlantern',...local('cinderpost',0,0),.42,13.79,-.117,9.7],['marsh',...local('marsh',-9,9),2.37,11,-.108,8.9],
+ ['belfry',...local('penny',0,0),.42,12.18,.08,9.1],
+ ['greensign',...local('rookery',-9,-6),.473,6.51,-.092,6.76],['snowline',...local('kettle',-12,3),1.731,8,-.139,9.3],
+ ['branches',...local('moss',3,-11),.02,10,-.04,7],['gosling',...local('penny',10,-4),-1.18,7.2,-.073,7.4],
+ ['bellfield',...local('penny',-12,6),1.79,11,-.16,8.7],['highpass',...local('grave',-10,-13),2.601,0,.09,7.3]
 ])add(name,{c:2,point:[x+Math.sin(yaw)*range,z+Math.cos(yaw)*range],yaw,pitch,distance:dist,age:1.04})
 add('options',{panel:'Menu'})
 const stock=n=>Object.fromEntries(Object.keys(items).filter(id=>!items[id].quest).slice(0,n).map(id=>[id,1]))
@@ -174,8 +177,8 @@ add('pouchfull',{panel:'Bags',gear:{bag:'buckle'},heroState:{inventory:stock(35)
 add('vaultfull',{panel:'Vault',heroState:{bank:stock(57)},npc:'ness',offset:1,item:'potion'})
 add('bank',{panel:'Vault',heroState:{bank:{visor:1,wing:1,star0:1,robe:1,sun:1,fish:3,ore:28,voice:1}},npc:'ness',item:'wing'})
 add('wade',{c:1,point:[-43,-3.6],yaw:.537,distance:5.7,pitch:.164,phase:1.04,run:1})
-add('fireflies',{c:1,point:[-279,147],time:602,distance:6.283,pitch:.216})
-add('twinkle',{c:3,point:[-193,173],time:624,yaw:-.592,distance:7,pitch:.077})
+add('fireflies',{c:1,point:local('moss',1,0),time:602,distance:6.283,pitch:.216})
+add('twinkle',{c:3,point:local('veil',5,-3),time:624,yaw:-.592,distance:7,pitch:.077})
 add('bridge',{c:3,point:[-32,3],yaw:1.55,distance:7.6,pitch:.24})
 for(const [name,index,point,yaw,distance,stages] of [
  ['angler',6,[-29,-5],-.3,6.45,[.15,.42,1.43,2.24]],
@@ -460,60 +463,60 @@ for(const [name,npc,id,done,active,level,panel] of [
 // Walk through a gate, over a hearthstone and into the great hall. Cover
 // multiple view directions while the same rooms remain in world space.
 for(const [name,x,z,yaw,pitch=.24,distance=7.6] of [
- ['crownfast',49,-380,.12,.099,9.3],['court',49,-442,0,.112,8.35],['rosemarket',54,-432,.443,.136,8.6],
- ['rosebooth',60,-438,-1.936,.143,4.421],['silktrade',450,-18,-1.842,.237,4.74],
- ['spicebooth',437.6,13.4,1.187,.284,4.463],['fruitstand',4.56,-1.32,-1.791,.217,4.22],
- ['reedstand',19.66,433,-1.674,.224,3.713],['inkstand',41,-418.7,1.234,.182,4.318],
- ['teas',-451,-121,1.203,.143,4.421],['bees',-437.62,-104,-1.331,.182,4.051],
- ['stage',418,323,.117,.081,8.35],['shipwright',-3,444,2.973,.158,7.663],
- ['redcedar',-403,325,.188,.053,6.073],['wherry',37,441,2.8,.184,5.668],
- ['silkroad',445,19,.113,.161,8.17],['reedgate',15,418,-3.11,.107,9.79],
- ['eastgate',70,-446,1.56,.116,8.181],['wealdgate',-446,-142,-3.065,.096,9.037],
- ['courtwatch',49,-457,.464,.03,4.528],['bee',-192,15,-.393,.179,7.154],
- ['rampart',31.5,-420,-3.02,-.067,8.65],['ramparttop',31.5,-408.25,1.56,.172,8.3],
- ['peals',22.65,-408.95,2.139,.183,4.27],['lookout',66,-408.5,.231,.293,8.41],
- ['treesteps',-479.75,-103,-3.097,.01,8.6],['upperwood',-479.5,-89,2.72,.076,5.8],
- ['toy',-479.5,-86.34,2.101,.287,3.8],['nest',-428.19,-77.5,-2.088,.124,4.87],
- ['windstair',-438,-77.5,-1.58,-.06,9.33],['tea',446,33.9,-1.483,.04,8.8],
- ['teagarden',464.5,32.45,-1.612,.179,7.55],['smallmoon',470.33,32.86,-2.31,.293,4.15],
- ['wallwalk',9,-446,1.56,.126,9],['gardens',70,-476,-1.58,.121,7.8],
- ['arbor',-447,-90,-.391,.1,8.2],['treetown',-446,-112,-1.31,.068,8.85],
- ['leafmarket',-458,-119,1.146,.146,6.5],
- ['sunspun',445,48,.025,.146,8.76],['silk',446,1,-.604,.099,7.7],['bazaar',436,-4,1.191,.191,7.97],
- ['lionglass',416,340,.71],['foxrun',-410,339,-.267],['reedwake',15,434,2.597],
+ ['crownfast',...local('rose',0,66),.12,.099,9.3],['court',...local('rose',0,4),0,.112,8.35],['rosemarket',...local('rose',5,14),.443,.136,8.6],
+ ['rosebooth',...local('rose',11,8),-1.936,.143,4.421],['silktrade',...local('silk',5,-12),-1.842,.237,4.74],
+ ['spicebooth',...local('silk',-7.4,19.4),1.187,.284,4.463],['fruitstand',4.56,-1.32,-1.791,.217,4.22],
+ ['reedstand',...local('reed',3.66,-8),-1.674,.224,3.713],['inkstand',...local('rose',-8,27.3),1.234,.182,4.318],
+ ['teas',...local('arbor',-5,-9),1.203,.143,4.421],['bees',...local('arbor',8.38,8),-1.331,.182,4.051],
+ ['stage',...local('lion',2,-13),.117,.081,8.35],['shipwright',...local('reed',-19,3),2.973,.158,7.663],
+ ['redcedar',...local('fox',6,-10),.188,.053,6.073],['wherry',...local('reed',21,0),2.8,.184,5.668],
+ ['silkroad',...local('silk',0,25),.113,.161,8.17],['reedgate',...local('reed',-1,-23),-3.11,.107,9.79],
+ ['eastgate',...local('rose',21,0),1.56,.116,8.181],['wealdgate',...local('arbor',0,-30),-3.065,.096,9.037],
+ ['courtwatch',...local('rose',0,-11),.464,.03,4.528],['bee',...local('cross',-2,3),-.393,.179,7.154],
+ ['rampart',...local('rose',-17.5,26),-3.02,-.067,8.65],['ramparttop',...local('rose',-17.5,37.75),1.56,.172,8.3],
+ ['peals',...local('rose',-26.35,37.05),2.139,.183,4.27],['lookout',...local('rose',17,37.5),.231,.293,8.41],
+ ['treesteps',...local('arbor',-33.75,9),-3.097,.01,8.6],['upperwood',...local('arbor',-33.5,23),2.72,.076,5.8],
+ ['toy',...local('arbor',-33.5,25.66),2.101,.287,3.8],['nest',...local('arbor',17.81,34.5),-2.088,.124,4.87],
+ ['windstair',...local('arbor',8,34.5),-1.58,-.06,9.33],['tea',...local('silk',1,39.9),-1.483,.04,8.8],
+ ['teagarden',...local('silk',19.5,38.45),-1.612,.179,7.55],['smallmoon',...local('silk',25.33,38.86),-2.31,.293,4.15],
+ ['wallwalk',...local('rose',-40,0),1.56,.126,9],['gardens',...local('rose',21,-30),-1.58,.121,7.8],
+ ['arbor',...local('arbor',-1,22),-.391,.1,8.2],['treetown',...local('arbor',0,0),-1.31,.068,8.85],
+ ['leafmarket',...local('arbor',-12,-7),1.146,.146,6.5],
+ ['sunspun',...local('silk',0,54),.025,.146,8.76],['silk',...local('silk',1,7),-.604,.099,7.7],['bazaar',...local('silk',-9,2),1.191,.191,7.97],
+ ['lionglass',...local('lion',0,4),.71],['foxrun',...local('fox',-1,4),-.267],['reedwake',...local('reed',-1,-7),2.597],
  ['inside',-11.3,-5.7,1.98,.318,6.41],['loom',10.8,22.9,1.16,.428,5.78],
- ['tavern',23,-462,1.07,.229,5.69],['library',-15.94,-16.23,-.771,.541,6.6],['hall',49,-471,.26,.259,7.08],
- ['baths',426,-28,1.214,.238,7.1],['cottage',-12.5,11,1.235,.262,6.1],
- ['roomout',-6.1,-5.7,1.418,.113,6.8],['streetgate',0,44,.12,.187,8.3]
+ ['tavern',...local('rose',-26,-16),1.07,.229,5.69],['library',-15.94,-16.23,-.771,.541,6.6],['hall',...local('rose',0,-25),.26,.259,7.08],
+ ['baths',...local('silk',-19,-22),1.214,.238,7.1],['cottage',-12.5,11,1.235,.262,6.1],
+ ['roomout',-6.1,-5.7,1.418,.113,6.8],['streetgate',...local('mill',-11,-3),.12,.187,8.3]
 ])add(name,{world:false,c:2,point:[x,z],yaw,pitch,distance})
 for(const [name,x,z,yaw,pitch=.21,distance=6.75] of [
- ['evening',23,-462,1.07,.229,5.69],['candle',-12.5,11,1.235,.262,6.1],
- ['inkwell',-15.94,-16.23,-.771,.35,5.6],['curfew',49,-471,.26,.259,7.08],
- ['gatehouse',49,-380,.12,.099,9.3],['duskmarket',54,-432,.443,.136,8.6],
- ['lanternroad',445,19,.113,.161,8.17],['afterhours',0,8,-.138,.19,7.2],
- ['reednight',15,434,2.597],['moonpier',-446,-112,-1.31,.068,8.85]
+ ['evening',...local('rose',-26,-16),1.07,.229,5.69],['candle',-12.5,11,1.235,.262,6.1],
+ ['inkwell',-15.94,-16.23,-.771,.35,5.6],['curfew',...local('rose',0,-25),.26,.259,7.08],
+ ['gatehouse',...local('rose',0,66),.12,.099,9.3],['duskmarket',...local('rose',5,14),.443,.136,8.6],
+ ['lanternroad',...local('silk',0,25),.113,.161,8.17],['afterhours',0,8,-.138,.19,7.2],
+ ['reednight',...local('reed',-1,-7),2.597],['moonpier',...local('arbor',0,0),-1.31,.068,8.85]
 ])add(name,{world:false,c:2,point:[x,z],yaw,pitch,distance,time:599})
 // Keep a selection of occupied streets at player height for the release
 // guide. F10 hides the same interface players can hide on the live realm.
 const outfitFor=(set,weapon)=>({...Object.fromEntries(['head','shirt','chest','pants','hands','feet'].map(slot=>[slot,set+slot])),weapon})
 const journeys=[
- ['arrival','rosen',0,'rosepoint',[49,-380],.12,.071,8.48,'rosesteed',96],
- ['parade','rosen',0,'rosepoint',[54,-432],.44,.119,7.37,'rosesteed',108],
- ['watch','rosen',0,'rosepoint',[66,-408.5],.231,.266,7.38,'',82],
- ['oath','rosen',0,'rosepoint',[49,-471],.203,.239,6.39,'',599],
- ['shrike','briar',2,'capstaff',[-479.5,-89],2.72,.073,5.4,'',95],
- ['canopy','briar',2,'petalstaff',[-446,-112],-1.31,-.034,8.85,'palfrey',116],
- ['greenwood','briar',2,'petalstaff',[-446,-142],-3.065,.047,8.66,'palfrey',93],
- ['lanterns','silken',1,'planetwand',[445,19],.113,.122,7.841,'coursier',115],
- ['daybreak','silken',1,'planetwand',[445,48],.025,.105,8.76,'coursier',81],
- ['bazaarwalk','silken',1,'planetwand',[446,1],-.604,.052,6.57,'',97],
- ['spark','night',3,'royalbow',[418,323],.117,.067,7.49,'',116],
- ['harp','night',3,'royalbow',[23,-462],1.07,.229,5.69,'',599],
- ['marshlight','night',3,'royalbow',[-279,147],.537,.162,6.86,'nightbloom',605],
- ['unicorn','night',3,'royalbow',[-446,-142],2.13,.089,5.72,'nightbloom',604],
+ ['arrival','rosen',0,'rosepoint',local('rose',0,66),.12,.071,8.48,'rosesteed',96],
+ ['parade','rosen',0,'rosepoint',local('rose',5,14),.44,.119,7.37,'rosesteed',108],
+ ['watch','rosen',0,'rosepoint',local('rose',17,37.5),.231,.266,7.38,'',82],
+ ['oath','rosen',0,'rosepoint',local('rose',0,-25),.203,.239,6.39,'',599],
+ ['shrike','briar',2,'capstaff',local('arbor',-33.5,23),2.72,.073,5.4,'',95],
+ ['canopy','briar',2,'petalstaff',local('arbor',0,0),-1.31,-.034,8.85,'palfrey',116],
+ ['greenwood','briar',2,'petalstaff',local('arbor',0,-30),-3.065,.047,8.66,'palfrey',93],
+ ['lanterns','silken',1,'planetwand',local('silk',0,25),.113,.122,7.841,'coursier',115],
+ ['daybreak','silken',1,'planetwand',local('silk',0,54),.025,.105,8.76,'coursier',81],
+ ['bazaarwalk','silken',1,'planetwand',local('silk',1,7),-.604,.052,6.57,'',97],
+ ['spark','night',3,'royalbow',local('lion',2,-13),.117,.067,7.49,'',116],
+ ['harp','night',3,'royalbow',local('rose',-26,-16),1.07,.229,5.69,'',599],
+ ['marshlight','night',3,'royalbow',local('moss',1,0),.537,.162,6.86,'nightbloom',605],
+ ['unicorn','night',3,'royalbow',local('arbor',0,-30),2.13,.089,5.72,'nightbloom',604],
  ['campfire','vale',0,'rookpike',[-11.3,-5.7],1.98,.273,6.39,'',599],
- ['wharf','vale',3,'leafbow',[15,434],2.597,.195,6.31,'',139],
- ['wildflower','rosen',0,'rosepoint',[49,-380],2.25,.126,5.63,'rosesteed',96],
+ ['wharf','vale',3,'leafbow',local('reed',-1,-7),2.597,.195,6.31,'',139],
+ ['wildflower','rosen',0,'rosepoint',local('rose',0,66),2.25,.126,5.63,'rosesteed',96],
  ['twelve','night',3,'royalbow',[0,-28],2.12,.154,5.42,'nightbloom',126],
 ]
 for(const [name,set,c,weapon,point,yaw,pitch,distance,barding,time] of journeys){
@@ -534,7 +537,8 @@ const hunts=[
  ['roe',0,'rosen','rosepoint',-.22],['pretender',2,'briar','petalstaff',.64],
  ['mayor',3,'vale','brushbow',1.73],['memoria',2,'night','eggstaff',-.47],
  ['bailiff',1,'silken','planetwand',-.33],['ouro',0,'cinder','lionsun',.97],
- ['lutra',3,'briar','finbow',2.92]
+ ['lutra',3,'briar','finbow',2.92],
+ ['highking',0,'rosen','rosepoint',-.9],['whiteout',3,'briar','finbow',.82],['sungold',2,'briar','petalstaff',-.12]
 ]
 for(const [id,c,set,weapon,yaw] of hunts){
  const home=spawns.find(p=>p.type===id)
@@ -552,9 +556,9 @@ for(const [id,c,set,weapon,yaw] of hunts){
 // A class from each of the four orders, sharing the same party state
 // that the online client reads. Face the lens across the town square.
 for(const [title,point,yaw] of [
- ['guard',[49,-434],.045],['crossing',[-446,-137],-3.065],
- ['voyage',[445,19],.126],['orchard',[52,-381],-2.898],
- ['theatre',[418,323],.12],['travelers',[0,-28],3.16]
+ ['guard',local('rose',0,12),.045],['crossing',local('arbor',0,-25),-3.065],
+ ['voyage',local('silk',0,25),.126],['orchard',local('rose',3,65),-2.898],
+ ['theatre',local('lion',2,-13),.12],['travelers',[0,-28],3.16]
 ]){
  const members=[
   ['Calder',0,0,'rosen','rosepoint',0,0,''],
@@ -582,13 +586,13 @@ for(const [title,point,yaw] of [
 // Review the exact release frame from both sides of the bow and the path over the west rail.
 for(const [title,point,yaw,pitch,distance,lift=0] of [
  ['bellcarpet',[3.97,.41],-.83,.665,5.7],
- ['runner',[49,-472],.81,.68,9.5],
- ['southgate',[47,-386],-.067,-.148,8.8],
- ['westwalk',[18,-409],2.981,.53,8.05],
- ['cottage-floor',[20,-417],1.26,.391,6.533]
+ ['runner',local('rose',0,-26),.81,.68,9.5],
+ ['southgate',local('rose',-2,60),-.067,-.148,8.8],
+ ['westwalk',local('rose',-31,37),2.981,.53,8.05],
+ ['cottage-floor',local('rose',-29,29),1.26,.391,6.533]
 ])add(title,{point,yaw,pitch,distance,world:false,hidden:true,heroState:{lift}})
 for(const [name,count,yaw] of [['vault',9,1.31],['eaves',22,1.26],['tiles',28,-.38]]){
- add(name,{point:[20,-408.85],heroState:{talents:Array(9).fill(0)},gear:{weapon:'star3'},c:3,world:false,hidden:true,
+ add(name,{point:local('rose',-29,37.15),heroState:{talents:Array(9).fill(0)},gear:{weapon:'star3'},c:3,world:false,hidden:true,
   yaw,pitch:.328,distance:6.533,setup:({send,tick},p)=>{
    for(let i=1;i<=count;i++){
     send(p,'move',{seq:i,x:0,z:-1,angle:Math.PI,jump:i===1})
@@ -616,9 +620,9 @@ for(let c=4;c<=6;c++){
  add('lessons'+c,{c,world:false,panel:'Book',gear:{weapon:'star'+c}})
 }
 for(const [name,x,z,yaw] of [
- ['highchord',33,-624,.07],['wrenwood',-625,-158,1.52],['brasswell',633,-50,.03],
- ['crossroads',654,134,.06],['abbeyroad',32,-607,.11],['wrenmill',-638,-158,.88],
- ['forgewell',633,-68,-.54],['heights',-194,-594,1.77],['mantle',-645,-117,.62]
+ ['highchord',...local('chord',1,18),.07],['wrenwood',...local('wren',13,0),1.52],['brasswell',...local('brass',-1,18),.03],
+ ['crossroads',...local('brass',20,202),.06],['abbeyroad',...local('chord',0,35),.11],['wrenmill',...local('wren',0,0),.88],
+ ['forgewell',...local('brass',-1,0),-.54],['heights',...local('abbeyFall',190,65),1.77],['mantle',...local('wren',-7,41),.62]
 ]){
  add(name,{c:4,gear:{weapon:'star4'},point:[x,z],yaw,pitch:.18,distance:8.33,hidden:true})
 }
@@ -630,8 +634,8 @@ for(let i=0;i<8;i++){
   hidden:true,phase:i*Math.PI/4,run:1,yaw:i%3===0?1.27:2.63,distance:3.71,pitch:.116,heroState:{appearance:design}})
 }
 add('continent',{panel:'Map'})
-add('abbeychart',{panel:'Map',point:[32,-642],zoom:3.1,mapx:-122,mapz:-586})
-for(const [kind,c,x,z,yaw] of [['hourglass',6,646,-509,.36],['vespers',4,-384,-659,.23],['rootsong',5,-673,404,.29]]){
+add('abbeychart',{panel:'Map',point:local('chord'),zoom:4.7,mapx:towns.chord.x,mapz:towns.chord.z})
+for(const [kind,c,x,z,yaw] of [['hourglass',6,...local('thirst'),.36],['vespers',4,...local('abbeyFall'),.23],['rootsong',5,...local('harrow'),.29]]){
  add('danger-'+kind,{c,point:[x,z+6],gear:{weapon:'star'+c,feet:'wing',pants:'chausses',chest:'mail'},world:false,yaw,pitch:.467,distance:10.4,
    heroState:{level:18},setup:({mob,tick},p)=>{
     const target=mob(kind,x,z)
@@ -639,6 +643,45 @@ for(const [kind,c,x,z,yaw] of [['hourglass',6,646,-509,.36],['vespers',4,-384,-6
     tick(.96)
     return {target}
    }})
+}
+// The camera follows the two bridge directions, including at the portals.
+for(const [id,b] of [['lionway',sunSpan],['northwind',stoneSpan]]){
+ const yaw=Math.atan2(-b.dx,-b.dz)
+ for(const [suffix,along,angle,pitch,distance] of [
+  ['',-b.half-3.4,.032,.091,8.35],['-crest',5,-.233,.2,9.3],
+  ['-bank',-b.half-8,.69,.131,11.8],['-dusk',-b.half+17,.12,.038,7.8],
+  ['-return',b.half+6,3.124,.097,9.35]
+ ]){
+  add(id+suffix,{c:2,point:bridgePoint(b,along),yaw:yaw+angle,pitch,distance,
+    world:false,heroState:{level:18,angle:Math.PI+yaw,mounted:true,barding:'rosesteed'},gear:outfitFor('rosen','petalstaff'),hidden:true,
+    run:.71,phase:1.04,time:suffix==='-dusk'?598:96})
+ }
+}
+for(const [name,point,yaw,pitch=.114] of [
+ ['northlight',local('sleet',0,22),.083],['rookice',local('firn',0,27),.23],
+ ['whitepass',chart(355,448),.206],['blackbough',chart(1032,669),-.093],
+ ['clifftop',chart(1606,651),2.95,.4],['riseway',local('choir',-6,43),.652],
+ ['elder',local('arbor',0,82),.11],['bluewater',chart(1110,394),.42],
+ ['plain',chart(523,619),1.688],['oldway',local('rose',117,0),1.622],
+ ['sandy',chart(1399,293),-1.6],['oasis',chart(1481,446),1.62],
+ ['tidepath',chart(1670,194),-.623],['smallshard',local('islet',-4,9),-1.88],
+ ['coldroad',bridgePoint(snowBridge,-20),-1.42],['icegrove',chart(626,149),1.247],
+ ['southbank',local('reed',0,-43),3.124],['honeyroad',local('penny',51,0),1.6]
+]){
+ const heroState={level:18,angle:yaw+Math.PI,mounted:true,barding:'palfrey'}
+ add(name,{c:2,point,yaw,pitch,distance:9.33,heroState,gear:outfitFor('briar','petalstaff'),hidden:true,time:102,phase:.81,run:.79})
+}
+add('route-north',{panel:'Map',pin:local('firn')})
+add('route-west',{panel:'Map',pin:local('crown')})
+add('route-east',{panel:'Map',pin:local('lion')})
+add('ice-pilot',{panel:'Talk',npc:'orca',info:'leadsound',c:4,world:false,heroState:{level:11,done:['pilot']}})
+add('eveningwatch',{c:2,point:local('sleet',0,18),yaw:.083,pitch:.164,distance:7.81,time:599,hidden:true})
+for(const b of [sunSpan,stoneSpan]){
+ const yaw=Math.atan2(-b.dx,-b.dz)
+ for(const [suffix,along,side,delta] of [['-sound',-b.half+2,-17,.92],['-quay',b.half-3,18,3.98],['-shore',-b.half,-24,.66]]){
+  add((b.stone&&b===sunSpan?'lionway':'northwind')+suffix,{c:2,point:bridgePoint(b,along,side),
+    yaw:yaw-delta,pitch:.1,distance:7.1,world:false,hidden:true,heroState:{level:18,angle:Math.PI+yaw-delta},gear:outfitFor('briar','petalstaff')})
+ }
 }
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))

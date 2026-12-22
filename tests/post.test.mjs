@@ -15,7 +15,8 @@ test('postal routes follow open roads and reach every stop in both directions',(
   for(const id of n.shop)assert(items[id]&&!items[id].quest)
   before.set(n.id,{x:n.x,z:n.z,next:1})
  }
- for(let frame=0;frame<10700;frame++){
+ const maxTime=Math.max(...couriers.map(n=>n.stops.reduce((s,[x,z,w=0],i)=>s+w+1+(i?Math.hypot(n.stops[i-1][0]-x,n.stops[i-1][1]-z)/1.63:0),0)))
+ for(let frame=0;frame<2*maxTime/.05;frame++){
   tickPost(realm,.05)
   for(const n of realm.post.values()){
    const prev=before.get(n.id)

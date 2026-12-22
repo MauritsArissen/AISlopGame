@@ -11,6 +11,8 @@ const {abs,min,max,cos,sin,ceil,round}=Math
 // Form, plaster / stone, structural timber, local cloth, pane, roof tint.
 // Related ports carry a common livery in different cuts.
 const towns={
+ sleet:['snow','90b9cc','2e3b52','29516a','f59e57','b1deeb'],
+ firn:['snow','d4d7e5','532e30','8a3841','ffd78c','d7e8ef'],
  haven:['gable','ffedc8','764735','28487f','ffad31','f7e9ef'],
  cross:['straw','f7d484','82512b','ac451c','ffb732','e4ad55'],
  marsh:['steep','e4b390','402636','9a2330','fc952a','d28469'],

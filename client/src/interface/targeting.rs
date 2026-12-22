@@ -49,7 +49,7 @@ impl Hud {
         let spell = &ui.rules.spellbooks[g.snapshot.me.c][id];
         let distance = at.distance(g.driver.pos);
         let valid = distance <= spell.range
-            && at.abs().max_element() <= t.limit
+            && t.bounds.contains(at)
             && !t.blocked(at, 0.12, f32::NEG_INFINITY)
             && t.sight(g.driver.pos, g.driver.lift, at);
         g.view.reticle = Some(Reticle {

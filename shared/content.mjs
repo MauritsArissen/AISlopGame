@@ -9,6 +9,7 @@ import {materials,trades} from './catalog/harvest.mjs'
 export {trades}
 import {passes,questDrops as passDrops} from './passes.mjs'
 import {finds,provinceDrops,searches} from './catalog/finds.mjs'
+import {reachStories} from './reach-stories.mjs'
 import {provinceStories} from './province-stories.mjs'
 export const questDrops={...passDrops,...provinceDrops}
 export {searches}
@@ -189,6 +190,7 @@ frontier(item,recipes,quest)
 passes(item,recipes,quest)
 finds(item)
 provinceStories(quest)
+reachStories(quest)
 for(const id of ['bud','lily','ore','fish','hide','ingot','shard','core','amethyst','amber','scale','claw','horn','silk','heart'])items[id].material=true
 export const gift=(q,c)=>q.gift==='class'?'star'+c:q.gift
 export const ready=(p,q)=>!!p.active[q.id]&&q.objectives.every((o,i)=>p.active[q.id][i]>=o[2])

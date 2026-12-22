@@ -1,4 +1,4 @@
-export const VERSION='0.6.0'
+export const VERSION='0.7.0'
 import {callings,newBuffs} from './callings.mjs'
 export const CLASSES=[
  {name:'Sunwarden',role:'Tank',weapon:'Sunlance',color:'#ffbe4a',maxHp:185,armor:12,strength:6,agility:4,intellect:5,

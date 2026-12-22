@@ -7,6 +7,10 @@ const {cos,sin,abs,max,min}=Math
 // Deep chest and long metacarpals on the harts. Mustelids have a flexible
 // lower back, broad paws and a powerful taper from haunch to tail tip.
 const coats={
+ boreal:['6378a6','243155','fff3cf','18203f','49c9da'],
+ highking:['1e354e','112037','b0eefd','202145','69d6fc'],
+ ermine:['c6d9e3','535b84','fffce7','352039','3a7289'],
+ brash:['72879c','313754','f0ead4','192436','70c2cb'],
  lanternhart:['d5a258','66293a','ffec94','48202c','bd443c'],
  rootsong:['293e3f','352341','93e9bd','2c2031','258975'],
  whisk:['c98142','281e39','fff6cd','231525','2e523d'],
@@ -153,7 +157,7 @@ function ear(a,cfg,rows,side){
  let prev=socket(c,rows,start,start+2,first,2,rows[start+2][first+1],1)
  const b=side>0?18:19,[x,y,z]=cfg.ears
  a.joint(b,side*x,y,z)
- const short=a.kind==='whisk'||a.kind==='marten'||cfg===river
+ const short=a.kind==='whisk'||a.kind==='ermine'||a.kind==='marten'||cfg===river
  const shape=cfg===woodland?
  [[.045,.036,-.006,.082,.043],[.137,.072,-.035,.112,.053],[.229,.115,-.059,.078,.034],[.284,.146,-.071,.009,.006]]:
  short?[[.044,.034,-.014,.081,.052],[.086,.092,-.002,.071,.047],[.116,.107,.005,.041,.023],[.118,.121,.005,.006,.003]]:
@@ -172,7 +176,7 @@ function ear(a,cfg,rows,side){
 function face(a,cfg){
  const [p,d,w,dark]=coats[a.kind]
  const deer=cfg===woodland,otter=cfg===river
- const look=a.kind==='rootsong'?'8ef9ba':a.kind==='memoria'?'5eeabc':a.kind==='silverfox'||a.kind==='lutra'?'7ce1ee':'f4b35e'
+ const look=a.kind==='highking'?'93faff':a.kind==='rootsong'?'8ef9ba':a.kind==='memoria'?'5eeabc':a.kind==='silverfox'||a.kind==='lutra'?'7ce1ee':'f4b35e'
  a.eyes(cfg.eyes,look,otter||deer,m=>{
   tuft(m,[[-.044,.034,-.025,.003],[.003,.059,-.004,.016],[.071,.054,-.029,.001]],deer?w:d)
  })
@@ -200,7 +204,7 @@ function face(a,cfg){
 
 function rack(a){
  if(a.kind==='doe')return
- const moss=['hart','memoria','rootsong'].includes(a.kind),lord=['roe','rootsong','memoria'].includes(a.kind)
+ const moss=['hart','memoria','rootsong'].includes(a.kind),lord=['highking','roe','rootsong','memoria'].includes(a.kind)
  const bone=lord?'ecc879':moss?'755344':'d99555'
  a.attach(1,m=>{
   for(const s of [-1,1])m.at(chain(T(.082*s,1.751,.726),Y(s*.157),S(s,lord?1.06:.86,lord?1:.875)),()=>{
@@ -265,7 +269,7 @@ function trophies(a,cfg){
  }
 }
 export function beast(kind){
- const cfg=['doe','stag','roe','hart','memoria','lanternhart','rootsong'].includes(kind)?woodland:['fisher','lutra'].includes(kind)?river:brush
+ const cfg=['doe','stag','roe','hart','memoria','lanternhart','rootsong','boreal','highking'].includes(kind)?woodland:['fisher','brash','lutra'].includes(kind)?river:brush
  const a=new Creature(kind),b=cfg.tail.length,u=b+cfg.trunk.length+1
  const holes=[]
  for(const k of [1,8])for(const i of [1,12])holes.push([b+k,b+k+3,i,3])
@@ -292,7 +296,7 @@ export function beast(kind){
  face(a,cfg)
  trophies(a,cfg)
  const [p,d,w,dark,tint]=coats[kind],deer=cfg===woodland,otter=cfg===river
- const variation=['marten','silverfox','whisk'].includes(kind)
+ const variation=['marten','silverfox','whisk','ermine'].includes(kind)
  a.soften()
  return a.finish((g,{pos:[x,y,z],normal:[nx,ny,nz],light})=>{
   const fur=.055*cos(41*y+12*x-13*z)+.039*sin(48*x+22*z+17*y)

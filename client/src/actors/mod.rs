@@ -89,6 +89,11 @@ impl Look {
         }
         match rules.skin(&self.kind) {
             "vespers" => 1.43,
+            "highking" => 1.57,
+            "boreal" => 1.09,
+            "brash" => 1.18,
+            "whiteout" => 1.66,
+            "sungold" => 1.56,
             "hourglass" => 1.77,
             "rootsong" => 1.52,
             "whisk" => 0.94,

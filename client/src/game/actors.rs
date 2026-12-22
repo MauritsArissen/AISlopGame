@@ -174,7 +174,7 @@ impl Actors {
             a.y = terrain.sample(pos, true);
         }
         a.look = look;
-        if matches!(role, Role::Resource(_)) && terrain.at(pos).floor < -0.48 {
+        if matches!(role, Role::Resource(_)) && terrain.at(pos).floor() < -0.48 {
             a.y = -0.48
         }
         a

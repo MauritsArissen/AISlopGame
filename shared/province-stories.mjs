@@ -18,13 +18,13 @@ export function provinceStories(quest){
 
  const rest=line('One Minute of Silence','clovis',11)
  rest('vesperloan','A Borrowed Minute','alto',
-  'Every evening the abbey bell swallows one minute. Yesterday my tea went from too hot to cold without ever being tea. Take the east gate of Crownfast and follow the north pass to Highchord.',
+  'Every evening the abbey bell swallows one minute. Yesterday my tea went from too hot to cold without ever being tea. Take the west gate of Crownfast and turn north to Highchord.',
   [talk('alto')],421,82,'feast','We are missing sixty seconds. The courser chicks have learned to sing them.')
  rest('vesperchoir','Six O’Clock, Again','sopra',
   'Drive the vesper coursers away from the abbey. When their throats glow, step behind them. They cannot see past the ends of their beaks.',
   [hunt('chough',4)],681,141,'rubytart','I heard the kettle whistle for the first time in a year. Where did the second half of the note go?')
  rest('vesperwax','A Candle With Legs','alto',
-  'A stag came in here with a lit candle between its antlers and ordered a room. Worse, it paid with the missing half of my whistle. Track its herd west across the bridge.',
+  'A stag came in here with a lit candle between its antlers and ordered a room. Worse, it paid with the missing half of my whistle. Track its herd to the southwest, near the Briar Chapel.',
   [hunt('lanternhart',4)],827,177,'knuckle','Each antler is an organ pipe. The choir has taken refuge in the old chapel.')
  rest('vesperend','The Last Rest','clovis',
   'Beyond the western lake lies a bell without a tower. Listen there and put an end to the Unringing. Then tell Clovis that for one minute he may do precisely as he pleases.',
@@ -32,7 +32,7 @@ export function provinceStories(quest){
 
  const grove=line('The Forest Has Teeth','fern',12)
  grove('ache','A Very Large Patient','mossbell',
-  'A tree walked through the garden last night, moaning. Follow the road west of Thornweald into Wrenwood and ask Nella how to check a tree for cavities.',
+  'A tree walked through the garden last night, moaning. Follow the road northwest of Thornweald into Wrenwood and ask Nella how to check a tree for cavities.',
   [talk('mossbell')],457,113,'stew','First, get it to open its mouth. Then find a ladder.')
  grove('brushes','The Brush Thieves','beech',
   'Thimbletails stole my last four brushes. They hide in the cutbanks outside town. When one kicks up a circle of frost, stay close to its nose.',

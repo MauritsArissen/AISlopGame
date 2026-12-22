@@ -1,8 +1,8 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 111 quests, practice 12 professions and explore 17 regions connecting 22 settlements. The current level cap is 18.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 122 quests, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
 
-[![Arriving at Wrenwood](snapshots/0.6.0/wrenwood.png)](docs/0.6.0.md)
+[![Northwind Viaduct](snapshots/0.7.0/northwind-crest.png)](docs/0.7.0.md)
 
 [Watch the 16-second High Roads preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.6.0/Everchime-0.6.0.mp4) · [Watch the 35-second game preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.0/Everchime-0.5.0.mp4)
 
@@ -10,7 +10,11 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [Screenshots](snapshots/0.6.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [Screenshots](snapshots/0.7.0/) · [Releasing](docs/RELEASING.md)
+
+## The White Reach in 0.7.0
+
+Start in the southeast of the [new continent](snapshots/0.7.0/continent.png). Ride west past the bees of Honeycross and follow the great oaks into Morrowwood. Take the forest roads through the plains, cross Northwind Viaduct to the ice island or head east over the Lionway into the desert. The [travel guide](docs/0.7.0.md) has directions to three stories and a map of the crossings.
 
 ## The High Roads in 0.6.0
 
@@ -68,7 +72,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.6.0
+node tools/check-version.mjs v0.7.0
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

@@ -11,13 +11,14 @@ export {couriers} from './world/post.mjs'
 export * from './world/ecology.mjs'
 export {trees,rocks} from './world/flora.mjs'
 export {blocks,civic,lineOfSight,solid,streets,streetEdge} from './world/footprints.mjs'
-import {limit,clamp,height,water,maxGrade,steep} from './world/terrain.mjs'
+import {bounds,deepWater,clamp,height,water,maxGrade,steep} from './world/terrain.mjs'
 import {solid,solidAtFoot} from './world/footprints.mjs'
 
 // Check rise per metre on each substep, including diagonals. A real jump
 // can clear a rail, but never pulls a walker up a vertical bank.
 export function walkable(x,z,u,v,feet=-Infinity){
  const base=height(x,z),next=height(u,v)
+ if(next<=deepWater&&next<base)return false
  if(next<=Math.max(base,feet)+.00001)return true
  return next<=base+Math.hypot(u-x,v-z)*maxGrade+.00001&&!steep((x+u)*.5,(z+v)*.5)
 }
@@ -42,8 +43,8 @@ export function move(o,dx,dz,feet){
  }
  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.28))
  for(let i=0;i<n;i++){
-  step(clamp(o.x+dx/n,-limit,limit),o.z)
-  step(o.x,clamp(o.z+dz/n,-limit,limit))
+  step(clamp(o.x+dx/n,bounds.west,bounds.east),o.z)
+  step(o.x,clamp(o.z+dz/n,bounds.north,bounds.south))
  }
  return feet
 }

@@ -28,7 +28,7 @@ export function frontier(item,recipes,quest){
   'Thornback tears down a hive every time he smells brass. Drive him from the west arch and give Mira the key. It opens her mother’s chart case.',
   [['kill','tusker',3],['kill','orchard',1]],295,72,'tide','Inside the case is a ship’s log. The last entry was written two hundred miles inland.')
  quest('trail','A Horse Remembers',marsh,'sol','rook','river',
-  'My mare came home with a reed in her bridle and red clay up to her knees. She was sold to Rook last spring. Find him beyond Honeycross, in the red marsh.',
+  'My mare came home with a reed in her bridle and red clay up to her knees. She was sold to Rook last spring. Take the Honeycross road into Morrowwood. Rook watches the marsh west of Thornweald.',
   [['talk','rook',1]],162,31,'feast','I set her loose when the reeds began marching.')
  quest('red','March of the Reeds',marsh,'rook','rook','trail',
   'A ship is growing through the fen. Its crew have taken root. Find the red figurehead west of the watch, and make sure the crew leave the road open.',
@@ -37,7 +37,7 @@ export function frontier(item,recipes,quest){
   'The Red Mast waits at the drowned arch to the northwest. Cut it down before the hull reaches us. Let Sol know I could use that mare again.',
   [['kill','fenwolf',3],['kill','redmast',1]],456,110,'braid','Then you had better take a fresh saddle. And this little loop of thorns from the bridle.')
  quest('letter','A Wick for the Window',bay,'pim','bea','wreck',
-  'There is a bridge beyond the coffer now. Carry my sister a loaf across the sound and tell her the light in my kitchen is for her.',
+  'Follow the mill road southwest over Gooseford. Carry my sister a loaf to Tidecross and tell her the light in my kitchen is for her.',
   [['talk','bea',1]],160,32,'tackle','All this time I thought that lamp was for the miller’s wife.')
  quest('flour','A Measure of Salt',bay,'bea','bea','letter',
   'Find my chalk marks southeast of here. The highest mark was yesterday’s tide. Clear away the tidebacks and tell me whether the water has risen again.',
@@ -52,13 +52,13 @@ export function frontier(item,recipes,quest){
   'One sailor walked ashore without his shadow. The Wickless keeps it in the broken arch behind the lamp. Free him. Bea has been keeping his supper warm.',
   [['kill','castaway',4],['kill','wickless',1]],332,76,'wing','Sit down. There is always room for one more.')
  quest('snow','A Letter from Tomorrow',winter,'fenn','isol','silent',
-  'This letter is in my hand. It asks me to burn a book that has yet to be written. Take it north past the Choir to Isolde, at Greycliff.',
+  'This letter is in my hand. It asks me to burn a book that has yet to be written. Find Isolde at Greycliff, up the pass north of Highchord Abbey.',
   [['talk','isol',1]],195,39,'atlas','Tomorrow is a long time in the library. You may have arrived just in time.')
  quest('ledger','The Book of Frost',winter,'isol','isol','snow',
   'Follow the stalkers north through the snow gate. Their tracks stop where the book begins. Tell me the name on the first page.',
   [['kill','rime',4],['visit','ledger',1]],349,87,'amethyst','Fenn. It was always going to be Fenn.')
  quest('index','A Name Between Lines',winter,'isol','cato','ledger',
-  'The Blind Index guards the far northern shelves. Strike his name from the book. Bring the blank page to Cato across the eastern pass.',
+  'The Blind Index guards the far northern shelves. Strike his name from the book. Bring the page to Cato in the Glassworks. The ice island is reached by the viaduct from northern Morrowwood.',
   [['kill','echo',4],['kill','index',1]],442,109,'glacier','See how it shines? What you brought me is a pane of glass.')
  quest('mirror','The Back of the Mirror',winter,'cato','cato','index',
   'Take the pane to the Mirror of Cinders in the northeast. Brush away the ash the obsidian tuskers kick up. Hold the page to the light.',
@@ -67,7 +67,7 @@ export function frontier(item,recipes,quest){
   'Shatter the Hearth of Glass behind the mirror. Then give the fragments to Fenn. Ask him what he would like to write instead.',
   [['kill','glass',3],['kill','crucible',1]],541,122,'eclipse','A recipe book, I think. I have always wanted to learn how to bake.')
  quest('grove','One for the Stars',grove,'ama','linn','forge',
-  'Take the Honeycross road south over the sound to Veilgrove. My old teacher Linn can show you how to catch starlight in a cup.',
+  'Follow the road west of Honeycross through the trees to Veilgrove. My old teacher Linn can show you how to catch starlight in a cup.',
   [['talk','linn',1]],177,38,'sap','Set the cup down gently. The stars are asleep.')
  quest('moth','The Midnight Cup',grove,'linn','linn','grove',
   'Nightbloom prowlers stalk the path to the cup southwest of here. Leave a dusk lily where the starlight gathers. Watch the moths drink.',
@@ -76,7 +76,7 @@ export function frontier(item,recipes,quest){
   'The Star Eater has found the grove. Break the veil weavers’ spell and send him back into the night. Bring the last clear drop to Ama.',
   [['kill','weaver',4],['kill','thorn',1]],479,114,'eclipse','One drop is enough. Here, hold the lantern up and see the world turn.')
  quest('mandate','The Queen’s Invitation',salt,'orrin','hart','last',
-  'A crown washed up the morning the bells went quiet. Take the bridge beyond the mill and ride east to Salt Keep. Ask Hart what became of its queen.',
+  'A crown washed up the morning the bells went quiet. Cross the forest to Crownfast. Ride southwest to Salt Keep. Ask Hart what became of its queen.',
   [['talk','hart',1]],218,42,'feast','She gave her kingdom to the sea. The sea has come to collect.')
  quest('throne','The Drowned Throne',salt,'hart','hart','mandate',
   'The ivory guard still walk the south road. Pass them and read the writing on the drowned throne among the arches. Read it twice.',

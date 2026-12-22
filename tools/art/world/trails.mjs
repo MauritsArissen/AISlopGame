@@ -1,20 +1,21 @@
 // Build a small compass graph for the printed chart. Each edge must be
 // walkable in both directions. No jumping, dropping off ledges or squeezing
 // between fence posts. This never changes the movement of an actual player.
-import {solid,streetEdge,steep,height,platformAt,limit,maxGrade,water,bridge,pathDistance,start,paving} from '../../../shared/world.mjs'
+import {solid,streetEdge,steep,height,platformAt,bounds,width,depth,deepWater,indexOf,maxGrade,water,bridge,pathDistance,start,paving} from '../../../shared/world.mjs'
 
-const side=limit*2+1
-const offset=(x,z)=>x+limit+(z+limit)*side
+const side=width+1
+const offset=indexOf
 const offsets=[1,side,-1,-side]
 export function trails(){
- const count=side*side
+ const count=side*(depth+1)
  const graph=Buffer.alloc(count*2),grade=new Float32Array(count)
  const open=(x,z)=>!solid(x,z,.56)&&
   !steep(x+.25,z+.1)&&!steep(x+.1,z+.25)&&!steep(x-.15,z+.16)&&
   !steep(x-.25,z-.1)&&!steep(x-.1,z-.25)&&!steep(x+.15,z-.16)
- for(let z=-limit;z<=limit;z++)for(let x=-limit;x<=limit;x++){
-  if(!open(x,z))continue
-  const i=offset(x,z),h=height(x,z)
+ for(let z=bounds.north;z<=bounds.south;z++)for(let x=bounds.west;x<=bounds.east;x++){
+  const h=height(x,z)
+  if(h<=deepWater||!open(x,z))continue
+  const i=offset(x,z)
   const d=Math.min(pathDistance(x,z),streetEdge(x,z)+1.62)
   grade[i]=h
   // Small integer weights allow crossings to be worth a detour.
@@ -35,8 +36,8 @@ export function trails(){
    graph[2*j]|=1<<dir
    graph[2*i]|=4<<dir
   }
-  if(x> -limit)link(0,x-.5,z)
-  if(z> -limit)link(1,x,z-.5)
+  if(x>bounds.west)link(0,x-.5,z)
+  if(z>bounds.north)link(1,x,z-.5)
  }
  // Eliminate islands, including the flat summits of unclimbable ridges,
  // so a pin on a roof cannot waste frames on an impossible search.

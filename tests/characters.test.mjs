@@ -54,7 +54,7 @@ test('returning players keep valid positions and escape new water, walls and ste
  // account caught inside a newly placed wall still has to be relocated.
  assert.equal(dist(restore({x,z}),{x,z}),0)
  const wall={x:x-(q%2?d:w)*.5+.13,z}
- const ridge=Array.from({length:320},(_,i)=>({x:-i,z:-52})).find(o=>steep(o.x,o.z)&&!solid(o.x,o.z))
+ const ridge=Array.from({length:320},(_,i)=>({x:i-64,z:-281})).find(o=>steep(o.x,o.z)&&!solid(o.x,o.z))
  assert(ridge)
  for(const at of [{x:river(47),z:47},wall,ridge]){
   const hero=restore(at)

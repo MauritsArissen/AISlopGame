@@ -1,4 +1,4 @@
-# Everchime v0.6.0
+# Everchime v0.7.0
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -90,6 +90,16 @@ Drag windows by the title bar. Right-click a unit frame and choose **Move frames
 Walk through the doors of houses, workshops, inns and the two great halls. In Bellhaven, look for **Min Nutmeg** at the Tin Cup, northwest of the square. Take **Eight Seats for One** to learn trades while preparing breakfast for a giant. Stand still in an inn for eight seconds to earn **Well rested**. It grants 25% more experience from enemies for 15 minutes.
 
 Choose **Set home** at any innkeeper for free. **H** brings you back there outside combat and you revive there after death. Right-click the Hearthstone on your bar to mark home. Choose **Unbind** at your current inn to restore Bellhaven. **Inn mirror** lets you preview a change of appearance. Confirming a new look costs eight copper. You can hide your helmet for free in **C** and keep its stats.
+
+## Crossing the continent
+
+**M** opens the [atlas](../snapshots/0.7.0/atlas.png). Bellhaven is on the southeastern plain. Scroll at a point to zoom in, drag to pan, click a destination for a trail and right-click to clear it. Follow the road west past Pennywick and Honeycross to enter Morrowwood.
+
+- The west road past Thornweald crosses the Redfen hills on the way to Crownfast. From Crownfast, take the west gate toward Highchord Abbey and the glacier or leave by the south gate for the Brass Downs.
+- Nella Mossbell in Wrenwood starts **The Second Captain**. Cross Northwind Viaduct and follow the coast to Northlight.
+- Velvet Paws in Foxrun starts **The Long Way Round**. Ride north, take the fork east over the Lionway and follow the wells through the desert.
+
+Discover each waystone in person. Inns bind your Hearthstone. Returners from releases before 0.7.0 arrive near their former settlement on the new map.
 
 ## The High Roads
 

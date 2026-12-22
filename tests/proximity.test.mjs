@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
-import {dist,rng,limit} from '../shared/world.mjs'
+import {dist,rng,bounds,width,depth} from '../shared/world.mjs'
 import {creature} from '../server/simulation/visibility.mjs'
 
 test('observer cells preserve the exact view, personal marks and spawn order on both sides of the map',()=>{
  const {realm,add,mob,place}=fixture({population:true}),next=rng(90)
  const players=Array.from({length:64},(_,i)=>add('Test'+i))
- const samples=[-limit,-528,-72,-24,-.001,0,24,limit]
+ const samples=[bounds.west,-528,-72,-24,-.001,0,24,bounds.east]
+ const rows=[bounds.north,-528,-72,-24,-.001,0,24,bounds.south]
  let compare=0
  const edges=[mob('wolf',58,0),mob('wolf',-57.999,0),mob('wolf',24,24)]
  for(let i=0;i<players.length;i++){
@@ -22,7 +23,7 @@ test('observer cells preserve the exact view, personal marks and spawn order on 
  }
  for(let frame=0;frame<7;frame++){
   players.forEach((p,i)=>{
-   const at=frame?{x:(2*next()-1)*limit,z:(2*next()-1)*limit}:{x:samples[i%8],z:samples[i>>3]}
+   const at=frame?{x:bounds.west+next()*width,z:bounds.north+next()*depth}:{x:samples[i%8],z:rows[i>>3]}
    place(p,at)
    edges[i%3].marks.set(p.id,{count:1+i%3})
   })

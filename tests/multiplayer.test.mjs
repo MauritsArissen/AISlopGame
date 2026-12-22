@@ -1,3 +1,4 @@
+import {nodes as fishingNodes} from '../shared/world.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -162,7 +163,8 @@ test('tools replicate once per gathering start or stop without broadcasting priv
  const {realm,add,tick,send,place,join}=fixture()
  const p=add('Angler'),friend=add('Wren')
  join(p,friend)
- place(p,{x:-29,z:-5})
+ const [x,z]=fishingNodes[6].bank
+ place(p,{x,z})
  const writer=new Replicator(),reader=new Snapshots()
  let view,packet
  friend.send=m=>{

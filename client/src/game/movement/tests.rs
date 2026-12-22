@@ -97,12 +97,19 @@ fn predicted_running_jump_clears_the_west_rail_and_walks_the_cottage_pitch() {
     let r = crate::content::Rules::read(&a).unwrap();
     let t = Terrain::load(&a, &r).unwrap();
     let p = hero();
+    let rampart = r
+        .waystones
+        .iter()
+        .find(|s| s.id == "way_rose")
+        .unwrap()
+        .pos()
+        + Vec2::new(-36., 30.15);
     for fps in [30, 60, 144] {
         let mut d = Driver::default();
         d.sync(
             Sample {
-                x: 20.,
-                z: -408.85,
+                x: rampart.x,
+                z: rampart.y,
                 ..Default::default()
             },
             &t,
@@ -128,7 +135,11 @@ fn predicted_running_jump_clears_the_west_rail_and_walks_the_cottage_pitch() {
                 assert_eq!(t.interior(d.pos, floor), roof.room);
             }
         }
-        assert!((d.pos.y + 420.25).abs() < 0.01, "{fps} Hz {:?}", d.pos);
+        assert!(
+            (d.pos.y - rampart.y + 11.4).abs() < 0.01,
+            "{fps} Hz {:?}",
+            d.pos
+        );
         assert!(t.roof_blocks(d.pos, t.roof(d.pos).unwrap().bottom, 0));
         for _ in 0..fps * 2 {
             d.step(
@@ -177,8 +188,8 @@ fn late_bridge_ack_does_not_change_the_jump_or_the_camera() {
     let rules = crate::content::Rules::read(&assets).unwrap();
     let t = Terrain::load(&assets, &rules).unwrap();
     let mut driver = Driver::default();
-    let (x, z, along_z) = rules.bridges[0];
-    assert!(!along_z);
+    let crate::content::Bridge { x, z, dx, .. } = rules.bridges[0];
+    assert_eq!(dx, 1.);
     driver.sync(
         Sample {
             x,

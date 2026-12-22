@@ -34,20 +34,20 @@ export function passes(item,recipes,quest){
   'I was mayor for nine lovely minutes. Then they counted the pond. Check the final tally on the soapbox and ask Nibs who paid for all that bread.',
   [['visit','podium',1],['talk','nibs',1]],96,16,'bread','Anonymous donor. Tall. White waistcoat. Put his entire head in the ink.')
  quest('petition','In Their Own Hand',ballot,'nibs','nibs','vote',
-  'Three tollgatherers west of town signed the roll with the same foot. Take a signed quill from each goose. Check the bodies yourself. They swallow the evidence.',
+  'Three tollgatherers northwest of town signed the roll with the same foot. Take a signed quill from each goose. Check the bodies yourself. They swallow the evidence.',
   [['collect','quill',3]],168,29,'focus','Three different quills. One foot. This is going to be an absolute swine to file.')
  quest('mayor','His Worship Bites',ballot,'nibs','mott','petition',
-  'Follow the lanes west to His Worship, Honk III. He has eaten the town seal and most of the bylaws. Bring Mott the crown. Leave him the seal.',
+  'Follow the lanes northwest to His Worship, Honk III. He has eaten the town seal and most of the bylaws. Bring Mott the crown. Leave him the seal.',
   [['collect','tiara',1]],231,46,'quillband','I accept the crown on behalf of the council. The council has just flown south.')
  quest('expenses','Reasonable Expenses',ballot,'mott','dell','mayor',
-  'Our lookout has been claiming mileage for every lap around the tower. Take the north road into Redfen and get Corporal Dell to explain himself.',
+  'Our lookout has been claiming mileage for every lap around the tower. Cross the forest west of Honeycross to the Redfen watch post and get Corporal Dell to explain himself.',
   [['talk','dell',1]],147,25,'atlas','I asked for a chair. The requisition said to keep walking until it arrived.')
 
  quest('post','Out for Delivery',mail,'flint','flint',null,
   'My fastest courier always comes in sideways. Check the postbag west of the Rookery and recover three letters from the snippers. Mind your fingers.',
   [['visit','nest',1],['collect','letter',3]],142,24,'cake','All three addressed to me. All three applications for my job.')
  quest('sender','Please Do Not Bend',mail,'flint','flint','post',
-  'The largest applicant answers to Return to Sender. He lives south of us. Give him his rejection in person. Jump when he sweeps those claws.',
+  'The largest applicant answers to Return to Sender. He hides by the postbag northwest of here. Give him his rejection in person. Jump when he sweeps those claws.',
   [['kill','hermit',1]],186,34,'satchel','He appealed. In triplicate. On the back of your trousers.')
  quest('wrongway','With Deepest Sympathy',mail,'flint','gull','sender',
   'Deliver my apologies to Gulliver on the far south beach. That dreadful letter saying he died at sea should have gone to the other Gulliver.',
@@ -60,7 +60,7 @@ export function passes(item,recipes,quest){
   'The rams are copying my kettle. Thin out three frostcurls and taste the boiling spring to the southeast. If it tastes of tea, I have a theory.',
   [['kill','ram',3],['visit','pot',1]],367,65,'frost','Breakfast blend, two sugars. That is very definitely my weather kettle.')
  quest('steam','A Spot of Rain',weather,'brass','tess','tea',
-  'Old Whistle has the kettle stuck on one horn near that spring. Recover it and take it east to Tess at the field forge. Point the spout away from any weddings.',
+  'Old Whistle has the kettle stuck on one horn near that spring. Recover it and take it to Tess on the ice island, west of Northlight. Point the spout away from any weddings.',
   [['collect','kettle',1]],445,80,'heart','Two inches of rain on a clear day. My boots are full of trout.')
  quest('handle','Some Assembly Required',weather,'tess','tess','steam',
   'The copperhorns know where sun amber grows. Defeat two and mine three seams. I’ll make a handle from the filings.',
@@ -83,7 +83,7 @@ export function passes(item,recipes,quest){
   'The next watch post is flashing a distress signal. Or the wickwings have got into the lamps again. Take care of three and we’ll see.',
   [['kill','lanternfly',3]],281,54,'scale','They stopped blinking. Now the next post is asking why we’ve surrendered.')
  quest('semaphore','Send Reinforcements',posts,'dell','tess','signal',
-  'Find Tess at the east lookout and tell her we are holding fast. If she asks what we need, tell her one chair.',
+  'Find Tess at the lookout west of Northlight and tell her we are holding fast. If she asks what we need, tell her one chair.',
   [['talk','tess',1]],254,48,'frost','He ordered a chair? The signal very clearly said a choir.')
  quest('chorus','Standing Ovation',posts,'tess','dell','semaphore',
   'Three hollow choristers have already answered the call. Send them home and tell Dell his new chair is on its way.',

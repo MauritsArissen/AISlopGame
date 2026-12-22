@@ -275,7 +275,13 @@ mod tests {
         let assets = Assets::bundled().unwrap();
         let r = Rules::read(&assets).unwrap();
         let t = Terrain::load(&assets, &r).unwrap();
-        let owner = vec2(20., -417.);
+        let owner = r
+            .waystones
+            .iter()
+            .find(|s| s.id == "way_rose")
+            .unwrap()
+            .pos()
+            + vec2(-36., 22.);
         let deck = t.roof(owner).unwrap();
         let mut f = Companion::new(&r.guilds[3], &r, &t, owner, 0., false, 1.);
         for _ in 0..60 {

@@ -1,6 +1,7 @@
 import {appearance,readAppearance} from '../../shared/appearance.mjs'
 import {supportAt,solidAtFoot} from '../../shared/world/footprints.mjs'
-import {roofAt,start,height,solid,limit,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
+import {towns} from '../../shared/world/atlas.mjs'
+import {roofAt,start,height,solid,inside,deepWater,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
 import {CLASSES,levelCap,xpFor} from '../../shared/classes.mjs'
 import {startingBar,spellbooks,talentTrees} from '../../shared/spellbook.mjs'
 import {validLodging} from './inns.mjs'
@@ -13,7 +14,7 @@ import {stats} from '../../shared/content.mjs'
 
 export function newCharacter(name,c,style){
  return {name,c,style,appearance:appearance(c,style),...start,angle:Math.PI,level:1,xp:0,coins:24,hp:CLASSES[c].maxHp,energy:manaPool(CLASSES[c].intellect),
-  inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:5,
+  inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:6,
   lodging:'',tools:{},workMarks:{},deliveries:{},companion:'',barding:'',
   active:{},done:[],attuned:['way_haven'],learned:[0,1],bar:startingBar(),talents:talentTrees[c].map(()=>0),horse:false,fed:0,bank:{},kills:0}
 }
@@ -32,17 +33,35 @@ export function serialize(p,now=Date.now()){
  }
  return JSON.stringify(state)
 }
-// The passes changed coastlines, summits and buildings. Keep valid save
+// v0.6 coordinates now point to unrelated land or open water. Resolve
+// old coordinates in the historical frame before using current collision.
+const oldCenters={
+ haven:[0,3],cross:[-190,12],marsh:[-210,-170],frost:[20,-202],kiln:[219,-203],
+ lantern:[229,12],tide:[0,175],veil:[-198,176],crown:[230,175],penny:[-154,-35],
+ rookery:[98,50],kettle:[80,-252],moss:[-280,147],rose:[49,-446],arbor:[-446,-112],
+ silk:[445,-6],fox:[-409,335],lion:[416,336],reed:[16,441],chord:[32,-642],
+ wren:[-638,-158],brass:[634,-68]
+}
+function oldArrival(p){
+ let best=Infinity,at='haven'
+ for(const [id,[x,z]] of Object.entries(oldCenters)){
+  const d=Math.hypot(p.x-x,p.z-z)
+  if(d<best){best=d;at=id}
+ }
+ if(at==='haven'&&best<33)return
+ const town=at==='haven'?start:towns[at]
+ Object.assign(p,{x:town.x,z:town.z,relocated:true})
+}
+// Keep valid save
 // positions, including a player standing on a barrel or a bridge. For a
 // stranded returner look for the closest patch of open, level ground first.
 function arrive(p,legacy,rooftop){
  const {x,z}=p
- const inside=(x,z)=>Math.abs(x)<=limit&&Math.abs(z)<=limit
  const safe=(x,z)=>height(x,z)>water&&(bridge(x,z)||foothold(x,z)&&!steep(x,z))
  if(inside(x,z)){
   const floor=height(x,z),roof=roofAt(x,z)
   const support=supportAt(x,z,floor,roof&&roof.room===rooftop?roof.top:floor)
-  if(!solidAtFoot(x,z,support)&&(!legacy||safe(x,z))){
+  if(floor>deepWater&&!solidAtFoot(x,z,support)&&(!legacy||safe(x,z))){
    p.lift=support-floor
    return
   }
@@ -74,8 +93,10 @@ export function attach(saved,id,send,now=Date.now()){
  for(let key of timers)p[key]=remaining(recovery?.[key])
  for(const [id,value] of Object.entries(recovery?.buffs||{}))if(remaining(value))p.buffs[id]=remaining(value)
  p.fed=remaining(p.fed)
- arrive(p,saved.mapRevision!==5||!Array.isArray(saved.learned),rooftop)
- p.mapRevision=5
+ const migrated=saved.mapRevision!==6
+ if(migrated)oldArrival(p)
+ arrive(p,migrated||!Array.isArray(saved.learned),migrated?undefined:rooftop)
+ p.mapRevision=6
  if(away>=8&&p.hp&&indoors(p.x,p.z,p.lift)?.use==='tavern')p.buffs.rested=900
  p.tell=(text,kind='info',sound)=>send({t:'notice',text,kind,sound})
  p.fail=text=>{p.tell(text,'error')}

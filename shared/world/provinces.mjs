@@ -1,86 +1,23 @@
-// Outer provinces. Forty metres on the road is about seven seconds on
-// foot. The central axes of the three capitals are deliberately different.
-import {passes,crests,highLakes,relicSites} from './highroads.mjs'
-export const provinces=[
- ['Rosemarch',-175,-420,'#f3a694'],
- ['Morrowwood',-442,202,'#53e1b4'],
- ['Sunspun Expanse',452,-220,'#ffb960']
-]
-export const newTowns=[
- {id:'rose',name:'Crownfast',x:49,z:-446,r:68,h:10,stone:[7,7]},
- {id:'arbor',name:'Thornweald',x:-446,z:-112,r:54,h:5.8,stone:[-5,6]},
- {id:'silk',name:'Sunsilk',x:445,z:-6,r:55,h:4,stone:[6,-6]},
- {id:'fox',name:'Foxrun',x:-409,z:335,r:32,h:5.9,stone:[-5,-4]},
- {id:'lion',name:'Lionglass',x:416,z:336,r:34,h:7.1,stone:[6,5]},
- {id:'reed',name:'Reedwake',x:16,z:441,r:33,h:1.75,stone:[-5,4]}
-]
-export const newRoads=[
- ...passes,
- // A road from the observatory to the south gate, flanked by two
- // sloping trade approaches. The east and west gates face the fords.
- [[67,-298],[46,-315],[34,-346],[55,-369],[49,-388],[49,-446],[49,-458]],
- [[-285,-235],[-310,-254],[-306,-298],[-271,-327],[-237,-361],[-193,-378],[-153,-416],[-113,-421],[-85,-446],[-19,-446],[49,-446]],
- [[49,-446],[184,-446],[211,-434],[263,-435],[305,-398],[337,-355],[323,-310],[301,-278],[278,-263]],
- [[-193,-378],[-207,-435],[-280,-477],[-331,-476],[-388,-436],[-431,-456],[-482,-427],[-500,-368],[-482,-330],[-442,-322],[-409,-277],[-423,-223],[-461,-194],[-446,-154],[-446,-112]],
- [[-306,-298],[-362,-266],[-409,-277]],
- [[263,-435],[306,-479],[352,-470],[382,-435],[451,-421],[483,-374],[450,-323],[458,-263],[426,-209],[421,-132],[447,-101],[445,-51],[445,-6]],
- [[337,-355],[403,-357],[450,-323]],
- // The moss road wends past the great trees. Crossing the estuary
- // leads into the autumn hunting forest at the foot of the sea cliffs.
- [[-254,-186],[-286,-171],[-316,-131],[-365,-131],[-394,-112],[-446,-112],[-489,-112],[-501,-54],[-470,-14],[-444,5],[-444,146],[-431,185],[-469,244],[-438,286],[-409,310],[-409,335]],
- [[-446,-112],[-446,-72],[-412,-34],[-374,-19],[-361,21],[-318,46],[-300,50]],
- [[-294,169],[-346,160],[-390,183],[-431,185]],
- [[-249,265],[-288,291],[-332,335],[-409,335],[-446,335],[-485,371],[-464,421],[-423,451],[-350,441],[-296,411],[-258,431],[-225,476],[-148,447],[-38,447],[16,441]],
- // A southern circuit links the mulberry delta, tidal stair and
- // salt-caravan route. New bridges leave the fishing shallows clear.
- [[-249,265],[-226,301],[-213,359],[-252,393],[-258,431]],
- [[22,265],[46,301],[30,330],[0,347],[-17,394],[16,418],[16,441],[66,441],[119,447],[207,447],[244,434],[276,389],[347,410],[399,403],[416,365],[416,336]],
- [[262,276],[293,303],[281,351],[276,389]],
- [[262,276],[291,277],[316,260],[364,279],[379,326],[399,332],[416,336],[477,336],[505,302],[461,236],[452,176],[444,144],[444,46],[445,-6]],
- [[258,175],[296,166],[351,183],[401,154],[444,144]],
- [[416,336],[409,345],[386,349],[347,410]],
- // The ducal highway passes under the customs arch of Sunsilk.
- [[274,-49],[318,-34],[348,-61],[386,-23],[405,-6],[445,-6],[482,-6],[501,-57],[496,-111],[447,-101]],
- [[219,-203],[268,-188],[296,-160],[334,-186],[378,-174],[421,-132]],
- [[323,-310],[384,-264],[426,-209]]
-]
-export const newRidges=[
- [[-512,-482],[-465,-501],[-399,-494],[-321,-524],[-243,-492],[-142,-518],[-92,-494]],
- [[-397,-308],[-377,-343],[-336,-319],[-316,-363],[-247,-324]],
- [[-304,-480],[-274,-431],[-294,-397],[-247,-369],[-199,-413],[-136,-372],[-91,-400]],
- [[-115,-300],[-108,-337],[-65,-357],[-20,-328],[21,-361],[79,-342],[125,-379]],
- [[-12,-491],[43,-518],[94,-490],[175,-517],[236,-484],[291,-512],[387,-482],[439,-507],[523,-476]],
- [[134,-415],[196,-373],[235,-408],[268,-363],[240,-318],[266,-297]],
- [[349,-416],[387,-383],[419,-403],[473,-352],[517,-386]],
- [[-368,-354],[-343,-282],[-368,-197],[-338,-123],[-366,-81],[-332,-32],[-350,43]],
- [[-506,-310],[-475,-236],[-511,-191],[-480,-133],[-506,-64],[-479,22]],
- [[-411,148],[-383,204],[-411,235],[-387,288],[-334,309],[-323,346],[-364,413]],
- [[-514,152],[-476,220],[-514,295],[-455,345],[-502,413],[-450,471]],
- [[-317,388],[-283,413],[-246,344],[-190,328],[-158,362],[-210,413],[-151,459]],
- [[-40,320],[24,348],[51,397],[115,366],[99,308]],
- [[105,482],[144,450],[226,485],[268,414],[340,465]],
- [[206,319],[252,333],[275,366],[338,311],[303,245],[342,185]],
- [[429,195],[459,247],[403,266],[454,314],[472,386],[427,449],[484,472]],
- [[327,-308],[371,-263],[319,-202],[350,-117],[327,-78],[366,-17],[328,51]],
- [[500,-306],[437,-261],[473,-176],[429,-149],[492,-80],[501,32]],...crests
-]
-export const lakes=[
- // Horizontal and vertical radii, shoreline irregularity and water depth.
- [-437,-363,38,31],[-180,-467,30,18],[274,-368,25,24],[-366,-219,25,29],
- [-503,34,21,28],[-359,243,22,32],[-409,392,17,28],[-191,394,23,26],
- [72,357,25,24],[243,374,19,24],[391,220,23,35],[484,-185,27,19],[408,-318,19,22],...highLakes
-]
+import {local} from './atlas.mjs'
+
+// A marker, its quest trigger and its chart pin use the same local datum.
+const landmark=(id,name,form,anchor=id,u=0,v=0)=>[id,name,...local(anchor,u,v),form]
 export const frontiers=[
- ...relicSites,
- // Sites are level, but their surrounding approaches retain the local relief.
- ['chapel','The Briar Chapel',-257,-401,9.3,'chapel'],
- ['garrison','The Broken Lance',232,-388,11.1,'garrison'],
- ['garden','The last rose',77,-480,10,'garden'],
- ['bark','The oldest knot',-485,-286,6,'bark'],
- ['dream','Pool of the Dreamer',-385,236,4,'dream'],
- ['thimble','Stolen sewing basket',-420,317,5.9,'thimble'],
- ['dial','The Sundial of Rain',491,-263,9.2,'dial'],
- ['dunealtar','The serpent’s stair',392,296,7.3,'dunealtar'],
- ['urn','Buried water jar',466,11,4,'urn'],
- ['beacon','Southwatch beacon',65,484,4.2,'beacon']
+ landmark('choirglass','The Bell Without a Tower','chapel'),
+ landmark('weft','Heart of Wrenwood','bark'),
+ landmark('diadem','The King’s Footprint','dial'),
+ landmark('chapel','The Briar Chapel','chapel'),
+ landmark('garrison','The Broken Lance','garrison'),
+ landmark('garden','The last rose','garden','rose',28,-34),
+ landmark('bark','The oldest knot','bark'),
+ landmark('dream','Pool of the Dreamer','dream'),
+ landmark('thimble','Stolen sewing basket','thimble','fox',-11,-18),
+ landmark('dial','The Sundial of Rain','dial'),
+ landmark('dunealtar','The serpent’s stair','dunealtar'),
+ landmark('urn','Buried water jar','urn','silk',21,17),
+ landmark('beacon','Southwatch beacon','beacon'),
+ landmark('iceglass','The Whale Lamp','beacon','northBeacon',2,1),
+ landmark('icevault','Westwind Archive','garrison','fort',-1,-3),
+ landmark('frostwake','The Lost Choir','chapel','cradle',-5,4),
+ landmark('sunshard','The Finger of Noon','dial','islet',-4,-3)
 ]

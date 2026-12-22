@@ -379,10 +379,10 @@ fn first_session_through_native_interface() {
     p.press(Key::M);
     assert_eq!(p.ui.hud.panel, Panel::Map);
     assert!(p.game.options.show_trail);
-    p.click(1081., 58.);
+    p.click(1340., 58.);
     assert!(!p.game.options.show_trail);
     assert!(p.ui.hud.trail.points().is_empty());
-    p.click(1081., 58.);
+    p.click(1340., 58.);
     assert!(p.game.options.show_trail);
     p.click(901., 424.);
     assert!(p.game.view.pin.is_some());

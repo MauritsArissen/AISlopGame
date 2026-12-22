@@ -1,9 +1,11 @@
+import {reachable} from './reachable.mjs'
+import {indexOf as offset} from '../shared/world/geography.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
 import {items,quests,questDrops,searches,trades,recipes,available,ready,objective,gift,destinations} from '../shared/content.mjs'
 import {levelCap} from '../shared/classes.mjs'
-import {dist,solid,npcs,nodes,spawns,landmarks,start,limit,beasts} from '../shared/world.mjs'
+import {dist,solid,npcs,nodes,spawns,landmarks,start,beasts} from '../shared/world.mjs'
 
 test('all quest chains resolve, vendors and crafting stations carry valid data',()=>{
  for(const q of Object.values(quests)){
@@ -35,18 +37,7 @@ test('all quest chains resolve, vendors and crafting stations carry valid data',
 })
 
 test('ground routes reach every quest giver, spawn, gathering point and landmark',()=>{
- const width=limit*2+1,done=new Uint8Array(width*width)
- const offset=(x,z)=>x+limit+(z+limit)*width
- const pending=[start]
- done[offset(start.x,start.z)]=1
- for(let i=0;i<pending.length;i++){
-  const p=pending[i]
-  for(const [x,z] of [[p.x-1,p.z],[p.x+1,p.z],[p.x,p.z-1],[p.x,p.z+1]]){
-   const k=offset(x,z)
-   if(Math.max(Math.abs(x),Math.abs(z))>limit||done[k]||solid(x,z))continue
-   done[k]=1;pending.push({x,z})
-  }
- }
+ const done=reachable(false)
  for(const o of [...npcs,...landmarks,...nodes,...spawns]){
   assert(!solid(o.x,o.z),JSON.stringify(o))
   const x=Math.round(o.x),z=Math.round(o.z)

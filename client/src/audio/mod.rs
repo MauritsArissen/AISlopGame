@@ -213,7 +213,7 @@ impl Audio {
         let pos = if world { g.driver.pos } else { vec2(0., 13.) };
         let zone = t.at(pos).zone();
         let forest = matches!(zone, 1 | 6 | 11 | 14 | 15);
-        let dark = matches!(zone, 4 | 8 | 12);
+        let dark = matches!(zone, 4 | 8 | 12 | 17);
         let night =
             ((g.snapshot.time * std::f32::consts::TAU / 1200.).cos() * -1.6 - 0.39).clamp(0., 1.);
         let tide = (1. - (pos.y - 95.).abs() / 28.).clamp(0., 1.);
@@ -221,7 +221,7 @@ impl Audio {
         for x in -5..=5 {
             for z in -5..=5 {
                 let d = vec2(x as f32, z as f32) * 4.;
-                if t.at(pos + d).floor < -0.5 {
+                if t.at(pos + d).floor() < -0.5 {
                     nearest = nearest.min(d.length())
                 }
             }
@@ -411,7 +411,7 @@ impl Audio {
             } else {
                 0.57 - 0.18 * motion.slow
             };
-            let wet = !c.bridge() && c.floor < -0.14;
+            let wet = !c.bridge() && c.floor() < -0.14;
             if p.mounted {
                 self.take("foley/hoof", 1, 4, 0.74 - 0.125 * motion.slow, pan)
             }
@@ -420,7 +420,7 @@ impl Audio {
                     self.take("effects/footstep_wood_00", 0, 5, gain, pan)
                 } else if wet {
                     self.take(
-                        if c.floor < -0.48 {
+                        if c.floor() < -0.48 {
                             "foley/splash-run-"
                         } else {
                             "foley/puddle-"
@@ -437,7 +437,7 @@ impl Audio {
                 } else {
                     self.take(
                         match c.zone() {
-                            1 | 6 => "foley/leaves-",
+                            1 | 6 | 12 | 15 => "foley/leaves-",
                             5 => "foley/mud-",
                             _ => "foley/grass-",
                         },
