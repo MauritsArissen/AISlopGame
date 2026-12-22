@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdirSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {createHash,randomBytes} from 'node:crypto'
+import {CLASSES} from '../../shared/classes.mjs'
 import {newCharacter,serialize} from '../simulation/character.mjs'
 const hash=s=>createHash('sha256').update(s).digest('hex')
 
@@ -52,7 +53,7 @@ export class HeroStore{
    return {saved:JSON.parse(row.state)}
   }
   if(!m.create)return {error:'No hero found with that name.'}
-  if(![0,1,2,3].includes(m.c)||![0,1].includes(m.style))return {error:'Select a class and appearance.'}
+  if(!Number.isInteger(m.c)||m.c<0||m.c>=CLASSES.length||![0,1].includes(m.style))return {error:'Select a class and appearance.'}
   const token=randomBytes(24).toString('base64url'),saved=newCharacter(m.name,m.c,m.style)
   if(m.appearance!=null){
    const look=readAppearance(m.appearance)

@@ -1,4 +1,4 @@
-# Everchime v0.5.2
+# Everchime v0.5.3
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -51,6 +51,12 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 **Taking a photo** works with the interface visible or hidden. F12 saves the 3D view as a PNG in the `Pictures/Everchime` folder under your home directory. It leaves out names, chat and the HUD. Choose High in the graphics menu for the full window resolution. You can still move, jump, zoom and orbit with the HUD hidden. Press Escape to bring it back. The world keeps running.
 
 ## Set up your bar
+
+Shadehands earn up to three keys on each enemy. Get behind a foe for two keys with Latchpick, then spend three with Fox Mask to stagger them and recover mana. Talk to Pip Softlock for lessons.
+
+Tidecallers build up to three tides. Target a party member for Pearl Diver or use it without a friendly target to heal yourself. At full tide the heal also clears bleeding. Ora Seawick teaches Silver Run to build tide from a pack.
+
+Forgehearts draw extra threat. Use Rivet Driver to build heat and Bank the Fire to spend it on a barrier. Taking hits behind it restores heat. Learn Tow Chain from Rusk Kilnborn to bring a foe back to you.
 
 Open **K** and drag spells onto keys **1–9**. Open **B** to drag usable items or gear from your bag. Drag one key onto another to swap them. Right-click a slot to clear it. Empty consumable stacks keep their shortcut for the next refill. Each hero saves a separate layout. **R** and **H** always stay available for your mount and Hearthstone.
 

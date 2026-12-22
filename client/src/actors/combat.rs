@@ -10,7 +10,8 @@ pub fn slot(k: usize) -> usize {
     match k {
         0..=19 => k % 5,
         20..=23 => 5,
-        _ => 6 + k % 4,
+        24..=39 => 6 + k % 4,
+        _ => k % 10,
     }
 }
 pub fn shot(k: usize) -> bool {
@@ -20,7 +21,8 @@ pub fn release(class: usize, spell: usize) -> f32 {
     match class {
         3 if !matches!(spell, 3 | 8) => LOOSE,
         0 if matches!(spell, 0 | 2 | 7 | 9) => 0.37,
-        1 | 2 => 0.405,
+        1 | 2 | 6 => 0.405,
+        7 => 0.472,
         _ => 0.316,
     }
 }
@@ -28,14 +30,34 @@ pub fn launch(k: usize) -> f32 {
     let class = match k {
         0..=19 => k / 5,
         20..=23 => k - 20,
-        _ => (k - 24) / 4,
+        24..=39 => (k - 24) / 4,
+        _ => k / 10 + 1,
     };
     DURATION * release(class, slot(k))
 }
 pub fn flight(k: usize) -> f32 {
     match k {
         0 => 1. / 4.8,
-        5 | 15..=17 | 19 | 23 | 24 | 25 | 28 | 29 | 32 | 36 | 37 | 39 => 0.235,
+        5
+        | 15..=17
+        | 19
+        | 23
+        | 24
+        | 25
+        | 28
+        | 29
+        | 32
+        | 36
+        | 37
+        | 39
+        | 43
+        | 47
+        | 50
+        | 52
+        | 53
+        | 57
+        | 62
+        | 67 => 0.235,
         _ => 0.,
     }
 }

@@ -375,11 +375,13 @@ impl Hud {
             if foe.marks > 0 {
                 let (sprite, name) = if me.c == 1 {
                     (5, "Stars")
+                } else if me.c == 4 {
+                    (10, "Keys")
                 } else {
                     (15, "Static")
                 };
                 draw(
-                    "spells",
+                    if me.c == 4 { "callings" } else { "spells" },
                     sprite,
                     0.,
                     name,
@@ -438,16 +440,28 @@ impl Hud {
                 false,
             );
         }
-        if own {
-            draw(
-                "spells",
-                0,
-                0.,
-                "Radiance",
-                "Empowers your next Gilded Verdict.",
-                me.charge,
-                false,
-            )
+        if own && me.charge > 0 {
+            let (sheet, sprite, label, hint) = match me.c {
+                5 => (
+                    "callings",
+                    22,
+                    "Tide",
+                    "Spend on Pearl Diver or Winter Breaker.",
+                ),
+                6 => (
+                    "callings",
+                    34,
+                    "Heat",
+                    "Spend on Bank the Fire or Falling Forge.",
+                ),
+                _ => (
+                    "spells",
+                    0,
+                    "Radiance",
+                    "Empowers your next Gilded Verdict.",
+                ),
+            };
+            draw(sheet, sprite, 0., label, hint, me.charge, false)
         }
         draw(
             "spells",

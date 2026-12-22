@@ -46,7 +46,7 @@ impl Hero {
         }
     }
     pub fn silenced(&self, id: usize) -> bool {
-        self.buffs.contains_key("silence") && id != 0 && !(self.c == 2 && id == 7)
+        self.buffs.contains_key("silence") && id != 0 && !(matches!(self.c, 2 | 5) && id == 7)
     }
     pub fn free(&self, id: usize) -> bool {
         id == 5 && self.anchor.is_some()

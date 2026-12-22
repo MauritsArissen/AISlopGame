@@ -1,6 +1,6 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Four classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 99 quests, practice 12 professions and explore 17 regions connecting 19 settlements. The current level cap is 18.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 99 quests, practice 12 professions and explore 17 regions connecting 19 settlements. The current level cap is 18.
 
 [![Four travelers in Crownfast](snapshots/0.5.0/guard.png)](snapshots/0.5.0/guard.png)
 
@@ -11,6 +11,10 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
 - [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [Screenshots](snapshots/0.5.1/) · [Releasing](docs/RELEASING.md)
+
+## New classes in 0.5.3
+
+Try [Shadehand](snapshots/0.5.3/calling4.png) for paired knives and flanking, [Tidecaller](snapshots/0.5.3/lessons5.png) for healing and water magic, or [Forgeheart](snapshots/0.5.3/arms62.png) for frontline defence. Each has two starting spells, eight trainer lessons, a talent tree and seven weapons.
 
 ## Combat attributes in 0.5.2
 
@@ -28,7 +32,7 @@ New heroes know two spells. Find your class trainer with **K** for two free less
 
 Walk into Bellhaven’s Tin Cup and ask Min Nutmeg about a breakfast reservation for a giant. Set your Hearthstone at any of 16 inns. Explore the battlements of Crownfast, the canopy walks at Thornweald and the open-air markets of Sunsilk. The three new provinces also have seven new boss hunts.
 
-Open **I** to search 405 items, see where to find them and preview whole outfits. Use **P** to practice a trade and **U** to follow a guild order from your first tool to your first traveling companion. Each of the 12 orders unlocks a companion. Earning all 12 seals also unlocks Nightbloom.
+Open **I** to search 426 items, see where to find them and preview whole outfits. Use **P** to practice a trade and **U** to follow a guild order from your first tool to your first traveling companion. Each of the 12 orders unlocks a companion. Earning all 12 seals also unlocks Nightbloom.
 
 [![Approaching the south gate of Crownfast](snapshots/0.5.0/wide-arrival.png)](snapshots/0.5.0/wide-arrival.png)
 
@@ -56,7 +60,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.5.2
+node tools/check-version.mjs v0.5.3
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

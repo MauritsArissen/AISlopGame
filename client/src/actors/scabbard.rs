@@ -50,6 +50,10 @@ impl Look {
                 let grip = rz(0.15) * ry(-0.56) * tr(0., -0.013, -0.101);
                 joints[21] = back * tr(-0.137, -0.131, -0.052) * ry(PI) * rz(-0.126) * grip;
             }
+            4 => {
+                joints[20] = back * tr(-0.177, -0.101, 0.) * rz(0.56) * ry(PI);
+                joints[21] = back * tr(0.177, -0.101, 0.) * rz(-0.56) * ry(PI);
+            }
             3 => {
                 // Settle the draw arrow into the quiver, then relax the string.
                 let z = if cloak { -0.406 } else { -0.232 };

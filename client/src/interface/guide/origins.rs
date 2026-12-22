@@ -128,10 +128,9 @@ pub(super) fn sources(r: &Rules, s: &Snapshot, origin: Vec2, id: &str) -> Vec<Li
             Recipe,
         ));
     }
-    if matches!(
-        id,
-        "homespun" | "shoes" | "trousers" | "starter0" | "starter1" | "starter2" | "starter3"
-    ) {
+    if matches!(id, "homespun" | "shoes" | "trousers")
+        || item.c.is_some_and(|c| id == format!("starter{c}"))
+    {
         let who = item.c.map_or("Every new hero".to_owned(), |c| {
             format!("Every new {}", r.classes[c].name)
         });

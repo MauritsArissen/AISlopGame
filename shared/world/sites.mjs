@@ -8,7 +8,7 @@ import {settlements} from './terrain.mjs'
 export const npcs=[
  {id:'orrin',name:'Keeper Orrin',role:'Bell keeper',x:-2.3,z:7,face:8,c:0,say:'When the great bell split, every shadow in the valley heard it. Listen.'},
  {id:'ness',name:'Nesta Reed',role:'Provisioner',x:3.78,z:2.22,face:9,c:3,shop:['potion','focus','bread','linen','breeches','tide','satchel','saddle'],say:'Bread for the road, or a bigger bag to carry it in?'},
- {id:'tor',name:'Tor Copperhand',role:'Smith & outfitter',x:5.74,z:7.81,face:10,c:0,station:'Smithing',shop:['grips','boots','mail','chausses','visor','jade','pack','lance','wand','bough','bow'],say:'My forge is yours, if you bring your own copper.'},
+ {id:'tor',name:'Tor Copperhand',role:'Smith & outfitter',x:5.74,z:7.81,face:10,c:0,station:'Smithing',shop:['grips','boots','mail','chausses','visor','jade','pack','lance','wand','bough','bow','knives','trident','maul'],say:'My forge is yours, if you bring your own copper.'},
  {id:'ama',name:'Mother Ama',role:'Apothecary',x:-5,z:-3,face:11,c:2,station:'Alchemy',shop:['potion','focus','bud','lily'],say:'A leaf knows how to close a wound. We only have to ask.'},
  {id:'ida',name:'Ida Venn',role:'Hunt captain',x:3,z:-13,face:16,c:3,say:'Wolves near the north road. Boars in the south. Mind your footing.'},
  {id:'lark',name:'Lark of the Ferry',role:'River warden',x:-60,z:4.7,face:17,c:2,say:'We used to count our crossings by the sound of the bells.'},
@@ -53,9 +53,12 @@ for(const [id,name,c,x,z,face,angle,say] of [
  ['auden','Sir Auden',0,-3.45,-11.96,30,.81,'Sunwardens learn to take a blow. Our second lesson is how to give it back.'],
  ['sable','Sable Starling',1,5.8,-7.2,31,-1.1,'Time is easily folded. Getting the creases out takes practice.'],
  ['rowan','Rowan Softstep',2,-7.3,17.1,32,1.9,'A good healer knows a hundred roots. A great one knows who needs them.'],
- ['linnet','Linnet Gale',3,6.34,15.3,33,-1.64,'Loose an arrow into the wind. When it comes back, be somewhere else.']
+ ['linnet','Linnet Gale',3,6.34,15.3,33,-1.64,'Loose an arrow into the wind. When it comes back, be somewhere else.'],
+ ['pick','Pip Softlock',4,-7,4,105,1.57,'The key to any lock is timing. And a tiny, tiny crowbar.'],
+ ['foam','Ora Seawick',5,4,18,106,-1.7,'Watch the tide between spells. The wave you hold back can save a life.'],
+ ['rusk','Rusk Kilnborn',6,7,-12,107,-1.28,'Keep the hammer cold and the furnace hot. I used to teach it backwards.']
 ]){
- keeper(id,name,['Sunwarden','Riftweaver','Thornkeeper','Stormstrider'][c]+' trainer',x,z,face,c,say,[],'',angle)
+ keeper(id,name,['Sunwarden','Riftweaver','Thornkeeper','Stormstrider','Shadehand','Tidecaller','Forgeheart'][c]+' trainer',x,z,face,[0,1,2,3,3,2,0][c],say,[],'',angle)
  npcs.at(-1).trainer=c
 }
 keeper('mott','Mott Halfpenny','Acting mayor',-159,-33,34,0,

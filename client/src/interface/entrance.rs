@@ -16,7 +16,7 @@ pub struct Entrance {
     pub style: usize,
     pub customizing: bool,
     pub full: bool,
-    pub looks: [Option<crate::content::Appearance>; 8],
+    pub looks: [Option<crate::content::Appearance>; 14],
     pub name: String,
     pub angle: f32,
     choice: u32,
@@ -35,7 +35,7 @@ impl Default for Entrance {
             style: 0,
             customizing: false,
             full: false,
-            looks: [None; 8],
+            looks: [None; 14],
             name: String::new(),
             angle: -0.12,
             choice: 0,
@@ -305,9 +305,9 @@ impl Entrance {
                 15.,
                 GOLD,
             );
-            for i in 0..4 {
+            for i in 0..ui.rules.classes.len() {
                 let class = &ui.rules.classes[i];
-                let row = box_at(left, y + 275. + i as f32 * 96., 347., 81.);
+                let row = box_at(left, y + 267. + i as f32 * 68., 347., 61.);
                 if self.choice_row(
                     ui,
                     row,
@@ -334,7 +334,7 @@ impl Entrance {
                     ui.p().circle_filled(pos, 26., alpha(GOLD, 127));
                 }
                 let mut sample = Look::hero(self.class, i);
-                sample.appearance = self.looks[sample.identity()];
+                sample.appearance = self.looks[sample.class + 7 * sample.style];
                 ui.portrait(
                     &sample,
                     pos,
@@ -386,7 +386,7 @@ impl Entrance {
             ));
         }
         if create {
-            chosen.appearance = self.looks[chosen.identity()];
+            chosen.appearance = self.looks[chosen.class + 7 * chosen.style];
             for (i, title) in ["Class guide", "Customize"].iter().enumerate() {
                 if ui.button(
                     box_at(right + 171. * i as f32, y + 151., 160., 42.),
@@ -403,8 +403,8 @@ impl Entrance {
         }
         let editing = create && self.customizing;
         if editing {
-            let id = chosen.identity();
-            let original = ui.rules.styles.presets[id];
+            let id = chosen.class + chosen.style * 7;
+            let original = ui.rules.styles.presets[chosen.identity()];
             let colors = self.looks[id].get_or_insert(original);
             ui.title(pt(right, y + 235.), LEFT, "Appearance", 29., GOLD);
             ui.rule(right, y + 261., 331.);

@@ -60,8 +60,8 @@ function scenario(c){
  return {...f,p,target,other,cast}
 }
 test('each class has ten spells with distinct effects, costs, level gating and persistent recoveries',()=>{
- assert.equal(new Set(spellbooks.flat().map(s=>s.k)).size,40)
- for(let c=0;c<4;c++)for(let id=6;id<=9;id++){
+ assert.equal(new Set(spellbooks.flat().map(s=>s.k)).size,70)
+ for(let c=0;c<spellbooks.length;c++)for(let id=6;id<=9;id++){
   const {p,cast,messages}=scenario(c),spell=spellbooks[c][id]
   p.level=spell.level-1
   cast(id,{x:0,z:10});assert(!p.gcd)

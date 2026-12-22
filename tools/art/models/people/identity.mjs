@@ -73,6 +73,10 @@ profiles.push(
  ['d99164','692c22','7b9d91','pony',.98,1.014,['a86531','422534','f7b459','ceba7a','806d62','8a4456'],{job:'ferry',fine:true,freckles:true,scar:true,smile:.7}]
 )
 profiles.push(...locals,...patrons,...provincialPost,...publicans)
+profiles.push(
+ ['bd795b','242038','dfb556','cropped',.91,.944,['88426f','352341','ec9e5a','ffca85','756777','672455'],{job:'ferry',scar:true,smile:.72}],
+ ['82543f','254559','80e5d6','cascade',.94,1.038,['167582','18456b','d6b65c','7ecbce','6ea1c1','e59483'],{job:'scholar',fine:true,paint:'violet',elf:true}],
+ ['a4593c','ad4025','ffad3e','ridge',1.18,.93,['97492c','392438','d99b42','ffe095','676575','e34528'],{job:'smith',beard:'forge',smile:.46}])
 const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
  id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
 }))
@@ -91,6 +95,7 @@ export function outfit(o){
   palette[0]=!gear.shirt?'cbbd9f':gear.shirt==='homespun'?homespun(o.c):gear.shirt==='tide'?'16667f':'efd6a4'
   palette[1]=gear.shirt==='tide'?'18385a':'674637'
  }
+ if(o.dye)palette[0]=o.dye
  if(gear.chest==='robe'){palette[0]='674191';palette[1]='302054';palette[5]='b56854'}
  if(gear.chest==='mail'){palette[0]='194b42';palette[4]='678796';palette[2]='cce0d4';palette[5]='702a23'}
  const piece=wear[gear.head||gear.chest||gear.hands||gear.feet||gear.pants||gear.shirt],set=piece?.set

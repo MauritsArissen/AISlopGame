@@ -217,7 +217,7 @@ fn first_session_through_native_interface() {
     p.text("local-fixture-123");
     p.click(1177., 542.);
     p.until(|g| g.mode == Mode::Heroes);
-    p.click(249., 413.);
+    p.click(249., 365.);
     p.click(878., 769.);
     p.click(1420., 171.);
     assert!(p.ui.entrance.customizing);
@@ -226,7 +226,7 @@ fn first_session_through_native_interface() {
     p.click(1479., 637.);
     p.click(1343., 738.);
     assert!(p.ui.entrance.full);
-    let design = p.ui.entrance.looks[5].unwrap();
+    let design = p.ui.entrance.looks[8].unwrap();
     assert_eq!((design.cut, design.hair, design.iris), (6, 0, 10));
     p.click(648., 831.);
     p.text("Ivory");

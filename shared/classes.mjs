@@ -1,4 +1,5 @@
-export const VERSION='0.5.2'
+export const VERSION='0.5.3'
+import {callings,newBuffs} from './callings.mjs'
 export const CLASSES=[
  {name:'Sunwarden',role:'Tank',weapon:'Sunlance',color:'#ffbe4a',maxHp:185,armor:12,strength:6,agility:4,intellect:5,
   intro:'Bind foes to your shield. Every blow it turns aside becomes fire for your next lance.',
@@ -37,6 +38,9 @@ export const CLASSES=[
    ['Tempest Choir',32,35,24,'Call down five bolts over 5s in a 7m circle. Each hits for 105% power and marks every enemy struck.']
   ]}
 ]
+for(const {lessons,talents,...base} of callings){
+ CLASSES.push({...base,skills:lessons.slice(0,5).map(([name,cd,cost,range,,text])=>[name,cd,cost,range,text])})
+}
 export const SKILL_LEVEL=[1,1,1,3,5]
 export const TALENTS=[
  ['Heartwood','+28 maximum health and +4 armor per point.'],
@@ -52,10 +56,15 @@ export const heroics=[
  ['Seed of Tomorrow',52,30,19,'Plant a seed on a friend for 12s. A killing blow blooms into 35% health instead. Otherwise the seed heals as it expires.'],
  ['Thunderhawk',39,28,25,'Send a hawk after your prey. Three dives follow its movement and spread static to a nearby foe each time.']
 ]
+for(const {lessons} of callings){
+ const [name,cd,cost,range,,text]=lessons[5]
+ heroics.push([name,cd,cost,range,text])
+}
 // Icons refer to the dedicated 4 × 4 painted heroic and status atlas.
 import {sustenance} from './catalog/provisions.mjs'
 export const buffs={
  ...sustenance,
+ ...Object.fromEntries(Object.entries(newBuffs).map(([id,[icon,name,note]])=>[id,{icon,name,note,sheet:'callings'}])),
  rested:{icon:7,sheet:'heirlooms',name:'Well rested',note:'You earn 25% more experience from defeated enemies. Rest in a tavern for eight seconds.'},
  molten:{icon:2,sheet:'arts',name:'Molten Aegis',note:'35% less damage. Each incoming hit lights a charge.'},
  parallax:{icon:6,sheet:'arts',name:'Parallax',note:'Your next two Starfall Threads echo once.'},

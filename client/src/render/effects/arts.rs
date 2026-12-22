@@ -10,6 +10,9 @@ pub(super) fn tint(k: usize) -> Vec3 {
         24..=27 => SUN,
         28..=31 => MOON,
         32..=35 => LEAF,
+        40..=49 => vec3(1., 0.19, 0.44),
+        50..=59 => vec3(0.13, 0.94, 0.77),
+        60..=69 => vec3(1., 0.32, 0.05),
         _ => SKY,
     }
 }
@@ -150,6 +153,44 @@ impl Brush<'_> {
                     }
                 }
             }
+            46 | 56 | 66 => {
+                for j in 0..if k == 46 { 19 } else { 10 } {
+                    let dir = radial(j as f32 * 2.4);
+                    let at = self.t.point((q + dir * r * (0.2 + hash(j) * 0.7)).xz());
+                    if k == 46 {
+                        for side in [-1., 1.] {
+                            self.gem(
+                                at + Vec3::Y * 0.14,
+                                Vec3::Y + dir * side,
+                                0.31 * f,
+                                0.056 * f,
+                                SILVER.lerp(c, 0.48),
+                            )
+                        }
+                    } else if k == 56 {
+                        let top = at + Vec3::Y * (0.25 + hash(j + 17)) * f + dir * 0.27;
+                        self.strip(at, top, f * 0.19, 0.035 * f, c, true);
+                        self.flare(top, 0.27 * f, FOAM);
+                    } else {
+                        let crack = self.t.point((q + dir * r * t).xz());
+                        self.strip(
+                            q + Vec3::Y * 0.09,
+                            crack + Vec3::Y * 0.09,
+                            0.07 * f,
+                            0.013,
+                            c,
+                            true,
+                        );
+                        self.gem(
+                            crack + Vec3::Y * f * 0.31,
+                            dir * 0.47 + Vec3::Y,
+                            f * 0.63,
+                            f * 0.19,
+                            SUN,
+                        );
+                    }
+                }
+            }
             36 => {
                 self.storm(q + Vec3::Y * 0.22, t);
                 for i in 0..9 {
@@ -187,7 +228,129 @@ impl Brush<'_> {
                 self.ring(q, 2.6 * t.sqrt(), 0.164 * (1. - t), PINK, 1.)
             }
             "cast" => match k {
-                24 | 28 | 32 | 36 => self.bolt(a, q + Vec3::Y * 0.25, t, c, Vec3::Y * 0.89, 0.081),
+                40 | 41 | 49 => {
+                    let size = if k == 40 { 0.72 } else { 1.19 };
+                    for side in [-1., 1.] {
+                        let dir = (self.right * side + self.up) * size;
+                        self.looped(
+                            b,
+                            dir,
+                            (self.right * side - self.up) * 0.22,
+                            0.065 * f,
+                            c.lerp(SILVER, t),
+                            t * 4. - 3.,
+                            PI,
+                        );
+                    }
+                    if k == 49 {
+                        self.bolt(b, a, t, c, Vec3::Y * 0.6, 0.07)
+                    }
+                }
+                42 | 44 | 48 => {
+                    for i in 0..9 {
+                        let d = radial(i as f32 * 2.4 + t * 4.);
+                        let p =
+                            q + d * (1.12 - t * 0.67) + Vec3::Y * (0.29 + t * 1.35 + hash(i) * 0.5);
+                        self.flare(p, f * 0.78, MOON * 0.31);
+                        self.gem(
+                            p,
+                            d + Vec3::Y,
+                            0.31 * f,
+                            0.059 * f,
+                            if k == 44 { SUN } else { c },
+                        );
+                    }
+                    if k == 48 {
+                        self.wing(b, f * 1.16, c, t * 2. - 1.)
+                    }
+                }
+                43 | 62 => {
+                    let end = a.lerp(b, (t * 4.).min(1.));
+                    self.strip(a, end, 0.032 * f, 0.032 * f, c, true);
+                    for i in 1..16 {
+                        self.gem(
+                            a.lerp(end, (i as f32 + t) / 16.),
+                            end - a,
+                            0.14 * f,
+                            0.05 * f,
+                            SILVER,
+                        );
+                    }
+                }
+                45 => {
+                    for j in 0..5 {
+                        let at = b
+                            + radial(j as f32 * 1.257 + t * 4.5) * (2.2 - 1.6 * t)
+                            + Vec3::Y * (1.1 - t * 1.3);
+                        self.wing(at, 0.59 * f, MOON, (t * 22. + j as f32).sin())
+                    }
+                }
+                47 | 50 | 52 | 53 | 57 | 59 => {
+                    self.bolt(a, b, t, c, Vec3::Y * if k == 52 { 1.7 } else { 0.42 }, 0.12);
+                    if k == 47 {
+                        self.sparks(b, LEAF, 1.8, t, 11)
+                    } else {
+                        for side in [-1., 1.] {
+                            self.bolt(
+                                a,
+                                b,
+                                t,
+                                FOAM,
+                                self.right * side * 0.54 + Vec3::Y * 0.5,
+                                0.043,
+                            )
+                        }
+                        if k == 53 || k == 59 {
+                            self.ring(q, t * 2.2, 0.09 * f, c, 1.)
+                        }
+                    }
+                }
+                51 | 54 | 55 | 58 => {
+                    for i in 0..3 {
+                        let h = (t + i as f32 / 3.).fract();
+                        self.looped(
+                            q + Vec3::Y * (h * 1.97 + 0.12),
+                            Vec3::X * f,
+                            Vec3::Z * f,
+                            0.045 * f,
+                            c.lerp(FOAM, h),
+                            h * 6.,
+                            TAU * 0.85,
+                        );
+                    }
+                    self.gem(b, Vec3::Y, 0.24 * f, 0.21 * f, FOAM);
+                    if k == 55 {
+                        self.ring(q, 7. * t, 0.12 * f, c, 1.)
+                    }
+                }
+                60 | 67 | 69 => {
+                    self.sparks(b, c, if k == 69 { 3.8 } else { 2.1 }, t, 23);
+                    self.ring(
+                        q,
+                        t.sqrt() * if k == 69 { 4. } else { 1.6 },
+                        0.13 * f,
+                        SUN,
+                        1.,
+                    );
+                    if k == 67 {
+                        self.flare(b, 1.2 * f, BLUSH)
+                    }
+                }
+                61 | 63 | 64 | 65 | 68 => {
+                    self.rune(q, 1.22, c * f, -t);
+                    for i in 0..8 {
+                        let d = radial(i as f32 * PI * 0.25 + t * 1.72);
+                        let at = b + d * (1.25 - 0.42 * t);
+                        self.gem(at, Vec3::Y, 0.82 * f, 0.26 * f, SUN.lerp(c, t));
+                        self.flare(at, 0.38 * f, c * 0.73);
+                    }
+                    if matches!(k, 63 | 64 | 65) {
+                        self.ring(q, t * 6., 0.13 * f, c, 1.)
+                    }
+                }
+                24 | 28 | 32 | 36 | 46 | 56 | 66 => {
+                    self.bolt(a, q + Vec3::Y * 0.25, t, c, Vec3::Y * 0.89, 0.081)
+                }
                 25 | 29 | 37 => {
                     self.bolt(a, b, t, c, Vec3::Y * 0.22, 0.093);
                     if t < 0.44 {

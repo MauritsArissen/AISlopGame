@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {fixture} from './fixture.mjs'
 import {HeroStore} from '../server/storage/heroes.mjs'
 import {attach,xp,serialize} from '../server/simulation/character.mjs'
-import {levelCap,qualities,xpFor} from '../shared/classes.mjs'
+import {CLASSES,levelCap,qualities,xpFor} from '../shared/classes.mjs'
 import {exchange} from '../server/simulation/inventory.mjs'
 import {items} from '../shared/content.mjs'
 import {start,bridges,solid,water,height,foothold,dist,river,buildings,steep} from '../shared/world.mjs'
@@ -18,7 +18,7 @@ test('durable hero, case-insensitive name, unique return key and separate sessio
  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true})})
  const initial={name:'Arwenna',create:true,c:1,style:1}
  for(let name of ['xy','9word','<invalid>','__proto__','morethan16letterss',23,{}])assert(db.enter({...initial,name}).error)
- assert(db.enter({...initial,c:4}).error)
+ assert(db.enter({...initial,c:CLASSES.length}).error)
  assert(db.enter({...initial,style:2}).error)
  const {token,saved}=db.enter(initial)
  assert.equal(token.length,32)

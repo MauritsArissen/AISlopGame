@@ -6,6 +6,7 @@ import {approach,chase,homeward,wander} from './navigation.mjs'
 import {spellbooks} from '../../shared/spellbook.mjs'
 import {grant,rewind} from './buffs.mjs'
 import {focus,hit,heal,hurt,around,stun,mark,pull,taunt,members,location,shield,wounded} from './impact.mjs'
+import {calling,tideTick} from './callings.mjs'
 import {art,artTick} from './arts.mjs'
 
 export {members}
@@ -21,6 +22,7 @@ export function pulses(r,dt){
  r.pulses=r.pulses.filter(s=>{
   const {p,kind,center,target}=s
   if(!p.hp||!r.players.has(p.id))return false
+  if(kind>=40)return tideTick(r,s,dt)
   if(kind>=24)return artTick(r,s,dt)
   if((s.delay-=dt)>0)return true
   s.delay+=1
@@ -63,7 +65,7 @@ export function cast(r,p,m){
  const i=m.slot
  if(!Number.isInteger(i)||i<0||i>=spellbooks[p.c].length||p.gcd>0)return
  if(!p.learned.includes(i))return p.fail('Visit your class trainer in Bellhaven to learn this spell.')
- if(p.buffs.silence&&i!==0&&!(p.c===2&&i===7))return p.fail('Hushed. Use your basic attack.')
+ if(p.buffs.silence&&i!==0&&!((p.c===2||p.c===5)&&i===7))return p.fail('Hushed. Use your basic attack.')
  if(i===5&&p.c===1&&rewind(r,p))return
  if(i===5?p.special>0:p.cd[i]>0)return
  const spell=spellbooks[p.c][i]
@@ -91,6 +93,7 @@ export function cast(r,p,m){
  if(p!==a)p.angle=Math.atan2(a.x-p.x,a.z-p.z)
  const from=location(p)
  r.fx('cast',p,a,{k,from,...(aim==='ground'?{radius:spell.radius}:{})})
+ if(k>=40)return calling(r,p,a,spell)
  if(i===5)return heroic(r,p,a,k,from,cd)
  if(i>=6)return art(r,p,a,spell)
  switch(k){

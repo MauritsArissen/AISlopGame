@@ -63,7 +63,15 @@ impl Look {
         }
     }
     pub fn identity(&self) -> usize {
-        self.npc.unwrap_or(self.class + 4 * self.style)
+        // Body shapes are shared across classes. NPCs retain their
+        // authored identity numbers, which start at 8.
+        let body = match self.class {
+            4 => 3,
+            5 => 2,
+            6 => 0,
+            c => c,
+        };
+        self.npc.unwrap_or(body + 4 * self.style)
     }
     pub fn size(&self, rules: &Rules) -> f32 {
         if self.kind == "thorn" {
@@ -133,7 +141,13 @@ impl Look {
         };
         let unarmed =
             self.npc.is_none() && self.kind.is_empty() && !self.gear.contains_key("weapon");
-        pose::stance(&rules.rigs[key], self.class, m, unarmed)
+        // Stance 4 is reserved for humanoid opponents.
+        let stance = if self.class >= 4 && self.kind.is_empty() {
+            self.class + 1
+        } else {
+            self.class
+        };
+        pose::stance(&rules.rigs[key], stance, m, unarmed)
     }
     pub fn joint(&self, rules: &Rules, pose: &Pose) -> Vec3 {
         if self.beast(rules) {
@@ -236,12 +250,20 @@ impl Look {
                 ("weapon", None) => continue,
                 ("weapon", Some(v)) if v.starts_with("starter") => "starter",
                 ("weapon", Some(v)) if v.starts_with("star") => "star",
-                ("weapon", Some("lance" | "wand" | "bough" | "bow")) => "dawn",
+                (
+                    "weapon",
+                    Some("lance" | "wand" | "bough" | "bow" | "knives" | "trident" | "maul"),
+                ) => "dawn",
                 (_, Some(v)) => v,
                 (_, None) => "base",
             };
+            let variant = if item == "homespun" && self.class >= 4 {
+                format!("homespun{}", self.class)
+            } else {
+                item.to_owned()
+            };
             b.add(
-                lib.id(&format!("{id}/{slot}/{item}")),
+                lib.id(&format!("{id}/{slot}/{variant}")),
                 if slot == "weapon" { instance } else { painted },
             );
         }

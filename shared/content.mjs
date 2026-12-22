@@ -51,6 +51,14 @@ for(const [i,key] of ['lance','wand','bough','bow'].entries()){
  item(key,'Dawnsteel '+CLASSES[i].weapon,i+4,2,65,{slot:'weapon',sheet:'outfit',power:9,c:i,level:2})
  item('star'+i,'Eclipsed '+CLASSES[i].weapon,i+8,4,270,{slot:'weapon',sheet:'outfit',power:21,c:i,level:5})
 }
+import {tools} from './callings.mjs'
+for(const [i,key] of tools.entries()){
+ const c=i+4
+ for(const [tier,id] of ['starter'+c,key,'star'+c].entries()){
+  item(id,['Apprentice','Dawnsteel','Eclipsed'][tier]+' '+CLASSES[c].weapon,4*i+tier,[1,2,4][tier],[1,65,270][tier],
+    {slot:'weapon',sheet:'implements',power:[2,9,21][tier],c,level:[1,2,5][tier]})
+ }
+}
 const everyday={sheet:'supplies',note:'Everyday clothing. No stat bonuses.'}
 item('homespun','Homespun Tunic',12,1,1,{...everyday,slot:'shirt'})
 item('trousers','Cotton Trousers',6,1,1,{...everyday,slot:'pants'})
@@ -101,6 +109,18 @@ export const recipes={
  voice:['Smithing',5,{ingot:3,shard:4,core:1},1]
 }
 workbench(item,recipes)
+const relicLines=[
+ ['Adder and Asp','Low Tide Cutlasses','Knives of the Crimson Briar','Pinions of the Pale Eagle'],
+ ['Inkfather’s Reach','Fork of High Noon','Six Fathoms Deep','Moon Over Still Water'],
+ ['Malachite Pounder','Thunder in the Geode','Vigil of the Winged Guard','Last Roar of the Pride']
+]
+for(const [i,row] of relicLines.entries())for(const [tier,name] of row.entries()){
+ const c=4+i,id='relic'+c+tier
+ item(id,name,i*4+tier,[2,3,4,5][tier],128+175*tier,{slot:'weapon',sheet:'relics',power:[26,36,47,61][tier],
+   c,hp:(tier+1)*6,armor:i===2?tier+3:0,level:[7,10,14,18][tier]})
+ recipes[id]=[i===1?'Woodworking':'Smithing',[4,7,10,13][tier],
+  {...(i===1?{stave:tier+1}:{steel:tier+1}),...([{amber:3,wire:2},{amethyst:2,pearl:1},{antler:4,silver:4},{core:2,goldleaf:5}][tier])},1]
+}
 heirlooms(item,recipes)
 provisions(item,recipes)
 weapons(item,recipes)

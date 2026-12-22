@@ -8,7 +8,7 @@ import {attach,newCharacter,serialize} from '../server/simulation/character.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 
 test('the first two spells are free. All further learning needs the correct trainer, level and fee',()=>{
- for(let c=0;c<4;c++){
+ for(let c=0;c<spellbooks.length;c++){
   const {add,place,send,realm}=fixture(),p=add('Reed',c)
   const npc=npcs.find(n=>n.trainer===c).id
   const wrong=npcs.find(n=>n.trainer===(c+1)%4).id

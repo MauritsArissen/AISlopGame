@@ -10,7 +10,7 @@ function fight(c){
  const cast=(slot,to=enemy)=>f.send(p,'cast',{slot,target:to.id})
  return {...f,p,enemy,cast}
 }
-test('all 20 skills validate level and focus and share a global cooldown',()=>{
+test('all basic class lessons validate level and focus and share a global cooldown',()=>{
  for(let c=0;c<CLASSES.length;c++)for(let i=0;i<5;i++){
   const {p,cast,messages}=fight(c)
   let [name,cd,cost]=CLASSES[c].skills[i]
@@ -23,7 +23,7 @@ test('all 20 skills validate level and focus and share a global cooldown',()=>{
   }
   cast(i)
   assert.equal(p.cd[i],cd,name);assert(p.gcd>0)
-  assert(messages(p).some(m=>m.type==='cast'&&m.k===c*5+i))
+  assert(messages(p).some(m=>m.type==='cast'&&m.k===(c<4?c*5+i:c*10+i)))
   cast((i+1)%5)
   assert.equal(messages(p).filter(m=>m.type==='cast').length,1)
  }

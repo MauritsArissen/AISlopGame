@@ -2,11 +2,11 @@
 // A sheet index is never silently interpreted as a tile on another page.
 import {readFileSync} from 'node:fs'
 
-export const grids={items:6,outfit:4,supplies:4,passes:4,harvest:6,heirlooms:6,workbench:6,castoffs:6,provisions:6,armory:6,vestments:6,stories:6,guilds:6,company:4}
+export const grids={items:6,outfit:4,supplies:4,passes:4,harvest:6,heirlooms:6,workbench:6,castoffs:6,provisions:6,armory:6,vestments:6,stories:6,guilds:6,company:4,callings:6,implements:4,relics:4}
 export const effectGrids={...grids,arts:4,heroics:4}
 
 export function iconIndex(items){
- const taken=new Map()
+ const taken=new Map([3,7,11].map(i=>['implements/'+i,'homespun']))
  for(const [id,{icon,sheet='items'}] of Object.entries(items)){
   if(!Object.hasOwn(grids,sheet))throw Error(id+' has unknown sheet '+sheet)
   if(!Number.isInteger(icon)||icon<0||icon>=grids[sheet]**2)throw Error(id+' has invalid icon '+icon)

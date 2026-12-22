@@ -165,7 +165,7 @@ impl Brush<'_> {
             self.arrow(a, q + Vec3::Y * h, t);
         }
         let elapsed = fade(t);
-        if (24..40).contains(&k) {
+        if (24..70).contains(&k) {
             self.art(fx, k, a, q);
             return;
         }

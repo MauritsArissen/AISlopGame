@@ -187,3 +187,29 @@ Row 2 - sapphire blue scarab beetle with golden legs | a proud white goose with 
 Row 3 - proud royal blue peacock with fan of emerald feathers | gold and cream baby deer head with white spots and big ears | side view of a grey wolf cub howling | smiling bright red shore crab with raised claws
 
 Row 4 - pair of brass riding stirrups on a single loop of leafy green leather | folded red and saffron embroidered saddle blanket with three tassels | a silver medieval horse face guard in profile with one scarlet plume | a twisted violet unicorn horn between two small white wings
+
+## 0.5.3 · Three more callings
+
+The new sheets use harvest.png as their style reference. Cells run left to right from the top left. The icon compiler reserves the shirt swatches as well as each distinct weapon. The last row of relics is unassigned.
+
+### callings.png
+
+Paint a brand-new square fantasy RPG icon atlas matching the attached harvest.png exactly for low-detail gouache style, ink-blue backgrounds, chunky silhouettes, matte poster paint shapes and dark ink outlines. This is a grid asset. Exactly SIX columns across and SIX rows down of equal SQUARE tiles with very thin black dividers at exact sixths, edge to edge, no external margins or lettering. One large readable object centered in each cell with a narrow clear margin. No ornamental frames or text, no realism, no lens glow or gradients or tiny fussy detail. Every tile is different. Preserve the reference's hand painted chunky matte style. New subjects in strict row order, left to right.
+Row 1: a silver hooked dagger with purple handle, a magenta fox mask, violet smoke bomb, a curved red throwing blade, three brass lockpicks, black raven with purple wing.
+Row 2: purple pool with three sharp spikes, teal vial of venom, fluttering purple cloak, cracked ruby heart pierced by stiletto, golden keyhole, a red claw scar.
+Row 3: turquoise curling wave, a rose conch with a pearl, leaping blue silver fish, coiled rope around a brass anchor, a coral crown, a majestic white and teal whale.
+Row 4: turquoise whirlpool viewed from above, blue nautilus shell with golden horns, a closed pearl oyster shield, three sharp blue ice teeth falling, a large blue droplet with a white star, peach starfish.
+Row 5: heavy orange forge hammer, a red iron brazier, glowing yellow chain links, a bull head of bronze, orange and black anvil, plumed red horned helm.
+Row 6: a cracked circular lava crater, a golden bell being struck by a mallet, black scale armor breastplate, flaming orange meteor with trail, a single yellow flame, a polished dark steel ingot.
+
+### implements.png
+
+Paint an original fantasy RPG gear icon atlas matching the attached harvest.png exactly for style only. Chunky matte hand painted gouache facets with 3-5 broad color planes, a wobbly near-black ink contour, navy ink-blue dark background with slight brush marks, single silhouettes readable very small. No realism or shiny rendering. CHANGE TO A FOUR BY FOUR GRID. Square sheet, exactly FOUR columns across, FOUR equal rows down, edge to edge, very thin black dividers at the exact quarters. No additional elements, no text, no ornamental frames. One large centered object within EACH tile, inside safe margins. All 16 different. Row one, left to right: crossed bronze paring knives with brown grips, a silver curved kukri dagger with a scarlet gem and red tassel, a pair of crescent dark purple assassin daggers with pink runes, a dark plum short sleeve ragged tunic with amber cross straps. Row two: wood shaft fishing trident with three iron prongs, an elegant turquoise trident with seaweed fins, royal pink coral trident with giant pearl and curved barbs, a peacock teal tunic with white sash. Row three: a heavy square wood mallet, a heavy bronze blacksmith warhammer with a beak, a broad steel flaming warhammer with molten orange cracks, a rusty red short sleeve shirt with a leather smith's apron. Row four: glass bottle containing a glowing green spark, red bird wing feather, a bronze travelling bell with a loop, and a black and white badger's head. Fill tile evenly, show weapons diagonally, make all objects bold shapes.
+
+### relics.png
+
+Make an original FANTASY RPG ICON SHEET for weapons and hunting, painted like the supplied harvest.png. Exactly FOUR columns by FOUR rows, 16 equal SQUARE tiles, thin ink black dividing lines at exact quarters, edge-to-edge. Each square has one unique silhouette on brushy deep navy with near black ink outline and simple chunky matte gouache facets. Readable at 32 pixels, no shiny reflections, no atmospheric effects, no decorative frame, no text. Four per row exactly, large centered diagonal weapons. Different silhouette and colors on every tile.
+First row (4 short knives): green serpentine wavy kris with a gold guard, steel-blue hooked pirate dagger with a blue tassel, a jagged red thorn dagger with black hilt, an ivory eagle-feather curved knife with golden beak hilt.
+Second row (4 ornate tridents): a purple octopus tentacle trident, a warm brass sun trident, a green seaweed fork with ivory sea serpent fangs, dark sapphire trident with a big white crescent moon at the prongs.
+Third row (4 warhammers): two-headed square malachite stone hammer, purple geode hammer with crystal spikes, steel hammer with golden wing and leather handle, golden lion faced rectangular warhammer with red ribbon.
+Fourth row: white curl of ram wool tied with red, blue glowing beetle shell, green thorny twig with black berries, a chipped brown compass with a red needle. Only 16 tiles on dark ink blue.

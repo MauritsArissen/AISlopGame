@@ -31,7 +31,7 @@ export function hit(r,p,a,mult){
   if(weapon==='thunderrod'||weapon==='polarwand'||weapon==='royalbow')focus(p,weapon==='thunderrod'?4:weapon==='polarwand'?7:5)
  }
  a.hp=Math.max(0,a.hp-n);p.combat=6;a.contributors.add(p.id)
- a.threat.set(p.id,(a.threat.get(p.id)||0)+n*(p.c===0?1.75:1)*(p.buffs.paleoil?.75:1))
+ a.threat.set(p.id,(a.threat.get(p.id)||0)+n*(p.c===0||p.c===6?1.75:1)*(p.buffs.paleoil?.75:1))
  r.fx('hit',p,a,{n,crit})
  if(!a.hp){
   a.cast=null;a.walk=false;a.recover=a.boss?65:22
@@ -67,15 +67,17 @@ export function heal(r,p,t,n,res=false){
 export function hurt(r,a,p,mult=1){
  if(!p?.hp)return
  p.gather=null;p.mounted=false;p.combat=6
+ if(p.buffs.smoke){delete p.buffs.smoke;grant(r,p,'keys',4);r.fx('evade',p,p,{k:42});return false}
  if(p.buffs.ghost){
   delete p.buffs.ghost;focus(p,20);grant(r,p,'quiver',5)
   r.fx('evade',p,p,{k:38})
   return false
  }
  if(p.buffs.undertow)focus(p,4)
- const ward=p.buffs.relay?.6:p.buffs.molten?.65:p.buffs.bark?.7:p.buffs.corona?.82:1
+ const ward=p.buffs.relay?.6:p.buffs.molten||p.buffs.ironhide?.65:p.buffs.reef?.78:p.buffs.bark?.7:p.buffs.corona?.82:1
  const shielded=p.barrier>0,arm=p.gear.weapon
  let damage=Math.ceil(a.damage*mult*ward*(shielded&&arm==='scythe'?.88:1)*(p.gear.charm==='moontear'&&p.hp<p.maxHp*.5?.88:1)*100/(100+p.armor))
+ if(p.c===6&&(p.barrier>0||p.buffs.ironhide))p.charge=Math.min(3,p.charge+1)
  if(p.c===0&&(p.barrier>0||p.buffs.molten))p.charge=Math.min(3,p.charge+1)
  if(p.barrier>0){
   let n=Math.min(p.barrier,damage)

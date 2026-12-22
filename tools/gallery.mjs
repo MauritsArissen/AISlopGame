@@ -12,7 +12,7 @@ const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
 const scenes=[]
 const add=(name,settings={})=>{
  if(targets.length&&!targets.includes(name))return
- const {c=0,style=0,point=[0,13],gear={},world=true,hero=['Calder','Liora','Ysra','Varen'][c]}=settings
+ const {c=0,style=0,point=[0,13],gear={},world=true,hero=['Calder','Liora','Ysra','Varen','Kit','Neris','Orlan'][c]}=settings
  const novice=settings.novice??(settings.heroState?.level===1)
  const f=fixture({population:world,mastered:!novice}),p=f.add(hero,c,style)
  if(!novice)p.bar=['s:0','s:1','s:2','s:6','s:3','s:4','i:potion','i:focus','s:5']
@@ -596,7 +596,7 @@ for(const [name,count,yaw] of [['vault',9,1.31],['eaves',22,1.26],['tiles',28,-.
    }
   }})
 }
-for(const [action,c,slot] of [['pin',3,0],['weave',1,0],['pike',0,0],['thorn',2,0],['ward',0,1],['mend',2,1]]){
+for(const [action,c,slot] of [['pin',3,0],['weave',1,0],['pike',0,0],['thorn',2,0],['ward',0,1],['mend',2,1],['latch',4,0],['foamshot',5,0],['heat',6,0],['pearl',5,1]]){
  for(const [index,age] of [0,.101,.192,.25,.298,.36,.48,.61].entries()){
   for(const [suffix,yaw] of [['',1.415],['front',2.72],['rear',.578]]){
    add(action+index+suffix,{c,style:1,gear:{weapon:'star'+c,feet:'boots',pants:'chausses',shirt:'tide'},point:[0,-28],world:false,hidden:true,
@@ -607,6 +607,13 @@ for(const [action,c,slot] of [['pin',3,0],['weave',1,0],['pike',0,0],['thorn',2,
     }})
   }
  }
+}
+for(let c=4;c<=6;c++){
+ for(const [tier,key] of ['starter','dawn','star'].entries()){
+  add('arms'+c+tier,{c,style:+(c===5),hidden:true,world:false,point:[0,-28],yaw:2.69,pitch:.08,distance:3.29,gear:tier?{hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',weapon:tier===1?['knives','trident','maul'][c-4]:key+c}:{weapon:tier===1?['knives','trident','maul'][c-4]:key+c}})
+ }
+ add('calling'+c,{c,style:+(c===5),creation:c,world:false})
+ add('lessons'+c,{c,world:false,panel:'Book',gear:{weapon:'star'+c}})
 }
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))

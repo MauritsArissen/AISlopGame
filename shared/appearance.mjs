@@ -40,7 +40,7 @@ export const styles={
  ].map(([cut,beard,marks,skin,hair,iris])=>({cut,beard,marks,skin,hair,iris,hide:false}))
 }
 export function appearance(c,style){
- return {...styles.presets[c+style*4]}
+ return {...styles.presets[([0,1,2,3,3,2,0][c]??0)+style*4]}
 }
 const limits={cut:styles.cuts,beard:styles.beards,marks:styles.marks,skin:styles.skin,hair:styles.hair,iris:styles.iris}
 // Never save arbitrary data sent by a client or use an untrusted mesh path.

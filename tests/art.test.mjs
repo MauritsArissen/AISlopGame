@@ -14,7 +14,7 @@ import {sculptHorse,horseBind} from '../tools/art/models/destrier.mjs'
 
 test('every item, including all dyed starter appearances, owns its icon',()=>{
  checkArtwork(items,buffs)
- assert.equal(iconIndex(items).size,Object.keys(items).length+3)
+ assert.equal(iconIndex(items).size,Object.keys(items).length+6)
  assert.throws(()=>iconIndex({...items,copy:items.crown??items.regent}),/Shared icon/)
  assert.throws(()=>iconIndex({...items,copy:{icon:15,sheet:'supplies'}}),/Shared icon/)
  assert.throws(()=>iconIndex({copy:{icon:36}}),/invalid icon/)

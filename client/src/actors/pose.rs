@@ -320,6 +320,33 @@ impl Action {
             z += 0.18 * ready + 0.44 * strength;
             yaw = side * (0.28 * ready + 0.5 * strength);
             pitch += strength * 1.14;
+        } else if class == 5 {
+            // Alternating leads. The free knife guards the ribs until the
+            // finisher brings both wrists into the centre.
+            let drive = if lead || matches!(slot, 1 | 5 | 9) {
+                thrust
+            } else {
+                pull * 0.68
+            };
+            x = side * (0.432 * width - 0.09 * drive);
+            y = 0.052 + ready * 0.117 + 0.211 * drive + 0.047 * pull;
+            z = 0.253 + 0.339 * drive + side * 0.052 * stride * travel;
+            pitch = 0.612 + 0.897 * drive;
+            tilt = -side * (0.30 + 0.54 * pull);
+            yaw = -side * 0.21;
+        } else if class == 7 {
+            if lead {
+                let raise = matches!(slot, 1 | 3..=5 | 8);
+                x = -0.48 * width - 0.05 * pull;
+                y = 0.096 + 0.379 * pull + if raise { 0.51 } else { 0.088 } * thrust;
+                z = 0.265 + 0.213 * thrust + 0.065 * pull;
+                pitch = 0.122 - 0.655 * pull + if raise { -0.21 } else { 1.465 } * thrust;
+                tilt = 0.233 + 0.318 * pull;
+            } else {
+                x = 0.358 + 0.068 * pull;
+                y = 0.037 + 0.12 * pull + 0.18 * thrust;
+                z = 0.251 + 0.22 * pull;
+            }
         } else if class == 3 {
             if lead {
                 x = -0.462 * width - 0.029 * travel;
@@ -364,7 +391,7 @@ impl Action {
                     thrust,
                 );
             }
-        } else if class == 2 {
+        } else if class == 2 || class == 6 {
             let bloom = matches!(slot, 1 | 4 | 5 | 7 | 8);
             if lead {
                 x += 0.101 * pull - 0.045 * thrust;
@@ -488,7 +515,9 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     let turn = match class {
         3 if shooting => 0.88 * aim - 0.084 * archery.recoil,
         0 if matches!(m.spell, 1 | 8) => -0.314 * thrust + 0.14 * pull,
-        2 => -0.255 * pull + 0.451 * thrust,
+        7 => 0.516 * thrust - 0.476 * pull,
+        5 => 0.437 * thrust - 0.318 * pull,
+        2 | 6 => -0.255 * pull + 0.451 * thrust,
         0 => 0.349 * thrust - 0.3 * pull,
         _ => 0.283 * thrust - 0.248 * pull,
     };
@@ -591,7 +620,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         let shaft = if class == 4 {
             i == 0
         } else if job.is_empty() {
-            !unarmed && (i == 0 || class <= 1)
+            !unarmed && (i == 0 || class <= 1 || class == 5)
         } else {
             i == 0
                 && matches!(

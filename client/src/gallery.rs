@@ -147,6 +147,16 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
                 v.get(1)?.as_f64()? as f32,
             ))
         });
+        if let Some(class) = v["creation"].as_u64() {
+            g.mode = crate::game::Mode::Heroes;
+            let ui = &mut rig.display.ui.entrance;
+            *ui = Default::default();
+            ui.creating = true;
+            ui.class = class as usize;
+            ui.style = num("style", 0.) as usize;
+            ui.customizing = v["customizing"] == true;
+            ui.looks[ui.class + ui.style * 7] = serde_json::from_value(v["design"].clone()).ok();
+        }
         rig.capture(&mut g, r, t, w, h, &format!("tmp/gallery/{id}.png"))?;
         if bench {
             for quality in [2, 0] {

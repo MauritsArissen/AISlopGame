@@ -394,6 +394,15 @@ impl Ink<'_> {
         self.border(r.expand(1.), 1.25, c);
     }
     pub fn spell(&self, c: usize, i: usize, r: Rect) {
+        if c >= 4 {
+            self.icon(
+                "callings",
+                (c - 4) * 12 + i,
+                r,
+                if i == 5 { GOLD } else { RIM },
+            );
+            return;
+        }
         match i {
             0..=4 => self.tile(self.art.spells.id(), c * 5 + i, 5, 4, r, RIM),
             5 => self.tile(self.art.heroics.id(), c, 4, 4, r, GOLD),
@@ -412,6 +421,10 @@ impl Ink<'_> {
     pub fn item_for(&self, it: &Item, r: Rect, class: usize) {
         let c = hex(&self.rules.colors[it.q]);
         let icon = if it.sheet == "supplies" && it.icon == 12 {
+            if class >= 4 {
+                self.icon("implements", (class - 4) * 4 + 3, r, c);
+                return;
+            }
             it.icon + class
         } else {
             it.icon

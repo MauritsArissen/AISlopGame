@@ -69,5 +69,6 @@ export function weapons(item,recipes){
 // A regional hunt may also supply a weapon for the looter's own class.
 export function fieldArm(c,level,boss){
  const tier=Math.min(boss?7:5,Math.max(0,Math.floor(level/2)-1))
+ if(c>=4)return tier<2?['knives','trident','maul'][c-4]:tier<3?'star'+c:'relic'+c+Math.min(3,Math.floor((tier-3)*.74))
  return line[c][tier][0]
 }

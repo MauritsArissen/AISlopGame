@@ -7,6 +7,7 @@ import {deflateRawSync} from 'node:zlib'
 import {checkArtwork} from './icons.mjs'
 import {necklace,signet} from './models/people/jewelry.mjs'
 import {luggage,arrows,carrier} from './models/people/luggage.mjs'
+import {armament} from './models/people/callings.mjs'
 import {bodyBind} from './models/people/body.mjs'
 import {costume,equipment} from './models/hero.mjs'
 import {wildlife} from './models/wild/index.mjs'
@@ -73,6 +74,9 @@ const rigs={}
 for(let i=0;i<8;i++){
  const a={c:i%4,style:i>>2}
  rigs[i]=identity(a)
+ for(const [j,fit] of [3,2,0].entries())if(a.c===fit)for(const slot of ['chest','shirt']){
+  mesh(i+'/'+slot+'/homespun'+(j+4),costume({...a,dye:['713165','1a807c','9d4432'][j],gear:{shirt:'homespun'}},slot))
+ }
  for(const shirt of equipment.shirt.slice(1))mesh(i+'/chest/'+shirt,costume({...a,gear:{shirt}},'chest'))
  for(const [slot,list] of Object.entries(equipment))for(const item of list){
   // Identical costume pieces shared by both styles need only one copy.
@@ -82,6 +86,10 @@ for(let i=0;i<8;i++){
  }
 }
 for(const [id,item] of Object.entries(content.items)){
+ if(item.slot==='weapon'&&item.c>=4){
+  const tier=item.sheet==='relics'?3+item.icon%4:item.icon%4
+  mesh(item.c+'/weapon/'+(['starter','dawn','star'][tier]||id),armament(item.c,tier))
+ }
  if(item.sheet==='armory')mesh(item.c+'/weapon/'+id,costume({c:item.c,gear:{weapon:id}},'weapon'))
  if(item.slot==='ring')mesh('ring/'+id,signet(id))
  if(item.slot==='charm')for(const fit of equipment.chest)mesh('charm/'+fit+'/'+id,necklace(id,fit))

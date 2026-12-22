@@ -352,7 +352,7 @@ impl Rules {
             "Game data has the wrong version"
         );
         ensure!(
-            data.classes.len() == 4
+            data.classes.len() == 7
                 && data.spellbooks.len() == data.classes.len()
                 && data.trees_of_talents.len() == data.classes.len()
                 && data

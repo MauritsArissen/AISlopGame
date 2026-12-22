@@ -77,7 +77,7 @@ pub fn entrance(assets: &Assets, r: &Rules, t: &Terrain) -> Result<()> {
     rig.capture(&mut g, r, t, 1600, 900, "tmp/customize.png")?;
     rig.display.ui.entrance.style = 1;
     rig.display.ui.entrance.class = 3;
-    rig.display.ui.entrance.looks[7] = Some(crate::content::Appearance {
+    rig.display.ui.entrance.looks[10] = Some(crate::content::Appearance {
         cut: 12,
         marks: 6,
         hair: 5,

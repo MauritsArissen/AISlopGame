@@ -94,7 +94,9 @@ mod art_checks {
                 "weapon" => {
                     let class = it.c.unwrap();
                     let model = match id.as_str() {
-                        "lance" | "wand" | "bough" | "bow" => "dawn",
+                        "lance" | "wand" | "bough" | "bow" | "knives" | "trident" | "maul" => {
+                            "dawn"
+                        }
                         k if k.starts_with("starter") => "starter",
                         k if k.starts_with("star") => "star",
                         _ => id.as_str(),
@@ -109,7 +111,7 @@ mod art_checks {
                     weapons.push((id, mesh));
                 }
                 slot => {
-                    for style in 0..rules.classes.len() * 2 {
+                    for style in 0..8 {
                         check(&format!("{style}/{slot}/{id}"))?;
                         if slot == "shirt" {
                             check(&format!("{style}/chest/{id}"))?;
@@ -141,21 +143,24 @@ mod art_checks {
             assert_eq!(width, image.height() as usize);
             let d = width as f32 / side as f32;
             for (id, it) in &rules.items {
-                if name
-                    != if it.sheet.is_empty() {
-                        "items"
-                    } else {
-                        &it.sheet
-                    }
+                let extra = id == "homespun" && name == "implements";
+                if !extra
+                    && name
+                        != if it.sheet.is_empty() {
+                            "items"
+                        } else {
+                            &it.sheet
+                        }
                 {
                     continue;
                 }
-                let variants = if id == "homespun" {
-                    rules.classes.len()
+                let variants = if id == "homespun" { 4 } else { 1 };
+                let tiles: Vec<_> = if extra {
+                    vec![3, 7, 11]
                 } else {
-                    1
+                    (it.icon..it.icon + variants).collect()
                 };
-                for n in it.icon..it.icon + variants {
+                for n in tiles {
                     assert!(n < side * side, "{id} is outside {name}");
                     let mut pixels = Vec::with_capacity(24 * 24 * 3);
                     for y in 0..24 {
