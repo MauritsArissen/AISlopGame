@@ -99,6 +99,13 @@ impl Landscape {
                     {
                         continue;
                     }
+                    // Tall tufts perched on near-vertical walls float at one edge.
+                    let h = t.sample(p, false);
+                    if (h - t.sample(p + Vec2::X * 0.48, false)).abs() > 0.29
+                        || (h - t.sample(p + Vec2::Y * 0.48, false)).abs() > 0.29
+                    {
+                        continue;
+                    }
                     let flower = random()
                         > if matches!(cell.zone(), 6 | 12) {
                             0.69
@@ -119,7 +126,7 @@ impl Landscape {
                     };
                     let inst = model(
                         p,
-                        t.sample(p, false) - 0.055,
+                        h - 0.055,
                         random() * std::f32::consts::PI,
                         0.35 + random() * if flower { 0.56 } else { 0.78 },
                     )
@@ -153,7 +160,7 @@ impl Landscape {
             let prefix = if a.pine { "pine" } else { "oak" };
             let id = |lod| lib.id(&format!("{prefix}/{}/{lod}", a.variant));
             let cell_zone = t.at(p).zone();
-            let warm = matches!(cell_zone, 2 | 4 | 6) || a.variant == 1;
+            let warm = matches!(cell_zone, 2 | 4 | 6) || matches!(a.variant, 1 | 4);
             let tint = match cell_zone {
                 6 if a.variant != 1 => [1.33, 1.05, 0.54],
                 7 => [1.46, 0.48, 0.39],
@@ -212,13 +219,8 @@ impl Landscape {
                 13 => [1.12, 1.14, 1.17],
                 _ => [1.; 3],
             };
-            let mut inst = model(p, a.y, a.yaw, 1.).shade(tint);
-            if matches!(
-                a.kind.as_str(),
-                "market" | "relic" | "waystone" | "crossing" | "bridge"
-            ) {
-                inst = inst.cutaway()
-            }
+            // Eaves and window boxes can extend past a house's wall collider.
+            let inst = model(p, a.y, a.yaw, 1.).shade(tint).cutaway();
             if a.kind == "mill" {
                 sails.push(inst.world * Mat4::from_translation(vec3(0., 6.38, 4.27)))
             }

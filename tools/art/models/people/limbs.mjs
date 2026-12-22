@@ -6,7 +6,7 @@ const {abs,cos,sin,max,min}=Math
 function shoulderPlate(m,a,s){
  const [cloth,deep,trim,light,steel]=a.palette
  const armored=a.plate,templar=a.c===0||a.c===4
- const scale=armored?(a.civil?.91:s<0?1.02:1.13):.81
+ const scale=a.civil?.83:a.foe?a.type==='queen'?.866:1.043:armored?s<0?.914:.964:.81
  m.at(chain(T(.036*s,.018,0),Z(-s*.219),S(scale)),()=>{
   // The articulation fans away from the torso to clear raised arms.
   for(let j=0;j<3;j++){
@@ -30,7 +30,7 @@ function shoulderPlate(m,a,s){
    const points=[[x-s*.044,.128-i*.022,.088],[x+s*.021,.187-i*.035,.043],[x+s*(.071+.021*i),h,-.188],[x-s*.022,.139-i*.016,-.106]]
    patch(m,points,i===1?trim:cream,metal,.033)
   }
-  if(a.foe)lock(m,[[s*.069,.079,-.067,.096],[s*.14,.22,-.077,.072],[s*.176,.363,.016,.005]],steel,[.4*s,0,1],metal)
+  if(a.foe&&['guard','king','crucible'].includes(a.type))lock(m,[[s*.069,.079,-.067,.096],[s*.14,.22,-.077,.072],[s*.176,.363,.016,.005]],steel,[.4*s,0,1],metal)
  })
 }
 
@@ -186,4 +186,3 @@ export function shoe(m,a,s){
   band(m,[[-.101,h-.069,z],[-.063,h,z+.02],[.01,h+.012,z+.031],[.084,h-.004,z+.016],[.104,h-.072,z]],.016,i===0?trim:shade(steel,1.09),metal)
  }
 }
-

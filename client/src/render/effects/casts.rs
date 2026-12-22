@@ -3,7 +3,7 @@ use crate::{
     game::Effect,
     net::replication::{n, s},
 };
-use glam::{Vec3, vec3};
+use glam::{Vec3, vec2, vec3};
 use std::f32::consts::{PI, TAU};
 fn pulse(x: f32) -> f32 {
     (x.clamp(0., 1.) * PI).sin().max(0.)
@@ -368,14 +368,30 @@ impl Brush<'_> {
             "death" if t < 1. => self.sparks(b, SUN, 1.07, t, 14),
             "fang" if t < 0.3 => self.sparks(b, LEAF, 0.79, t * 3.3, 6),
             "slam" if t < 0.62 => {
-                self.sparks(q, BLUSH, n(&m["radius"]), t * 1.61, 21);
-                self.ring(
-                    q,
-                    0.16 + n(&m["radius"]) * (t * 1.6).sqrt(),
-                    elapsed * 0.13,
-                    BLUSH * elapsed,
-                    1.,
-                );
+                let radius = n(&m["radius"]);
+                if let Some(axis) = m["axis"].as_array().filter(|v| v.len() == 2) {
+                    self.rupture(
+                        vec2(q.x, q.z),
+                        vec2(n(&axis[0]), n(&axis[1])),
+                        radius,
+                        t * 1.61,
+                    );
+                } else {
+                    let inner = n(&m["inner"]);
+                    let wave = inner + (radius - inner) * (t * 1.6).sqrt();
+                    if inner > 0. {
+                        for i in 0..22 {
+                            let d = radial(i as f32 * TAU / 22.);
+                            let pos = q + d * wave;
+                            let at = self.t.point(vec2(pos.x, pos.z)) + Vec3::Y * 0.18;
+                            self.gem(at, Vec3::Y, elapsed * 0.73, elapsed * 0.098, BLUSH);
+                            self.flare(at, 0.97, BLUSH * elapsed * 0.75)
+                        }
+                    } else {
+                        self.sparks(q, BLUSH, radius, t * 1.61, 21);
+                    }
+                    self.ring(q, wave, elapsed * 0.13, BLUSH * elapsed, 1.);
+                }
             }
             "hurt" | "hit" if t < 0.41 => self.sparks(
                 b,

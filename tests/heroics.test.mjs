@@ -7,7 +7,7 @@ import {heroicLevel,heroics,xpFor,buffs} from '../shared/classes.mjs'
 import {speed} from '../shared/world.mjs'
 
 function trial(c){
- const f=fixture(),p=f.add('Fable',c),q=f.add('Leaf',2)
+ const f=fixture({mastered:true}),p=f.add('Fable',c),q=f.add('Leaf',2)
  f.join(p,q)
  f.place(p,{x:0,z:13});f.place(q,{x:0,z:4})
  const cast=(slot=5,to=q)=>f.send(p,'cast',{slot,target:to.id})
@@ -108,7 +108,7 @@ test('herbal buffs survive reconnect with elapsed time, expiry and debuff state'
  grant(realm,p,'silence',1);send(p,'cast',{slot:1,target:p.id});assert.equal(p.cd[1],0)
  tick(1.1);assert.equal(p.buffs.silence,undefined)
  for(const buff of Object.values(buffs)){
-  const count={heroics:16,outfit:16,items:36,arts:16}[buff.sheet??'heroics']
+  const count={heroics:16,outfit:16,items:36,arts:16,passes:16}[buff.sheet??'heroics']
   assert(Number.isInteger(buff.icon)&&buff.icon>=0&&buff.icon<count,'Invalid buff icon for '+buff.name)
  }
 })

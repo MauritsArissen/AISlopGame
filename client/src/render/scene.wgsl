@@ -209,24 +209,45 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
         let dirt=paint(pos.xz*.22,1).rgb;
         let pave=paint(pos.xz*.28,2).rgb;
         var grass=mix(meadow,moss,clamp(noise*.68+.2,0.,1.))*vec3f(.83,.96,1.14);
-        let rock=paint(pos.xz*.14,10).rgb;
-        grass=mix(grass,rock*vec3f(.74,.67,.82),f.col.z);
-        let frost=smoothstep(113.,187.,-pos.z)*(1.-smoothstep(80.,128.,abs(pos.x)));
-        let ash=smoothstep(106.,196.,pos.x)*smoothstep(62.,145.,-pos.z);
-        let amber=smoothstep(102.,175.,-pos.x)*(1.-smoothstep(49.,102.,abs(pos.z)));
-        let fen=smoothstep(96.,205.,-pos.x)*smoothstep(43.,109.,-pos.z);
-        let veil=smoothstep(119.,165.,pos.z)*smoothstep(69.,151.,-pos.x);
-        let salt=smoothstep(119.,235.,pos.z)*smoothstep(122.,193.,pos.x);
+        // Project painted stone down cliffs so the brush strokes keep their
+        // width on the vertical faces. The high ridges have pale exposed ledges.
+        let steep=1.-smoothstep(.48,.86,n.y+(noise-.5)*.11);
+        // The source tile wraps by reflection. Break up the axis of symmetry
+        // with long, oblique seams and an offset, coarser scale of pigment.
+        let shear=vec2f(.099*sin(pos.y*.64+pos.x*.177+pos.z*.113),
+                        .086*cos(pos.x*.4-pos.z*.385+pos.y*.142));
+        let top=paint(pos.xz*.14+shear*.52,10).rgb;
+        let xy=pos.xy*vec2f(.142,-.147)+pos.yx*vec2f(.052,.031)+shear;
+        let zy=pos.zy*vec2f(.137,-.143)+pos.yz*vec2f(-.053,-.031)+shear;
+        let face_blend=smoothstep(-.42,.42,abs(n.x)-abs(n.z));
+        let veins=paint((pos.xz*.72+pos.zx*.38+pos.yy*vec2f(.18,-.94))*.074,10).rgb;
+        let side=mix(mix(paint(xy,10).rgb,paint(zy,10).rgb,face_blend),veins,.31);
+        let rock=mix(top,side,steep);
+        let stratum=sin(pos.y*1.77+pos.x*.19+pos.z*.14+noise*.88);
+        let face=rock*vec3f(.74,.67,.82)*(1.+steep*(stratum*.072+noise*.12));
+        grass=mix(grass,face,max(f.col.z,steep));
+        // Broad changes in pigment follow the same passes as the world map.
+        let u=pos.x-15.*sin(pos.z*.039)-7.*cos(pos.z*.083);
+        let v=pos.z-15.*sin(pos.x*.034)-8.*cos(pos.x*.073)+10.*sin((pos.x+pos.z)*.017);
+        let estuary=pos.z-7.*cos(pos.x*.08);
+        let frost=smoothstep(102.,149.,-v)*(1.-smoothstep(92.,141.,abs(u)));
+        let ash=smoothstep(98.,148.,u)*smoothstep(83.,142.,-v);
+        let amber=smoothstep(91.,156.,-u)*(1.-smoothstep(51.,109.,abs(v)));
+        let fen=smoothstep(94.,164.,-u)*smoothstep(39.,102.,-v);
+        let veil=smoothstep(101.,141.,estuary)*smoothstep(48.,125.,-u);
+        let salt=smoothstep(103.,168.,estuary)*smoothstep(121.,188.,u);
         grass=mix(grass,grass*vec3f(1.32,1.02,.71)+vec3f(.09,.033,.0),amber);
         grass=mix(grass,grass*vec3f(1.13,.77,.71)+vec3f(.04,.01,.03),fen);
         grass=mix(grass,grass*vec3f(.96,.85,1.51)+vec3f(.074,.006,.136),veil);
         grass=mix(grass,(grass*.31+rock*.69)*vec3f(1.12,.64,.59),ash);
         grass=mix(grass,mix(dirt,rock,.38)*vec3f(1.13,1.17,1.21),salt*.77);
         let snow=rock*vec3f(.39,.43,.48)+vec3f(.54,.56,.59);
-        grass=mix(grass,snow,frost*smoothstep(.35,.81,n.y));
+        let elevation=pos.y+noise*5.7+rock.r*3.1;
+        let peak=smoothstep(27.,36.,elevation)*(1.-ash);
+        grass=mix(grass,snow,max(frost,peak)*smoothstep(.39,.8,n.y+noise*.09));
         grass=mix(grass,dirt*vec3f(1.16,1.13,1.18),.96*(1.-smoothstep(-.49,.045,pos.y))*(1.-f.col.y));
         let track=mix(dirt*vec3f(.9,.89,.94),pave,f.col.y);
-        c=mix(grass,mix(track,snow,frost*.37),mask);
+        c=mix(grass,mix(track,snow,frost*.37),mask*(1.-steep*.79));
         c*=.93+.055*cos(pos.z*.57+pos.x*.23)+.05*sin(pos.x*.35-pos.z*.24);
     }else if(layer == -4){
         let wave=paint(pos.xz*.08+vec2f(t*.013,-t*.025),11).rgb;

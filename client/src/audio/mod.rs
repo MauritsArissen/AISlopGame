@@ -70,14 +70,19 @@ pub fn audit(assets: &Assets) -> Result<()> {
     mixer::audit(files(assets)?)
 }
 
+fn contact(previous: f32, phase: f32, mounted: bool) -> bool {
+    phase < previous
+        || (!mounted && previous < std::f32::consts::PI && phase >= std::f32::consts::PI)
+}
+
 #[derive(Default)]
 struct Movement {
     mounted: bool,
     air: bool,
     alive: bool,
     left: bool,
-    step: f32,
-    harvest: f32,
+    phase: f32,
+    harvest: Option<(usize, u8)>,
     gear: Gear,
 }
 pub struct Audio {
@@ -301,7 +306,7 @@ impl Audio {
             self.play("magic/toll", 2, 0.56, 0.35, 0., 1.);
         }
     }
-    fn movement(&mut self, g: &Game, t: &Terrain, dt: f32) {
+    fn movement(&mut self, g: &Game, t: &Terrain) {
         let p = &g.snapshot.me;
         let started = self.initial;
         self.initial = true;
@@ -332,9 +337,21 @@ impl Audio {
         if !p.alive() {
             return;
         }
-        if let Some(task) = &p.gather {
-            if self.now >= self.movement.harvest {
-                self.movement.harvest = self.now + 0.64;
+        let motion = g
+            .actors
+            .all
+            .get(&p.id)
+            .map(|a| a.motion)
+            .unwrap_or_default();
+        if let (Some(task), Some(work)) = (&p.gather, motion.work) {
+            let contacts = work.contacts();
+            let last = self
+                .movement
+                .harvest
+                .filter(|(i, _)| *i == task.index)
+                .map_or(0, |(_, n)| n);
+            self.movement.harvest = Some((task.index, last.max(contacts)));
+            if contacts > last {
                 let key = match task.trade.as_str() {
                     "Mining" => "foley/anvil-",
                     "Fishing" => "foley/puddle-",
@@ -346,7 +363,7 @@ impl Audio {
                 }
             }
         } else {
-            self.movement.harvest = 0.
+            self.movement.harvest = None
         }
         let jump = g.driver.air > 0.;
         if jump && !self.movement.air {
@@ -354,24 +371,25 @@ impl Audio {
         }
         let landed = self.movement.air && !jump;
         self.movement.air = jump;
+        // One hoof recording contains a full gait cycle. Shoes hit twice
+        // per cycle. The rig also supplies the timing at a walk or in mud.
+        let previous = std::mem::replace(&mut self.movement.phase, motion.phase);
         if jump {
             return;
         }
-        let beat = if p.mounted { 0.48 } else { 0.281 };
-        if g.driver.moving() {
-            self.movement.step += dt
-        } else {
-            self.movement.step = beat * 0.81
-        }
-        if landed || self.movement.step >= beat {
-            self.movement.step %= beat;
+        let strike = contact(previous, motion.phase, p.mounted);
+        if landed || (strike && g.driver.moving() && motion.speed > 0.13) {
             let pan = if self.movement.left { -0.096 } else { 0.096 };
             self.movement.left = !self.movement.left;
             let c = t.at(g.driver.pos);
-            let gain = if landed { 0.92 } else { 0.57 };
+            let gain = if landed {
+                0.92
+            } else {
+                0.57 - 0.18 * motion.slow
+            };
             let wet = !c.bridge() && c.floor < -0.14;
             if p.mounted {
-                self.take("foley/hoof", 1, 4, 0.74, pan)
+                self.take("foley/hoof", 1, 4, 0.74 - 0.125 * motion.slow, pan)
             }
             if !p.mounted || wet {
                 if c.bridge() {
@@ -595,13 +613,36 @@ impl Audio {
             return;
         }
         if g.mode == Mode::World {
-            self.movement(g, t, dt);
+            self.movement(g, t);
             self.combat(g, r);
         } else {
             self.initial = false
         }
         for id in &g.sound {
             self.interface(id)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn footsteps_follow_motion_phase_without_retriggering_on_still_frames() {
+        for hz in [30, 60, 144] {
+            for mounted in [true, false] {
+                let n = hz * 3;
+                let mut count = 0;
+                let mut previous = 0.;
+                for i in 1..=n {
+                    let phase = ((i * 5) % n) as f32 * std::f32::consts::TAU / n as f32;
+                    if super::contact(previous, phase, mounted) {
+                        count += 1;
+                    }
+                    assert!(!super::contact(phase, phase, mounted));
+                    previous = phase;
+                }
+                assert_eq!(count, if mounted { 5 } else { 10 });
+            }
         }
     }
 }

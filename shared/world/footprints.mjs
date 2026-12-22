@@ -1,4 +1,4 @@
-import {height} from './terrain.mjs'
+import {height,bridges} from './terrain.mjs'
 import {buildings,furniture,barrels,barrelShape,lamps,fences,railSpacing} from './sites.mjs'
 
 export const blocks=[]
@@ -45,6 +45,12 @@ for(const [x,z,n,dx,dz] of fences){
   if(i+1<n)block(a+dx*railSpacing/2,b+dz*railSpacing/2,dx?railSpacing:.128,dz?railSpacing:.128,.983,true)
  }
 }
+// Rail collision follows the arched plank mesh. Short segments preserve
+// the slope and keep the open approaches free at both ends.
+for(const b of bridges)for(const side of [-2.513,2.513])for(let i=-16;i<16;i++){
+ const offset=(i+.5)*.625
+ block(b.x+(b.alongZ?side:offset),b.z+(b.alongZ?offset:side),b.alongZ?.14:.625,b.alongZ?.625:.14,1.103,true)
+}
 for(const [x,z] of lamps)block(x,z,.38,.38,4,true)
 // Feet can clear low fences, benches and barrels. Tall structures remain solid.
 const solidsAt=(x,z)=>grid.get(Math.floor(x/8)*1024+Math.floor(z/8))
@@ -60,6 +66,28 @@ export function supportAt(x,z,floor){
 }
 export function solid(x,z,r=.37){
  return grid.get(Math.floor(x/8)*1024+Math.floor(z/8))?.some(b=>Math.abs(x-b.x)<b.w*.5+r&&Math.abs(z-b.z)<b.d*.5+r)??false
+}
+// Sweep a ground-level radius along a line. Sampling points alone can
+// miss the corner of a post when the return stride is longer than the chase.
+export function blockedPath(a,x,z,r){
+ const dx=x-a.x,dz=z-a.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)))
+ let previous
+ for(let i=0;i<=n;i++){
+  const group=solidsAt(a.x+dx*i/n,a.z+dz*i/n)
+  if(previous===group)continue
+  previous=group
+  if(!group)continue
+  for(const b of group){
+   const u=b.x-a.x,v=b.z-a.z,w=b.w*.5+r,d=b.d*.5+r
+   if(dx===0&&Math.abs(u)>=w||dz===0&&Math.abs(v)>=d)continue
+   const nearX=dx===0?0:(u-Math.sign(dx)*w)/dx
+   const farX=dx===0?1:(u+Math.sign(dx)*w)/dx
+   const nearZ=dz===0?0:(v-Math.sign(dz)*d)/dz
+   const farZ=dz===0?1:(v+Math.sign(dz)*d)/dz
+   if(Math.max(0,nearX,nearZ)<Math.min(1,farX,farZ))return true
+  }
+ }
+ return false
 }
 // Used by the world compiler for broad crowns, camp boundaries and rocks.
 export function occupied(x,z,r){

@@ -15,6 +15,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
     let mut rig = CameraRig::new(assets, r, t)?;
     let scenes: Vec<Value> = serde_json::from_slice(&std::fs::read("tmp/scenes.json")?)?;
     let panel = |label: &str| match label {
+        "Inspect" => Panel::Inspect,
         "Book" => Panel::Book,
         "Journal" => Panel::Journal,
         "Talk" => Panel::Talk,
@@ -46,16 +47,46 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
             g.message(event.clone(), r, t)?;
         }
         g.message(record["last"].clone(), r, t)?;
+        if g.snapshot.me.gather.is_some() {
+            g.elapsed = age
+        }
         for e in &mut g.effects {
             e.age = age
         }
         for _ in 0..12 {
             g.actors.tick(&g.snapshot, &g.driver, t, age / 12.)
         }
+        if v["phase"].is_number()
+            && let Some(actor) = g.actors.all.get_mut(&g.snapshot.me.id)
+        {
+            actor.motion.phase = num("phase", 0.);
+            actor.motion.speed = num("run", 0.);
+            actor.motion.slow = num("slow", 0.);
+            actor.motion.jump = num("air", 0.);
+            let air = actor.motion.jump;
+            actor.lift = (air * (7.8 - 10.4 * air)).max(0.);
+        }
         let hud = &mut rig.display.ui.hud;
         *hud = Default::default();
         hud.open(&mut g, panel(s(&v["panel"])));
         hud.page = num("page", 0.) as usize;
+        hud.sell = v["sell"] == true;
+        hud.offset = num("offset", 0.) as usize;
+        if hud.panel == Panel::Map {
+            hud.zoom = num("zoom", 1.);
+            hud.map_center = glam::vec2(num("mapx", 0.), num("mapz", 0.));
+        }
+        if let Some(pin) = v["pin"].as_array() {
+            g.view.pin = Some(glam::vec2(
+                pin[0].as_f64().unwrap() as f32,
+                pin[1].as_f64().unwrap() as f32,
+            ));
+        }
+        if v["pin"].is_array() || hud.panel == Panel::Map {
+            for _ in 0..250 {
+                hud.update_trail(&g, r, t);
+            }
+        }
         if v["aim"].as_bool().unwrap_or(false) {
             g.view.aiming = Some(6)
         }
@@ -66,7 +97,31 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         if v["station"].is_string() {
             hud.npc = s(&v["station"]).to_owned();
         }
-        rig.capture(&mut g, r, t, 1600, 900, &format!("tmp/gallery/{id}.png"))?;
+        let w = num("width", 1600.) as u32;
+        let h = num("height", 900.) as u32;
+        if let Some(target) = &g.view.target {
+            if v["menu"].as_bool() == Some(true) {
+                hud.unit_menu = Some((target.clone(), egui::pos2(544., 71.)))
+            }
+            hud.inspect = target.clone();
+        }
+        hud.editing = v["editing"].as_bool() == Some(true);
+        if v["pickup"].is_string() {
+            g.pickups
+                .push((s(&v["pickup"]).to_owned(), 1, g.time - 0.31));
+        }
+        if let Some(lines) = v["messages"].as_array() {
+            for m in lines {
+                g.message(m.clone(), r, t)?;
+            }
+        }
+        rig.pointer = v["cursor"].as_array().and_then(|v| {
+            Some(egui::pos2(
+                v.first()?.as_f64()? as f32,
+                v.get(1)?.as_f64()? as f32,
+            ))
+        });
+        rig.capture(&mut g, r, t, w, h, &format!("tmp/gallery/{id}.png"))?;
         if bench {
             for quality in [2, 0] {
                 g.options.quality = quality;

@@ -77,7 +77,7 @@ test('split rails stop a walk but a well-timed running jump clears the top',()=>
 test('jumping avoids a low Raking Rush but never cancels a magical slam',()=>{
  const {tick,add,mob,send}=fixture()
  const p=add(),peer=add('Sparrow'),a=mob('wolf',p.x,p.z-1)
- const slam=title=>({title,x:p.x,z:p.z,left:.27,radius:3.2,debuff:'bleed'})
+ const slam=title=>({title,jumpable:title==='Raking rush',x:p.x,z:p.z,left:.27,radius:3.2,debuff:'bleed'})
  a.threat.set(p.id,1)
  a.cast=slam('Raking rush')
  send(p,'move',{seq:1,angle:0,x:0,z:0,jump:true})

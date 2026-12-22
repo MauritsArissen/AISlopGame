@@ -1,6 +1,8 @@
+mod ambience;
 mod arts;
 mod brush;
 mod casts;
+mod telegraph;
 use self::brush::*;
 use super::{camera::Camera, mesh::Batch};
 use crate::{
@@ -10,8 +12,9 @@ use crate::{
 use glam::{Vec3, Vec3Swizzles, vec2, vec3};
 use std::f32::consts::TAU;
 
-pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain) {
+pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, water: f32) {
     let mut brush = Brush::new(&mut b.dynamic, &mut b.glow, t, c);
+    ambience::draw(&mut brush, c, g, water);
     let time = brush.time;
     let p = &g.snapshot.me;
     if let Some(reticle) = g.view.reticle {
@@ -66,28 +69,25 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain) {
     for a in g.snapshot.foes.values() {
         let pos = t.point(a.pos);
         if let Some(cast) = &a.cast {
-            let center = t.point(vec2(cast.x, cast.z));
-            let percent = (1. - (cast.left - g.elapsed) / 1.65).clamp(0., 1.);
-            let color = vec3(1., 0.099, 0.043);
-            brush.ring(center, cast.radius, 0.143, color, 1.);
-            brush.ring(center, cast.radius - 0.18, 0.063, SUN, percent);
-            let inner = cast.radius * percent;
-            brush.ring(center, inner, 0.098, color.lerp(SUN, percent), 1.);
-            for i in 0..16 {
-                let d = radial(i as f32 * TAU / 16.);
-                let p = t.point((center + d * (cast.radius - 0.2)).xz()) + Vec3::Y * 0.137;
-                brush.gem(p, Vec3::Y, 0.118 + 0.11 * percent, 0.054, color);
-                if i % 2 == 0 {
-                    brush.flare(p, 0.51, color * 0.43);
-                }
-            }
-            for i in 0..24 {
-                let (a, b) = (i as f32 * TAU / 24., (i + 1) as f32 * TAU / 24.);
-                let h = Vec3::Y * 0.065;
-                let v = |d| t.point((center + radial(d) * cast.radius).xz()) + h;
-                brush
-                    .solid
-                    .quad([center + h, v(a), v(b), center + h], color.to_array(), -22.);
+            brush.telegraph(cast, g.elapsed);
+        }
+        if a.hp <= 0.
+            && g.driver.pos.distance(a.pos) < 31.
+            && let Some(drop) = p.loot.get(&a.id)
+        {
+            let color = if drop.finds.is_empty() {
+                SUN
+            } else {
+                vec3(0.42, 0.87, 1.)
+            };
+            for i in 0..7 {
+                let v = (time * 0.69 + i as f32 * 0.36).fract();
+                let at = pos
+                    + radial(2.4 * i as f32 + time * 0.4) * (0.18 + v * 0.43)
+                    + Vec3::Y * (0.32 + v * 0.86);
+                let bright = (v * std::f32::consts::PI).sin();
+                brush.gem(at, Vec3::Y, 0.098 * bright, 0.027 * bright, color);
+                brush.flare(at, 0.24, color * (bright * 0.78));
             }
         }
         if a.hp <= 0. || g.driver.pos.distance(a.pos) > 33. {
@@ -192,3 +192,88 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain) {
     }
 }
 const GREENISH: Vec3 = vec3(0.39, 1., 0.34);
+
+pub(super) fn gathering(
+    b: &mut Batch,
+    c: &Camera,
+    t: &Terrain,
+    water: f32,
+    tool: glam::Mat4,
+    task: crate::actors::trades::Activity,
+) {
+    use crate::actors::{pose::smooth, trades::Trade};
+    if c.eye.truncate().distance_squared(tool.w_axis.truncate()) > 33. * 33. {
+        return;
+    }
+    let mut brush = Brush::new(&mut b.dynamic, &mut b.glow, t, c);
+    let time = brush.time;
+    match task.kind {
+        Trade::Fishing => {
+            // The float follows a cast, hits the pool and bobs as the line
+            // goes slack. Both endpoints are independent of camera motion.
+            let start = tool.transform_point3(vec3(0., 2.474, 0.338));
+            let amount = smooth(0.072, 0.341, task.progress());
+            let end = vec3(
+                task.node.x,
+                water + 0.078 + 0.041 * (time * 6.37).sin(),
+                task.node.y,
+            );
+            let bob = (start - Vec3::Y * 0.43).lerp(end, amount)
+                + Vec3::Y * (2.328 * amount * (1. - amount));
+            let mut last = start;
+            for k in 1..=12 {
+                let u = k as f32 / 12.;
+                let p = start.lerp(bob, u) - Vec3::Y * u * (1. - u) * (0.377 + 0.166 * amount);
+                brush.strip(last, p, 0.0042, 0.0042, vec3(0.913, 0.87, 0.683), false);
+                last = p;
+            }
+            brush.gem(bob, Vec3::Y, 0.111, 0.067, BLUSH);
+            brush.gem(bob + Vec3::Y * 0.092, Vec3::Y, 0.061, 0.037, FOAM);
+            if amount >= 1. {
+                let v = (time * 1.161).fract();
+                let radius = 0.16 + v * 0.328;
+                let width = 0.014 * (1. - v);
+                let at = vec3(end.x, water + 0.026, end.z);
+                for i in 0..15 {
+                    let a = TAU * i as f32 / 15.;
+                    brush.strip(
+                        at + radial(a) * radius,
+                        at + radial(a + 0.39) * radius,
+                        width,
+                        width,
+                        FOAM,
+                        false,
+                    )
+                }
+            }
+        }
+        Trade::Mining => {
+            if let Some(v) = task.impact() {
+                let at = tool.transform_point3(vec3(0., 0.819, 0.469));
+                for i in 1..=10 {
+                    let d = radial(2.4 * i as f32) * hash(7 * i)
+                        + Vec3::Y * (1.13 + 0.492 * hash(11 * i));
+                    let p = at + d * v - Vec3::Y * (1.62 * v * v);
+                    brush.strip(p, p + d * 0.119, 0.012, 0.001, SUN * (1. - v), true);
+                    brush.flare(p, 0.172, BLUSH * (1. - v));
+                }
+            }
+        }
+        Trade::Herbalism => {
+            let at = t.point(task.node);
+            for k in 0..7 {
+                let v = (task.elapsed * 1.65 + 0.29 * k as f32).fract();
+                let p = at
+                    + radial(k as f32 * 2.39 + v * 1.178) * (0.172 + 0.292 * v)
+                    + Vec3::Y * (0.296 + 0.741 * v);
+                brush.gem(
+                    p,
+                    radial(5. * v + k as f32),
+                    0.067,
+                    0.032,
+                    LEAF.lerp(SUN, 0.64),
+                );
+            }
+        }
+    }
+}

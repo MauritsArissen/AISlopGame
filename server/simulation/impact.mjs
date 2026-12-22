@@ -1,11 +1,7 @@
 import {land} from './movement.mjs'
-import {dist,move,beasts,lineOfSight} from '../../shared/world.mjs'
-import {levelCap} from '../../shared/classes.mjs'
+import {dist,move,lineOfSight} from '../../shared/world.mjs'
 import {grant,rescue,clearCombat} from './buffs.mjs'
-import {items} from '../../shared/content.mjs'
-import {xp} from './character.mjs'
-import {advance} from './quests.mjs'
-import {add} from './inventory.mjs'
+import {reward} from './loot.mjs'
 
 export function members(p){
  return p.group?[...p.group]:[p]
@@ -17,24 +13,13 @@ export const stun=(a,d)=>{a.cast=null;a.stun=Math.max(a.stun,a.boss?Math.min(.6,
 export const mark=(a,p,n=1)=>a.marks.set(p.id,{count:Math.min(3,n+(a.marks.get(p.id)?.count||0)),time:p.c===1?9:8})
 export const pull=(a,b,d)=>{let l=dist(a,b);if(!a.boss&&l>d)move(a,(b.x-a.x)*(1-d/l),(b.z-a.z)*(1-d/l))}
 export const taunt=(a,p,n)=>{a.taunt=n;a.victim=p.id;a.threat.set(p.id,1+Math.max(0,...a.threat.values()))}
-function loot(p,a){
- const [, , , , ,base,drop]=beasts[a.type]
- const gap=p.level-a.level
- const exp=p.level===levelCap?0:Math.round(base*(gap<=1?1:gap===2?.7:gap===3?.4:gap===4?.15:.04))
- let gold=3+a.level*2,rare=Math.random()
- let prize=a.type==='king'?'core':a.type==='cantor'?'wing':a.type==='alpha'?'fists':
-  a.level>=7&&(a.boss||rare<.12)?'amethyst':rare<.025?'signet':rare<.075?'jade':rare<.135?'potion':drop
- p.kills++;p.coins+=gold
- xp(p,exp);advance(p,'kill',a.type)
- add(p,prize,1,true)
- p.tell('+'+exp+' XP  •  '+gold+' copper  •  '+items[prize].name,'loot')
-}
 export function hit(r,p,a,mult){
  if(!a?.hp||!p.hp)return
  let crit=Math.random()<.095
  const resistance=1+.09*Math.max(0,a.level-p.level-2)
  const glass=p.gear.ring==='glacier'&&(a.stun>0||a.root>0)?1.12:1
- const n=Math.max(1,Math.round(p.power*mult*(crit?1.5:1)*glass/resistance))
+ const fresh=p.gear.charm==='pendant'&&a.hp===a.maxHp?1.3:1
+ const n=Math.max(1,Math.round(fresh*p.power*mult*(crit?1.5:1)*glass/resistance))
  if(p.gear.ring==='braid'&&p.energy>=100&&!p.thornHeal&&p.hp<p.maxHp){
   p.thornHeal=8;heal(r,p,p,p.maxHp*.04)
  }
@@ -44,13 +29,15 @@ export function hit(r,p,a,mult){
  r.fx('hit',p,a,{n,crit})
  if(!a.hp){
   a.cast=null;a.walk=false;a.recover=a.boss?65:22
+  a.death=(a.death||0)+1
+  if(p.buffs.stew)heal(r,p,p,p.maxHp*.06)
   const rewarded=new Set()
   for(let id of a.contributors){
    let friend=r.players.get(id)
    if(!friend||dist(friend,a)>38)continue
    for(let member of members(friend)){
     if(dist(member,a)>38||rewarded.has(member))continue
-    rewarded.add(member);loot(member,a)
+    rewarded.add(member);reward(member,a,r.time)
    }
   }
   a.threat.clear();a.contributors.clear();a.victim=null;a.marks.clear()

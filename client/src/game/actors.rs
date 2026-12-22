@@ -39,22 +39,29 @@ pub struct Actor {
     pub y: f32,
     pub lift: f32,
     pub angle: f32,
+    home_angle: f32,
+    itinerant: bool,
     pub hp: f32,
     pub max_hp: f32,
     pub level: u32,
     pub energy: f32,
     pub moving: bool,
     pub motion: Motion,
+    pub lootable: bool,
     pub flash: f32,
     pub fall: f32,
     pub barrier: f32,
     stamp: u64,
 }
 impl Actor {
-    fn display(&mut self, frame: Sample) {
+    fn display(&mut self, frame: Sample, terrain: &Terrain) {
         self.pos = frame.pos;
         self.angle = frame.angle;
-        self.lift = frame.lift;
+        self.lift = if frame.air > 0. || frame.lift > 0. {
+            (frame.floor + frame.lift - terrain.sample(frame.pos, true)).max(0.)
+        } else {
+            0.
+        };
         self.moving = frame.walking;
         if self.motion.jump > 0. && frame.air <= 0. {
             self.motion.land = 1.;
@@ -68,11 +75,22 @@ impl Actor {
         match &self.look {
             Some(a) => {
                 if self.motion.mounted {
-                    2.94
+                    3.05
                 } else if a.beast(r) {
-                    1.62 * a.size(r)
+                    (match a.kind.as_str() {
+                        "moth" | "couture" | "lanternfly" => 2.26,
+                        "reeve" | "gander" => 2.03,
+                        "crab" | "hermit" | "fiddler" => 1.19,
+                        "rime" | "thorn" | "orchard" | "ram" | "flue" | "copperhorn" => 2.01,
+                        _ => 1.68,
+                    }) * a.size(r)
                 } else {
-                    2.32 * a.size(r)
+                    let h = match a.kind.as_str() {
+                        "cantor" | "king" | "index" | "wickless" | "queen" | "redmast" => 2.681,
+                        "guard" | "weaver" | "choir" | "echo" | "shade" => 2.478,
+                        _ => 2.32,
+                    };
+                    h * a.size(r)
                 }
             }
             None => match self.role {
@@ -80,6 +98,10 @@ impl Actor {
                 _ => 2.68,
             },
         }
+    }
+    pub fn can_interact(&self, in_combat: bool) -> bool {
+        self.lootable
+            || self.role.interactable() && !(in_combat && matches!(self.role, Role::Resource(_)))
     }
     pub fn active(&self) -> bool {
         self.hp > 0. || self.role.interactable()
@@ -113,6 +135,8 @@ impl Actors {
             y: terrain.sample(pos, true),
             lift: 0.,
             angle,
+            home_angle: angle,
+            itinerant: false,
             hp: 0.,
             max_hp: 0.,
             level: 1,
@@ -122,6 +146,7 @@ impl Actors {
                 t: id.bytes().fold(0., |s, b| s + (b as f32) * 0.491) % 29.,
                 ..Default::default()
             },
+            lootable: false,
             flash: 0.,
             fall: 0.,
             barrier: 0.,
@@ -129,7 +154,7 @@ impl Actors {
         });
         a.stamp = self.stamp;
         if matches!(role, Role::Player | Role::Foe | Role::Pet) && a.history.record(sample) {
-            a.display(sample);
+            a.display(sample, terrain);
             a.y = terrain.sample(pos, true);
         }
         a.look = look;
@@ -154,6 +179,7 @@ impl Actors {
                     pos: v.pos(),
                     angle: v.angle,
                     lift: v.lift,
+                    floor: t.sample(v.pos(), true),
                     vy: v.vy,
                     air: v.jump,
                     walking: v.walk,
@@ -168,7 +194,14 @@ impl Actors {
             a.barrier = v.barrier;
             a.motion.mounted = v.mounted;
             a.motion.fighting = v.combat;
-            a.motion.working = v.id == s.me.id && s.me.gather.is_some();
+            a.motion.work = v.work.and_then(|(i, duration, start)| {
+                let node = r.nodes.get(i)?;
+                Some(crate::actors::trades::Activity::new(
+                    node,
+                    duration,
+                    (time - start) as f32,
+                ))
+            });
             if let Some(pet) = &v.pet {
                 let b = self.update(
                     t,
@@ -202,9 +235,28 @@ impl Actors {
                 Some(Look::creature(&e.kind)),
             );
             a.hp = e.hp;
+            a.lootable = e.hp <= 0. && s.me.loot.contains_key(&e.id);
             a.max_hp = info.3 as f32;
             a.level = info.2;
             a.motion.fighting = !e.victim.is_empty();
+            a.motion.span = a.look.as_ref().map_or(1., |a| a.size(r));
+        }
+        for (id, x, z, angle, walking) in &s.post {
+            let Some(n) = r.couriers.iter().find(|n| &n.id == id) else {
+                continue;
+            };
+            let sample = Sample {
+                time,
+                walking: *walking,
+                ..Sample::at(vec2(*x, *z), *angle)
+            };
+            let a = self.update(t, id, &n.name, Role::Npc, sample, Some(Look::npc(n)));
+            a.itinerant = true;
+            a.motion.span = 1.075;
+            if a.history.record(sample) {
+                a.display(sample, t);
+                a.y = t.sample(a.pos, true);
+            }
         }
         for n in &r.npcs {
             if n.pos().distance_squared(p) > 55. * 55. {
@@ -248,41 +300,115 @@ impl Actors {
     pub fn tick(&mut self, s: &Snapshot, d: &Driver, t: &Terrain, dt: f32) {
         let factor = 1. - (-dt * 13.).exp();
         let playhead = self.playback.advance(dt);
-        let mut best = 4.75;
+        let mut best = f32::INFINITY;
         let mut near = None;
         for a in self.all.values_mut() {
+            let previous = a.pos;
             if a.id == s.me.id {
                 a.pos = d.pos;
                 a.angle = d.angle;
                 a.motion.jump = d.air;
                 a.motion.land = d.land_weight;
-                a.lift = d.lift;
+                a.lift = d.visible_lift(t);
                 a.moving = d.moving();
+            } else if a.role == Role::Npc && !a.itinerant {
+                // A glance precedes the turn. Keep passers-by outside the
+                // conversation radius from spinning a whole street around.
+                let to = d.pos - a.pos;
+                let range = to.length();
+                let focus = if range < 3.65 {
+                    1.
+                } else if range > 5.1 {
+                    0.
+                } else {
+                    a.motion.attention.round()
+                };
+                a.motion.attention += (focus - a.motion.attention) * (1. - (-dt * 5.2).exp());
+                let follow = a.motion.attention;
+                let angle = if range < 0.44 {
+                    a.angle
+                } else {
+                    to.x.atan2(to.y)
+                };
+                let target = if focus > 0. { angle } else { a.home_angle };
+                let delta = super::movement::mix_angle(a.angle, target, 1.) - a.angle;
+                let step = if focus > 0. { 2.15 } else { 1.25 };
+                let slack = if focus > 0. { 0.18 } else { 0. };
+                let turn = (delta - delta.clamp(-slack, slack)) * (1. - (-dt * 3.4).exp());
+                a.angle =
+                    (a.angle + turn.clamp(-step * dt, step * dt)).rem_euclid(std::f32::consts::TAU);
+                let glance = (super::movement::mix_angle(a.angle, angle, 1.) - a.angle)
+                    .clamp(-0.88, 0.88)
+                    * follow;
+                a.motion.gaze += (glance - a.motion.gaze) * factor;
             } else if let Some(frame) = a.history.sample(playhead) {
                 a.motion.land = (a.motion.land - dt * 5.7).max(0.);
-                a.display(frame);
+                a.display(frame, t);
             }
-            if a.look.is_some() {
+            if let Some(look) = &a.look {
                 let v = &mut a.motion;
+                let prep = if let Some(cast) = s.foes.get(&a.id).and_then(|e| e.cast.as_ref()) {
+                    0.53 + 0.47 * cast.progress(0.)
+                } else {
+                    0.
+                };
+                v.windup += (prep - v.windup) * factor;
                 v.t += dt;
-                v.speed += (a.moving as u8 as f32 - v.speed) * factor;
-                v.phase +=
-                    dt * if v.mounted {
-                        13.
-                    } else if a.role == Role::Foe {
-                        9.6
+                if let Some(task) = &mut v.work {
+                    task.elapsed = (task.elapsed + dt).min(task.duration);
+                }
+                v.advance(
+                    a.pos.distance(previous),
+                    dt,
+                    a.moving,
+                    a.role == Role::Pet || a.role == Role::Foe,
+                );
+                if matches!(a.role, Role::Player | Role::Npc) {
+                    let lateral = vec2(a.angle.cos(), -a.angle.sin()) * 0.17;
+                    for (i, p) in [a.pos - lateral, a.pos + lateral].iter().enumerate() {
+                        let ground = if v.jump > 0. || a.lift > 0. {
+                            0.
+                        } else {
+                            (t.sample(*p, true) - t.sample(a.pos, true)).clamp(-0.117, 0.117)
+                        };
+                        v.ground[i] += (ground - v.ground[i]) * factor;
+                    }
+                }
+                if v.mounted || a.role == Role::Pet || a.role == Role::Foe {
+                    let (sn, cs) = a.angle.sin_cos();
+                    let k = if v.mounted {
+                        crate::actors::HORSE_SCALE
+                    } else if look.kind == "spirit" {
+                        0.82
                     } else {
-                        11.2
-                    } * v.speed;
+                        v.span.max(0.01)
+                    };
+                    let floor = t.sample(a.pos, true);
+                    for i in 0..4 {
+                        let x = if i % 2 == 0 { -0.17 } else { 0.17 };
+                        let z = if i >= 2 { -0.56 } else { 0.41 };
+                        let p = a.pos + vec2(x * cs + z * sn, z * cs - x * sn) * k;
+                        let ground = if v.jump > 0. || a.lift > 0. {
+                            0.
+                        } else {
+                            ((t.sample(p, true) - floor) / k).clamp(-0.23, 0.23)
+                        };
+                        v.hooves[i] += (ground - v.hooves[i]) * factor;
+                    }
+                }
                 v.cast = (v.cast - dt * 1.68).max(0.);
                 a.flash = (a.flash - dt * 3.2).max(0.);
                 a.fall = (a.fall + if !a.active() { dt * 1.7 } else { -dt * 3. }).clamp(0., 1.);
-                a.y += (t.sample(a.pos, true) - a.y) * (1. - (-dt * 30.).exp());
+                a.y = t.sample(a.pos, true);
             }
-            if a.role.interactable() {
+            if a.can_interact(s.me.combat > 0.) {
                 let distance = a.pos.distance(d.pos);
-                if distance < best {
-                    best = distance;
+                let score = if a.lootable { distance } else { distance + 5. };
+                if distance <= 4.75
+                    && score < best
+                    && (!a.lootable || t.sight(d.pos, d.visible_lift(t), a.pos))
+                {
+                    best = score;
                     near = Some(a.id.clone())
                 }
             }

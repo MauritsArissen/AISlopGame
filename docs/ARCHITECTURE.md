@@ -34,22 +34,36 @@ The standalone client connects to `server.mauritsa.nl` over UDP 8788 using [QUIC
 
 ## Abilities and equipment
 
-`shared/spellbook.mjs` defines stable spell IDs, cast requirements, icon indices, talent branches and a starter bar. Nine saved keys hold spell or item references. Mount and Hearthstone have fixed controls. The realm checks item ownership, levels, talent prerequisites, cooldowns and focus before applying an action. A direct attack requires an explicit living enemy. A ground cast sends coordinates. The realm checks range and visibility and publishes its location and lifetime to nearby players.
+`shared/spellbook.mjs` defines stable spell IDs, cast requirements, icon indices, talent branches and a starter bar. Nine saved keys hold spell or item references. Mount and Hearthstone have fixed controls. The realm checks item ownership, training, levels, talent prerequisites, cooldowns and focus before applying an action. Trainers validate class, distance, line of sight, level, combat state and payment. They add the learned ID without changing a shortcut. A direct attack requires an explicit living enemy. A ground cast sends coordinates. The realm checks range and visibility and publishes its location and lifetime to nearby players.
 
-New heroes wear three zero-stat clothing items. Starter weapons and two upgrades live in their bags. Existing heroes keep their gear. The realm normalizes saved bars and talent ranks on login. A shortcut to an empty stack remains valid for the next refill.
+New heroes wear three zero-stat clothing items. Starter weapons and two upgrades live in their bags. Existing heroes keep their gear. The realm normalizes saved bars and talent ranks on login. A shortcut to an empty stack remains valid for the next refill. Saves from 0.3.0 have no learned list. The first login keeps the first two spells, discards untrained bindings and preserves custom item bindings. Characters displaced by a new building or cliff return to nearby open ground.
+
+## Encounters and rewards
+
+`server/simulation/navigation.mjs` walks directly on open ground. A blocked chase searches a bounded set of nearby cells. A short list of turns records a return route to camp. `encounters.mjs` freezes attack coordinates at wind-up. Each attack carries duration, radius, remaining time and whether it can be jumped. A straight lane has an axis, a ring has an inner radius and a volley has additional centers. `client/src/render/effects/telegraph.rs` draws those shapes over the terrain. The HUD uses the predicted local position to warn about the next impact. The server decides hits from the current position, cover and height.
+
+A death awards experience and kill objectives immediately. `loot.mjs` rolls one private parcel per eligible character. A claim references the body and its death serial. The server checks ownership, range, line of sight and that the creature has not respawned. Items that do not fit remain on the body. A quest find advances its own journal objective. Parcels expire at respawn or logout and stay out of public state and character saves.
 
 ## World and art
 
 The offline compiler runs from `client/build.rs` with Node. It samples the heightfield, creates the map, writes mesh and rig data and packs assets. A release embeds the finished pack. Runtime drawing and interaction use Rust. The server and art compiler consume the same roads, bridge decks, village foundations, resource points and obstacle dimensions. The server checks terrain and obstacle prisms for line of sight. The camera can fade foreground props independently of those gameplay checks.
 
+Regions follow waterways, passes and irregular ridgelines. The renderer and simulation use the same heightfield triangles and curved bridge deck. `tools/art/world/trails.mjs` builds an eight-way graph of reversible steps. The map searches it in small batches, favors roads, and recomputes when a player goes off course. Following the path is always manual. Postal merchants use a separate set of authored roads. The server advances their shared positions and replicates only nearby stops and motion.
+
 World geometry is partitioned into 24 metre tiles. The renderer chooses foliage detail by distance and quality. Instances reference a joint palette. The same face and slot selections feed world poses, party portraits and the rotating preview. Preview state is temporary until the realm validates an equipment change.
+
+## Route and motion references
+
+[Wowhead’s Classic leveling guide](https://www.wowhead.com/classic/guide/horde-leveling-classic-wow) describes how several settlements anchor questing in the Barrens. [Warcraft Tavern’s leveling route](https://www.warcrafttavern.com/wow-classic/guides/horde-leveling-guide/) shows how trips between them combine a road, nearby objectives and a reason to return. In Everchime, the vote takes you from the town square to the pond and back. The mayor then sends you to the watch post, where the next story starts. The Rookery leads out along the coast. Its aviary marks the return trip.
+
+The [walk cycle notes from Monmouth University](https://animation.monmouth.edu/instruct/animation/walk-cycle/) illustrate weight transfer and the passing pose. In `client/src/actors/stride.rs`, the ankle follows a contact interval and a curved recovery. During contact it travels backward in local space as the actor travels forward. The leg solver bends the knee toward the foot, the pelvis lowers under weight, and the arms swing opposite the legs.
 
 ## Session flow
 
 1. The server advertises its version on connection. The client must match it to register, log in, resume or enter.
 2. Successful authentication returns the account roster and a short-lived reconnect token. The client holds the token in memory. A new token invalidates its predecessor.
 3. Entering a hero establishes a full baseline. The server simulates at 20 Hz and sends state updates at 10 Hz. The realm builds public player changes once per broadcast. Each session encodes private and nearby state separately. The client applies ordered patches with explicit removals and a full refresh every 300 updates.
-4. The realm limits movement time, applies each sequence once and sends a 20 Hz position sample to QUIC peers. The client rejects stale samples and replays inputs newer than the acknowledgement. The character and camera follow the same corrected horizontal position. A warp discards old steps. Jump velocity, height above ground and obstacle support are simulated on each side. Other actors play back timestamped snapshots with a short buffer that absorbs arrival jitter. Remote jumps use their replicated vertical velocities. A changed warp counter resets the buffer immediately.
+4. The realm limits movement time, applies each sequence once and sends a 20 Hz position sample to QUIC peers. The client rejects stale samples and replays inputs newer than the acknowledgement. The character and camera use the same corrected position, including the full jump and any landing on a raised surface. A warp discards old steps. Jump velocity, height above ground and obstacle support are simulated on each side. Other actors play back timestamped snapshots with a short buffer that absorbs arrival jitter. Remote jumps use their replicated vertical velocities. A changed warp counter resets the buffer immediately.
 5. The realm saves every five seconds, on disconnect and on orderly shutdown. It keeps gameplay saves and account verification data in the same SQLite database. Production data never belongs in the source tree or release archives.
 
 Each realm has one authoritative simulation, one gateway and one SQLite writer. The default cap is 64 characters. This alpha has a shared world, with no automatic sharding, failover or password recovery service.
@@ -64,5 +78,6 @@ Online clients use a fixed download host and asset name. `https://server.maurits
 
 `tests/` covers server rules, full quest chains, travel geometry, multiplayer, storage and packaging. Rust tests cover movement, a live account and UI flow, package parsing, transfer integrity and recovery. The opt-in Windows rehearsal exercises replacement of a running test executable. The integration harness uses two Rust clients against an in-memory realm. Run `node tools/native-test.mjs --jitter` to add delay, loss and reordering or `--websocket` to exercise the fallback. Use `--mixed` to play one account on each route in the same party. The gateway integration test also accepts `EVERCHIME_TEST_PLAYERS` and `EVERCHIME_TEST_STEPS` for local load checks. Screenshots from that harness and from scripted encounters are stored by version in `snapshots/`.
 
-See [the play guide](PLAY.md), [server setup](../deploy/README.md) and [release guide](RELEASING.md).
+Set `EVERCHIME_WALK_ALL=1` when running the Node tests to check every directed walking edge and four chase directions per spawn. The regular suite samples the longer map checks.
 
+See [the play guide](PLAY.md), [server setup](../deploy/README.md) and [release guide](RELEASING.md).

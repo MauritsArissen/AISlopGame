@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     actors::{
-        Look,
+        Display, Look,
         pose::{Motion, ry},
     },
     content::Rules,
@@ -103,13 +103,16 @@ impl Studio {
             );
             let rotation = ry(req.yaw);
             look.add(
-                r,
                 &renderer.library,
                 &mut self.batch,
                 rotation,
                 &pose,
                 0.,
-                !req.full,
+                if req.full {
+                    Display::Armed
+                } else {
+                    Display::Portrait
+                },
             );
             let (focus, eye, fov) = if req.full {
                 (vec3(0., 1.16, 0.), vec3(0., 1.36, 5.49), 0.481)

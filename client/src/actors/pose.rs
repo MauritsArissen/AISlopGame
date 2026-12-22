@@ -27,7 +27,7 @@ pub fn smooth(a: f32, b: f32, x: f32) -> f32 {
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
-fn frame(start: Vec3, end: Vec3) -> Mat4 {
+pub(super) fn frame(start: Vec3, end: Vec3) -> Mat4 {
     let y = (start - end).normalize();
     let guide = if y.x.abs() > 0.985 { Vec3::Z } else { Vec3::X };
     let z = guide.cross(y).normalize();
@@ -40,7 +40,7 @@ fn reach(shoulder: Vec3, goal: Vec3, side: f32) -> (Mat4, Mat4, Vec3) {
     let d = v.length().clamp(0.079, 0.588);
     let (upper, lower) = (0.304, 0.295);
     let along = (d * d + upper * upper - lower * lower) / (2. * d);
-    let pole = vec3(side * 0.87, -0.57, -0.73);
+    let pole = vec3(side * 0.31, -0.33, -0.95);
     let outward = (pole - axis * axis.dot(pole)).normalize_or_zero();
     let depth = (upper * upper - along * along).max(0.).sqrt();
     let elbow = shoulder + axis * along + outward * depth;
@@ -53,13 +53,20 @@ pub struct Motion {
     pub t: f32,
     pub phase: f32,
     pub speed: f32,
+    pub slow: f32,
+    pub ground: [f32; 2],
+    pub hooves: [f32; 4],
+    pub span: f32,
+    pub windup: f32,
+    pub attention: f32,
+    pub gaze: f32,
     pub cast: f32,
     pub spell: usize,
     pub jump: f32,
     pub land: f32,
     pub mounted: bool,
     pub fighting: bool,
-    pub working: bool,
+    pub work: Option<super::trades::Activity>,
     pub portrait: bool,
 }
 struct Action {
@@ -69,7 +76,6 @@ struct Action {
     roll: f32,
     ride: f32,
     aim: f32,
-    work: f32,
     ready: f32,
     thrust: f32,
     pull: f32,
@@ -94,7 +100,6 @@ impl Action {
             roll,
             ride,
             aim,
-            work,
             ready,
             thrust,
             pull,
@@ -107,12 +112,24 @@ impl Action {
         let job = rig.job.as_str();
         let width = rig.width;
         let lead = side < 0.;
-        let near = (travel + ride).min(1.);
+        let near = travel;
         let mut x = side * (0.425 * width + 0.014 * weight);
         let mut y = -0.099 + 0.018 * roll;
         let mut z = 0.072 - 0.035 * roll;
         let (mut pitch, mut yaw, mut tilt) = (0., 0., side * 0.09);
         let gesture = 0.5 + 0.5 * (t * 1.72).sin();
+        if job == "courier" {
+            return Hand {
+                p: vec3(
+                    side * 0.363 * width,
+                    -0.113 + 0.009 * weight + 0.034 * side * stride * travel,
+                    0.091 + side * 0.234 * stride * travel,
+                ),
+                pitch: 0.19 * stride * travel * side,
+                yaw: 0.,
+                tilt: side * 0.071,
+            };
+        }
         if !job.is_empty() && class != 4 {
             match job {
                 "keeper" | "captain" | "ferry" if lead => {
@@ -123,7 +140,9 @@ impl Action {
                     tilt = 0.032;
                 }
                 "smith" if lead => {
-                    let hammer = smooth(0.19, 0.89, 0.5 + 0.5 * (t * 3.745).sin()).powf(1.8);
+                    let cycle = (t * 0.68).fract();
+                    let hammer = smooth(0.08, 0.64, cycle) * (1. - smooth(0.67, 0.863, cycle))
+                        + 0.07 * smooth(0.863, 0.92, cycle) * (1. - smooth(0.92, 1., cycle));
                     x = -0.524;
                     y = 0.021 + 0.408 * hammer;
                     z = 0.361 - 0.122 * hammer;
@@ -179,7 +198,7 @@ impl Action {
                 _ => {}
             }
             return Hand {
-                p: vec3(x, y, z),
+                p: vec3(x * 0.89, y + 0.008 * (t * 2.169).sin(), z),
                 pitch,
                 yaw,
                 tilt,
@@ -187,7 +206,7 @@ impl Action {
         }
         let mage = matches!(job, "spectre" | "cantor");
         if unarmed {
-            x = side * (0.381 * width + 0.009 * roll);
+            x = side * (0.354 * width + 0.009 * roll);
             y = -0.102 + 0.014 * weight;
             z = 0.082 + 0.014 * gesture;
             tilt = side * 0.04;
@@ -250,9 +269,24 @@ impl Action {
                 _ => {}
             }
         }
-        z += side * stride * if lead { 0.169 } else { 0.246 } * travel + 0.149 * ride;
+        if ride > 0. {
+            return Hand {
+                p: vec3(side * 0.149, 0.071, 0.407),
+                pitch: 0.21,
+                yaw: 0.,
+                tilt: -side * 0.09,
+            };
+        }
+        let drive = side * stride;
+        if unarmed {
+            z = lerp(z, 0.148 + drive * 0.374, travel);
+            y += travel * (0.058 + 0.129 * drive + 0.076 * drive.abs());
+            x += side * travel * 0.015;
+        } else {
+            z += drive * if lead { 0.146 } else { 0.205 } * travel;
+        }
         y += 0.099 * near + 0.05 * air + 0.06 * ready;
-        x += side * (0.071 * air + 0.032 * travel);
+        x += side * (0.058 * air + 0.009 * travel);
         pitch += near * if lead { 0.43 } else { 0.19 } + 0.169 * travel * stride;
         if unarmed {
             let strength = if lead { thrust } else { thrust * 0.62 };
@@ -295,13 +329,6 @@ impl Action {
             tilt -= 0.44 * thrust;
             pitch += 0.28 * thrust;
         }
-        if work > 0. {
-            let swing = 0.5 + 0.5 * (t * 7.9 + side * 0.17).sin();
-            x = side * 0.228;
-            y = -0.015 + swing * 0.19;
-            z = 0.29 + swing * 0.151;
-            pitch = 1.05 - 0.81 * swing;
-        }
         Hand {
             p: vec3(x, y, z),
             pitch,
@@ -320,18 +347,18 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         jump,
         mounted,
         fighting,
-        working,
         portrait,
         ..
     } = m;
     let job = model.job.as_str();
     let caster = matches!(job, "spectre" | "cantor");
     let mut b = [Mat4::IDENTITY; 24];
-    let stride = phase.sin();
+    let stride = (phase + 0.89).cos();
     let breath = (t * 2.169).sin();
-    let idle = (t * 0.926).sin();
-    let wave = (phase + 0.54).sin() * speed;
-    let air = (jump.clamp(0., 0.75) / 0.75 * PI).sin();
+    let idle = (t * 0.926).sin() * (1. - 0.65 * speed);
+    let wave = stride * speed * if mounted { 0.17 } else { 1. - 0.42 * m.slow };
+    let locomotion = speed * (1. - 0.61 * m.slow);
+    let air = smooth(0., 0.22, jump) * (1. - smooth(0.48, 0.75, jump));
     let landing = (m.land * PI).sin();
     let progress = if cast > 0. { 1. - cast } else { 0. };
     let weight = (t * 0.86).sin();
@@ -346,7 +373,9 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     } else {
         speed * (1. - 0.84 * air)
     };
-    let work = working as u8 as f32;
+    let work = m.work.map(|task| task.lean()).unwrap_or_default();
+    let gaze = m.gaze;
+    let notice = m.attention;
     let look = if portrait {
         0.
     } else {
@@ -357,15 +386,18 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             _ => 0.,
         }
     };
-    let bob = (0.053 * stride.abs() - 0.057) * travel + 0.007 * breath - 0.072 * landing
-        + ride * (0.52 + 0.054 * speed * (phase * 2.).sin())
+    let look = lerp(look, 0.041 + 0.026 * (t * 2.35).sin(), notice);
+    let bob = -0.084 * m.windup + 0.004 * breath
+        - 0.085 * landing
+        - 0.024 * ready
         - 0.074 * work
+        - m.work.map(|task| task.crouch()).unwrap_or_default()
         + if caster {
             0.139 + 0.041 * (t * 2.9).sin()
         } else {
             0.
         };
-    let hips = scale(model.stature) * tr(-0.022 * weight, 1.04 + bob, 0.);
+    let hips = super::stride::pelvis(m, model, weight, bob);
     let yaw = if !job.is_empty() {
         0.02
     } else if class == 3 {
@@ -384,8 +416,8 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         * ry(-0.122 * wave - 0.083 * idle + yaw * 0.61 + turn * 0.35)
         * rz(0.048 * wave + 0.026 * weight);
     b[1] = hips
-        * ry(0.152 * wave + 0.049 * idle + yaw + turn)
-        * rx(0.204 * travel
+        * ry(0.152 * wave + 0.049 * idle + yaw + turn + 0.27 * gaze)
+        * rx(0.204 * travel * (1. - 0.68 * m.slow)
             + 0.016 * breath
             + 0.044 * ready
             + 0.421 * work
@@ -396,8 +428,21 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         * rz(-0.055 * wave - 0.025 * weight + 0.047 * pull);
     b[2] = b[1]
         * tr(0., 0.594 + 0.006 * breath, 0.021)
-        * ry(-0.14 * wave + 0.096 * (t * 0.718).sin() - turn * 0.87 - yaw * 0.84)
-        * rx(-0.142 * travel + 0.024 * idle + 0.157 * work + 0.07 * air + look + 0.045 * thrust)
+        * ry(-0.14 * wave
+            + 0.075 * (t * 0.718).sin()
+            + if job.is_empty() || class == 4 {
+                0.
+            } else {
+                0.21 * ((t * 0.42).sin() * 3.).tanh() * (1. - notice) + 0.73 * gaze
+            }
+            - turn * 0.87
+            - yaw * 0.84)
+        * rx(-0.142 * travel * (1. - 0.68 * m.slow)
+            + 0.024 * idle
+            + 0.157 * work
+            + 0.07 * air
+            + look
+            + 0.045 * thrust)
         * rz(0.027 * roll)
         * scale(0.978);
     let action = Action {
@@ -407,7 +452,6 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         roll,
         ride,
         aim,
-        work,
         ready,
         thrust,
         pull,
@@ -420,19 +464,50 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     for i in 0..2 {
         let side = i as f32 * 2. - 1.;
         let arm = 3 + i * 3;
-        let leg = 9 + i * 3;
+
         let shoulder = vec3(
-            side * if !job.is_empty() && class != 4 {
-                0.286
-            } else {
-                0.307
-            } * model.width,
+            side * if class == 4 { 0.30 } else { 0.264 } * model.width,
             0.419 + 0.005 * breath,
             0.,
         );
-        let hand = action.hand(model, side);
+        let mut hand = action.hand(model, side);
+        if let Some(activity) = m.work {
+            hand.p = activity.wrist(i);
+            hand.yaw = 0.;
+            hand.pitch = 0.;
+            hand.tilt = 0.;
+        }
+        if class == 4 && m.windup > 0. {
+            let at = if i == 0 {
+                vec3(-0.49, 0.706, 0.068)
+            } else {
+                vec3(0.369, 0.254, 0.48)
+            };
+            hand.p = hand.p.lerp(at, m.windup);
+            hand.pitch -= 0.74 * m.windup;
+            hand.tilt += 0.18 * side * m.windup;
+        }
+        // A relaxed hand passes close to the thigh on a walk. Keep the
+        // more bent elbow for a sprint and hold the weapon upright.
+        if !mounted && m.work.is_none() && m.slow > 0. {
+            let ease = m.slow * travel * (1. - aim);
+            if unarmed || i == 1 && job.is_empty() && class != 0 {
+                hand.p = hand.p.lerp(
+                    vec3(
+                        side * 0.36 * model.width,
+                        -0.121 + 0.031 * stride * side,
+                        0.065 + side * 0.268 * stride,
+                    ),
+                    ease,
+                );
+                hand.pitch = lerp(hand.pitch, 0.21 * stride * side, ease);
+            } else {
+                hand.p.y -= ease * 0.062;
+                hand.pitch -= ease * 0.226;
+            }
+        }
         let (upper, lower, wrist) = reach(shoulder, hand.p, side);
-        b[arm] = b[1] * upper;
+        b[arm] = b[1] * upper * Mat4::from_scale(vec3(0.88, 1., 0.94));
         b[arm + 1] = b[1] * lower;
         b[arm + 2] = b[1] * Mat4::from_translation(wrist) * rz(hand.tilt * 0.34) * rx(-0.11);
         b[20 + i] = b[1]
@@ -440,58 +515,28 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             * ry(hand.yaw)
             * rz(hand.tilt)
             * rx(hand.pitch);
-        let forward = stride * side * travel;
-        let lift = (phase.cos() * side).max(0.) * travel;
-        let mut flex = 0.061
-            + 0.127 * travel
-            + 0.953 * lift
-            + 0.58 * air
-            + 0.51 * landing
-            + 0.89 * ride
-            + 0.33 * work
-            + 0.137 * ready;
-        let mut thigh = -0.064
-            - forward * 0.757
-            - 0.27 * landing
-            - lift * 0.557
-            - if i == 1 { 0.92 } else { 0.21 } * air
-            - 1.05 * ride
-            - 0.217 * work
-            - 0.074 * ready
-            + if i == 1 { 0.117 } else { -0.158 } * (1. - travel) * (1. - ride)
-            - 0.052 * thrust;
-        if caster {
-            thigh += side * 0.134 * weight + 0.286;
-            flex = 0.27 + 0.087 * roll
+        super::stride::Leg {
+            travel,
+            air,
+            ready,
+            landing,
+            caster,
         }
-        let out = 0.138 + if model.fine { -0.024 } else { 0.019 } + 0.066 * ready + 0.465 * ride
-            - 0.049 * travel;
-        let hips_angle = side * (0.119 + 0.327 * ride + 0.059 * ready);
-        b[leg] = b[0]
-            * tr(side * 0.117 * model.width, -0.052, 0.)
-            * rz(side * out)
-            * ry(hips_angle)
-            * rx(thigh);
-        b[leg + 1] = b[leg] * tr(0., -0.429, 0.) * rx(flex);
-        b[leg + 2] = b[leg + 1]
-            * tr(0., -0.424, 0.)
-            * rx(-thigh - flex
-                + 0.13 * lift
-                + 0.092 * air
-                + 0.181 * ride
-                + if caster { 0.43 } else { 0. })
-            * rz(-side * out * 0.82);
+        .solve(&mut b, model, m, i);
     }
-    b[15] = b[1]
-        * tr(0., 0.483, -0.099)
-        * rx(0.107
-            + 0.246 * speed
+    // Keep the yoke against the shoulders while the hem trails behind.
+    b[23] = b[1] * tr(0., 0.483, -0.099) * rx(0.027);
+    b[15] = b[23]
+        * tr(0., -0.404, -0.203)
+        * rx(0.115
+            + 0.322 * locomotion
             + 0.035 * (t * 2.).sin()
             + 0.061 * wave
-            + ride * 0.22
-            + 0.09 * air
-            - 0.241 * work)
-        * ry(-0.096 * wave);
+            + ride * 0.383
+            + 0.127 * air
+            - 0.317 * work)
+        * ry(-0.096 * wave)
+        * tr(0., 0.404, 0.203);
     b[16] = b[0] * rx(-0.025 - 0.39 * wave.abs() - ride * 0.96 - 0.139 * air) * rz(0.117 * wave);
     let blink = if portrait {
         1.

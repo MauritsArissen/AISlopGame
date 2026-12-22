@@ -31,6 +31,8 @@ struct Play {
     game: Game,
     r: Rules,
     t: Terrain,
+    port: u16,
+    peer: Option<Game>,
     _server: Server,
 }
 impl Play {
@@ -62,11 +64,16 @@ impl Play {
             game,
             r: rules,
             t,
+            port,
+            peer: None,
             _server: server,
         }
     }
     fn frame(&mut self, events: Vec<Event>) {
         self.game.update(1. / 60., &self.r, &self.t);
+        if let Some(peer) = &mut self.peer {
+            peer.update(1. / 60., &self.r, &self.t);
+        }
         self.clock += 1. / 60.;
         let input = RawInput {
             events,
@@ -106,6 +113,22 @@ impl Play {
         }
         self.frame(vec![]);
     }
+    fn wait_peer(&mut self, f: impl Fn(&Game) -> bool) {
+        let start = Instant::now();
+        while !f(self.peer.as_ref().unwrap()) {
+            let peer = self.peer.as_ref().unwrap();
+            assert!(
+                start.elapsed() < Duration::from_secs(8),
+                "timeout waiting for peer in {:?}, {} {:?}",
+                peer.mode,
+                peer.error,
+                peer.notices.back()
+            );
+            self.frame(vec![]);
+            std::thread::sleep(Duration::from_millis(9));
+        }
+        self.frame(vec![]);
+    }
     fn text(&mut self, text: &str) {
         self.frame(vec![Event::Text(text.into())]);
     }
@@ -126,6 +149,9 @@ impl Play {
         self.frame(vec![]);
     }
     fn drag(&mut self, from: (f32, f32), to: (f32, f32)) {
+        self.slide(from, to, true)
+    }
+    fn slide(&mut self, from: (f32, f32), to: (f32, f32), binding: bool) {
         let a = pos2(from.0, from.1);
         let b = pos2(to.0, to.1);
         let button = |pos, pressed| Event::PointerButton {
@@ -138,11 +164,33 @@ impl Play {
         self.frame(vec![button(a, true)]);
         self.frame(vec![Event::PointerMoved(a.lerp(b, 0.3))]);
         self.frame(vec![Event::PointerMoved(b)]);
-        assert!(self.ui.hud.drag_binding.is_some());
+        assert_eq!(self.ui.hud.drag_binding.is_some(), binding);
         assert!(!self.ui.hud.drag_world);
         self.frame(vec![button(b, false)]);
         assert!(self.ui.hud.drag_binding.is_none());
         self.frame(vec![]);
+    }
+    fn walk(&mut self, key: Key, arrived: impl Fn(&Game) -> bool) {
+        let input = |pressed| Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::default(),
+        };
+        self.frame(vec![input(true)]);
+        for _ in 0..360 {
+            if arrived(&self.game) {
+                break;
+            }
+            self.frame(vec![]);
+            std::thread::sleep(Duration::from_millis(17));
+        }
+        self.frame(vec![input(false)]);
+        self.until(|g| {
+            g.snapshot.me.dx == 0. && g.snapshot.me.dz == 0. && g.snapshot.me.seq == g.driver.seq
+        });
+        assert!(arrived(&self.game));
     }
     fn press(&mut self, key: Key) {
         for pressed in [true, false] {
@@ -185,13 +233,29 @@ fn first_session_through_native_interface() {
     assert!(!p.game.view.auto);
     p.press(Key::K);
     assert_eq!(p.ui.hud.panel, Panel::Book);
-    p.drag((280., 663.), (977., 820.));
-    p.until(|g| g.snapshot.me.bar[8] == "s:7");
+    assert_eq!(p.game.snapshot.me.learned, [0, 1]);
+    assert!(p.game.snapshot.me.bar[2..].iter().all(String::is_empty));
+    p.click(280., 556.);
+    assert_eq!(p.game.view.pin, Some(p.r.npc("sable").unwrap().pos()));
+    assert_eq!(p.ui.hud.panel, Panel::None);
+    p.walk(Key::W, |g| g.driver.pos.y <= -7.81);
+    p.walk(Key::D, |g| g.driver.pos.x >= 3.33);
+    p.press(Key::F);
+    assert_eq!(p.ui.hud.npc, "sable");
+    p.click(1015., 225.);
+    p.until(|g| g.snapshot.me.learned.contains(&2));
+    p.click(1015., 286.);
+    p.until(|g| g.snapshot.me.learned.contains(&6));
+    p.press(Key::K);
+    p.drag((280., 556.), (674., 820.));
+    p.until(|g| g.snapshot.me.bar[3] == "s:6");
+    p.drag((280., 455.), (977., 820.));
+    p.until(|g| g.snapshot.me.bar[8] == "s:2");
     p.press(Key::N);
     assert_eq!(p.ui.hud.page, 1);
     p.press(Key::Escape);
     p.drag((977., 820.), (795., 820.));
-    p.until(|g| g.snapshot.me.bar[5] == "s:7" && g.snapshot.me.bar[8] == "s:4");
+    p.until(|g| g.snapshot.me.bar[5] == "s:2" && g.snapshot.me.bar[8].is_empty());
     p.pointer(795., 820., PointerButton::Secondary);
     p.until(|g| g.snapshot.me.bar[5].is_empty());
     p.press(Key::B);
@@ -213,6 +277,7 @@ fn first_session_through_native_interface() {
     });
     p.press(Key::Escape);
     assert_eq!(p.ui.hud.panel, Panel::None);
+    p.walk(Key::A, |g| g.driver.pos.x < 0.15);
     p.press(Key::F1);
     let me = p.game.view.target.clone();
     p.press(Key::Num4);
@@ -251,9 +316,19 @@ fn first_session_through_native_interface() {
     p.press(Key::Enter);
     p.text("Hi Bellhaven");
     p.press(Key::Enter);
-    p.until(|g| g.notices.iter().any(|(_, s)| s.contains("Hi Bellhaven")));
+    p.until(|g| {
+        g.notices
+            .iter()
+            .any(|row| row.text.contains("Hi Bellhaven"))
+    });
     p.press(Key::M);
     assert_eq!(p.ui.hud.panel, Panel::Map);
+    assert!(p.game.options.show_trail);
+    p.click(1081., 58.);
+    assert!(!p.game.options.show_trail);
+    assert!(p.ui.hud.trail.points().is_empty());
+    p.click(1081., 58.);
+    assert!(p.game.options.show_trail);
     p.click(901., 424.);
     assert!(p.game.view.pin.is_some());
     p.pointer(901., 424., PointerButton::Secondary);
@@ -261,6 +336,18 @@ fn first_session_through_native_interface() {
     p.press(Key::Escape);
     assert_eq!(p.ui.hud.panel, Panel::None);
     assert_eq!(p.game.view.target, me);
+    p.press(Key::P);
+    assert_eq!(p.ui.hud.panel, Panel::Trades);
+    // Chausses include bronze. Its ingredient points back to the first
+    // smithing recipe, which in turn points to a real seam on the map.
+    p.click(841., 456.);
+    assert_eq!(p.ui.hud.item, "ingot");
+    p.click(756., 355.);
+    assert_eq!(p.ui.hud.panel, Panel::Map);
+    let seam = p.game.view.pin.unwrap();
+    assert!(p.r.nodes.iter().any(|n| n.kind == "ore" && n.pos() == seam));
+    assert_eq!(p.ui.hud.zoom, 3.2);
+    p.press(Key::Escape);
     // Relative look should neither clear the target nor fire a click, even
     // when the OS cursor did not travel at all while grabbed.
     for button in [PointerButton::Primary, PointerButton::Secondary] {
@@ -291,6 +378,172 @@ fn first_session_through_native_interface() {
     assert!(p.game.view.target.is_none());
     p.press(Key::Escape);
     assert_eq!(p.ui.hud.panel, Panel::Menu);
-    p.click(681., 719.);
+    p.click(681., 761.);
     p.until(|g| g.mode == Mode::Login && g.online);
+}
+
+#[test]
+fn multiplayer_frame_actions_and_custom_layout() {
+    use serde_json::json;
+    let mut p = Play::start();
+    p.until(|g| g.online);
+    p.game.login("UiChecks", "local-secret-ui".into(), true);
+    p.until(|g| g.mode == Mode::Heroes);
+    p.game.enter("Marin", 0, 0, true, "");
+    p.until(|g| g.mode == Mode::World);
+    let me = p.game.snapshot.me.id.clone();
+    p.press(Key::B);
+    p.slide((1100., 162.), (1240., 248.), false);
+    assert!(p.game.options.anchors[super::layout::BAG].is_some());
+    assert!(p.game.options.anchors[super::layout::GEAR].is_none());
+    p.slide((440., 162.), (335., 90.), false);
+    assert!(p.game.options.anchors[super::layout::GEAR].is_some());
+    p.press(Key::Escape);
+
+    let right = PointerButton::Secondary;
+    p.pointer(100., 61., right);
+    assert!(p.ui.hud.unit_menu.is_some());
+    p.click(177., 161.);
+    assert_eq!(p.ui.hud.panel, Panel::Inspect);
+    assert_eq!(p.ui.hud.inspect, me);
+    p.press(Key::Escape);
+    p.pointer(100., 61., right);
+    p.click(177., 199.);
+    assert!(p.ui.hud.editing);
+    let frames = |g: &Game| {
+        super::layout::frames(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600., 900.)),
+            &g.options,
+        )
+    };
+    let original = frames(&p.game);
+    p.slide((100., 61.), (220., 141.), false);
+    let shifted = frames(&p.game);
+    for (a, b) in shifted.iter().zip(original) {
+        assert!(
+            (a.min - b.min - egui::vec2(120., 80.)).length() < 0.1,
+            "Unexpected linked movement {a:?} from {b:?}"
+        );
+    }
+    p.click(738., 731.);
+    assert!(!p.game.options.link_frames);
+    p.slide((221., 303.), (537., 343.), false);
+    let moved = frames(&p.game);
+    assert_eq!(moved[0..2], shifted[0..2]);
+    assert!(moved[2].left() > shifted[2].left() + 300.);
+    p.click(923., 731.);
+    assert_eq!(frames(&p.game), original);
+    p.click(1104., 731.);
+    assert!(!p.ui.hud.editing);
+
+    p.peer = Some(Game::new(Endpoint::Local(p.port)));
+    p.wait_peer(|g| g.online);
+    p.peer
+        .as_mut()
+        .unwrap()
+        .login("UiFriend", "local-secret-friend".into(), true);
+    p.wait_peer(|g| g.mode == Mode::Heroes);
+    p.peer.as_mut().unwrap().enter("Liora", 1, 1, true, "");
+    p.wait_peer(|g| g.mode == Mode::World);
+    let other = p.peer.as_ref().unwrap().snapshot.me.id.clone();
+    p.until(|g| g.actors.all.contains_key(&other));
+    p.game.select(Some(other.clone()));
+    p.frame(vec![]);
+    p.pointer(434., 60., right);
+    p.click(539., 198.);
+    p.wait_peer(|g| g.invitation.is_some());
+    p.peer.as_ref().unwrap().send(json!({"t":"join","id":me}));
+    p.until(|g| g.snapshot.party.len() == 2);
+    p.pointer(112., 193., right);
+    p.click(216., 368.);
+    assert_eq!(p.ui.hud.panel, Panel::Inspect);
+    assert_eq!(p.ui.hud.inspect, other);
+    p.peer
+        .as_ref()
+        .unwrap()
+        .send(json!({"t":"use","id":"starter1"}));
+    p.until(|g| {
+        g.snapshot.users[&other]
+            .gear
+            .get("weapon")
+            .is_some_and(|id| id == "starter1")
+    });
+    assert_eq!(p.ui.hud.panel, Panel::Inspect);
+    p.click(560., 725.);
+    assert_eq!(p.ui.hud.chat, "/w Liora ");
+    assert!(p.ui.hud.chatting);
+    p.text("hello");
+    p.press(Key::Enter);
+    p.wait_peer(|g| g.last_whisper.as_deref() == Some("Marin"));
+    p.peer.as_mut().unwrap().chat("/r Over here!", "world");
+    p.until(|g| g.last_whisper.as_deref() == Some("Liora"));
+    assert!(p.game.bubbles.is_empty());
+    assert_eq!(p.game.notices.back().unwrap().text, "Over here!");
+    p.click(99., 814.);
+    assert!(p.ui.hud.chatting);
+    assert_eq!(p.ui.hud.chat, "/w Liora ");
+    p.press(Key::Escape);
+    p.pointer(112., 193., right);
+    p.click(216., 332.);
+    p.until(|g| g.snapshot.party.len() < 2);
+    p.press(Key::B);
+    p.press(Key::Enter);
+    assert_eq!(p.ui.hud.panel, Panel::None);
+    assert!(p.ui.hud.chatting);
+    p.press(Key::Escape);
+    // Quest-only finds go into the journal. A repeated snapshot does not
+    // play their pickup animation again or invent an inventory stack.
+    for quills in [0, 1, 1] {
+        p.game.message(json!({"t":"delta","time":p.game.snapshot.seconds,"me":{"active":{"petition":[quills]}}}), &p.r,&p.t).unwrap();
+    }
+    assert_eq!(
+        p.game
+            .pickups
+            .iter()
+            .filter(|(k, _, _)| k == "quill")
+            .count(),
+        1
+    );
+    assert_eq!(p.game.snapshot.me.count("quill"), 0);
+    // Exercise the final pouch slot and the vault shrinking across both
+    // of its column/page boundaries while still looking at page two.
+    let stock = |r: &crate::content::Rules, n| {
+        r.items
+            .keys()
+            .take(n)
+            .map(|k| (k.clone(), 1))
+            .collect::<crate::content::Bag>()
+    };
+    p.game.message(json!({"t":"delta","time":p.game.snapshot.seconds,"me":{"capacity":35,"inventory":stock(&p.r,35),"bank":stock(&p.r,37)}}),&p.r,&p.t).unwrap();
+    p.press(Key::B);
+    p.click(1263., 498.);
+    assert!(!p.ui.hud.item.is_empty(), "last pouch slot must be visible");
+    p.press(Key::Escape);
+    p.press(Key::V);
+    assert!(p.ui.hud.walking);
+    p.walk(Key::W, |g| g.driver.pos.y <= 11.95);
+    assert!(p.game.actors.all[&me].motion.slow > 0.9);
+    p.press(Key::V);
+    p.walk(Key::W, |g| g.driver.pos.y <= 3.35);
+    p.ui.hud.npc = "ness".into();
+    p.ui.hud.open(&mut p.game, Panel::Vault);
+    p.frame(vec![]);
+    assert_eq!(p.ui.hud.panel, Panel::Vault);
+    assert_eq!(p.game.snapshot.me.bank.len(), 37);
+    p.click(1129., 171.);
+    assert_eq!(p.ui.hud.offset, 1);
+    p.game
+        .message(
+            json!({"t":"delta","time":p.game.snapshot.seconds,"me":{"bank":stock(&p.r,32)}}),
+            &p.r,
+            &p.t,
+        )
+        .unwrap();
+    p.frame(vec![]);
+    assert_eq!(p.ui.hud.offset, 0);
+    p.click(845., 297.);
+    assert!(!p.ui.hud.item.is_empty());
+    p.game.logout();
+    p.until(|g| g.online && g.mode == Mode::Login);
+    assert!(p.game.last_whisper.is_none() && p.game.notices.is_empty());
 }

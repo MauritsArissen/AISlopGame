@@ -70,6 +70,7 @@ pub struct Art {
     pub heroics: TextureHandle,
     pub arts: TextureHandle,
     pub supplies: TextureHandle,
+    pub passes: TextureHandle,
     pub outfit: TextureHandle,
     pub chimevale: TextureHandle,
     pub spells: TextureHandle,
@@ -131,6 +132,7 @@ impl Art {
             heroics: read("icons/heroics.png")?,
             arts: read("icons/arts.png")?,
             supplies: read("icons/supplies.png")?,
+            passes: read("icons/passes.png")?,
             outfit: read("icons/outfit.png")?,
             chimevale: ctx.load_texture(
                 "Chimevale",
@@ -401,7 +403,9 @@ impl Ink<'_> {
     }
     pub fn item(&self, it: &Item, r: Rect) {
         let c = hex(&self.rules.colors[it.q]);
-        if it.sheet == "supplies" {
+        if it.sheet == "passes" {
+            self.tile(self.art.passes.id(), it.icon, 4, 4, r, c)
+        } else if it.sheet == "supplies" {
             let icon = if it.icon == 12 {
                 it.icon + self.class
             } else {
@@ -433,10 +437,11 @@ impl Ink<'_> {
         let (w, pad) = (325., 13.);
         let g = self.p().layout(desc, body(16.), PALE, w - 2. * pad);
         let h = g.size().y + 56.;
-        let x = if pos.x + w > self.screen.right() - 23. {
+        let gap = if self.busy { 18. } else { 51. };
+        let x = if pos.x + w + gap > self.screen.right() - 5. {
             pos.x - w - 18.
         } else {
-            pos.x + 18.
+            pos.x + gap
         };
         let y = if pos.y + h + 16. > self.screen.bottom() {
             pos.y - h - 9.

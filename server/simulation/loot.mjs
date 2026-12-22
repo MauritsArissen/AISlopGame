@@ -1,0 +1,44 @@
+import {beasts,dist,lineOfSight} from '../../shared/world.mjs'
+import {items,questDrops,guaranteedPrize} from '../../shared/content.mjs'
+import {levelCap} from '../../shared/classes.mjs'
+import {xp} from './character.mjs'
+import {advance,needsFind} from './quests.mjs'
+import {add} from './inventory.mjs'
+
+// A find is bound to the current objective, does not fill a bag slot and
+// cannot be sold. The client can request a body, never its contents.
+export function reward(p,a,now){
+ const [, , , , ,base,drop]=beasts[a.type]
+ const gap=p.level-a.level
+ const exp=p.level===levelCap?0:Math.round(base*(gap<=1?1:gap===2?.7:gap===3?.4:gap===4?.15:.04))
+ p.kills++;xp(p,exp);advance(p,'kill',a.type)
+ const rare=Math.random()
+ const prize=guaranteedPrize(a.type)??(a.level>=7&&rare<.12?'amethyst':rare<.025?'signet':rare<.075?'jade':rare<.135?'potion':drop)
+ const goods={[drop]:1,[prize]:1}
+ const finds=Object.keys(questDrops).filter(id=>questDrops[id]===a.type&&needsFind(p,id))
+ p.loot[a.id]={serial:a.death,expires:now+a.recover,coins:3+a.level*2,items:goods,finds}
+ if(p.kills===1)p.tell('Right-click a sparkling body or press F nearby to loot.','quest')
+ if(exp)p.tell('+'+exp+' XP  •  '+a.name,'loot')
+}
+
+export function claim(r,p,{id,serial}){
+ if(typeof id!=='string'||!Object.hasOwn(p.loot,id))return
+ const parcel=p.loot[id],a=r.mobs.find(a=>a.id===id)
+ if(!a||a.hp||parcel.serial!==serial||a.death!==serial)return
+ if(dist(p,a)>4.8||!lineOfSight(p,a))return p.fail('Move closer to the body.')
+ const received=[]
+ if(parcel.coins){
+  p.coins+=parcel.coins;received.push(parcel.coins+' copper');parcel.coins=0
+ }
+ for(const key of parcel.finds)if(needsFind(p,key)){
+  advance(p,'collect',key)
+  received.push(items[key].name)
+ }
+ parcel.finds=[]
+ for(const [key,n] of Object.entries(parcel.items))if(add(p,key,n)){
+  delete parcel.items[key];received.push(items[key].name)
+ }
+ if(received.length)p.tell(received.join('  •  '),'loot','loot')
+ if(!Object.keys(parcel.items).length)delete p.loot[id]
+ else p.fail('Your bags are full. The remaining items are still on the body.')
+}

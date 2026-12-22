@@ -9,6 +9,7 @@ import {attach,xp,serialize} from '../server/simulation/character.mjs'
 import {levelCap,qualities,xpFor} from '../shared/classes.mjs'
 import {exchange} from '../server/simulation/inventory.mjs'
 import {items} from '../shared/content.mjs'
+import {start,bridges,solid,water,height,foothold,dist,river,buildings,steep} from '../shared/world.mjs'
 
 test('durable hero, case-insensitive name, unique return key and separate session state',t=>{
  const dir=mkdtempSync(join(tmpdir(),'everchime-heroes-'))
@@ -38,6 +39,29 @@ test('durable hero, case-insensitive name, unique return key and separate sessio
  assert.deepEqual(q.active,{wood:[1,0]})
  assert.equal(q.group,null);assert(!q.mounted);assert.equal(q.id,'p2')
  assert(q.home>80&&q.cd[3]>6)
+})
+
+test('returning players keep valid positions and escape new water, walls and steep ridges',()=>{
+ const {add}=fixture(),p=add()
+ const old=JSON.parse(serialize(p));delete old.learned
+ const restore=({x,z})=>attach({...old,x,z},'return',()=>{})
+ for(const at of [start,...bridges]){
+  const hero=restore(at)
+  assert.equal(dist(hero,at),0);assert(!hero.relocated)
+ }
+ const [,x,z]=buildings.find(([kind])=>kind==='inn')
+ const ridge=Array.from({length:320},(_,i)=>({x:-i,z:-52})).find(o=>steep(o.x,o.z)&&!solid(o.x,o.z))
+ assert(ridge)
+ for(const at of [{x:river(47),z:47},{x,z},ridge]){
+  const hero=restore(at)
+  assert(hero.relocated&&dist(hero,at)>0&&dist(hero,at)<33)
+  assert(!solid(hero.x,hero.z)&&height(hero.x,hero.z)>water&&foothold(hero.x,hero.z))
+  const next=attach(JSON.parse(serialize(hero)),'again',()=>{})
+  assert.equal(dist(hero,next),0);assert(!next.relocated)
+  assert(!Object.hasOwn(JSON.parse(serialize(hero)),'relocated'))
+ }
+ const recent=attach({...old,learned:[0,1],x:river(47),z:47},'swimmer',()=>{})
+ assert(!recent.relocated)
 })
 
 test('ability, item, rescue and death cooldowns count down offline',()=>{
@@ -113,6 +137,9 @@ test('merchant distance, shop stock, vault, sale price and learning a mount',()=
  assert.equal(p.inventory.potion,4);assert(!p.bank.potion)
  send(p,'sell',{npc:'ness',id:'potion'})
  assert.equal(p.coins,19)
+ place(p,'nibs')
+ send(p,'sell',{npc:'nibs',id:'bread'});assert.equal(p.inventory.bread,2);assert.equal(p.coins,19)
+ place(p,'ness')
  p.coins=160;buy('saddle')
  send(p,'mount');assert(!p.mounted)
  send(p,'use',{id:'saddle'});send(p,'mount')

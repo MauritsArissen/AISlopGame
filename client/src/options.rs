@@ -6,6 +6,13 @@ use std::path::PathBuf;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Options {
+    // Each top-left position is a fraction of the available travel.
+    // Leaving an anchor empty uses its responsive default.
+    pub anchors: [Option<[f32; 2]>; 16],
+    pub link_frames: bool,
+    pub frame_basis: Option<[f32; 2]>,
+    pub show_trail: bool,
+    pub ui_percent: u32,
     pub sound: [f32; 5],
     pub mute: bool,
     pub quality: usize,
@@ -16,6 +23,11 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            anchors: [None; 16],
+            link_frames: true,
+            frame_basis: None,
+            show_trail: true,
+            ui_percent: 0,
             sound: [0.64, 0.54, 0.51, 0.8, 0.66],
             mute: false,
             quality: 2,
@@ -43,6 +55,9 @@ impl Options {
             .unwrap_or_default();
         for s in &mut result.sound {
             *s = s.clamp(0., 1.)
+        }
+        if !(70..=100).contains(&result.ui_percent) {
+            result.ui_percent = 0;
         }
         result.quality = result.quality.min(2);
         result.camera_speed = result.camera_speed.clamp(0.25, 2.);

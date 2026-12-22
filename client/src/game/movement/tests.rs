@@ -115,3 +115,97 @@ fn jumping_reaches_a_physical_apex_then_lands() {
     assert_eq!(d.air, 0.);
     assert_eq!(d.seq, 1);
 }
+
+#[test]
+fn late_bridge_ack_does_not_change_the_jump_or_the_camera() {
+    let assets = crate::assets::Assets::bundled().unwrap();
+    let rules = crate::content::Rules::read(&assets).unwrap();
+    let t = Terrain::load(&assets, &rules).unwrap();
+    let mut driver = Driver::default();
+    let (x, z, along_z) = rules.bridges[0];
+    assert!(!along_z);
+    driver.sync(
+        Sample {
+            x,
+            z: z + 0.93,
+            ..Default::default()
+        },
+        &t,
+    );
+    let altitude = |d: &Driver| t.sample(d.pos, true) + d.visible_lift(&t);
+    let y0 = altitude(&driver);
+    let dt = 1. / 120.;
+    let mut late = None;
+    for frame in 1..=144 {
+        let packet = driver.step(
+            Controls {
+                axis: if frame <= 65 { -Vec2::Y } else { Vec2::ZERO },
+                jump: frame == 1,
+                ..Default::default()
+            },
+            0.,
+            dt,
+            &hero(),
+            &t,
+        );
+        if packet.is_some() && driver.seq == 4 {
+            assert!(driver.pos.y < z + 2.59);
+            late = Some(Sample {
+                x: driver.pos.x,
+                z: driver.pos.y,
+                lift: driver.lift,
+                vy: driver.velocity,
+                jump: driver.air,
+                seq: driver.seq,
+                time: frame as f32 * dt,
+                ..Default::default()
+            });
+        }
+        if frame == 46 {
+            assert!(driver.pos.y > z + 2.6);
+            assert!(driver.lift > 3.9);
+            let before = altitude(&driver);
+            driver.sync(late.unwrap(), &t);
+            assert!((altitude(&driver) - before).abs() < 0.001);
+        }
+        if frame < 100 {
+            let time = frame as f32 * dt;
+            let expected = y0 + IMPULSE * time - 0.5 * GRAVITY * time * time;
+            assert!(
+                (altitude(&driver) - expected).abs() < 0.002,
+                "frame {frame}: {} vs {expected}",
+                altitude(&driver)
+            );
+        }
+    }
+    assert_eq!(driver.lift, 0.);
+    assert_eq!(driver.air, 0.);
+    assert!(altitude(&driver) < y0 - 2.);
+}
+
+#[test]
+fn dodge_hints_follow_vertical_motion_until_impact() {
+    let terrain = Terrain::level_ground();
+    let mut driver = Driver::default();
+    let p = hero();
+    driver.sync(Sample::default(), &terrain);
+    assert!(!driver.clears_low_attack(0.32));
+    for n in 0..50 {
+        driver.step(
+            Controls {
+                jump: n == 0,
+                ..Default::default()
+            },
+            0.,
+            0.01,
+            &p,
+            &terrain,
+        );
+        assert!(driver.clears_low_attack(0.5 - (n + 1) as f32 * 0.01));
+        assert!(!driver.clears_low_attack(0.81 - (n + 1) as f32 * 0.01));
+    }
+    for _ in 0..30 {
+        driver.step(Controls::default(), 0., 0.01, &p, &terrain);
+    }
+    assert!(!driver.clears_low_attack(0.08));
+}

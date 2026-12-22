@@ -31,6 +31,12 @@ export function cartography(grid,radius){
   const a=floor(x),b=floor(y),u=x-a,v=y-b,k=a+b*stride
   return (height[k]*(1-u)+height[k+1]*u)*(1-v)+(height[k+stride]*(1-u)+height[k+1+stride]*u)*v
  }
+ const density=(x,y,j)=>{
+  // Interpolate the road wash at chart resolution. Nearest-cell sampling
+  // would turn a winding lane into square steps on the minimap.
+  const a=floor(x),b=floor(y),u=x-a,v=y-b,k=(a+b*stride)*12+j,m=k+stride*12
+  return ((grid[k]*(1-u)+grid[k+12]*u)*(1-v)+(grid[m]*(1-u)+grid[m+12]*u)*v)/255
+ }
  const cap=v=>max(0,min(255,round(v)))
  function dot(x,y,c,f=1){
   if(x<0||y<0||x>=width||y>=width)return
@@ -86,8 +92,13 @@ export function cartography(grid,radius){
    const hatch=(contour%1.6<.086&&abs(hill)>.026)?.84:1
    const slope=max(.54,min(1.34,.99+hill+.11*sin((x+y*.6)*.23)*abs(hill)))
    c=shade(c,slope*hatch)
-   const d=grid[offset+8]/255+rough*.36
-   if(d>.14)c=mix(c,d<.44?rim:grid[offset+9]>128?parchment:path,min(1,d*1.84))
+   const d=density(u,v,8)+rough*.61
+   if(d>.04){
+    const road=mix(path,parchment,density(u,v,9))
+    c=mix(c,rim,min(.7,(d-.04)*2.1))
+    c=mix(c,road,max(0,min(1,(d-.24)*2.24)))
+    if(d>.69)c=shade(c,.97+fog*.062+grain*.16)
+   }
   }
   c=shade(c,1+grain*.14+fog*.19+fleck*.112)
   const border=max(abs(u-radius),abs(v-radius))-limit
@@ -105,7 +116,40 @@ export function cartography(grid,radius){
   fill([[x-r,y],[x-r*.17,y-r*1.22],[x+r*.04,y-.54*r],[x+.28*r,y]],shade(color,1.42))
   line(x-r,y,x-.19*r,y-r*1.22,.84,umber,.66)
  }
+ // Individual landmark ridges are inked like the faceted stone and small
+ // painted trees. Leave both the path wash and settlements unobstructed.
+ const summits=[]
+ for(let z=-313;z<=313;z+=2)for(let x=-313;x<=313;x+=2){
+  const k=x+radius+(z+radius)*stride,h=height[k]
+  if(h<15||height[k-2]>h||height[k+2]>h||height[k-2*stride]>h||height[k+2*stride]>h)continue
+  if(settlements.some(s=>hypot(s.x-x,s.z-z)<s.r+6))continue
+  summits.push({x,z,h})
+ }
+ const peaks=[]
+ for(const t of summits.sort((a,b)=>b.h-a.h)){
+  const s=min(23,6+t.h*.51)
+  if(peaks.some(p=>hypot(p.x-t.x,p.z-t.z)<(p.s+s)*.36))continue
+  peaks.push({...t,s})
+ }
  for(const t of rocks)mound(t)
+ for(const t of peaks.sort((a,b)=>a.z-b.z)){
+  const x=at(t.x),y=at(t.z),r=t.s
+  const p=(u,v)=>[x+r*u,y+r*v]
+  const top=p(-.14,-1.23),a=p(-1.04,.34),b=p(.98,.34)
+  const tint=mix(colors[which(t)],rock,.41)
+  oval(x,y+.28*r,r,.27*r,umber,.39)
+  fill([a,p(-.49,-.41),top,p(.21,-.91),p(.36,-.56),b],umber)
+  fill([p(-.89,.29),p(-.39,-.406),p(-.133,-1.104),p(.22,-.23),p(.27,.29)],shade(tint,1.42))
+  fill([p(.19,.317),p(.023,-.241),p(-.115,-1.072),p(.16,-.81),p(.899,.312)],shade(tint,.79))
+  if(t.h>24&&which(t)!==9){
+   fill([p(-.42,-.467),top,p(.229,-.8),p(.373,-.49),p(.059,-.611),p(.002,-.383),p(-.178,-.676)],ink(0xece5ce),.89)
+  }
+  for(let i=0;i<5;i++){
+   const h=.143*i
+   line(...p(.017+h,.193),...p(.219+h*.498,.091-h*.733),.82,umber,.63)
+   line(...p(-.681+h*.684,.186),...p(-.233+h*.387,-.337-h*.185),.71,shade(parchment,1.36),.58)
+  }
+ }
  for(const t of trees.slice().sort((a,b)=>a.z-b.z)){
   const x=at(t.x),y=at(t.z),w=(t.pine?3.37:4.19)*t.s
   let color=shade(colors[which(t)],.61+rand()*.16)
@@ -145,17 +189,46 @@ export function cartography(grid,radius){
     oval(x1+1.6,y1+2.7,s*1.06,s*1.1,umber,.51)
     oval(x1,y1,s,s,umber)
     oval(x1,y1,s-1.6,s-1.6,roof)
-    oval(x1-1.5,y1-1.5,s*.51,s*.51,shade(roof,1.52))
-    oval(x1,y1,1.85,1.85,parchment)
+    if(kind==='well'){
+     oval(x1,y1,s*.61,s*.61,brine)
+     oval(x1-1,y1-1,s*.38,s*.38,surf)
+    }else{
+     const point=t=>[x1+cos(t)*(s-1.2),y1+sin(t)*(s-1.2)]
+     const tip=[x1-s*.216,y1-s*.243]
+     for(let k=0;k<8;k++){
+      const t=k*Math.PI/4
+      fill([tip,point(t),point(t+Math.PI/4)],shade(roof,1.15-.48*cos(t-.26)))
+     }
+     if(kind==='mill'){
+      for(let k=0;k<4;k++){
+       const t=k*Math.PI/2+.63
+       line(...tip,tip[0]+s*cos(t)*1.23,tip[1]+s*sin(t)*1.23,1.73,umber)
+       line(...tip,tip[0]+s*cos(t)*1.23,tip[1]+s*sin(t)*1.23,1.17,parchment)
+      }
+     }
+     oval(...tip,1.55,1.55,parchment)
+    }
    }
    continue
   }
   fill([[x-a,y-b],[x+a+2,y-b+2],[x+a+2,y+b+4],[x-a,y+b+4]],umber,.55)
   fill([[x-a,y-b],[x+a,y-b],[x+a,y+b],[x-a,y+b]],umber)
   fill([[x-a+1,y-b+1],[x+a-1,y-b+1],[x+a-1,y+b-1],[x-a+1,y+b-1]],roof)
-  fill([[x-a+1,y-b+1],[x+a-1,y-b+1],[x+a*.25,y],[x-a*.25,y],[x-a+1,y+b-1]],shade(roof,1.48))
-  line(x-a*.45,y,x+a*.45,y,1.06,parchment)
-  if(kind!=='stall')oval(x-a*.51,y-b*.43,1.94,1.87,center)
+  const gable=(h,k)=>b>a?[x+a*k,y+b*h]:[x+a*h,y+b*k]
+  fill([gable(-.865,-.888),gable(.87,-.894),gable(.61,-.11),gable(-.512,-.11)],shade(roof,1.37))
+  fill([gable(-.836,.841),gable(.848,.84),gable(.58,-.06),gable(-.534,-.06)],shade(roof,.79))
+  if(kind==='stall'){
+   for(let i=-1;i<=1;i++)line(...gable(i*.49,-.715),...gable(i*.49,.723),1.04,parchment,.83)
+   continue
+  }
+  for(const s of [-1,1]){
+   line(...gable(s*.567,-.096),...gable(s*.855,.767),.85,parchment,.88)
+   for(let i=0;i<2;i++)line(...gable(-.58,s*(.291+.216*i)),...gable(.56,s*(.291+.216*i)),.53,umber,.29)
+  }
+  line(...gable(-.582,-.07),...gable(.592,-.07),1.04,parchment)
+  const flue=gable(-.39,-.379)
+  oval(...flue,2.1,2.4,center)
+  oval(flue[0]-.7,flue[1]-1.2,1.65,1.04,parchment)
  }
  return output
 }

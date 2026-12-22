@@ -10,12 +10,13 @@ test('nine shortcuts persist per hero without moving inventory or binding locked
  const {add,send}=fixture(),p=add(),q=add('Reed')
  const bag=structuredClone(p.inventory)
  const bind=(slot,action)=>send(p,'bind',{slot,action})
- assert.equal(p.bar.length,9)
+ assert.deepEqual(p.bar,['s:0','s:1','','','','','','',''])
+ p.level=8;p.learned.push(9)
  bind(1,'s:9');bind(4,'i:bread');bind(6,'i:starter0')
  send(p,'bind',{slot:3,from:1})
  bind(5,'')
  const saved=structuredClone(p.bar)
- assert.equal(saved[1],'s:6');assert.equal(saved[3],'s:9');assert.equal(saved[6],'i:starter0')
+ assert.equal(saved[1],'');assert.equal(saved[3],'s:9');assert.equal(saved[6],'i:starter0')
  assert.equal(saved[4],'i:bread');assert.equal(saved[5],'')
  p.inventory.ore=1
  for(const value of [false,null,{},[],12,'s:10','s:0.1','s:1x','i:__proto__','i:ore','i:fists','r','mount'])bind(1,value)
@@ -27,7 +28,7 @@ test('nine shortcuts persist per hero without moving inventory or binding locked
  delete p.inventory.bread
  assert.deepEqual(reload(p).bar,saved)
 })
-test('old saves keep their gear and stats while gaining a full bar and extended talents',()=>{
+test('old saves keep their gear and stats while gaining a starter bar and extended talents',()=>{
  const legacy={...newCharacter('North',1,0),gear:{weapon:'starter1'},level:6,talents:[3,2,0]}
  delete legacy.bar
  const p=attach(legacy,'again',()=>{})
@@ -53,7 +54,7 @@ test('talent branches have two prerequisites, spend a real budget and can be res
  assert.equal(p.power,power)
 })
 function scenario(c){
- const f=fixture(),p=f.add('Alto',c),target=f.mob('king',0,10),other=f.mob('king',1,10)
+ const f=fixture({mastered:true}),p=f.add('Alto',c),target=f.mob('king',0,10),other=f.mob('king',1,10)
  p.level=10;p.refresh();p.hp=p.maxHp
  const cast=(slot,args={})=>f.send(p,'cast',{slot,target:target.id,...args})
  return {...f,p,target,other,cast}

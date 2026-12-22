@@ -61,7 +61,7 @@ export class Replicator{
    this.enemies.clear()
   }
   const packet={t:'delta',time:state.time}
-  for(const key of ['party','depleted','fields'])if(changed(this.lists,key,state[key]))packet[key]=state[key]
+  for(const key of ['party','depleted','fields','post'])if(changed(this.lists,key,state[key]))packet[key]=state[key]
   const privateChanges={}
   for(const [key,value] of Object.entries(state.me))if(changed(this.hero,key,value))privateChanges[key]=value
   if(Object.keys(privateChanges).length)packet.me=privateChanges

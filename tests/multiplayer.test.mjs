@@ -37,7 +37,14 @@ test('chat channel boundaries, cooldown, text length and control characters',()=
  assert.deepEqual(lines(near),['Local','Direct','Everyone'])
  assert.deepEqual(lines(extra),['Local','Everyone'])
  tick(.8);chat('First\nnext'+'a'.repeat(300),'world')
+ tick(.8);chat('Private','wispher',near.id)
  assert.equal(lines(extra).at(-1).length,200);assert(!lines(extra).at(-1).includes('\n'))
+ const long='a'.repeat(199)+'🌙'
+ chat(long+'x','whisper',near.id)
+ assert.equal(lines(near).at(-1),long)
+ assert.equal(lines(extra).length,3)
+ tick(.8);chat('Solo\ud800','whisper',near.id)
+ assert.equal(lines(near).at(-1),'Solo\ufffd')
 })
 test('nearby party members share rewards exactly once, distant members do not',()=>{
  const {add,join,tick,send,mob}=fixture()
@@ -49,7 +56,9 @@ test('nearby party members share rewards exactly once, distant members do not',(
  assert.equal(a.hp,0)
  for(let q of [friend,p]){
   assert.equal(q.kills,1);assert.equal(q.active.wood[0],1)
-  assert.equal(q.xp,32);assert.equal(q.coins,29)
+  assert.equal(q.xp,32);assert.equal(q.coins,24)
+  for(let i=0;i<2;i++)send(q,'loot',{id:a.id,serial:a.death})
+  assert.equal(q.coins,29);assert.equal(q.inventory.fang,1)
  }
  assert.equal(far.kills,0);assert.equal(far.active.wood[0],0)
 })
@@ -72,7 +81,7 @@ test('bounded input, stale sequence rejection, obstacle collision and movement t
 })
 // Native client rate limiting is tested alongside its Rust input code.
 test('delta stream reconstructs joins, departures, pets, nested gear, movement, casts and baseline',()=>{
- const {add,realm,join,send,tick,mob}=fixture({population:true})
+ const {add,realm,join,send,tick,mob}=fixture({population:true,mastered:true})
  const p=add('Valley',2)
  const writer=new Replicator(),reader=new Snapshots()
  let seen=0,total=0
@@ -86,7 +95,7 @@ test('delta stream reconstructs joins, departures, pets, nested gear, movement, 
   const sorted=x=>({...x,monsters:[...x.monsters].sort((a,b)=>a[0].localeCompare(b[0]))})
   assert.deepEqual(sorted(restored),sorted(copy(state)))
   for(const u of restored.users){
-   for(const secret of ['inventory','active','key','bank','coins','cd','skills','talents','bar'])assert(!Object.hasOwn(u,secret))
+   for(const secret of ['inventory','active','key','bank','coins','cd','skills','talents','bar','loot','learned'])assert(!Object.hasOwn(u,secret))
   }
  }
  let other
@@ -148,3 +157,37 @@ test('unexpected action arguments leave inventory, health and stats intact',()=>
  assert.equal(state(),before)
 })
 
+
+test('tools replicate once per gathering start or stop without broadcasting private skill state',()=>{
+ const {realm,add,tick,send,place,join}=fixture()
+ const p=add('Angler'),friend=add('Wren')
+ join(p,friend)
+ place(p,{x:-29,z:-5})
+ const writer=new Replicator(),reader=new Snapshots()
+ let view,packet
+ friend.send=m=>{
+  if(m.t!=='state')return
+  packet=structuredClone(writer.encode(m))
+  view=reader.apply(structuredClone(packet)).users.find(a=>a.id===p.id)
+ }
+ realm.broadcast()
+ assert.equal(view.work,null)
+ send(p,'gather',{index:6})
+ tick(.05);realm.broadcast()
+ assert(p.gather)
+ assert.deepEqual(view.work,[6,p.gather.duration,0])
+ assert(!('skills'in view||'gather'in view))
+ assert(Math.abs(view.angle+Math.PI*.5)<.01)
+ tick(.1);realm.broadcast()
+ assert(!packet.users)
+ send(p,'move',{x:0,z:1,angle:0,seq:1})
+ tick(.1);realm.broadcast()
+ assert.equal(view.work,null)
+ send(p,'move',{x:0,z:0,angle:0,seq:2})
+ send(p,'gather',{index:6})
+ tick(.05);realm.broadcast()
+ assert(view.work)
+ tick(3);realm.broadcast()
+ assert.equal(view.work,null)
+ assert.equal(p.inventory.fish,1)
+})

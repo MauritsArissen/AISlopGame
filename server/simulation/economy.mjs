@@ -2,6 +2,7 @@ import {dist,npcs} from '../../shared/world.mjs'
 import {items} from '../../shared/content.mjs'
 import {add,take,exchange} from './inventory.mjs'
 import {grant} from './buffs.mjs'
+import {hail} from './post.mjs'
 
 const close=(p,n)=>n&&dist(p,n)<4.8
 function changeGear(p,slot,id){
@@ -18,7 +19,6 @@ function changeGear(p,slot,id){
 export function economy(p,m,r){
  const {t,id}=m
  const item=typeof id==='string'&&Object.hasOwn(items,id)?items[id]:null
- const npc=npcs.find(n=>n.id===m.npc)
  if(t==='unequip'){
   if(typeof id!=='string'||!Object.hasOwn(p.gear,id))return
   if(p.combat)return p.fail('Leave combat first.')
@@ -33,7 +33,7 @@ export function economy(p,m,r){
    return changeGear(p,item.slot,id)
   }else if(item.buff){
    if(p.combat)return p.fail('Leave combat first.')
-   take(p,id);grant(r,p,item.buff,300);p.tell('Used '+item.name,'loot','drink')
+   take(p,id);grant(r,p,item.buff,300);p.tell('Used '+item.name,'loot',['cake','stew'].includes(id)?'loot':'drink')
   }else if(item.heal||item.focus){
    if(item.food&&p.combat)return p.fail('You cannot eat in combat.')
    if(item.food?p.food:p.tonic)return p.fail('Still recovering.')
@@ -50,18 +50,22 @@ export function economy(p,m,r){
   return
  }
  if(!['buy','sell','deposit','withdraw'].includes(t))return
+ const npc=npcs.find(n=>n.id===m.npc)||hail(r,p,m.npc)
  if(!close(p,npc))return p.fail('Return to the merchant.')
- if(!npc.shop)return
+ if(!npc.shop?.length)return
  if(t==='buy'&&npc.shop.includes(id)){
   if(p.coins<item.price)return p.fail('Not enough copper.')
   if(!add(p,id))return p.fail('Your bags are full.')
   p.coins-=item.price
   p.tell('Purchased '+item.name,'loot','coin')
  }else if(t==='sell'&&take(p,id)){
-  let price=Math.max(1,Math.floor(item.price*.45));p.coins+=price
+  let price=Math.max(1,Math.floor(item.price*(npc.order===id?80:45)/100));p.coins+=price
   p.tell('Sold '+item.name+' • +'+price+' copper','loot','coin')
  }else if(npc.id==='ness'){
   if(t==='deposit'&&take(p,id))p.bank[id]=(p.bank[id]||0)+1
-  if(t==='withdraw'&&p.bank[id]&&add(p,id)&&!--p.bank[id])delete p.bank[id]
+  if(t==='withdraw'&&p.bank[id]){
+   if(!add(p,id))return p.fail('Your bags are full.')
+   if(!--p.bank[id])delete p.bank[id]
+  }
  }
 }

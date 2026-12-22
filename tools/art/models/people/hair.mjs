@@ -33,7 +33,7 @@ export function haircut(m,a){
  const {cut,hair:c,hood,job,low}=a
  const crown=cut==='crest',coils=cut==='coils',long=cut==='silk'||cut==='swept',grey=cut==='elder',swept=cut==='windswept'||cut==='pony'
  const short=cut==='short'||grey
- const lowCut=hood||job==='miller'||job==='ferry'||a.gear.head==='visor'
+ const lowCut=hood||job==='miller'||job==='ferry'||a.gear.head==='visor'||a.gear.head==='regent'
  const dark=shade(c,.66)
  // Hairline follows the forehead, temple, ears and nape in one curved shell.
  surface(m,low?18:32,7,(u,t)=>{

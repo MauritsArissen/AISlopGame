@@ -4,12 +4,21 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync} from 'node:fs'
 import {join,resolve,dirname,relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {deflateRawSync} from 'node:zlib'
+import {necklace,signet} from './models/people/jewelry.mjs'
+import {luggage,arrows,carrier} from './models/people/luggage.mjs'
 import {costume,equipment} from './models/hero.mjs'
-import {animal} from './models/fauna.mjs'
+import {passKinds,wildlife} from './models/wildlife.mjs'
+import {huntKinds,hunted} from './models/hunt.mjs'
+import {charger} from './models/stable.mjs'
+import {pick,fishingRod,sickle} from './models/trades.mjs'
+import {orders} from './models/people/orders.mjs'
 import {identity} from './models/people/identity.mjs'
 import {oak,spruce,rockModel,grass,mountains} from './world/landscape.mjs'
 import {structure,sails} from './world/structures.mjs'
+import {district,localTower,trim} from './world/skyline.mjs'
+import {trails} from './world/trails.mjs'
 import {cartography,extent} from './world/cartography.mjs'
+import {campsite} from './world/camps.mjs'
 import {market} from './world/market.mjs'
 import {relic,waystone} from './world/relics.mjs'
 import {Mesh} from './render/mesh.mjs'
@@ -52,25 +61,46 @@ for(let i=0;i<8;i++){
   mesh(i+'/'+slot+'/'+item,costume({...a,gear},slot))
  }
 }
-for(const {face,c} of world.npcs){
+for(const [id,item] of Object.entries(content.items)){
+ if(item.slot==='ring')mesh('ring/'+id,signet(id))
+ if(item.slot==='charm')for(const fit of equipment.chest)mesh('charm/'+fit+'/'+id,necklace(id,fit))
+}
+mesh('carrier/loops',carrier())
+for(const fit of ['light','cloak']){
+ const over=fit==='cloak'
+ mesh('carrier/'+fit,carrier(over))
+ for(const [id,item] of Object.entries(content.items)){
+  if(item.slot==='bag')mesh('bag/'+fit+'/'+id,luggage(id,over))
+ }
+ mesh('arrows/'+fit+'/strapped',arrows(null,over))
+ mesh('arrows/'+fit+'/packed',arrows('pack',over))
+}
+for(const {face,c} of [...world.npcs,...world.couriers]){
  if(rigs[face])continue
  const a={c,npc:face}
  rigs[face]=identity(a)
  mesh('npc/'+face,costume(a))
 }
-for(const type of ['horse','wolf','dire','spirit','boar','alpha'])mesh(type,animal(type))
-for(const type of ['guard','shade','cantor','king']){
+for(const type of passKinds)mesh(type,wildlife(type))
+mesh('horse',charger())
+for(const type of huntKinds)mesh(type,hunted(type))
+for(const type of Object.keys(orders)){
  const a={c:4,type}
  rigs[type]=identity(a)
  mesh(type,costume(a))
 }
+for(const type of Object.keys(world.beasts))if(!index['mesh/'+type])throw Error('Missing enemy '+type)
 for(let i=0;i<4;i++)for(let lod=0;lod<2;lod++){
  mesh('oak/'+i+'/'+lod,oak(i,!!lod))
  mesh('pine/'+i+'/'+lod,spruce(i,!!lod))
 }
+for(let lod=0;lod<2;lod++)mesh('oak/4/'+lod,oak(4,!!lod))
 for(let i=0;i<2;i++){
  mesh('rock/'+i,rockModel(i));mesh('grass/'+i,grass(!!i))
 }
+mesh('tool/pick',pick())
+mesh('tool/rod',fishingRod())
+mesh('tool/sickle',sickle())
 mesh('mountains',mountains())
 mesh('town',details())
 mesh('market',market())
@@ -84,9 +114,15 @@ for(const k of Object.keys(content.trades))mesh('node/'+k,resource(k))
 const buildings=[{kind:'market',name:'market',x:0,z:0,y:0,yaw:0}]
 for(const {x,z,alongZ} of world.bridges)buildings.push({name:'crossing',kind:'bridge',x,z,y:0,yaw:alongZ?-Math.PI*.5:0})
 for(const {x,z} of world.waystones)buildings.push({name:'waystone',kind:'waystone',x,z,y:world.ground(x,z),yaw:Math.atan2(-x,-z)})
+for(const {x,z,kind,region,yaw} of world.scenery){
+ const name='camp/'+kind+(['glass','jaws','hiveyard','orchard','starcap'].includes(kind)?'':'/'+region)
+ if(!index['mesh/'+name])mesh(name,campsite(kind,region))
+ buildings.push({name,kind:'camp',x,z,y:world.ground(x,z),yaw})
+}
 for(const {x,z,form} of world.landmarks){
  if(!form)continue
- if(!index['mesh/relic/'+form])mesh('relic/'+form,relic(form))
+ const local=['washing','ballot','satchel','spring'].includes(form)
+ if(!index['mesh/relic/'+form])mesh('relic/'+form,local?campsite(form,world.zone(x,z)):relic(form))
  buildings.push({kind:'relic',name:'relic/'+form,x,z,y:world.ground(x,z),yaw:Math.atan2(-x,-z)})
 }
 for(const spec of world.buildings){
@@ -95,9 +131,20 @@ for(const spec of world.buildings){
  if(kind==='stall'){
   buildings.push({name:'stall',kind,x,z,y:world.ground(x,z),yaw:q*Math.PI/2});continue
  }
- const name=[kind,w,d,roof].join('/')
- if(!index['mesh/'+name])mesh(name,structure(spec))
- buildings.push({name,kind,x,z,y:world.ground(x,z)-.069,yaw:q*Math.PI/2})
+ const style=district(spec,world.settlements)
+ const special=kind==='tower'&&style
+ const name=special?'tower/'+style:[kind,w,d,roof].join('/')
+ if(!index['mesh/'+name])mesh(name,(special&&localTower(style))||structure(spec))
+ const base={name,kind,x,z,y:world.ground(x,z)-.069,yaw:q*Math.PI/2}
+ buildings.push(base)
+ if(style&&!special){
+  const detail='trim/'+style+'/'+name
+  if(!index['mesh/'+detail]){
+   const dress=trim(spec,style)
+   if(dress)mesh(detail,dress)
+  }
+  if(index['mesh/'+detail])buildings.push({...base,kind:'eaves',name:detail})
+ }
 }
 function terrainGrid(){
  const {ground,height,zone,bridge,pathDistance,smooth,clamp,limit,river}=world
@@ -123,6 +170,7 @@ function terrainGrid(){
   k+=12
  }
  put('terrain',buffer,true)
+ put('trails',trails(),true)
  put('art/chart',cartography(buffer,radius),true)
  return radius
 }
@@ -130,12 +178,22 @@ const {CLASSES,VERSION,slots,colors,qualities,levelCap,xpFor}=rules
 const {items,trades,recipes,quests,objective}=content
 const {water,trees,rocks,limit,blocks,zones,npcs,landmarks,nodes,spawns,beasts,roads}=world
 for(const q of Object.values(quests))q.labels=q.objectives.map(objective)
+// Map pins sit at an actual spawn, even if a ridge displaced the whole camp.
+let firstSpawn=0
+const camps=world.camps.map(({type,x,z,count})=>{
+ const sites=spawns.slice(firstSpawn,firstSpawn+count)
+ firstSpawn+=count
+ if(sites.some(a=>a.type!==type))throw Error('Incorrect camp grouping '+type)
+ const camp=sites.sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z))[0]
+ return {...camp,boss:world.bosses.includes(type)}
+})
 const data={
  version:VERSION,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
- slots,colors,qualities,actor_fields:actorFields,items,trades,recipes,quests,
- extent,radius:terrainGrid(),grades:world.grades,water,limit,buildings,blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,
- skins:world.skins||{},waystones:world.waystones||[],buffs:rules.buffs||{}
+ slots,colors,qualities,actor_fields:actorFields,items,trades,recipes,quests,quest_drops:content.questDrops,guaranteed_drops:content.guaranteedDrops,
+ extent,bridges:world.bridges.map(b=>[b.x,b.z,b.alongZ]),radius:terrainGrid(),grades:world.grades,water,limit,buildings,blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,
+ camps,couriers:world.couriers.map(({stops,...n})=>n),
+ skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}
 }
 put('rules',Buffer.from(JSON.stringify(data)),true)
 const assets=join(root,'client/assets')
@@ -150,4 +208,3 @@ header.writeUInt32LE(directory.length,4)
 mkdirSync(dirname(output),{recursive:true})
 writeFileSync(output,Buffer.concat([header,directory,...chunks]))
 console.log('Compiled',Object.keys(index).length,'assets,',triangles,'mesh triangles,',(size/1048576).toFixed(2),'MiB')
-

@@ -6,7 +6,7 @@ use super::{
     pipeline::Renderer,
 };
 use crate::{
-    actors::{Look, pose::*},
+    actors::{Display, Look, pose::*},
     content::Rules,
     game::Game,
     terrain::Terrain,
@@ -38,12 +38,8 @@ impl World {
             .get(&g.snapshot.me.id)
             .map(|a| (a.y, a.lift))
             .unwrap_or_else(|| (t.sample(g.driver.pos, true), g.driver.lift));
-        let shoulder = if g.snapshot.me.mounted { 2.04 } else { 1.53 };
-        let focus = vec3(
-            g.driver.pos.x,
-            floor + shoulder + lift * 0.36,
-            g.driver.pos.y,
-        );
+        let shoulder = if g.snapshot.me.mounted { 1.93 } else { 1.53 };
+        let focus = vec3(g.driver.pos.x, floor + shoulder + lift, g.driver.pos.y);
         let view = &g.view;
         let (s, c) = view.yaw.sin_cos();
         let (up, fwd) = view.pitch.sin_cos();
@@ -53,11 +49,13 @@ impl World {
             let d = (i as f32 * 0.125).min(dist);
             let p = focus + d * dir;
             if p.y < t.sample(p.xz(), true) + 0.19 || t.blocks_camera(p.xz(), p.y) {
-                dist = (d - 0.18).max(0.52);
+                dist = (d - 0.18).max(0.11);
                 break;
             }
         }
-        self.arm = if self.arm <= 0. || dist < self.arm {
+        // A new scene, a reset clock or a warp must not inherit the short
+        // camera arm of the preceding view. Close walls still retract at once.
+        self.arm = if dt <= 0. || dt >= 0.15 || self.arm <= 0. || dist < self.arm {
             dist
         } else {
             self.arm + (dist - self.arm) * (1. - (-dt * 16.).exp())
@@ -105,23 +103,57 @@ impl World {
                 continue;
             }
             let yaw = ry(a.angle);
-            let root =
-                Mat4::from_translation(p) * yaw * rx(a.fall * 1.52) * scale(look.size(rules));
+            let size = look.size(rules);
+            let root = Mat4::from_translation(p) * yaw * scale(size);
+            // Settle creatures onto their flanks about their centre of mass,
+            // keeping both the body and its loot marker at the kill position.
+            let root = if look.beast(rules) {
+                let (pivot, rest) = match rules.skin(&look.kind) {
+                    "crab" | "hermit" | "fiddler" => (0.45, 0.28),
+                    "couture" | "moth" | "lanternfly" => (1.32, 0.23),
+                    "gander" | "reeve" => (0.60, 0.29),
+                    _ => (0.81, 0.25),
+                };
+                let k = smooth(0., 1., a.fall);
+                let turn = if pivot > 1. {
+                    rx(1.48 * k)
+                } else {
+                    rz(1.43 * k)
+                };
+                root * tr(0., pivot + (rest - pivot) * k, 0.) * turn * tr(0., -pivot, 0.)
+            } else {
+                root * tr(0., a.fall * 0.135, -a.fall * 0.88) * rx(a.fall * 1.52)
+            };
+            let mut pose = look.animate(rules, a.motion);
             if a.motion.mounted {
                 let horse = Look::creature("horse");
-                let pose = horse.animate(rules, a.motion);
+                let mut mount = horse.animate(rules, a.motion);
+                crate::actors::reins(&mut mount, &pose);
                 horse.add(
-                    rules,
                     &r.library,
                     b,
                     root * scale(horse.size(rules)),
-                    &pose,
+                    &mount,
                     0.,
-                    false,
+                    Display::Armed,
                 );
             }
-            let pose = look.animate(rules, a.motion);
-            look.add(rules, &r.library, b, root, &pose, a.flash, false);
+            if let Some(activity) = a.motion.work {
+                let tool = root * activity.transform(&pose);
+                let name = match activity.kind {
+                    crate::actors::trades::Trade::Fishing => "tool/rod",
+                    crate::actors::trades::Trade::Mining => "tool/pick",
+                    crate::actors::trades::Trade::Herbalism => "tool/sickle",
+                };
+                b.add(r.library.id(name), super::mesh::Instance::at(tool));
+                super::effects::gathering(b, &cam, t, rules.water, tool, activity);
+            }
+            let display = if (a.motion.mounted || a.motion.work.is_some()) && look.stow(&mut pose) {
+                Display::Stowed
+            } else {
+                Display::Armed
+            };
+            look.add(&r.library, b, root, &pose, a.flash, display);
             let support = if a.lift > 0. {
                 t.support(a.pos, a.y)
             } else {
@@ -143,7 +175,7 @@ impl World {
                 -5.,
             );
         }
-        super::effects::draw(b, &cam, g, t);
+        super::effects::draw(b, &cam, g, t, rules.water);
         r.render(gpu, b, target, cam);
         cam
     }

@@ -3,6 +3,14 @@ import {quests,available,ready,gift,items} from '../../shared/content.mjs'
 import {xp} from './character.mjs'
 import {add} from './inventory.mjs'
 
+export function needsFind(p,id){
+ return Object.entries(p.active).some(([key,prog])=>quests[key].objectives.some(
+  ([action,target,n],j)=>action==='collect'&&target===id&&prog[j]<n))
+}
+function removeStaleFinds(p){
+ for(const parcel of Object.values(p.loot))if(parcel.finds.length)parcel.finds=parcel.finds.filter(id=>needsFind(p,id))
+}
+
 export function advance(p,what,id){
  for(const [key,prog] of Object.entries(p.active)){
   const q=quests[key]
@@ -12,6 +20,7 @@ export function advance(p,what,id){
   })
   if(!before&&ready(p,q))p.tell(q.title+' • Ready to turn in','quest')
  }
+ if(what==='collect')removeStaleFinds(p)
 }
 
 export function questCommand(p,{t,id,npc:who}){
@@ -27,7 +36,9 @@ export function questCommand(p,{t,id,npc:who}){
   return
  }
  if(t==='abandon'){
-  if(typeof id==='string'&&Object.hasOwn(p.active,id))delete p.active[id]
+  if(typeof id==='string'&&Object.hasOwn(p.active,id)){
+   delete p.active[id];removeStaleFinds(p)
+  }
   return
  }
  if(t==='accept'||t==='turnin'){

@@ -25,6 +25,8 @@ export function rockModel(a){
 }
 export function oak(variant,low){
  const m=new Mesh(),r=rng(135+variant)
+ // The orchard tree beside the starting road keeps its full-sized trunk.
+ const pruned=variant===4,reach=pruned?.505:1
  const bark='957d6c',trunk=[[0,-.55,0,.68],[-.086,.12,.038,.546],[.024,.68,.055,.393],[.084,1.52,-.168,.351],[-.105,2.72,-.167,.269],[.14,3.8,.031,.202],[.28,5.75,-.231,.043]]
  m.tube(trunk,bark,7,low?5:12)
  if(!low)for(let i=0;i<7;i++){
@@ -33,14 +35,14 @@ export function oak(variant,low){
  }
  for(let i=0;i<8;i++){
   let a=TAU*i/7+.36*r(),l=i===7?.12:1.55+r()*.65
-  let x=l*sin(a),z=l*cos(a),y=i===7?6.49:3.98+.26*i+r()*.54
+  let x=l*sin(a)*reach,z=l*cos(a)*reach,y=i===7?6.49:3.98+.26*i+r()*.54
   if(!low){
    m.tube([[.03,y*.54,-.061,.19],[x*.36,y*.63,z*.36,.151],[x*.84,y*.75,z*.84,.098],[x,y,z,.009]],bark,7,7)
    m.tube([[x*.58,y*.664,z*.58,.079],[x*.85-.4*cos(a),y*.84,z*.85+.52*sin(a),.054],[x-.87*cos(a),y-.2,z+.8*sin(a),.004]],bark,7,5)
   }
   for(let j=0;j<(low?2:5);j++){
    let size=(i===7?4.65:3.45)+r()*.69,dir=a+j*2.39
-   m.card(x+sin(dir)*.33,y+(j===0?.34:-.14),z+cos(dir)*.35,size,size*.84,dir,j===0?1.27:r()*.94-.46,r()*.51-.25,16,dye('f8fbda',.76+r()*.21+.021*i),low?.46:.81)
+   m.card(x+sin(dir)*.33*reach,y+(j===0?.34:-.14),z+cos(dir)*.35*reach,size*reach,size*(pruned?.49:.84),dir,j===0?1.27:r()*.94-.46,r()*.51-.25,16,dye('f8fbda',.76+r()*.21+.021*i),low?.46:.81)
   }
  }
  return m

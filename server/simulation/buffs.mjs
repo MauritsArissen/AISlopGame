@@ -3,6 +3,7 @@ import {buffs} from '../../shared/classes.mjs'
 
 export function grant(r,p,id,duration){
  if(!p.hp||!buffs[id])return
+ if(p.buffs.frost&&(id==='chill'||id==='bleed'))duration*=.5
  if(!p.buffs[id])r.fx('aura',p,p,{buff:id})
  p.buffs[id]=Math.max(p.buffs[id]||0,duration)
 }
@@ -44,6 +45,6 @@ export function rescue(r,p){
  return true
 }
 export function clearCombat(p){
- p.buffs=Object.fromEntries(Object.entries(p.buffs).filter(([id])=>['sap','survey','honey'].includes(id)))
+ p.buffs=Object.fromEntries(Object.entries(p.buffs).filter(([id])=>['sap','survey','honey','frost','brine','stew'].includes(id)))
  p.anchor=null;p.echoes=p.charge=p.guard=p.barrier=p.haste=0
 }

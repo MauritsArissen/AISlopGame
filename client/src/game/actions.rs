@@ -28,7 +28,7 @@ impl Hero {
             .strip_prefix("s:")?
             .parse::<usize>()
             .ok()?;
-        (id < 10).then_some(id)
+        (id < 10 && self.learned.contains(&id)).then_some(id)
     }
     pub fn available_points(&self) -> u32 {
         self.level
@@ -101,6 +101,7 @@ impl Game {
             || self.view.target != q.target
             || p.warp != q.warp
             || !p.alive()
+            || !p.learned.contains(&q.id)
             || p.silenced(q.id)
             || !self.online
             || (r.spellbooks[p.c][q.id].aim == "enemy" && !self.has_enemy())
@@ -152,6 +153,8 @@ impl Game {
         };
         let problem = if p.level < spell.level {
             Some(format!("{} unlocks at level {}.", spell.name, spell.level))
+        } else if !p.learned.contains(&id) {
+            Some("Learn this from your class trainer in Bellhaven. Open K to locate them.".into())
         } else if p.silenced(id) {
             Some("Hushed. Use your basic attack.".into())
         } else if spell.aim == "enemy" && !self.has_enemy() {

@@ -7,7 +7,7 @@ const {abs,cos,sin,max,min}=Math
 import {neckline} from './travel.mjs'
 function collar(m,a){
  const [cloth,deep,trim,light,steel,accent]=a.palette
- const scarf=a.c===3&&!a.civil||a.job==='ferry'||a.job==='keeper'
+ const scarf=a.c===3&&!a.civil||a.job==='ferry'||a.job==='keeper'||a.job==='courier'
  if(scarf||a.hood||a.robes){
   const color=scarf?accent:a.robes?deep:cloth
   for(let i=0;i<3;i++){
@@ -41,7 +41,7 @@ function chestplate(m,a){
  patch(m,panels,trim,metal,.031)
  patch(m,panels.map(([x,y,z])=>[x*.924,.353+.857*(y-.353),z+.009]),steel,metal,.02)
  for(let s of [-1,1]){
-  const mid=hostile?'4b2d42':cloth
+  const mid=hostile?shade(cloth,.783):cloth
   patch(m,[[s*.006,.211,.259],[s*.128,.246,.222],[s*.198,.351,.173],[s*.176,.432,.158],[s*.102,.416,.202],[s*.002,.386,.239]],mid,fabric,.017)
   for(let j=0;j<2;j++){
    const h=.278+j*.049
@@ -67,7 +67,7 @@ function layers(m,a){
   return
  }
  const robe=a.robes
- const cross=a.c===3&&!a.job||a.job==='ferry'
+ const cross=a.c===3&&!a.job||a.job==='ferry'||a.job==='courier'
  for(let s of [-1,1]){
   const flap=[[s*.206,.441,.139],[s*.14,.498,.115],[s*.091,.401,.194],[s*.033,.272,.21],[-s*.054,.147,.175],[-s*.127,.049,.156]]
   if(robe){
@@ -141,20 +141,6 @@ export function torso(m,a){
  else layers(m,a)
  collar(m,a)
 }
-export function backpack(m,a){
- const [cloth,deep,trim,light,steel,accent]=a.palette
- if(a.gear.bag){
-  m.at(chain(T(0,.224,-.528),Y(PI)),()=>{
-   pocket(m,.448,.472,a.gear.bag==='pack'?'433852':'965528')
-   m.tube([[-.24,.182,0,.065],[-.203,.182,0,.076],[.195,.182,0,.076],[.233,.182,0,.062]],accent,fabric,12)
-   for(let s of [-1,1]){
-    band(m,[[s*.114,.231,-.061],[s*.114,.259,0],[s*.114,.218,.069],[s*.114,.142,.112],[s*.114,-.143,.107]],.017,boot,leather)
-    stud(m,s*.117,.106,.133,.015)
-   }
-  })
- }
-}
-
 export function waist(m,a){
  const [cloth,deep,trim,light,steel,accent]=a.palette
  const w=a.fine?.221:a.job==='smith'||a.job==='miller'?.29:.247
@@ -206,4 +192,3 @@ export function skirt(m,a){
  }
  if(apron&&a.job==='vendor')pocketAt(m,0,-.189,.251,.214,.119,'8a5032')
 }
-

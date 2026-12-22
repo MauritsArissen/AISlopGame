@@ -22,10 +22,12 @@ pub enum Panel {
     Shop,
     Vault,
     Paths,
+    Inspect,
 }
 impl Panel {
     pub fn title(self) -> &'static str {
         match self {
+            Self::Inspect => "Inspect equipment",
             Self::Hero => "Character",
             Self::Bags => "Bags",
             Self::Journal => "Quest journal",
@@ -73,6 +75,7 @@ impl Hud {
         self.open(g, if self.panel == p { Panel::None } else { p })
     }
     pub fn open(&mut self, g: &mut Game, p: Panel) {
+        self.unit_menu = None;
         self.panel = p;
         self.drag_binding = None;
         self.refund = false;
@@ -86,6 +89,7 @@ impl Hud {
         self.offset = 0;
         self.info.clear();
         self.chatting = false;
+        self.focus_chat = false;
         self.auto_run = false;
         self.sell = false;
         self.turn = -0.16;
@@ -106,11 +110,19 @@ impl Hud {
             .into(),
         );
     }
+    pub(super) fn interaction<'a>(&self, g: &'a Game) -> Option<&'a crate::game::actors::Actor> {
+        self.hovered_interaction
+            .as_ref()
+            .and_then(|id| g.actors.all.get(id))
+            .filter(|a| {
+                a.can_interact(g.snapshot.me.combat > 0.) && a.pos.distance(g.driver.pos) <= 4.75
+            })
+            .or_else(|| g.near())
+    }
     pub fn interact(&mut self, g: &mut Game, id: Option<String>) {
         let Some(a) = id
             .as_ref()
-            .and_then(|i| g.actors.all.get(i))
-            .or_else(|| g.near())
+            .map_or_else(|| self.interaction(g), |i| g.actors.all.get(i))
         else {
             g.notify("error", "Move closer to a person or resource.");
             return;
@@ -127,6 +139,11 @@ impl Hud {
                 g.select(Some(self.npc.clone()));
                 self.open(g, Panel::Talk)
             }
+            Role::Foe if a.lootable => {
+                if let Some(parcel) = g.snapshot.me.loot.get(&key) {
+                    g.send(json!({"t":"loot","id":key,"serial":parcel.serial}))
+                }
+            }
             Role::Landmark => g.send(json!({"t":"visit","id":key})),
             Role::Resource(i) => g.send(json!({"t":"gather","index":i})),
             Role::Waystone => {
@@ -138,6 +155,19 @@ impl Hud {
         }
     }
     pub fn key_controls(&mut self, ui: &mut Ink, g: &mut Game, r: &Rules) {
+        if self.editing {
+            g.controls = Controls::default();
+            self.auto_run = false;
+            if ui.ui.input(|i| i.key_pressed(Key::Escape)) {
+                self.editing = false;
+                g.options.save();
+            }
+            return;
+        }
+        if self.panel == Panel::Inspect && !g.snapshot.users.contains_key(&self.inspect) {
+            self.open(g, Panel::None);
+            g.notify("error", "That player is offline.");
+        }
         if self.panel == Panel::Paths
             && r.waystones
                 .iter()
@@ -147,8 +177,10 @@ impl Hud {
             self.open(g, Panel::None)
         }
         if self.panel.needs_npc()
-            && r.npc(&self.npc)
-                .is_none_or(|a| a.pos().distance(g.driver.pos) > 5.)
+            && g.actors
+                .all
+                .get(&self.npc)
+                .is_none_or(|a| a.pos.distance(g.driver.pos) > 5.)
         {
             self.open(g, Panel::None)
         }
@@ -195,6 +227,9 @@ impl Hud {
         for k in keys {
             match k {
                 Key::Escape => {
+                    if self.unit_menu.take().is_some() {
+                        continue;
+                    }
                     if self.drag_binding.take().is_some() {
                         ui.ui.ctx().stop_dragging();
                     } else if g.view.aiming.is_some() || g.queued_spell().is_some() {
@@ -208,6 +243,10 @@ impl Hud {
                     }
                 }
                 Key::Enter => {
+                    if self.panel != Panel::None {
+                        self.open(g, Panel::None)
+                    }
+                    self.unit_menu = None;
                     self.chatting = true;
                     self.focus_chat = true;
                 }
@@ -240,6 +279,7 @@ impl Hud {
                     }
                 }
                 Key::Z => self.auto_run = !self.auto_run,
+                Key::V if !ui.ui.input(|i| i.modifiers.command) => self.walking = !self.walking,
                 Key::F1 => g.select(Some(g.snapshot.me.id.clone())),
                 Key::F2 | Key::F3 | Key::F4 | Key::F5 => {
                     let n = [Key::F2, Key::F3, Key::F4, Key::F5]
@@ -285,6 +325,11 @@ impl Hud {
                 key(Key::W) - key(Key::S)
             },
         );
+        // The wire already carries an analogue stick vector. Normalize
+        // diagonals before scaling so walking north-east isn't faster.
+        if self.walking {
+            g.controls.axis = g.controls.axis.clamp_length_max(1.) * 0.275;
+        }
         g.controls.turn = key(Key::Q) - key(Key::E);
         g.controls.repeat = ACTIONS[..9]
             .iter()
@@ -317,6 +362,8 @@ impl Hud {
         });
         if !focus
             || self.panel == Panel::Menu
+            || self.editing
+            || self.unit_menu.is_some()
             || self.chatting
             || !g.online
             || !g.snapshot.me.alive()
@@ -352,13 +399,15 @@ impl Hud {
         }
         g.select(target);
         if let Some(a) = g.selected() {
-            if right && a.role == Role::Foe {
+            if right && a.lootable {
+                self.interact(g, g.view.target.clone())
+            } else if right && a.role == Role::Foe && a.active() {
                 g.view.auto = true;
                 g.spell(ui.rules, 0, false);
             } else if right && a.role.interactable() {
                 self.interact(g, g.view.target.clone())
             } else if right && a.role == Role::Player && a.id != g.snapshot.me.id {
-                g.send(json!({"t":"invite","id":a.id}))
+                self.unit_menu = Some((a.id.clone(), ui.pointer.unwrap_or(ui.screen.center())))
             }
         }
     }

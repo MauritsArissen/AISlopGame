@@ -5,7 +5,7 @@ import {CLASSES,SKILL_LEVEL} from '../shared/classes.mjs'
 import {dist} from '../shared/world.mjs'
 
 function fight(c){
- const f=fixture(),p=f.add('Fable',c),enemy=f.mob('king',0,10)
+ const f=fixture({mastered:true}),p=f.add('Fable',c),enemy=f.mob('king',0,10)
  p.level=6;p.refresh();p.hp=p.maxHp
  const cast=(slot,to=enemy)=>f.send(p,'cast',{slot,target:to.id})
  return {...f,p,enemy,cast}
@@ -107,7 +107,7 @@ test('telegraphed hits can be dodged, legendary rescue only fires once, death ha
  const {p,tick,enemy,send}=fight(0)
  enemy.next=0;enemy.cd=20;tick(.1)
  assert(enemy.cast&&enemy.cast.left>1)
- const hp=p.hp;p.z+=7;tick(1.75);assert.equal(p.hp,hp)
+ const hp=p.hp;p.z+=8.5;tick(enemy.cast.left+.1);assert(!enemy.cast);assert.equal(p.hp,hp)
  p.gear.charm='voice';p.refresh()
  const slam=()=>{p.hp=1;enemy.cast={x:p.x,z:p.z,left:.02,radius:3};tick(.05)}
  slam();assert(p.hp>1);assert(p.rescue>44)

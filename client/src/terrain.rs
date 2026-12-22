@@ -1,9 +1,11 @@
-//! Bilinear height lookups for the camera, feet and client prediction.
+//! Triangle and analytic bridge height lookups for the camera, feet and client prediction.
 //! Collision still resolves on the realm. Both use the same exported footprints.
 use crate::{assets::Assets, content::Rules};
 use anyhow::{Result, ensure};
 use glam::{Vec2, Vec3, vec2, vec3};
 use std::collections::HashMap;
+pub mod trails;
+pub const MAX_GRADE: f32 = 0.94;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -35,6 +37,8 @@ pub struct Terrain {
     pub radius: i32,
     pub limit: f32,
     pub cells: Vec<Cell>,
+    pub trails: trails::Chart,
+    bridges: Vec<(f32, f32, bool)>,
     grid: HashMap<(i32, i32), Vec<Obstacle>>,
 }
 impl Terrain {
@@ -64,6 +68,8 @@ impl Terrain {
         Ok(Self {
             radius: r.radius,
             limit: r.limit,
+            bridges: r.bridges.clone(),
+            trails: trails::Chart::load(a, r.limit as i32)?,
             grid,
             cells: bytes
                 .as_chunks::<12>()
@@ -84,13 +90,52 @@ impl Terrain {
     pub fn sample(&self, p: Vec2, walk: bool) -> f32 {
         let base = p.floor();
         let (x, z) = (base.x as i32, base.y as i32);
-        let h = |x, z| {
-            let c = self.cell(x, z);
-            if walk { c.walk } else { c.floor }
+        let h = |x, z| self.cell(x, z).floor;
+        // Never blend across the edge of a bridge. That would turn the
+        // vertical side of its deck into a ramp for one entire grid cell.
+        if walk
+            && (self.cell(x, z).bridge()
+                || self.cell(x + 1, z).bridge()
+                || self.cell(x, z + 1).bridge()
+                || self.cell(x + 1, z + 1).bridge())
+        {
+            for &(a, b, along_z) in &self.bridges {
+                let (d, w) = if along_z {
+                    (p.y - b, p.x - a)
+                } else {
+                    (p.x - a, p.y - b)
+                };
+                if w.abs() < 2.59 && d.abs() < 10. {
+                    return 0.21 + 1.28 * (d * std::f32::consts::PI / 20.).cos();
+                }
+            }
         };
         let uv = p - base;
-        let row = |z| h(x, z) * (1. - uv.x) + h(x + 1, z) * uv.x;
-        row(z) * (1. - uv.y) + row(z + 1) * uv.y
+        h(x, z) * (1. - uv.max_element())
+            + h(x + 1, z + 1) * uv.min_element()
+            + if uv.x > uv.y {
+                h(x + 1, z) * (uv.x - uv.y)
+            } else {
+                h(x, z + 1) * (uv.y - uv.x)
+            }
+    }
+    pub fn steep(&self, p: Vec2) -> bool {
+        let base = p.floor();
+        let uv = p - base;
+        let (x, z) = (base.x as i32, base.y as i32);
+        let low = self.cell(x, z);
+        let high = self.cell(x + 1, z + 1);
+        let side = if uv.x > uv.y {
+            self.cell(x + 1, z)
+        } else {
+            self.cell(x, z + 1)
+        };
+        if (low.bridge() || high.bridge() || side.bridge())
+            && self.sample(p, true) != self.sample(p, false)
+        {
+            return false;
+        }
+        (side.floor - low.floor).powi(2) + (high.floor - side.floor).powi(2) > MAX_GRADE * MAX_GRADE
     }
     pub fn point(&self, p: Vec2) -> Vec3 {
         vec3(p.x, self.sample(p, true), p.y)
@@ -123,11 +168,24 @@ impl Terrain {
         }
         true
     }
+    // Nameplates and the interaction cursor should not reach through
+    // hillside silhouettes or buildings. Use the same cutaways as the camera.
+    pub fn visible(&self, eye: Vec3, point: Vec3) -> bool {
+        let n = (eye.distance(point) / 0.42).ceil() as u32;
+        for i in 1..n {
+            let at = eye.lerp(point, i as f32 / n as f32);
+            let p = vec2(at.x, at.z);
+            if self.sample(p, true) > at.y || self.blocks_camera(p, at.y) {
+                return false;
+            }
+        }
+        true
+    }
     pub fn blocks_camera(&self, p: Vec2, at_y: f32) -> bool {
         self.bucket(p).iter().any(|o| {
             !o.cutaway
                 && at_y < o.roof
-                && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.37)).all()
+                && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.15)).all()
         })
     }
     pub fn support(&self, p: Vec2, floor: f32) -> f32 {
@@ -146,10 +204,20 @@ impl Terrain {
         let steps = (delta.length() / 0.28).ceil().max(1.);
         for _ in 0..steps as usize {
             let q = (*p + delta / steps).clamp(Vec2::splat(-self.limit), Vec2::splat(self.limit));
-            if !self.stops_player(vec2(q.x, p.y), feet) {
+            let permitted = |from: Vec2, to: Vec2| {
+                if self.stops_player(to, feet) {
+                    return false;
+                }
+                let base = self.sample(from, true);
+                let next = self.sample(to, true);
+                next <= base.max(feet) + 0.00001
+                    || (next <= base + from.distance(to) * MAX_GRADE + 0.00001
+                        && !self.steep((from + to) * 0.5))
+            };
+            if q.x != p.x && permitted(*p, vec2(q.x, p.y)) {
                 p.x = q.x
             }
-            if !self.stops_player(vec2(p.x, q.y), feet) {
+            if q.y != p.y && permitted(*p, vec2(p.x, q.y)) {
                 p.y = q.y
             }
         }
@@ -162,8 +230,65 @@ impl Terrain {
         Self {
             radius: 24,
             limit: 23.,
+            bridges: Vec::new(),
+            trails: Default::default(),
             cells: vec![bytemuck::Zeroable::zeroed(); 49 * 49],
             grid: HashMap::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn steep_triangle_cannot_be_climbed_by_strafing() {
+        let mut t = Terrain::level_ground();
+        for (i, c) in t.cells.iter_mut().enumerate() {
+            c.floor = (i % 49 + i / 49) as f32 * 0.79;
+        }
+        let mut p = Vec2::ZERO;
+        assert!(t.steep(p));
+        for _ in 0..15 {
+            t.step(&mut p, Vec2::X * 0.25, f32::NEG_INFINITY);
+            t.step(&mut p, Vec2::Y * 0.25, f32::NEG_INFINITY);
+        }
+        assert_eq!(p, Vec2::ZERO);
+        t.step(&mut p, Vec2::splat(-0.15), f32::NEG_INFINITY);
+        assert!(p.distance(Vec2::splat(-0.15)) < 0.001);
+    }
+    #[test]
+    fn exported_bridges_have_open_decks_and_match_collision() {
+        let assets = Assets::bundled().unwrap();
+        let rules = Rules::read(&assets).unwrap();
+        let t = Terrain::load(&assets, &rules).unwrap();
+        assert_eq!(t.bridges.len(), 14);
+        for &(x, z, along_z) in &t.bridges {
+            let at = vec2(x, z);
+            let across = if along_z { Vec2::Y } else { Vec2::X };
+            let side = vec2(across.y, across.x);
+            for dir in [-1., 1.] {
+                let mut p = at - across * 9.92 * dir;
+                t.step(&mut p, across * 19.84 * dir, f32::NEG_INFINITY);
+                assert!(
+                    p.distance(at + across * 9.92 * dir) < 0.01,
+                    "Blocked deck {x} {z}"
+                );
+                let mut p = at;
+                let edge = at + side * dir * 3.21;
+                t.step(&mut p, edge - at, f32::NEG_INFINITY);
+                assert!((1.79..2.21).contains(&p.distance(at)));
+                let deck = t.sample(at, true);
+                assert!((deck - 1.49).abs() < 0.01);
+                assert!(t.support(at + side * dir * 2.50, deck) > deck + 1.);
+                let delta = edge - p;
+                t.step(&mut p, delta, deck + 1.40);
+                assert!(p.distance(edge) < 0.01);
+                let delta = at - p;
+                let jump = t.sample(p, true) + 1.46;
+                t.step(&mut p, delta, jump);
+                assert!(p.distance(at) > 2.59);
+            }
         }
     }
 }

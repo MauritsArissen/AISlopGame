@@ -1,0 +1,98 @@
+// An attack freezes its ground coordinates when the wind-up begins.
+// The same shape goes to every observer. Bosses alternate their signature
+// with their family's attack, giving a party a chance to change formation.
+import {dist,lineOfSight,limit} from '../../shared/world.mjs'
+import {location,hurt} from './impact.mjs'
+import {grant} from './buffs.mjs'
+
+const families={
+ 12:['Raking rush','bleed',true],13:['Raking rush','bleed',true],
+ 14:['Silent verse','silence'],15:['Winter toll','chill'],
+ 16:['Noise complaint','silence'],17:['Pincer sweep','bleed',true],
+ 18:['Horn avalanche','chill',true],19:['Sleep dust','silence']
+}
+// The radius of a line is its half-width. Rings leave a safe inner circle.
+const signatures={
+ reeve:['Order in court','volley','silence',2.45,2.25],
+ hermit:['Return postage','line','bleed',1.87,2.15,true],
+ flue:['Flash boil','volley','chill',2.83,2.18],
+ couture:['Bias cut','line','silence',2.51,1.81],
+ alpha:['Plough furrow','line','bleed',2.14,1.91,true],
+ cantor:['Hollow note','ring','silence',9.4,2.11],
+ king:['Last toll','ring','chill',10.4,2.06],
+ orchard:['Windfall','volley','bleed',2.36,2.03],
+ redmast:['Broadside','volley','bleed',3.08,1.94],
+ index:['Redaction','line','silence',2.63,1.85],
+ crucible:['Glass furnace','ring','bleed',11.3,2.17],
+ wickless:['Snuff out','ring','silence',9.7,2.32],
+ surf:['Rip current','line','chill',2.28,1.94,true],
+ thorn:['Falling stars','volley','chill',2.98,1.83],
+ queen:['King tide','ring','chill',12.1,2.15,true]
+}
+const pair=p=>[p.x,p.z]
+export function windup(realm,a,target){
+ const signature=signatures[a.type],d=dist(a,target)
+ // A ranged target outside the bell's reach draws a regular attack first.
+ if(signature&&!a.followUp&&(signature[1]!=='ring'||d<signature[3])){
+  const [title,shape,debuff,radius,duration,jumpable=false]=signature
+  const c={...location(a),left:duration,duration,title,radius,debuff,jumpable}
+  const angle=d>.001?Math.atan2(target.x-a.x,target.z-a.z):a.angle
+  const u=Math.sin(angle),v=Math.cos(angle)
+  if(shape==='line'){
+   const length=Math.max(9,d+4.7)
+   c.axis=[u*length,v*length]
+  }else if(shape==='ring'){
+   c.inner=2.93
+  }else{
+   Object.assign(c,location(target))
+   c.extra=[]
+   // Mark other combatants first. A solo player gets two flanking circles.
+   for(const id of a.threat.keys()){
+    const p=realm.players.get(id)
+    if(!p?.hp||p===target||dist(p,a)>24||!lineOfSight(a,p))continue
+    c.extra.push(pair(p))
+    if(c.extra.length===2)break
+   }
+   for(const sign of [-1,1]){
+    if(c.extra.length===2)break
+    const spread=sign*radius*1.76
+    const p={x:c.x+spread*v,z:c.z-spread*u}
+    if(Math.max(Math.abs(p.x),Math.abs(p.z))<=limit&&lineOfSight(a,p))c.extra.push(pair(p))
+   }
+  }
+  a.followUp=true
+  return c
+ }
+ a.followUp=false
+ const [title,debuff,jumpable=false]=families[a.face]
+ const center=a.boss||[14,18,19].includes(a.face)?target:a
+ const duration=a.face===18?1.95:1.65
+ return {...location(center),left:duration,duration,radius:a.boss?4.7:a.face===16?4:3.2,title,debuff,jumpable}
+}
+
+// Check every visible footprint. Overlapping circles can never
+// deal the same cast's damage to a player twice.
+export function exposed(c,p){
+ const dx=p.x-c.x,dz=p.z-c.z
+ if(c.axis){
+  const [u,v]=c.axis,l2=u*u+v*v
+  const along=dx*u+dz*v
+  return along>=0&&along<=l2&&(dx*v-dz*u)**2<c.radius*c.radius*l2&&lineOfSight(c,p)
+ }
+ const d2=dx*dx+dz*dz
+ if(d2>=((c.inner||0)**2)&&d2<c.radius*c.radius&&lineOfSight(c,p))return true
+ if(c.extra)for(const [x,z] of c.extra){
+  if((x-p.x)**2+(z-p.z)**2<c.radius*c.radius&&lineOfSight({x,z},p))return true
+ }
+ return false
+}
+
+export function resolveAttack(r,a,c){
+ for(const p of r.players.values()){
+  if(!p.hp||c.jumpable&&p.lift>.76||!exposed(c,p))continue
+  if(hurt(r,a,p,a.boss?2.45:1.55)!==false&&c.debuff&&p.hp)grant(r,p,c.debuff,c.debuff==='silence'?2.4:4)
+ }
+ const {radius,inner,axis}=c
+ r.fx('slam',a,c,{radius,inner,axis})
+ if(c.extra)for(const [x,z] of c.extra)r.fx('slam',a,{x,z},{radius})
+}

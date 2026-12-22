@@ -36,7 +36,7 @@ test('a blocked cast consumes no focus, cooldown or charges, including through a
  assert(e.hp<e.maxHp)
 })
 test('a player behind a trunk is safe from an enemy swing and an area pulse',()=>{
- const {mob,place,add,send,tick}=fixture()
+ const {mob,place,add,send,tick}=fixture({mastered:true})
  const p=add('Heron'),e=mob('guard',-5.8,13)
  place(p,{x:-4.2,z:13})
  p.level=6;send(p,'cast',{slot:3})

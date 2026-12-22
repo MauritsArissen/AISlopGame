@@ -1,8 +1,20 @@
-import {zone,ground,bridgeAt,water,river,channel,shoreline,rng,limit,pathDistance,dist,settlements} from './terrain.mjs'
+import {zone,ground,foothold,bridgeAt,water,river,channel,shoreline,rng,limit,pathDistance,dist,settlements} from './terrain.mjs'
 import {npcs,waystones,landmarks} from './sites.mjs'
+import {encampments} from './encampments.mjs'
 import {occupied} from './footprints.mjs'
 
 export const beasts={
+ gander:['Tollgatherer goose',16,3,155,15,62,'hide'],
+ reeve:['His Worship, Honk III',16,4,451,21,188,'hide'],
+ crab:['Postbag snipper',17,2,91,11,45,'claw'],
+ hermit:['Return to Sender',17,3,310,17,134,'claw'],
+ fiddler:['Foamcrest fiddler',17,6,386,28,125,'claw'],
+ ram:['Frostcurl ram',18,8,563,32,158,'horn'],
+ flue:['Old Whistle',18,9,1190,38,371,'horn'],
+ copperhorn:['Kiln ibex',18,8,570,34,153,'horn'],
+ moth:['Sleeve moth',19,7,441,30,138,'scale'],
+ couture:['Violet the Tailor',19,9,1225,38,398,'scale'],
+ lanternfly:['Wickwing',19,6,372,26,118,'scale'],
  wolf:['Briar wolf',12,1,64,8,32,'fang'],boar:['Bristleback',13,2,98,11,45,'hide'],
  dire:['Duskfang',12,3,149,14,62,'hide'],shade:['Hollow chorister',14,4,205,18,80,'shard'],
  guard:['Ash sentinel',15,5,266,23,105,'shard'],alpha:['Old Copperjaw',13,4,380,21,175,'hide'],
@@ -37,7 +49,7 @@ export const skins={
  raider:'guard',castaway:'shade',dune:'wolf',tide:'boar',dusk:'dire',weaver:'shade',ivory:'guard',choir:'cantor',
  orchard:'alpha',redmast:'king',index:'cantor',crucible:'king',wickless:'cantor',surf:'alpha',thorn:'dire',queen:'king'
 }
-export const bosses=['alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen']
+export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen']
 export const spawns=[],camps=[]
 const {sin,cos,hypot,abs,max}=Math
 const safe=[...waystones,...npcs]
@@ -47,7 +59,7 @@ function encounter(type,x,z,n,r){
  for(let i=0;i<n*30&&count<n;i++){
   const a=i*2.39996,d=i<n?r*Math.sqrt(i/n):r*(.58+(i%13)*.067)+.78+(i/n)*.16
   const p={type,x:x+sin(a)*d,z:z+cos(a)*d}
-  if(occupied(p.x,p.z,boss?2.45:1.55)||ground(p.x,p.z)<-.15||bridgeAt(p.x,p.z,2))continue
+  if(!foothold(p.x,p.z)||settlements.some(q=>q.id!=='haven'&&dist(q,p)<q.r+2)||occupied(p.x,p.z,boss?2.45:1.55)||ground(p.x,p.z)<-.15||bridgeAt(p.x,p.z,2))continue
   if(safe.some(v=>dist(p,v)<11)||landmarks.some(v=>dist(p,v)<2.5))continue
   if(spawns.some(v=>dist(p,v)<(boss||bosses.includes(v.type)?5.45:3.72)))continue
   if(!boss&&beasts[type][2]>=3&&pathDistance(p.x,p.z)<3.05)continue
@@ -85,6 +97,16 @@ for(const [type,x,z] of [['honey',-126,59],['dire',-84,65],['warden',-94,-195],[
  camp(type,x,z,5,12)
 }
 
+// The new hamlets have a short loop through an ordinary camp and a
+// separate named encounter, so a walk to the boss needn't pull the camp.
+camp('gander',-185,-23,6,12);camp('gander',-193,-49,5,11);camp('reeve',-223,-36,1,1)
+camp('crab',53,34,6,12);camp('crab',70,63,5,11);camp('hermit',90,83,1,1)
+camp('fiddler',41,286,6,13);camp('fiddler',-9,261,5,11)
+camp('ram',57,-232,5,13);camp('ram',114,-263,5,11);camp('flue',99,-157,1,1)
+camp('copperhorn',186,-126,6,12);camp('copperhorn',255,-198,5,12)
+camp('moth',-251,159,5,10);camp('moth',-297,178,5,11);camp('couture',-257,211,1,1)
+camp('lanternfly',198,-76,5,10);camp('lanternfly',-142,-132,5,10)
+
 export const nodes=[
  {kind:'bud',x:6,z:-20},{kind:'bud',x:-7,z:-21},{kind:'ore',x:16,z:-19},{kind:'ore',x:24,z:6},
  {kind:'bud',x:-8,z:28},{kind:'lily',x:-21,z:5},{kind:'fish',x:river(-5)+5.16,z:-5}
@@ -94,7 +116,7 @@ const rand=rng(7842)
 const gatheringClearance=[...safe,...landmarks]
 for(let i=0;i<1640;i++){
  const x=(rand()-.5)*(2*limit-40),z=(rand()-.5)*(2*limit-40)
- if(pathDistance(x,z)<2.9||ground(x,z)<-.04||occupied(x,z,2.4)||shoreline(x,z)<7.8)continue
+ if(!foothold(x,z)||pathDistance(x,z)<3.15||ground(x,z)<-.04||occupied(x,z,2.4)||shoreline(x,z)<7.8)continue
  if(settlements.some(s=>hypot(s.x-x,s.z-z)<s.r+1))continue
  if(gatheringClearance.some(v=>hypot(x-v.x,z-v.z)<4)||nodes.some(v=>(v.x-x)**2+(v.z-z)**2<6.2**2))continue
  if(spawns.some(v=>(v.x-x)**2+(v.z-z)**2<3.6**2))continue
@@ -110,3 +132,4 @@ for(const course of [river,channel])for(let z=-313;z<312;z+=13)for(let side of [
  if(!nodes.some(v=>dist(v,n)<3.9))nodes.push(n)
 }
 
+export const scenery=encampments(camps,spawns,nodes)

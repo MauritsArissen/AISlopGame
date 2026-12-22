@@ -1,4 +1,5 @@
 mod controller;
+mod cursor;
 mod entrance;
 mod skin;
 pub use controller::Panel;
@@ -6,9 +7,12 @@ mod actionbar;
 mod bindings;
 mod book;
 mod commons;
+mod contacts;
 mod equipment;
-mod hud;
+pub(crate) mod hud;
+mod layout;
 mod map;
+mod professions;
 mod quest;
 mod targeting;
 mod units;
@@ -47,8 +51,15 @@ impl Desktop {
             hud: Default::default(),
         })
     }
-    pub fn scale(w: u32, h: u32) -> f32 {
-        (w as f32 / 1600.).min(h as f32 / 900.).max(0.325)
+    pub fn scale(w: u32, h: u32, percent: u32) -> f32 {
+        let fit = (w as f32 / 1600.).min(h as f32 / 900.).max(0.01);
+        // Keep the 900 point composition on small displays. On dense
+        // displays give some of the additional space back to the world.
+        if percent == 0 {
+            fit.min(1.) + (fit - 1.).max(0.) * 0.68
+        } else {
+            fit * percent.clamp(70, 100) as f32 / 100.
+        }
     }
     pub fn draw(
         &mut self,
@@ -60,7 +71,7 @@ impl Desktop {
         t: &Terrain,
         camera: Option<Camera>,
     ) -> egui::FullOutput {
-        let scale = Self::scale(w, h);
+        let scale = Self::scale(w, h, g.options.ui_percent);
         let screen = box_at(0., 0., w as f32 / scale, h as f32 / scale);
         input.screen_rect = Some(screen);
         input

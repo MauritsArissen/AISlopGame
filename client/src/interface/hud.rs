@@ -5,6 +5,10 @@ use serde_json::json;
 #[derive(Default)]
 pub struct Hud {
     pub panel: Panel,
+    pub editing: bool,
+    pub hovered_interaction: Option<String>,
+    pub unit_menu: Option<(String, Pos2)>,
+    pub inspect: String,
     pub drag_binding: Option<super::bindings::Drag>,
     pub refund: bool,
     pub info: String,
@@ -17,6 +21,7 @@ pub struct Hud {
     pub offset: usize,
     pub sell: bool,
     pub auto_run: bool,
+    pub walking: bool,
     pub drag_world: bool,
     pub orbit_moved: bool,
     pub chatting: bool,
@@ -24,8 +29,10 @@ pub struct Hud {
     pub chat: String,
     pub channel: usize,
     pub chat_offset: usize,
+    pub chat_expanded: bool,
     pub zoom: f32,
     pub map_center: glam::Vec2,
+    pub(super) trail: crate::terrain::trails::Trail,
 }
 impl Hud {
     pub fn show(
@@ -38,7 +45,10 @@ impl Hud {
         quit: &mut bool,
     ) {
         self.key_controls(ui, g, r);
-        let hover = self.world_labels(ui, g, cam);
+        if matches!(self.panel, Panel::None | Panel::Map) {
+            self.update_trail(g, r, t);
+        }
+        let hover = self.world_labels(ui, g, t, cam);
         if g.options.show_fps {
             ui.label(
                 pt(ui.screen.right() - 274., 34.),
@@ -50,6 +60,10 @@ impl Hud {
         }
         if self.panel == Panel::None {
             self.frames(ui, g);
+            if self.editing && g.online && g.snapshot.me.alive() {
+                self.frame_editor(ui, g);
+                return;
+            }
             self.mini(ui, g, t);
             self.objectives(ui, g);
             self.chat_bar(ui, g);
@@ -60,6 +74,7 @@ impl Hud {
         let x = ui.screen.center().x;
         let y = ui.screen.bottom();
         if self.panel == Panel::None {
+            self.danger(ui, g, t);
             if let Some(id) = g.view.aiming {
                 let spell = &r.spellbooks[g.snapshot.me.c][id];
                 let banner = center(x, y - 165., 529., 52.);
@@ -91,23 +106,37 @@ impl Hud {
                     &task.trade,
                 );
                 ui.border(bar.expand(2.), 1., RIM)
-            } else if let Some(a) = g.near() {
-                let r = center(x, y - 175., 276., 39.);
+            } else if let Some(a) = self.interaction(g) {
+                let text = if a.lootable {
+                    format!("[F]   Loot {}", a.name)
+                } else {
+                    format!("[F]   {}", a.name)
+                };
+                let r = center(
+                    x,
+                    y - 175.,
+                    276_f32.max(text.chars().count() as f32 * 9.5 + 32.),
+                    39.,
+                );
                 ui.p().rect_filled(r, 4., alpha(SHADE, 211));
                 ui.border(r, 1., RIM);
-                ui.title(r.center(), CENTER, format!("[F]   {}", a.name), 16., GOLD);
+                ui.title(r.center(), CENTER, text, 16., GOLD);
                 if ui.sense(r, false).clicked() {
                     self.interact(g, None)
                 }
             }
-            if (self.auto_run || g.view.auto) && g.view.aiming.is_none() {
+            if (self.auto_run || self.walking || g.view.auto) && g.view.aiming.is_none() {
                 ui.label(
                     pt(x, y - 135.),
                     CENTER,
-                    if self.auto_run {
+                    if self.auto_run && self.walking {
+                        "Auto-walk [Z]   ·   Run [V]"
+                    } else if self.auto_run {
                         "Auto-run [Z]"
-                    } else {
+                    } else if g.view.auto {
                         "Attacking [T]"
+                    } else {
+                        "Walking   ·   Run [V]"
                     },
                     15.,
                     GOLD,
@@ -117,6 +146,17 @@ impl Hud {
         if self.panel != Panel::None {
             ui.tip = None;
             self.panels(ui, g, quit);
+        }
+        if self.editing {
+            self.frame_editor(ui, g)
+        }
+        if self.panel == Panel::None && self.unit_menu.is_some() {
+            ui.ui.interact(
+                ui.screen,
+                egui::Id::new("contact-overlay"),
+                egui::Sense::click_and_drag(),
+            );
+            self.contact_menu(ui, g);
         }
         if let Some((id, name, _)) = g.invitation.clone() {
             let r = center(x, 147., 370., 111.);
@@ -157,6 +197,7 @@ impl Hud {
             );
         }
         if !g.snapshot.me.alive() {
+            self.editing = false;
             let cooldown = g.snapshot.me.dead;
             ui.flat(ui.screen, alpha(rgb(0x261349), 117));
             let r = Rect::from_center_size(ui.screen.center(), v(456., 158.));
@@ -203,6 +244,14 @@ impl Hud {
         }
         self.drop_binding(ui, g);
         self.aim_ground(ui, g, t, cam);
+        if !matches!(self.panel, Panel::Map | Panel::Menu) {
+            self.pickup_icons(ui, g);
+        }
+        self.hovered_interaction = hover
+            .as_ref()
+            .filter(|_| !ui.busy && !self.drag_world && self.panel == Panel::None)
+            .cloned();
+        self.contextual_pointer(ui, g, hover.as_deref());
         self.pointer(ui, g, hover)
     }
     pub fn close_button(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) -> bool {
@@ -230,6 +279,10 @@ impl Hud {
             self.equipment(ui, g);
             return;
         }
+        if self.panel == Panel::Inspect {
+            self.inspection(ui, g);
+            return;
+        }
         if self.panel == Panel::Talk {
             self.conversation(ui, g);
             return;
@@ -243,10 +296,15 @@ impl Hud {
             Panel::Book => (1170., 636.),
             Panel::Social => (759., 607.),
             Panel::Trades => (825., 626.),
-            Panel::Menu => (856., 646.),
+            Panel::Menu => (856., 729.),
             _ => (536., 563.),
         };
-        let r = Rect::from_center_size(ui.screen.center(), v(w, h));
+        let r = super::layout::window(
+            ui,
+            &mut g.options,
+            self.panel,
+            Rect::from_center_size(ui.screen.center(), v(w, h)),
+        );
         ui.panel(r);
         ui.title(r.min + v(27., 33.), LEFT, self.panel.title(), 24., GOLD);
         ui.rule(r.left() + 15., r.top() + 65., r.width() - 30.);
@@ -261,5 +319,58 @@ impl Hud {
             Panel::Menu => self.settings(ui, g, r, quit),
             _ => {}
         }
+    }
+}
+
+impl Hud {
+    fn danger(&self, ui: &Ink, g: &Game, t: &Terrain) {
+        if !g.snapshot.me.alive() {
+            return;
+        }
+        let at = g.driver.pos;
+        let lift = g.driver.visible_lift(t);
+        let danger = g
+            .snapshot
+            .foes
+            .values()
+            .filter_map(|a| a.cast.as_ref())
+            .filter(|c| !(c.jumpable && g.driver.clears_low_attack((c.left - g.elapsed).max(0.))))
+            .filter(|c| c.threatened(at, |origin| t.sight(at, lift, origin)))
+            .min_by(|a, b| a.left.total_cmp(&b.left));
+        let Some(cast) = danger else { return };
+        let left = (cast.left - g.elapsed).max(0.);
+        let dodge = if cast.axis.is_some() {
+            "Sidestep"
+        } else if cast.inner > 0. {
+            "In or out"
+        } else {
+            "Move out"
+        };
+        let advice = if cast.jumpable && left < 0.56 && g.driver.air == 0. && left > 0.1 {
+            "Jump now"
+        } else {
+            dodge
+        };
+        let y = ui.screen.bottom()
+            - if g.view.aiming.is_some()
+                || g.snapshot.me.gather.is_some()
+                || self.interaction(g).is_some()
+            {
+                232.
+            } else {
+                175.
+            };
+        let rect = center(ui.screen.center().x, y, 333., 28.);
+        let label = format!("{}   ·   {advice}   ·   {left:.1}s", cast.title);
+        meter(
+            ui,
+            rect,
+            cast.progress(g.elapsed),
+            1.,
+            rgb(0xd35825),
+            rgb(0x891624),
+            &label,
+        );
+        ui.border(rect.expand(2.), 1.2, if left < 0.56 { GOLD } else { RED });
     }
 }

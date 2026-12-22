@@ -1,5 +1,5 @@
 use super::{bindings::Drag, controller::Panel, hud::Hud, skin::*};
-use crate::game::Game;
+use crate::{content::Site, game::Game};
 use egui::PointerButton;
 use serde_json::json;
 
@@ -49,7 +49,7 @@ impl Hud {
             let row = Rect::from_min_size(pos, v(560., 97.));
             let icon = box_at(pos.x + 13., pos.y + 16., 65., 65.);
             let res = ui.sense(row, true);
-            let learned = p.level >= spell.level;
+            let learned = p.learned.contains(&i);
             let hover = res.hovered();
             let active = (0..9).find(|&slot| p.bound_spell(slot) == Some(i));
             ui.gradient(
@@ -69,7 +69,11 @@ impl Hud {
                 ui.title(
                     icon.center(),
                     CENTER,
-                    format!("Lv {}", spell.level),
+                    if p.level >= spell.level {
+                        "Train".to_owned()
+                    } else {
+                        format!("Lv {}", spell.level)
+                    },
                     16.,
                     WHITE,
                 );
@@ -109,6 +113,30 @@ impl Hud {
                 13.5,
                 if learned { color } else { MUTED },
             );
+            if !learned {
+                if let Some(trainer) = rules.npcs.iter().find(|v| v.trainer == Some(p.c)) {
+                    ui.label(
+                        row.right_bottom() - v(12., 13.),
+                        RIGHT,
+                        "Locate trainer",
+                        13.5,
+                        GOLD,
+                    );
+                    ui.hint(
+                        row,
+                        &trainer.name,
+                        "Click to mark your trainer in Bellhaven.",
+                        GOLD,
+                    );
+                    if res.clicked() {
+                        g.view.pin = Some(trainer.pos());
+                        self.open(g, Panel::None);
+                        g.notify("quest", &format!("Marked {} in Bellhaven.", trainer.name));
+                        return;
+                    }
+                }
+                continue;
+            }
             if res.drag_started_by(PointerButton::Primary) {
                 self.drag_binding = Some(Drag::spell(i));
             }
@@ -121,6 +149,118 @@ impl Hud {
             }
         }
         ui.label(r.center_bottom()-v(0.,24.),CENTER,"Drag a spell to slots 1–9   ·   Click to cast   ·   Drag slots to swap   ·   Right-click a slot to clear it",16.,PALE);
+    }
+
+    pub(super) fn lessons(&mut self, ui: &mut Ink, g: &mut Game, n: &Site) {
+        let r = super::layout::pane(
+            ui,
+            &mut g.options,
+            14,
+            Rect::from_center_size(ui.screen.center() - v(0., 39.), v(744., 690.)),
+            744.,
+        );
+        ui.panel(r);
+        if self.close_button(ui, g, r) {
+            return;
+        }
+        let p = &g.snapshot.me;
+        ui.portrait(&crate::actors::Look::npc(n), r.min + v(65., 64.), 43., GOLD);
+        ui.title(r.min + v(126., 36.), LEFT, &n.name, 23., GOLD);
+        ui.label(r.min + v(128., 62.), LEFT, &n.role, 16., GREEN);
+        ui.label(
+            r.right_top() - v(70., 35.),
+            RIGHT,
+            format!("{} copper", p.coins),
+            16.,
+            GOLD,
+        );
+        ui.wrap(r.min + v(128., 76.), 576., &n.say, body(15.), PALE);
+        ui.rule(r.left() + 16., r.top() + 120., r.width() - 32.);
+        for (row, i) in [2, 6, 7, 3, 8, 4, 5, 9].into_iter().enumerate() {
+            let spell = &ui.rules.spellbooks[p.c][i];
+            let line = Rect::from_min_size(
+                r.min + v(19., 130. + row as f32 * 61.),
+                v(r.width() - 38., 57.),
+            );
+            let learned = p.learned.contains(&i);
+            let payable = p.level >= spell.level && p.coins >= spell.price && p.combat <= 0.;
+            let color = if learned {
+                GREEN
+            } else if payable {
+                GOLD
+            } else {
+                MUTED
+            };
+            ui.gradient(line, rgb(0x252e3d), rgb(0x161b28), true);
+            let icon = Rect::from_min_size(line.min + v(5., 5.), v(47., 47.));
+            ui.spell(p.c, i, icon);
+            ui.title(line.min + v(66., 17.), LEFT, &spell.name, 17.5, color);
+            ui.label(
+                line.min + v(66., 39.),
+                LEFT,
+                format!(
+                    "Level {}   ·   {}   ·   {} focus",
+                    spell.level,
+                    spell.target(),
+                    spell.cost
+                ),
+                14.,
+                PALE,
+            );
+            let price = if spell.price > 0 {
+                format!("{} copper", spell.price)
+            } else {
+                "Free".into()
+            };
+            if learned {
+                ui.label(
+                    line.right_center() - v(77., 0.),
+                    CENTER,
+                    "Learned",
+                    16.,
+                    GREEN,
+                );
+            } else {
+                ui.label(
+                    line.right_center() - v(157., 0.),
+                    RIGHT,
+                    &price,
+                    15.,
+                    if p.coins < spell.price { RED } else { GOLD },
+                );
+                let label = if p.level < spell.level {
+                    format!("Level {}", spell.level)
+                } else if p.combat > 0. {
+                    "In combat".into()
+                } else {
+                    "Learn".into()
+                };
+                if ui.button(
+                    center(line.right() - 78., line.center().y, 136., 38.),
+                    &label,
+                    true,
+                    payable,
+                ) {
+                    g.send(json!({"t":"learn","npc":n.id,"id":i}));
+                }
+            }
+            ui.ability_tip(line, p.c, i);
+        }
+        ui.label(
+            r.left_bottom() + v(26., -39.),
+            LEFT,
+            "Drag learned spells from your spellbook onto keys 1–9.",
+            15.,
+            PALE,
+        );
+        if ui.button(
+            box_at(r.right() - 226., r.bottom() - 58., 202., 38.),
+            "Open spellbook  ·  K",
+            false,
+            true,
+        ) {
+            self.open(g, Panel::Book)
+        }
     }
 
     fn talent_tree(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {

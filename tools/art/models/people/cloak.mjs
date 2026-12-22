@@ -5,7 +5,7 @@ const {abs,sin,cos}=Math
 export function cloak(m,a){
  const [cloth,deep,trim,light,steel,accent]=a.palette
  const mage=a.c===1,ranger=a.c===3,leaf=a.c===2
- if(a.civil&&['vendor','smith','ferry','miller'].includes(a.job))return
+ if(a.civil&&['vendor','smith','ferry','miller','courier'].includes(a.job))return
  const n=24,h=a.civil?.819:mage?1.289:ranger?.764:leaf?.998:1.168
  const width=ranger?.32:mage?.416:.385
  const color=a.foe?accent:a.c===0?cloth:a.c===3?cloth:deep
@@ -27,18 +27,15 @@ export function cloak(m,a){
   for(let s of [-1,1])band(m,[[s*.239,-.22,-.196],[s*.214,-h*.46,-.282],[s*.143,-h*.733,-.306],[0,-h*.867,-.261,.09]],.009,shade(trim,.95),fabric)
  }
 }
-export function quiver(m,a){
- const [cloth,deep,trim,light,steel,accent]=a.palette
- m.at(chain(T(-.033,.159,-.429),Z(-.587),X(-.162)),()=>{
-  m.loft([[-.381,.049,.043],[-.273,.094,.084],[.211,.113,.099],[.347,.13,.117]],12,boot,leather)
-  for(let [y,w] of [[-.328,.087],[-.116,.114],[.247,.132],[.327,.143]])m.loft([[y,w,w*.93],[y+.028,w,w*.93]],12,y>.3?trim:accent,y>.3?metal:leather)
-  for(let j=0;j<6;j++){
-   const h=.614+.028*sin(j*6.79)
-   m.at(chain(T((j%3-1)*.056,0,(j<3?-.034:.034)),Z((1-j%3)*.07),X(j<3?.064:-.078)),()=>{
-    band(m,[[0,.326,0],[0,h+.029,0]],.009,cream,leather)
-    for(let s of [-1,1])patch(m,[[0,h+.014,0],[.026*s,h+.045,0],[.027*s,h-.063,0],[0,h-.111,0]],j%2?trim:cloth,fabric,.004)
-   })
-  }
- })
+export function quiver(m){
+ const cloth='277898',trim='e4ab58',accent='ae5931'
+ m.loft([[-.381,.049,.043],[-.273,.094,.084],[.211,.113,.099],[.347,.13,.117]],12,boot,leather)
+ for(let [y,w] of [[-.328,.087],[-.116,.114],[.247,.132],[.327,.143]])m.loft([[y,w,w*.93],[y+.028,w,w*.93]],12,y>.3?trim:accent,y>.3?metal:leather)
+ for(let j=0;j<6;j++){
+  const h=.614+.028*sin(j*6.79)
+  m.at(chain(T((j%3-1)*.056,0,(j<3?-.034:.034)),Z((1-j%3)*.07),X(j<3?.064:-.078)),()=>{
+   band(m,[[0,.326,0],[0,h+.029,0]],.009,cream,leather)
+   for(let s of [-1,1])patch(m,[[0,h+.014,0],[.026*s,h+.045,0],[.027*s,h-.063,0],[0,h-.111,0]],j%2?trim:cloth,fabric,.004)
+  })
+ }
 }
-

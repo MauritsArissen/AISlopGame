@@ -51,6 +51,7 @@ pub struct Quest {
     pub pre: Option<String>,
     pub story: String,
     pub objectives: Vec<Objective>,
+    pub suggested: u32,
     pub labels: Vec<String>,
     pub xp: u32,
     pub coin: u32,
@@ -70,10 +71,15 @@ pub struct Site {
     pub z: f32,
     pub angle: Option<f32>,
     pub shop: Vec<String>,
+    pub order: String,
     pub station: String,
+    pub trainer: Option<usize>,
+    pub outpost: String,
+    pub region: usize,
     pub kind: String,
     #[serde(rename = "type")]
     pub species: String,
+    pub boss: bool,
 }
 impl Site {
     pub fn pos(&self) -> glam::Vec2 {
@@ -125,6 +131,7 @@ pub struct Spell {
     pub name: String,
     pub text: String,
     pub cd: f32,
+    pub price: u32,
     pub cost: u32,
     pub range: f32,
     pub radius: f32,
@@ -183,8 +190,11 @@ pub struct Rules {
     pub trades: BTreeMap<String, String>,
     pub recipes: BTreeMap<String, Recipe>,
     pub quests: BTreeMap<String, Quest>,
+    pub quest_drops: HashMap<String, String>,
+    pub guaranteed_drops: HashMap<String, Vec<String>>,
     pub extent: f32,
     pub radius: i32,
+    pub bridges: Vec<(f32, f32, bool)>,
     pub limit: f32,
     pub water: f32,
     pub grades: Vec<String>,
@@ -194,9 +204,11 @@ pub struct Rules {
     pub trees: Vec<Scatter>,
     pub rocks: Vec<Scatter>,
     pub npcs: Vec<Site>,
+    pub couriers: Vec<Site>,
     pub nodes: Vec<Site>,
     pub landmarks: Vec<Site>,
     pub spawns: Vec<Site>,
+    pub camps: Vec<Site>,
     pub beasts: HashMap<String, Beast>,
     pub rigs: HashMap<String, Rig>,
     pub skins: HashMap<String, String>,
@@ -224,7 +236,7 @@ impl Rules {
         Ok(data)
     }
     pub fn npc(&self, id: &str) -> Option<&Site> {
-        self.npcs.iter().find(|n| n.id == id)
+        self.npcs.iter().chain(&self.couriers).find(|n| n.id == id)
     }
     pub fn skin<'a>(&'a self, kind: &'a str) -> &'a str {
         self.skins.get(kind).map(String::as_str).unwrap_or(kind)

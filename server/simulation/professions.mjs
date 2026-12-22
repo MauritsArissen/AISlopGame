@@ -15,15 +15,18 @@ export function gather(p,m,realm){
  p.mounted=false
  let trade=trades[node.kind],duration=Math.max(.65,(trade==='Fishing'?2.7:1.75)-.05*p.skills[trade])
  if(trade==='Fishing'&&p.gear.charm==='tackle')duration*=.65
- p.gather={index:m.index,duration,left:duration,trade}
+ if(dist(p,node)>.13)p.angle=Math.atan2(node.x-p.x,node.z-p.z)
+ p.gather={index:m.index,duration,left:duration,start:realm.time,trade}
 }
 export function finishGather(p,realm){
  const {index,trade}=p.gather,node=nodes[index]
  p.gather=null
  if(!close(p,node)||realm.depleted.has(index))return p.fail('Gathering interrupted.')
  let n=p.skills[trade]>=5?2:1
+ if(p.buffs.brine&&p.skills[trade]%2===0)n++
  if(!add(p,node.kind,n))return p.fail('Your bags are full.')
  realm.depleted.set(index,28)
+ if(trade==='Mining'&&p.skills[trade]%3===0&&add(p,'amber',1,true))p.tell('+1 Sun Amber • seam bonus','loot','loot')
  p.skills[trade]++
  for(let i=0;i<n;i++)advance(p,'gather',node.kind)
  p.tell('+'+n+' '+items[node.kind].name+' • '+trade+' '+p.skills[trade],'loot',trade==='Fishing'?'water':'loot')

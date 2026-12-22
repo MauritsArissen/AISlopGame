@@ -38,6 +38,7 @@ pub(super) struct Sample {
     pub pos: Vec2,
     pub angle: f32,
     pub lift: f32,
+    pub floor: f32,
     pub vy: f32,
     pub air: f32,
     pub walking: bool,
@@ -79,6 +80,7 @@ impl Sample {
                 0.
             },
             lift,
+            floor: self.floor + (to.floor - self.floor) * f,
             walking: self.pos.distance_squared(to.pos) > 0.0001 || (self.walking && to.walking),
             ..to
         }

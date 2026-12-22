@@ -44,6 +44,15 @@ pub struct Anchor {
 }
 #[derive(Deserialize, Clone, Debug, Default)]
 #[serde(default, rename_all = "camelCase")]
+pub struct Parcel {
+    pub serial: u64,
+    pub expires: f64,
+    pub coins: u32,
+    pub items: Bag,
+    pub finds: Vec<String>,
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Hero {
     pub anchor: Option<Anchor>,
     pub special: f32,
@@ -74,6 +83,8 @@ pub struct Hero {
     pub mounted: bool,
     pub inventory: Bag,
     pub bank: Bag,
+    pub learned: Vec<usize>,
+    pub loot: BTreeMap<String, Parcel>,
     pub talents: [u32; 9],
     pub bar: [String; 9],
     pub skills: Bag,
@@ -135,6 +146,7 @@ pub struct Peer {
     pub lift: f32,
     pub vy: f32,
     pub walk: bool,
+    pub work: Option<(usize, f32, f64)>,
     pub warp: u64,
     pub combat: bool,
     pub hp: f32,
@@ -143,6 +155,10 @@ pub struct Peer {
     pub level: u32,
     pub mounted: bool,
     pub barrier: f32,
+    pub buffs: BTreeMap<String, f32>,
+    pub fed: f32,
+    pub haste: f32,
+    pub guard: f32,
     pub pet: Option<Pet>,
 }
 impl Peer {
@@ -176,6 +192,39 @@ pub struct Danger {
     pub left: f32,
     pub radius: f32,
     pub title: String,
+    pub duration: f32,
+    pub jumpable: bool,
+    pub axis: Option<[f32; 2]>,
+    pub inner: f32,
+    pub extra: Vec<[f32; 2]>,
+}
+impl Danger {
+    pub fn origin(&self) -> Vec2 {
+        vec2(self.x, self.z)
+    }
+    pub fn progress(&self, elapsed: f32) -> f32 {
+        (1. - (self.left - elapsed) / self.duration.max(0.01)).clamp(0., 1.)
+    }
+    pub fn centers(&self) -> impl Iterator<Item = Vec2> + '_ {
+        std::iter::once(self.origin()).chain(self.extra.iter().map(|p| Vec2::from(*p)))
+    }
+    // Warn if at least one footprint reaches the player without cover.
+    // The realm resolves the actual hit, including a timed jump.
+    pub fn threatened(&self, pos: Vec2, mut visible: impl FnMut(Vec2) -> bool) -> bool {
+        if let Some(axis) = self.axis {
+            let axis = Vec2::from(axis);
+            let d = pos - self.origin();
+            let along = d.dot(axis);
+            return along >= 0.
+                && along <= axis.length_squared()
+                && d.perp_dot(axis).powi(2) < self.radius.powi(2) * axis.length_squared()
+                && visible(self.origin());
+        }
+        self.centers().any(|at| {
+            let d2 = pos.distance_squared(at);
+            d2 >= self.inner.powi(2) && d2 < self.radius.powi(2) && visible(at)
+        })
+    }
 }
 #[derive(Debug, Default, Clone)]
 pub struct Foe {
@@ -230,6 +279,7 @@ pub struct Field {
 #[derive(Default)]
 pub struct Snapshot {
     pub fields: Vec<Field>,
+    pub post: Vec<(String, f32, f32, f32, bool)>,
     pub me: Hero,
     pub users: BTreeMap<String, Peer>,
     pub foes: BTreeMap<String, Foe>,
@@ -262,6 +312,9 @@ impl Snapshot {
         }
         if let Some(v) = frame.get("fields") {
             self.fields = serde_json::from_value(v.clone())?
+        }
+        if let Some(v) = frame.get("post") {
+            self.post = serde_json::from_value(v.clone()).context("Reading couriers")?;
         }
         if let Some(v) = frame.get("party") {
             self.party = serde_json::from_value(v.clone())?
@@ -296,5 +349,36 @@ impl Snapshot {
             self.foes.insert(foe.id.clone(), foe);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod danger_tests {
+    use super::*;
+    #[test]
+    fn warnings_match_lane_ring_volley_and_cover() {
+        let c: Danger = serde_json::from_str(
+            r#"{"x":3,"z":1,"duration":2,"left":1.5,"axis":[3,4],"radius":1.25,"jumpable":true}"#,
+        )
+        .unwrap();
+        assert_eq!(c.progress(0.5), 0.5);
+        assert!(c.threatened(vec2(5., 4.), |_| true));
+        assert!(!c.threatened(vec2(6.1, 5.1), |_| true));
+        assert!(!c.threatened(vec2(6.1, 1.1), |_| true));
+        let ring = Danger {
+            inner: 2.,
+            radius: 8.,
+            ..Default::default()
+        };
+        assert!(!ring.threatened(Vec2::ONE, |_| true));
+        assert!(ring.threatened(vec2(4., 3.), |_| true));
+        assert!(!ring.threatened(vec2(4., 3.), |_| false));
+        let barrage = Danger {
+            extra: vec![[4., 4.], [-4., 4.]],
+            radius: 3.,
+            ..Default::default()
+        };
+        assert!(barrage.threatened(vec2(-4., 5.), |_| true));
+        assert!(!barrage.threatened(vec2(-4., 5.), |p| p.x >= 0.));
     }
 }

@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod actors;
+pub mod chat;
 pub mod journal;
 pub mod movement;
 mod playback;
@@ -87,7 +88,9 @@ pub struct Game {
     pub controls: Controls,
     next_cast: f32,
     queued: Option<actions::PendingCast>,
-    pub notices: VecDeque<(String, String)>,
+    pub notices: VecDeque<chat::Line>,
+    pub last_whisper: Option<String>,
+    pub pickups: Vec<(String, u32, f32)>,
     pub toast: Option<(String, String, f32)>,
     pub invitation: Option<(String, String, f32)>,
     pub bubbles: Vec<(String, String, f32)>,
@@ -126,6 +129,8 @@ impl Game {
             next_cast: 0.,
             queued: None,
             notices: VecDeque::new(),
+            last_whisper: None,
+            pickups: Vec::new(),
             toast: None,
             invitation: None,
             bubbles: vec![],
@@ -205,6 +210,13 @@ impl Game {
                 }
             }
             "roster" => {
+                if !self.resuming {
+                    self.last_whisper = None;
+                    self.notices.clear();
+                    self.bubbles.clear();
+                    self.toast = None;
+                    self.last_hero.clear();
+                }
                 self.token = s(&m["token"]).to_string();
                 self.user = s(&m["username"]).to_owned();
                 self.heroes = serde_json::from_value(m["heroes"].clone())?;
@@ -221,6 +233,7 @@ impl Game {
                 self.actors = Actors::default();
                 self.driver = Driver::default();
                 self.effects.clear();
+                self.pickups.clear();
                 self.cancel_cast();
                 self.view.target = None;
                 self.view.auto = false;
@@ -229,7 +242,39 @@ impl Game {
                 self.invitation = None;
             }
             "state" | "delta" => {
+                let inventory = (!self.snapshot.me.id.is_empty()
+                    && m["me"]["inventory"].is_object())
+                .then(|| self.snapshot.me.inventory.clone());
+                let journal = (!self.snapshot.me.id.is_empty() && m["me"]["active"].is_object())
+                    .then(|| self.snapshot.me.active.clone());
                 self.snapshot.apply(&m, r)?;
+                let mut delay = 0.;
+                if let Some(before) = journal {
+                    for (id, progress) in &self.snapshot.me.active {
+                        let (Some(q), Some(old)) = (r.quests.get(id), before.get(id)) else {
+                            continue;
+                        };
+                        for (((kind, item, _), &now), &then) in
+                            q.objectives.iter().zip(progress).zip(old)
+                        {
+                            if kind == "collect" && now > then {
+                                self.pickups
+                                    .push((item.clone(), now - then, self.time + delay));
+                                delay += 0.12;
+                            }
+                        }
+                    }
+                }
+                if let Some(before) = inventory {
+                    for (id, &count) in &self.snapshot.me.inventory {
+                        let amount =
+                            count.saturating_sub(before.get(id).copied().unwrap_or_default());
+                        if amount > 0 {
+                            self.pickups.push((id.clone(), amount, self.time + delay));
+                            delay += 0.12;
+                        }
+                    }
+                }
                 self.actors.sync(&self.snapshot, r, t);
                 self.driver.sync(
                     movement::Sample::from_hero(&self.snapshot.me, self.snapshot.time),
@@ -242,22 +287,27 @@ impl Game {
                     self.error.clear();
                     self.log(
                         "quest",
-                        &format!("Welcome to Bellhaven, {}.", self.snapshot.me.name),
+                        &format!("Welcome to Everchime, {}.", self.snapshot.me.name),
                     );
                     self.log(
                         "info",
-                        "WASD to move. Drag to look around. Press F to interact.",
+                        "WASD to move   ·   Drag to look   ·   F to interact",
                     );
-                    if !self.snapshot.me.gear.contains_key("weapon") {
+                    if self.snapshot.me.learned.len() == 2
+                        && let Some(n) = r
+                            .npcs
+                            .iter()
+                            .find(|n| n.trainer == Some(self.snapshot.me.c))
+                    {
                         self.log(
-                            "info",
-                            "Your weapon is in your bags. Press B and right-click it to equip.",
+                            "quest",
+                            &format!("K to find {} for two free lessons.", n.name),
                         );
                     }
-                    self.log(
-                        "info",
-                        "Open Social with O to invite a friend. Esc shows controls.",
-                    );
+                    if !self.snapshot.me.gear.contains_key("weapon") {
+                        self.log("info", "Press B, then right-click your weapon to equip.");
+                    }
+                    self.log("info", "O to meet players   ·   Esc for controls");
                 }
                 if self
                     .view
@@ -312,17 +362,7 @@ impl Game {
                     self.resuming = false
                 }
             }
-            "chat" => {
-                let ch = s(&m["ch"]);
-                self.log(ch, &format!("[{ch}] {}   {}", s(&m["name"]), s(&m["text"])));
-                if ch != "whisper" {
-                    self.bubbles.push((
-                        s(&m["id"]).to_owned(),
-                        s(&m["text"]).to_owned(),
-                        self.time + 4.4,
-                    ))
-                }
-            }
+            "chat" => self.receive_chat(&m),
             "notice" => {
                 let (kind, text) = (s(&m["kind"]), s(&m["text"]));
                 if kind != "error" {
@@ -342,7 +382,7 @@ impl Game {
                 let kind = s(&m["type"]);
                 let mut from = vec2(n(&m["x"]), n(&m["z"]));
                 if let Some(a) = self.actors.all.get_mut(s(&m["a"])) {
-                    if matches!(kind, "cast" | "hurt") {
+                    if matches!(kind, "cast" | "hurt" | "slam") {
                         a.motion.cast = 1.;
                         // Pose by casting gesture. The newer spell families use
                         // four-column sheets, so their indices are not five-wide.
@@ -423,6 +463,8 @@ impl Game {
             self.send(cmd)
         }
         self.controls.jump = false;
+        self.pickups
+            .retain(|(_, _, start)| self.time - start < 0.92);
         self.actors.tick(&self.snapshot, &self.driver, t, step);
         if self.view.auto
             && !self
@@ -444,12 +486,6 @@ impl Game {
             }
         }
     }
-    pub fn log(&mut self, kind: &str, text: &str) {
-        self.notices.push_back((kind.into(), text.into()));
-        while self.notices.len() > 100 {
-            self.notices.pop_front();
-        }
-    }
     pub fn notify(&mut self, kind: &str, text: &str) {
         self.toast = Some((kind.into(), text.into(), self.time + 2.55));
     }
@@ -457,6 +493,12 @@ impl Game {
         self.actors.all.get(self.view.target.as_ref()?)
     }
     pub fn near(&self) -> Option<&Actor> {
+        if let Some(a) = self.selected()
+            && a.can_interact(self.snapshot.me.combat > 0.)
+            && a.pos.distance(self.driver.pos) <= 4.75
+        {
+            return Some(a);
+        }
         self.actors.all.get(self.actors.near.as_ref()?)
     }
     pub fn select(&mut self, id: Option<String>) {
@@ -491,29 +533,5 @@ impl Game {
             .map(|i| (i + 1) % foes.len())
             .unwrap_or_default();
         self.select(Some(foes[i].id.clone()))
-    }
-    pub fn chat(&mut self, text: &str, channel: &str) {
-        let text = text.trim();
-        if text.is_empty() {
-            return;
-        }
-        let (command, body) = text.split_once(' ').unwrap_or((text, ""));
-        let id = |name: &str| {
-            self.snapshot
-                .users
-                .values()
-                .find(|p| p.name.eq_ignore_ascii_case(name))
-                .map(|p| p.id.clone())
-        };
-        match command{
-   "/leave"=>self.send(json!({"t":"leave"})),
-   "/invite"=>self.send(json!({"t":"invite","id":id(body)})),
-   "/w"|"/tell"=>{
-    let (to,msg)=body.split_once(' ').unwrap_or(("",""));
-    self.send(json!({"t":"chat","ch":"whisper","id":id(to),"text":msg}))
-   }
-   "/p"|"/s"|"/world"=>self.send(json!({"t":"chat","ch":match command{"/p"=>"party","/s"=>"local",_=>"world"},"text":body})),
-   _=>self.send(json!({"t":"chat","ch":channel,"text":text})),
-  }
     }
 }

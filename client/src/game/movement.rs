@@ -145,6 +145,7 @@ impl Driver {
         while self.pending.front().is_some_and(|step| step.seq <= s.seq) {
             self.pending.pop_front();
         }
+        let altitude = t.sample(self.simulated, true) + self.lift;
         let mut predicted = actual;
         for step in &self.pending {
             step.replay(t, &mut predicted)
@@ -158,6 +159,10 @@ impl Driver {
             self.offset = residual;
         }
         self.simulated = predicted;
+        let floor = t.sample(predicted, true);
+        if self.air > 0. || self.lift > 0. {
+            self.lift = (altitude - floor).max(0.);
+        }
         if !self.was_walking && self.pending.is_empty() {
             self.face = s.angle
         }
@@ -165,15 +170,26 @@ impl Driver {
         // packet must never lift the character off the ground a second time.
         if s.seq >= self.jump_seq {
             if s.jump <= 0. && self.air <= 0. {
-                self.lift = s.lift;
+                self.lift = if self.pending.is_empty() && self.partial.dt == 0. {
+                    s.lift
+                } else if self.lift > 0. || s.lift > 0. {
+                    (t.support(predicted, floor) - floor).max(0.)
+                } else {
+                    0.
+                };
                 self.velocity = 0.;
-            } else if s.jump > 0.
-                && self.jump_seq != self.landed_seq
-                && (self.lift - s.lift).abs() > 0.85
-            {
-                self.lift = s.lift;
-                self.velocity = s.vy;
-                self.air = s.jump;
+            } else if s.jump > 0. && self.jump_seq != self.landed_seq {
+                // Acknowledgements describe feet above *their own* terrain.
+                // Reproject to today's world height before comparing. Two
+                // positions a step apart can straddle a four-metre drop.
+                let lag = ((s.vy - self.velocity) / GRAVITY).clamp(0., 0.35);
+                let confirmed =
+                    t.sample(actual, true) + s.lift + s.vy * lag - 0.5 * GRAVITY * lag * lag;
+                if (altitude - confirmed).abs() > 0.85 {
+                    self.lift = (confirmed - floor).max(0.);
+                    self.velocity = s.vy - GRAVITY * lag;
+                    self.air = (s.jump - lag).max(0.07);
+                }
             }
         }
     }
@@ -234,7 +250,12 @@ impl Driver {
         } else {
             Vec2::ZERO
         };
-        let jump = c.jump && p.alive() && self.air <= 0. && self.velocity == 0. && p.jump <= 0.;
+        let jump = c.jump
+            && p.alive()
+            && self.air <= 0.
+            && self.velocity == 0.
+            && p.jump <= 0.
+            && (self.lift > 0. || !t.steep(self.simulated));
         if jump {
             self.air = FLIGHT;
             self.velocity = IMPULSE;
@@ -242,7 +263,8 @@ impl Driver {
         }
         let walking = axis.length_squared() > 0.0001;
         let raised = self.air > 0. || self.lift > 0.;
-        let feet = if raised {
+        let previous = self.simulated;
+        let mut feet = if raised {
             Some(t.sample(self.simulated, true) + self.lift)
         } else {
             None
@@ -261,6 +283,15 @@ impl Driver {
                 feet.unwrap_or(f32::NEG_INFINITY),
             );
         }
+        if walking && !raised {
+            let altitude = t.sample(previous, true);
+            if altitude - t.sample(self.simulated, true)
+                > previous.distance(self.simulated) * crate::terrain::MAX_GRADE + 0.00001
+            {
+                feet = Some(altitude);
+                self.air = 0.07;
+            }
+        }
         let cmd = self.emit(axis, jump);
         self.offset *= (-dt * 12.).exp();
         self.pos = self.simulated + self.offset;
@@ -271,6 +302,18 @@ impl Driver {
             self.land_weight = (self.land_weight - dt * 5.7).max(0.)
         }
         cmd
+    }
+    pub fn visible_lift(&self, t: &Terrain) -> f32 {
+        if self.air <= 0. && self.lift <= 0. {
+            return 0.;
+        }
+        (self.lift + t.sample(self.simulated, true) - t.sample(self.pos, true)).max(0.)
+    }
+    // Vertical clearance at the current footprint. If the player changes
+    // terrain during a jump the HUD re-evaluates this on the next frame.
+    pub fn clears_low_attack(&self, seconds: f32) -> bool {
+        self.air > 0.
+            && self.lift + self.velocity * seconds - GRAVITY * seconds * seconds * 0.5 > 0.76
     }
     pub fn moving(&self) -> bool {
         self.was_walking

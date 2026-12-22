@@ -34,7 +34,7 @@ const arts=[
 const levels=[...SKILL_LEVEL,heroicLevel,1,2,4,8]
 const areas=[[0,0,0,8,13,6],[0,5,5,7,0,0],[0,0,0,6,13,0],[0,8,4,0,7,6]]
 export const spellbooks=CLASSES.map(({skills},c)=>[...skills,heroics[c],...arts[c]].map(([name,cd,cost,range,text],id)=>({
- id,name,cd,cost,range,text,level:levels[id],
+ id,name,cd,cost,range,text,level:levels[id],price:levels[id]===1?0:levels[id]*3,
  k:id<5?5*c+id:id===5?20+c:24+c*4+id-6,
  aim:aims[c][id]??(id===6?'ground':c===2&&id<9?'ally':id===8?'self':'enemy'),
  radius:id===6?[4.5,5,5,4][c]:(areas[c][id]||0)
@@ -67,4 +67,4 @@ const capstones=[
 export const talentTrees=CLASSES.map((_,c)=>[...TALENTS,...practices,...capstones[c]].map(([name,text],id)=>({
  name,text,max:id<3?5:id<6?3:1,parent:id<3?null:id-3,required:id<3?0:2
 })))
-export const startingBar=()=>['s:0','s:1','s:2','s:6','s:3','s:4','i:potion','i:focus','s:5']
+export const startingBar=()=>['s:0','s:1',...Array(7).fill('')]

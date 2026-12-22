@@ -2,10 +2,12 @@ import {input,simulate,teleport} from './movement.mjs'
 import {dist,start,spawns} from '../../shared/world.mjs'
 import {peerFields} from '../../shared/protocol.mjs'
 import {attach,saveFields} from './character.mjs'
-import {train,bind} from './loadout.mjs'
+import {train,bind,learn} from './loadout.mjs'
+import {claim} from './loot.mjs'
 import {economy} from './economy.mjs'
 import {gather,finishGather,craft} from './professions.mjs'
 import {questCommand} from './quests.mjs'
+import {startPost,tickPost,hail,nearbyPost} from './post.mjs'
 import {party,leave,social} from './social.mjs'
 import {pulses,think,cast,spawn,petTick} from './combat.mjs'
 import {waystone} from './waystones.mjs'
@@ -13,10 +15,14 @@ import {tickBuffs} from './buffs.mjs'
 
 const decimals=n=>Math.round(n*100)/100
 const select=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]))
-const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','power','armor','capacity','mounted','gcd','cd','jump','lift','vy','haste','guard','charge','echoes','barrier','tonic','food','home','combat','gather','dead','rescue','special','buffs','anchor','waypoint']
+const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','power','armor','capacity','mounted','gcd','cd','jump','lift','vy','haste','guard','charge','echoes','barrier','tonic','food','home','combat','gather','dead','rescue','special','buffs','anchor','waypoint','loot']
 function publicState(p){
  const state=select(p,peerFields)
  for(let field of ['x','z','angle','hp','energy','barrier','jump','lift','vy'])state[field]=decimals(p[field])
+ state.buffs=Object.fromEntries(Object.entries(p.buffs).map(([id,left])=>[id,Math.ceil(left)]))
+ state.fed=Math.ceil(p.fed);state.haste=Math.ceil(p.haste);state.guard=Math.ceil(p.guard)
+ // A single start/stop change is enough to animate the whole job for peers.
+ state.work=p.gather?[p.gather.index,p.gather.duration,p.gather.start]:null
  state.walk=!!(p.dx||p.dz)
  state.combat=!!p.combat
  if(p.pet){
@@ -32,6 +38,7 @@ function home(p){
 }
 export class Realm{
  constructor(){
+  this.post=startPost()
   this.time=0;this.players=new Map();this.mobs=spawns.map(spawn)
   this.depleted=new Map();this.pulses=[];this.serial=0
  }
@@ -68,9 +75,17 @@ export class Realm{
    case 'hearth':
     if(p.combat||p.home)return p.fail('Cannot return yet.')
     home(p);p.home=p.gear.charm==='mariner'?45:90;this.fx('home',p,p);return
+   case 'loot':return claim(this,p,m)
+   case 'learn':return learn(p,m)
    case 'talent':case 'respec':return train(p,m)
    case 'cast':return cast(this,p,m)
-   case 'talk':case 'visit':case 'accept':case 'turnin':case 'abandon':return questCommand(p,m)
+   case 'talk':
+    if(this.post.has(m.npc)){
+     if(!hail(this,p,m.npc))p.fail('Move closer to the courier.')
+     return
+    }
+    return questCommand(p,m)
+   case 'visit':case 'accept':case 'turnin':case 'abandon':return questCommand(p,m)
    case 'craft':return craft(p,m)
    case 'gather':return gather(p,m,this)
    default:return economy(p,m,this)
@@ -78,6 +93,7 @@ export class Realm{
  }
  tick(dt){
   this.time+=dt
+  tickPost(this,dt)
   for(let [i,t] of this.depleted)if(t<=dt)this.depleted.delete(i);else this.depleted.set(i,t-dt)
   for(let p of this.players.values()){
    if(p.invitation&&(p.invitation.left-=dt)<=0)p.invitation=null
@@ -110,7 +126,7 @@ export class Realm{
     let m=a.marks.get(p.id)
     nearby.push(m?[...monsters[i],m.count]:monsters[i])
    }
-   p.send({t:'state',time:decimals(this.time),me:select(p,privateKeys),users,party:party(p),monsters:nearby,depleted,fields:fields.filter(a=>dist(a,p)<43)})
+   p.send({t:'state',time:decimals(this.time),me:select(p,privateKeys),users,party:party(p),post:nearbyPost(this,p),monsters:nearby,depleted,fields:fields.filter(a=>dist(a,p)<43)})
   }
  }
 }

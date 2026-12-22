@@ -1,6 +1,6 @@
 use super::{controller::Panel, hud::Hud, skin::*, units::arrow};
 use crate::{
-    content::Quest,
+    content::{Quest, Rules},
     game::{Game, actors::Role},
     terrain::Terrain,
 };
@@ -33,7 +33,35 @@ fn pin(ui: &Ink, pos: Pos2, color: Color) {
     ui.line(pos + v(0., 3.), pos + v(0., 12.), 2., SHADE);
     ui.line(pos + v(0., 3.), pos + v(0., 10.), 1.1, color);
 }
+fn trail_dots(
+    ui: &Ink,
+    path: &[glam::Vec2],
+    color: Color,
+    project: impl Fn(glam::Vec2) -> Pos2,
+    inside: impl Fn(Pos2) -> bool,
+) {
+    let mut previous = None;
+    // Keep the cadence stable as the leading points pass below the player.
+    for &at in path.iter().rev() {
+        let pos = project(at);
+        if !inside(pos) || previous.is_some_and(|p| pos.distance_sq(p) < 50.) {
+            continue;
+        }
+        ui.p().circle(pos, 2.25, color, (1., alpha(SHADE, 214)));
+        previous = Some(pos);
+    }
+}
 impl Hud {
+    pub fn update_trail(&mut self, g: &Game, r: &Rules, t: &Terrain) {
+        let goal = if g.options.show_trail {
+            g.view
+                .pin
+                .or_else(|| g.tracked(r).and_then(|q| g.goals(r, q).into_iter().next()))
+        } else {
+            None
+        };
+        self.trail.update(&t.trails, g.driver.pos, goal);
+    }
     pub fn mini(&mut self, ui: &mut Ink, g: &mut Game, t: &Terrain) {
         let x = ui.screen.right() - 145.;
         let p = pt(x, 160.);
@@ -53,6 +81,14 @@ impl Hud {
             ui.p().circle_filled(p, radius + r, c);
         }
         radar(ui, g, p, radius);
+        let color = if g.view.pin.is_some() { AQUA } else { GOLD };
+        trail_dots(
+            ui,
+            self.trail.points(),
+            color,
+            |v| local(g, p, v, radius / 29.),
+            |q| q.distance(p) < radius - 6.,
+        );
         ui.p().circle_stroke(p, radius + 6., (1., GOLD));
         ui.p()
             .circle_stroke(p, radius - 3., (6., Color::from_black_alpha(65)));
@@ -74,6 +110,15 @@ impl Hud {
                 Role::Npc => {
                     if let Some(mark) = Quest::mark(&g.snapshot.me, ui.rules, &a.id) {
                         ui.title(q, CENTER, mark, 16., rgb(0xffe055));
+                        continue;
+                    }
+                    if ui.rules.couriers.iter().any(|n| n.id == a.id) {
+                        let card = center(q.x, q.y, 13., 10.);
+                        ui.flat(card, GOLD);
+                        ui.border(card, 1., SHADE);
+                        for edge in [card.left_top(), card.right_top()] {
+                            ui.line(edge, q + v(0., 2.), 1., SHADE);
+                        }
                         continue;
                     }
                     (3.3, GREEN)
@@ -151,7 +196,12 @@ impl Hud {
                 rect.left(),
                 rect.top(),
                 rect.width(),
-                122. + 22. * lines.len() as f32,
+                125. + lines
+                    .iter()
+                    .map(|(line, _)| {
+                        ui.p().layout(line.clone(), body(15.), WHITE, 259.).size().y + 5.
+                    })
+                    .sum::<f32>(),
             );
             ui.gradient(area, alpha(SHADE, 109), alpha(SHADE, 158), true);
             let a = area.min;
@@ -159,17 +209,17 @@ impl Hud {
             ui.label(area.right_top() + v(-12., 20.), RIGHT, "[J]", 14., PALE);
             ui.rule(a.x + 2., a.y + 41., area.width() - 4.);
             ui.title(a + v(15., 63.), LEFT, &q.title, 17., GOLD);
-            let mut y = a.y + 87.;
+            let mut y = a.y + 78.;
             for (label, done) in lines {
-                ui.label(
+                y = ui.wrap(
                     pt(a.x + 18., y),
-                    LEFT,
-                    &label,
-                    15.,
+                    259.,
+                    label,
+                    body(15.),
                     if done { GREEN } else { WHITE },
-                );
-                y += 22.;
+                ) + 5.;
             }
+            y += 7.;
             if let Some(to) = g
                 .view
                 .pin
@@ -202,7 +252,12 @@ impl Hud {
         }
     }
     pub fn map(&mut self, ui: &mut Ink, g: &mut Game) {
-        let box_ = Rect::from_center_size(ui.screen.center(), v(854., 850.));
+        let box_ = super::layout::window(
+            ui,
+            &mut g.options,
+            Panel::Map,
+            Rect::from_center_size(ui.screen.center(), v(854., 850.)),
+        );
         ui.panel(box_);
         ui.title(
             box_.center_top() + v(0., 32.),
@@ -220,9 +275,34 @@ impl Hud {
             self.open(g, Panel::None);
             return;
         }
+        let toggle = box_at(box_.right() - 224., box_.top() + 16., 151., 33.);
+        if ui.button(
+            toggle,
+            if g.options.show_trail {
+                "Hide trail"
+            } else {
+                "Show trail"
+            },
+            false,
+            true,
+        ) {
+            g.options.show_trail = !g.options.show_trail;
+            g.options.save();
+        }
+        ui.hint(
+            toggle,
+            "Travel trail",
+            "Follow the dots to your pin or tracked quest. Favors roads and bridges.",
+            GOLD,
+        );
         let map = Rect::from_center_size(box_.center() + v(0., 5.), Vec2::splat(740.));
         let res = ui.sense(map, true);
         let mut span = ui.rules.limit * 2. + 11.;
+        let clamp_view = |p: glam::Vec2, zoom: f32| {
+            let bounds = glam::Vec2::splat((ui.rules.limit + 5.5) * (1. - zoom.recip()));
+            p.clamp(-bounds, bounds)
+        };
+        self.map_center = clamp_view(self.map_center, self.zoom);
         if let Some(at) = ui.pointer.filter(|p| map.contains(*p)) {
             let delta = at - map.center();
             let relative = glam::vec2(delta.x, delta.y) * (span / map.width());
@@ -234,10 +314,11 @@ impl Hud {
                 let d = res.drag_motion();
                 self.map_center -= glam::vec2(d.x, d.y) * (span / self.zoom / map.width())
             }
-            let bounds = glam::Vec2::splat(span * 0.5 * (1. - self.zoom.recip()));
-            self.map_center = self.map_center.clamp(-bounds, bounds);
+            self.map_center = clamp_view(self.map_center, self.zoom);
             if res.clicked() {
-                g.view.pin = Some(self.map_center + relative / self.zoom)
+                let v = self.map_center + relative / self.zoom;
+                let bound = glam::Vec2::splat(ui.rules.limit);
+                g.view.pin = Some(v.clamp(-bound, bound))
             }
             if res.secondary_clicked() {
                 g.view.pin = None
@@ -255,22 +336,122 @@ impl Hud {
         ui.p().image(ui.art.chimevale.id(), map, uv, Color::WHITE);
         ui.border(map.expand(3.), 2., RIM);
         let inside = map.shrink(11.);
-        for (i, (name, x, z, _)) in ui.rules.zones.iter().enumerate() {
-            if (1..=5).contains(&i) && self.zoom < 1.88 {
-                continue;
+        // At valley scale, a few pixels can put a pin on the wrong side
+        // of a river. Prefer a nearby symbol when clicking on a place.
+        let mut pick = None;
+        let mut gap = 9. * 9.;
+        let click = ui.pointer.filter(|_| res.clicked());
+        let mut snap = |p: glam::Vec2| {
+            if let Some(at) = click {
+                let d = transform(p).distance_sq(at);
+                if d < gap {
+                    pick = Some(p);
+                    gap = d
+                }
             }
-            let pos = transform(glam::vec2(*x, *z));
-            if inside.shrink2(v(69., 39.)).contains(pos) {
-                let label = pos - v(0., if self.zoom < 1.88 { 48. } else { 29. });
-                ui.title(label, CENTER, name, 18., PALE);
+        };
+        if g.options.show_trail {
+            let color = if g.view.pin.is_some() { AQUA } else { GOLD };
+            trail_dots(ui, self.trail.points(), color, transform, |p| {
+                inside.contains(p)
+            })
+        }
+        // Broad plates on the valley chart, local names and places of
+        // interest on the trail chart. Each level keeps the towns visible.
+        let valley = self.zoom < 1.88;
+        let plates = [
+            (4., -47.),
+            (-76., -23.),
+            (67., 8.),
+            (-8., -35.),
+            (24., -88.),
+            (-3., 74.),
+            (-226., -39.),
+            (-222., -220.),
+            (0., -252.),
+            (225., -246.),
+            (227., -24.),
+            (24., 216.),
+            (-205., 214.),
+            (230., 224.),
+        ];
+        let caption = |ui: &Ink, p: Pos2, text: &str, size: f32, color: Color| {
+            let glyphs = ui.p().layout_no_wrap(text.into(), serif(size), color);
+            let off = p - glyphs.size() * 0.5;
+            for d in [v(1., 1.), v(-1., 1.), v(-1., -1.), v(1., -1.), v(0., 2.)] {
+                ui.p().galley_with_override_text_color(
+                    off + d,
+                    glyphs.clone(),
+                    alpha(rgb(0x291714), 183),
+                );
+            }
+            ui.p().galley(off, glyphs, color)
+        };
+        if self.zoom < 3.36 {
+            for (i, (name, _, _, _)) in ui.rules.zones.iter().enumerate() {
+                if (1..=5).contains(&i) && valley || !valley && i == 0 {
+                    continue;
+                }
+                let (x, z) = plates[i];
+                let pos = transform(glam::vec2(x, z));
+                if !inside.shrink2(v(77., 28.)).contains(pos) {
+                    continue;
+                }
+                let size = if valley { 18. } else { 16. };
+                caption(ui, pos, name, size, PALE);
                 if i > 0 {
-                    ui.title(
-                        label + v(0., 18.),
-                        CENTER,
-                        format!("Lv. {}", ui.rules.grades[i]),
+                    caption(
+                        ui,
+                        pos + v(0., 17.),
+                        &format!("Lv. {}", ui.rules.grades[i]),
                         13.,
                         GOLD,
-                    );
+                    )
+                }
+            }
+        }
+        if !valley {
+            for site in &ui.rules.camps {
+                let pos = transform(site.pos());
+                if !inside.contains(pos) || (!site.boss && self.zoom < 2.61) {
+                    continue;
+                }
+                snap(site.pos());
+                let kind = &ui.rules.beasts[&site.species];
+                let size = if site.boss { 7. } else { 4. };
+                let tint = if site.boss {
+                    rgb(0x9d1c26)
+                } else {
+                    rgb(0x8e4633)
+                };
+                ui.p().circle(pos, size, tint, (1.2, SHADE));
+                if site.boss {
+                    ui.gem(pos, 4., GOLD);
+                }
+                ui.hint(
+                    center(pos.x, pos.y, 18., 18.),
+                    &kind.0,
+                    format!(
+                        "Level {} {}",
+                        kind.2,
+                        if site.boss {
+                            " ·  Named foe"
+                        } else {
+                            " ·  Hunting ground"
+                        }
+                    ),
+                    RED,
+                );
+            }
+            if self.zoom > 3. {
+                for site in &ui.rules.landmarks {
+                    let pos = transform(site.pos());
+                    if !inside.contains(pos) {
+                        continue;
+                    }
+                    snap(site.pos());
+                    ui.gem(pos, 5., GOLD);
+                    ui.hint(center(pos.x, pos.y, 14., 14.), &site.name, "Landmark", GOLD);
                 }
             }
         }
@@ -285,6 +466,7 @@ impl Hud {
                 if !inside.contains(pos) {
                     continue;
                 }
+                snap(s.pos());
                 ui.p().circle(pos, 3., PALE, (1., SHADE));
                 ui.hint(
                     center(pos.x, pos.y, 11., 11.),
@@ -295,12 +477,59 @@ impl Hud {
             }
         }
         for n in &ui.rules.npcs {
+            if valley
+                && ui
+                    .rules
+                    .waystones
+                    .iter()
+                    .any(|a| a.pos().distance(n.pos()) < 28.)
+            {
+                continue;
+            }
             let pos = transform(n.pos());
             if !inside.contains(pos) {
                 continue;
             }
-            if let Some(mark) = Quest::mark(&g.snapshot.me, ui.rules, &n.id) {
-                ui.title(pos, CENTER, mark, 20., GOLD);
+            snap(n.pos());
+            let quest = Quest::mark(&g.snapshot.me, ui.rules, &n.id);
+            if !n.outpost.is_empty() {
+                // Blue swallowtails are watch posts. Only the diamond
+                // waystones offer fast travel.
+                let anchor = pos + v(-3., 6.);
+                ui.line(anchor, anchor - v(0., 15.), 3., SHADE);
+                ui.line(anchor, anchor - v(0., 15.), 1.4, GOLD);
+                for (j, h) in [0., 8.].into_iter().enumerate() {
+                    let root = anchor - v(0., 14. - h);
+                    let k = if j == 0 { 1. } else { -1. };
+                    ui.p().add(Shape::convex_polygon(
+                        vec![
+                            root,
+                            root + v(13., 0.),
+                            root + v(9., 4. * k),
+                            root + v(0., 4. * k),
+                        ],
+                        rgb(0x2d5899),
+                        (1., rgb(0x39271b)),
+                    ));
+                }
+                if let Some(m) = quest {
+                    caption(ui, pos + v(13., -8.), m, 18., GOLD)
+                }
+                if !valley && inside.shrink2(v(63., 25.)).contains(pos) {
+                    caption(ui, pos - v(0., 21.), &n.outpost, 14., PALE)
+                }
+                ui.hint(
+                    center(pos.x, pos.y, 20., 20.),
+                    &n.outpost,
+                    format!("{} · {}", n.name, n.role),
+                    GOLD,
+                );
+                continue;
+            }
+            if let Some(mark) = quest {
+                caption(ui, pos, mark, 20., GOLD);
+            } else if n.trainer == Some(g.snapshot.me.c) {
+                ui.gem(pos, 6., AQUA);
             } else {
                 ui.p().circle(pos, 4., GREEN, (1.3, SHADE));
             }
@@ -311,6 +540,7 @@ impl Hud {
             if !inside.contains(pos) {
                 continue;
             }
+            snap(a.pos());
             ui.gem(
                 pos,
                 if self.zoom < 1.8 { 5. } else { 7. },
@@ -320,12 +550,37 @@ impl Hud {
                     MUTED
                 },
             );
-            ui.hint(center(pos.x, pos.y, 16., 16.), &a.name, "Waystone", AQUA);
+            let mut description = if g.snapshot.me.attuned.contains(&a.id) {
+                "Discovered waystone"
+            } else {
+                "Uncharted waystone"
+            };
+            if valley {
+                let mark = ui
+                    .rules
+                    .npcs
+                    .iter()
+                    .filter(|n| n.pos().distance(a.pos()) < 28.)
+                    .filter_map(|n| Quest::mark(&g.snapshot.me, ui.rules, &n.id))
+                    .max();
+                if let Some(mark) = mark {
+                    caption(ui, pos + v(9., -7.), mark, 18., GOLD);
+                    description = if mark == "?" {
+                        "Quest ready to complete"
+                    } else {
+                        "Quest available"
+                    };
+                }
+            } else if inside.shrink2(v(66., 21.)).contains(pos) {
+                caption(ui, pos - v(0., 18.), &a.name, 14., PALE);
+            }
+            ui.hint(center(pos.x, pos.y, 22., 22.), &a.name, description, AQUA);
         }
         if let Some(q) = g.tracked(ui.rules) {
             for dest in g.goals(ui.rules, q) {
                 let pos = transform(dest);
                 if inside.contains(pos) {
+                    snap(dest);
                     ui.p().circle_stroke(pos, 12., (2., GOLD));
                 }
             }
@@ -339,6 +594,9 @@ impl Hud {
                 pin(ui, pos, AQUA);
                 ui.title(pos + v(0., 20.), CENTER, &a.name, 14., WHITE);
             }
+        }
+        if let Some(destination) = pick {
+            g.view.pin = Some(destination)
         }
         if let Some(to) = g.view.pin {
             let pos = transform(to);
@@ -389,7 +647,15 @@ impl Hud {
             15.,
             MUTED,
         );
-        for (i, s) in ui.rules.waystones.iter().enumerate() {
+        let mut stones = ui.rules.waystones.iter().collect::<Vec<_>>();
+        stones.sort_by_key(|s| (s.id != self.npc, !me.attuned.contains(&s.id), s.region));
+        self.pages(
+            ui,
+            center(r.center().x, r.bottom() - 41., 262., 34.),
+            stones.len(),
+            8,
+        );
+        for (i, s) in stones.into_iter().skip(self.offset * 8).take(8).enumerate() {
             let a = start + v(0., 47. + i as f32 * 54.);
             let current = s.id == self.npc;
             let learned = me.attuned.contains(&s.id);
@@ -400,7 +666,7 @@ impl Hud {
             } else {
                 MUTED
             };
-            let region = if i == 0 { 0 } else { i + 5 };
+            let region = s.region;
             ui.gradient(
                 Rect::from_min_size(a, v(r.width() - 56., 49.)),
                 alpha(col, if current { 46 } else { 18 }),

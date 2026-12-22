@@ -1,5 +1,6 @@
 // Personal features are shared by character creation, portraits and world models.
 // Grouping by visual identity keeps the townsfolk independent of combat classes.
+import {orders} from './orders.mjs'
 import {homespun} from './travel.mjs'
 const gold=['264975','162b47','dfa650','ffcf54','8eacc0','b74335']
 const violet=['6f3a98','302153','dab670','be84fa','807eb1','342452']
@@ -34,16 +35,32 @@ profiles[26]=['b66d50','201c2b','509aaf','windswept',.95,1.05,['266193','1c2948'
 profiles[27]=['f3b088','bd6c30','4a7b99','braid',1.04,.91,['548790','223f59','dda269','ffcb77','856545','ffe7bb'],{job:'miller',fine:true,freckles:true,smile:1}]
 profiles[28]=['934f37','33233e','9dd954','coils',.95,1.03,['503e83','2f284e','e6c6a9','bcf375','acc5b3','507553'],{job:'herbalist',antlers:true,paint:'sun',fine:true,elf:true,smile:.73}]
 profiles[29]=['d6946b','aaa398','768c99','short',1.17,1.08,['316379','242935','ddd7ae','c0edff','9aa3b0','405478'],{age:.8,beard:'full',job:'captain',scar:true,brow:-.24}]
+profiles.push(
+ ['81502e','271d21','c7a375','swept',1.11,1.06,gold,{beard:'trim',job:'captain',scar:true}],
+ ['b37e94','efd7ac','c586f3','silk',.93,1.02,violet,{elf:true,fine:true,job:'scholar',paint:'violet'}],
+ ['c17b44','53321c','93bd57','curly',.94,1.04,jade,{elf:true,antlers:true,job:'herbalist',freckles:true}],
+ ['f0b993','972e21','3e9cb8','braid',.97,.98,sky,{fine:true,job:'captain',freckles:true}],
+ ['d78548','623b25','769869','short',1.18,.88,gold,{beard:'moustache',job:'miller',glasses:true,smile:.78}],
+ ['dd9974','e7bf83','42889c','crest',.91,.96,sky,{job:'scholar',glasses:true,freckles:true}],
+ ['90483a','31242b','8e974c','coils',.95,1.02,['b2483b','4a2741','edb658','ffe286','6a8197','288192'],{fine:true,job:'vendor',smile:1}],
+ ['f3bc8d','ddd3ca','74a2ac','elder',1.21,.93,['316279','142543','b49d68','d9e8dd','74969f','bd6442'],{job:'miller',beard:'forge',age:1}],
+ ['9581bf','41335b','ddb16a','pony',.92,1.09,violet,{job:'herbalist',fine:true,elf:true,paint:'sun'}]
+)
+// The round brass stamp, blue coat and scarf identify the roaming post.
+const post=['265185','172746','e4ad55','ffd47a','819da9','c63525']
+for(const [skin,hair,iris,cut,width,stature,details,scarf] of [
+ ['eda77a','9a4921','3d856d','braid',.91,.924,{fine:true,freckles:true,smile:1},'eaa42e'],
+ ['966138','302428','65b9b9','short',1.03,1.04,{beard:'trim',smile:.58},'ae372a'],
+ ['b0784f','574035','8cb55f','short',1.007,.99,{fine:true,brow:-.17,smile:.34},'62ab5a'],
+ ['eebc89','ad5528','69898d','elder',1.16,.9,{age:.5,beard:'moustache',freckles:true},'8dbccc'],
+ ['9576a9','eeece4','7d54b0','braid',.93,1.06,{fine:true,elf:true,paint:'violet'},'bd66b0'],
+ ['a66048','352a2a','f5a450','short',1.01,1.025,{beard:'goatee',scar:true},'e35534'],
+ ['df9661','ccc5bb','5f948f','elder',1.11,1.06,{beard:'full',age:1,smile:.84},'5caca5']
+])profiles.push([skin,hair,iris,cut,width,stature,[...post.slice(0,5),scarf],{job:'courier',...details}])
 const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
- id,skin,hair,iris,cut,width,stature,palette,brow:-.1,smile:0,age:0,...traits
+ id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
 }))
-const enemies={
- shade:{palette:['493665','241831','9686aa','ba81ff','3a354e','6e5bb0'],width:.9,stature:1,job:'spectre'},
- cantor:{palette:['653484','251739','c9a674','c991ff','4a4064','922f70'],width:1,stature:1.04,job:'cantor'},
- guard:{palette:['803c2e','341d28','9f673b','ff6b20','453e49','993831'],width:1.13,stature:1.04,job:'sentinel'},
- king:{palette:['922c26','34172b','ce8d39','ff8137','432e43','ae372d'],width:1.23,stature:1.06,job:'king'}
-}
-export const identity=o=>o.c===4?(enemies[o.type]||enemies.guard):actors[o.npc??(o.c+(o.style||0)*4)]||actors[0]
+export const identity=o=>o.c===4?orders[o.type]:actors[o.npc??(o.c+(o.style||0)*4)]||actors[0]
 export function outfit(o){
  const a=identity(o),gear=o.gear||{}
  const palette=[...a.palette]
@@ -59,4 +76,3 @@ export function outfit(o){
   hood:(!player&&a.hood)||gear.head==='hood',plate:['captain','king','sentinel'].includes(a.job)||gear.chest==='mail',
   robes:['keeper','spectre','cantor','herbalist','scholar'].includes(a.job)||gear.chest==='robe'}
 }
-

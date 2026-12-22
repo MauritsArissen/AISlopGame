@@ -26,6 +26,7 @@ export class Snapshots{
    t:'state',time:m.time,me:m.me?{...old.me,...m.me}:old.me,
    users:m.users||m.drop?[...this.users.values()]:old.users,
    monsters:m.monsters||m.drop?[...this.monsters.values()]:old.monsters,
+   post:m.post||old.post,
    depleted:m.depleted||old.depleted,party:m.party||old.party,fields:m.fields||old.fields
   }
  }

@@ -1,4 +1,4 @@
-use super::{hud::Hud, skin::*};
+use super::{hud::Hud, layout, skin::*};
 use crate::{
     content::Quest,
     game::{
@@ -39,7 +39,7 @@ pub fn meter(ui: &Ink, r: Rect, amount: f32, max: f32, top: Color, bot: Color, t
         );
     }
 }
-fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> bool {
+fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Response {
     let scale = if compact { 0.78 } else { 1. };
     let rect = box_at(p.x, p.y, 271. * scale, 79. * scale);
     let res = ui.sense(rect, false);
@@ -70,11 +70,12 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> bool {
     } else {
         GOLD
     };
-    let name_size = if a.name.chars().count() > 16 {
-        15.
-    } else {
-        18.
-    };
+    let width = ui
+        .p()
+        .layout_no_wrap(a.name.clone(), serif(18. * scale), label)
+        .size()
+        .x;
+    let name_size = 18. * ((w - 10.) / width.max(1.)).min(1.);
     ui.title(
         pt(x + 5., start - 13. * scale),
         LEFT,
@@ -87,7 +88,12 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> bool {
             ui.label(pt(x + 5., start + 15.), LEFT, &n.role, 15., GREEN);
         }
     } else {
-        let h = if a.role == Role::Foe { 21. } else { 17. };
+        let cast = g.snapshot.foes.get(&a.id).and_then(|v| v.cast.as_ref());
+        let h = if a.role == Role::Foe && cast.is_none() {
+            21.
+        } else {
+            17.
+        };
         meter(
             ui,
             box_at(x, start, w, h * scale),
@@ -123,6 +129,16 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> bool {
                 rgb(0x123682),
                 &text,
             );
+        } else if let Some(cast) = cast {
+            meter(
+                ui,
+                box_at(x, start + 20. * scale, w, 16. * scale),
+                cast.progress(g.elapsed),
+                1.,
+                rgb(0xdf802a),
+                rgb(0x921d12),
+                &cast.title,
+            );
         } else if let Some(state) = g.snapshot.foes.get(&a.id) {
             let mut line = vec![];
             if state.rooted {
@@ -133,6 +149,13 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> bool {
             }
             if state.marks > 0 {
                 line.push(format!("{} marks", state.marks))
+            }
+            if line.is_empty() {
+                if let Some(target) = g.snapshot.users.get(&state.victim) {
+                    line.push(format!("Targeting {}", target.name))
+                } else if a.lootable {
+                    line.push("Right-click to loot".into())
+                }
             }
             ui.label(pt(x + 6., start + 29.), LEFT, line.join("  ·  "), 13., GOLD);
         }
@@ -160,14 +183,14 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> bool {
             rect,
             &a.name,
             if a.role == Role::Player {
-                "Select this player as a friendly spell target.".to_owned()
+                "Click to target. Right-click for player options.".to_owned()
             } else {
                 format!("{:.0} m away", a.pos.distance(g.driver.pos))
             },
             GOLD,
         )
     }
-    res.clicked()
+    res
 }
 fn outlined(ui: &Ink, at: Pos2, text: &str, font: FontId, color: Color) {
     let g = ui.p().layout_no_wrap(text.to_owned(), font, color);
@@ -196,128 +219,184 @@ pub fn arrow(ui: &Ink, p: Pos2, dir: Vec2, size: f32, color: Color) {
 
 impl Hud {
     pub fn frames(&mut self, ui: &mut Ink, g: &mut Game) {
+        let places = layout::frames(ui.screen, &g.options);
+        let me = &g.snapshot.me;
         let mut click = None;
-        let p = &g.snapshot.me;
-        if let Some(a) = g.actors.all.get(&p.id)
-            && unit(ui, g, a, pt(24., 25.), false)
-        {
-            click = Some(a.id.clone())
-        }
-        if let Some(a) = g.selected().filter(|a| a.look.is_some())
-            && unit(ui, g, a, pt(333., 25.), false)
-        {
-            click = Some(a.id.clone())
-        }
-        let mut y = 165.;
-        for id in &g.snapshot.party {
-            if *id == p.id {
-                continue;
-            }
-            if let Some(a) = g.actors.all.get(id) {
-                if unit(ui, g, a, pt(21., y), true) {
-                    click = Some(id.clone())
-                }
-                if g.snapshot.party.first() == Some(id) {
-                    ui.gem(pt(51., y + 0.5), 6., GOLD)
-                }
-                y += 72.;
-            }
-        }
-        if click.is_some() {
-            g.select(click)
-        }
-        self.buffs(ui, g);
-    }
-    fn buffs(&self, ui: &mut Ink, g: &Game) {
-        let p = &g.snapshot.me;
-        let mut i = 0;
-        let buffs = &ui.rules.buffs;
-        let mut draw = |sprite: usize, duration: f32, label: &str, desc: &str, charges: u32| {
-            if duration <= 0. && charges == 0 {
+        let mut menu = None;
+        let mut show = |a: &Actor, pos: Pos2, compact: bool| {
+            let res = unit(ui, g, a, pos, compact);
+            self.buffs(ui, g, a, pos, compact);
+            if self.editing {
                 return;
             }
-            let r = box_at(41. + i as f32 * 43., 113., 33., 33.);
-            if sprite >= 300 {
-                ui.tile(ui.art.arts.id(), sprite - 300, 4, 4, r, RIM)
-            } else if sprite >= 200 {
-                ui.tile(ui.art.outfit.id(), sprite - 200, 4, 4, r, RIM)
-            } else if sprite >= 100 {
-                ui.tile(
-                    ui.art.heroics.id(),
-                    sprite - 100,
-                    4,
-                    4,
-                    r,
-                    if (112..=113).contains(&sprite) || sprite == 115 {
-                        RED
-                    } else {
-                        RIM
-                    },
-                )
-            } else if sprite >= 20 {
-                ui.tile(ui.art.items.id(), sprite - 20, 6, 6, r, RIM)
-            } else {
-                ui.spell(sprite / 5, sprite % 5, r)
+            if res.clicked() {
+                click = Some(a.id.clone());
             }
-            let timer = if charges > 0 {
-                charges.to_string()
-            } else if duration > 60. {
-                format!("{}m", (duration / 60.).ceil())
-            } else {
-                format!("{}s", duration.ceil())
-            };
-            outlined(
-                ui,
-                r.center_bottom() + v(0., -3.),
-                &timer,
-                serif(13.),
-                Color::WHITE,
-            );
-            ui.hint(r, label, desc, GOLD);
-            i += 1;
+            if res.secondary_clicked() {
+                menu = Some((a.id.clone(), res.interact_pointer_pos().unwrap_or(pos)));
+            }
         };
-        if p.barrier > 0. {
-            let (icon, label) = match p.c {
-                0 => (1, "Borrowed Dawn"),
-                1 if p.buffs.contains_key("parallax") => (306, "Parallax barrier"),
-                1 => (7, "Arcane barrier"),
-                3 => (18, "Wind Wall"),
-                _ => (1, "Barrier"),
-            };
-            draw(
-                icon,
-                p.guard,
-                label,
-                &format!("Absorbs {:.0} more damage.", p.barrier),
-                0,
-            )
+        if let Some(a) = g.actors.all.get(&me.id) {
+            show(a, places[layout::PLAYER].min, false)
         }
-        draw(
-            0,
-            0.,
-            "Radiance",
-            "Empowers your next Gilded Verdict.",
-            p.charge,
-        );
-        draw(18, p.haste, "Featherstep", "Move 55% faster.", 0);
-        draw(
-            34,
-            p.fed,
-            "Well fed",
-            "Gain 6 power from a River Supper.",
-            0,
-        );
-        for (id, left) in &p.buffs {
+        if let Some(a) = g.selected().filter(|a| a.look.is_some()) {
+            show(a, places[layout::TARGET].min, false)
+        }
+        let party = places[layout::PARTY].min;
+        for (i, id) in g
+            .snapshot
+            .party
+            .iter()
+            .filter(|id| **id != me.id)
+            .enumerate()
+        {
+            if let Some(a) = g.actors.all.get(id) {
+                show(a, party + v(0., 111. * i as f32), true);
+            }
+        }
+        if g.snapshot.party.first().is_some_and(|id| *id != me.id) {
+            ui.gem(party + v(31., 1.), 6., GOLD)
+        }
+        if let Some((id, pos)) = menu {
+            self.unit_menu = Some((id, pos));
+        }
+        if click.is_some() && self.unit_menu.is_none() {
+            g.select(click)
+        }
+    }
+
+    fn buffs(&self, ui: &mut Ink, g: &Game, a: &Actor, pos: Pos2, compact: bool) {
+        let me = &g.snapshot.me;
+        let buffs = &ui.rules.buffs;
+        let count = if me.id == a.id {
+            me.buffs.len()
+                + usize::from(me.barrier > 0.)
+                + usize::from(me.haste > 0.)
+                + usize::from(me.fed > 0.)
+                + usize::from(me.charge > 0)
+        } else if let Some(peer) = g.snapshot.users.get(&a.id) {
+            peer.buffs.len()
+                + usize::from(peer.barrier > 0.)
+                + usize::from(peer.haste > 0.)
+                + usize::from(peer.fed > 0.)
+        } else {
+            0
+        };
+        let dense = count > 8;
+        let size = match (compact, dense) {
+            (true, true) => 17.,
+            (true, false) => 22.,
+            (false, true) => 20.,
+            (false, false) => 29.,
+        };
+        let mut overflow = Vec::new();
+        let mut i = 0;
+        let mut draw =
+            |sprite: usize, duration: f32, label: &str, desc: &str, charges: u32, harmful: bool| {
+                if duration <= 0. && charges == 0 {
+                    return;
+                }
+                if i >= 19 && count > 20 {
+                    overflow.push(label.to_owned());
+                    return;
+                }
+                let step = size + if dense { 4. } else { 5. };
+                let cols = if dense { 10 } else { 8 };
+                let k = i % cols;
+                let row = i / cols;
+                let r = box_at(
+                    pos.x + 5. + k as f32 * step,
+                    pos.y + if compact { 65. } else { 85. } + row as f32 * step,
+                    size,
+                    size,
+                );
+                let edge = if harmful { RED } else { RIM };
+                let tile = |sheet: TextureId, n| ui.tile(sheet, n, 4, 4, r, edge);
+                match sprite {
+                    400.. => tile(ui.art.passes.id(), sprite - 400),
+                    300.. => tile(ui.art.arts.id(), sprite - 300),
+                    200.. => tile(ui.art.outfit.id(), sprite - 200),
+                    100.. => tile(ui.art.heroics.id(), sprite - 100),
+                    20.. => ui.tile(ui.art.items.id(), sprite - 20, 6, 6, r, edge),
+                    _ => {
+                        ui.spell(sprite / 5, sprite % 5, r);
+                        if harmful {
+                            ui.border(r.expand(1.), 1.4, RED);
+                        }
+                    }
+                }
+                if duration.is_finite() {
+                    let timer = if charges > 0 {
+                        charges.to_string()
+                    } else if duration > 60. {
+                        format!("{}m", (duration / 60.).ceil())
+                    } else {
+                        format!("{}", duration.ceil())
+                    };
+                    outlined(
+                        ui,
+                        r.center_bottom() - v(0., 3.),
+                        &timer,
+                        serif(if compact { 11. } else { 13. }),
+                        WHITE,
+                    );
+                }
+                ui.hint(r, label, desc, if harmful { RED } else { GOLD });
+                i += 1;
+            };
+        if let Some(foe) = g.snapshot.foes.get(&a.id) {
+            if foe.hp <= 0. {
+                return;
+            }
+            if foe.stunned {
+                draw(3, f32::INFINITY, "Stunned", "Cannot act.", 0, true)
+            }
+            if foe.rooted {
+                draw(13, f32::INFINITY, "Rooted", "Cannot move.", 0, true)
+            }
+            if foe.marks > 0 {
+                let (sprite, name) = if me.c == 1 {
+                    (5, "Stars")
+                } else {
+                    (15, "Static")
+                };
+                draw(
+                    sprite,
+                    0.,
+                    name,
+                    "Your marks on this enemy.",
+                    foe.marks,
+                    true,
+                );
+            }
+            return;
+        }
+        let Some(peer) = g.snapshot.users.get(&a.id) else {
+            return;
+        };
+        let own = me.id == a.id;
+        let (effects, barrier, guard, haste, fed) = if own {
+            (&me.buffs, me.barrier, me.guard, me.haste, me.fed)
+        } else {
+            (&peer.buffs, peer.barrier, peer.guard, peer.haste, peer.fed)
+        };
+        let mut entries = effects.iter().collect::<Vec<_>>();
+        entries.sort_by_key(|(id, _)| buffs[*id]["harmful"] != true);
+        for (id, left) in entries {
             let info = &buffs[id];
+            if info.is_null() {
+                continue;
+            }
             let first = match s(&info["sheet"]) {
                 "items" => 20,
                 "outfit" => 200,
                 "arts" => 300,
+                "passes" => 400,
                 _ => 100,
             };
             let mut note = s(&info["note"]).to_owned();
-            if matches!(id.as_str(), "midnight" | "parallax") {
-                note = format!("Starfall Thread echoes left — {}.", p.echoes);
+            if own && matches!(id.as_str(), "midnight" | "parallax") {
+                note = format!("Starfall Thread echoes left — {}.", me.echoes)
             }
             draw(
                 first + n(&info["icon"]) as usize,
@@ -325,10 +404,71 @@ impl Hud {
                 s(&info["name"]),
                 &note,
                 0,
+                info["harmful"] == true,
             );
         }
+        if barrier > 0. {
+            let (icon, label) = match peer.c {
+                0 => (1, "Borrowed Dawn"),
+                1 if effects.contains_key("parallax") => (306, "Parallax barrier"),
+                1 => (7, "Arcane barrier"),
+                3 => (18, "Wind Wall"),
+                _ => (1, "Barrier"),
+            };
+            draw(
+                icon,
+                guard,
+                label,
+                &format!("Absorbs {barrier:.0} more damage."),
+                0,
+                false,
+            );
+        }
+        if own {
+            draw(
+                0,
+                0.,
+                "Radiance",
+                "Empowers your next Gilded Verdict.",
+                me.charge,
+                false,
+            )
+        }
+        draw(18, haste, "Featherstep", "Move 55% faster.", 0, false);
+        draw(
+            34,
+            fed,
+            "Well fed",
+            "Gain 6 power from a River Supper.",
+            0,
+            false,
+        );
+        if !overflow.is_empty() {
+            let step = size + 4.;
+            let rect = box_at(
+                pos.x + 5. + 9. * step,
+                pos.y + if compact { 65. } else { 85. } + step,
+                size,
+                size,
+            );
+            ui.flat(rect, SHADE);
+            ui.label(
+                rect.center(),
+                CENTER,
+                format!("+{}", overflow.len()),
+                11.,
+                GOLD,
+            );
+            ui.hint(rect, "More effects", overflow.join("\n"), GOLD);
+        }
     }
-    pub fn world_labels(&self, ui: &Ink, g: &Game, cam: Camera) -> Option<String> {
+    pub fn world_labels(
+        &self,
+        ui: &Ink,
+        g: &Game,
+        terrain: &crate::terrain::Terrain,
+        cam: Camera,
+    ) -> Option<String> {
         let mut hit = None;
         let mut priority = f32::MAX;
         let (w, h) = (ui.screen.width(), ui.screen.height());
@@ -338,7 +478,7 @@ impl Hud {
             .actors
             .all
             .values()
-            .filter(|a| a.id != p.id && a.active())
+            .filter(|a| a.id != p.id && (a.active() || a.lootable))
             .collect();
         units.sort_by(|a, b| {
             a.pos
@@ -346,8 +486,9 @@ impl Hud {
                 .total_cmp(&b.pos.distance_squared(g.driver.pos))
         });
         let mut labels: Vec<Rect> = Vec::new();
+        let frames = layout::frames(ui.screen, &g.options);
         for a in units {
-            let height = a.height(ui.rules);
+            let height = if a.lootable { 0.96 } else { a.height(ui.rules) };
             let pos = a.location();
             let Some((top, d)) = project(pos + Vec3::Y * height) else {
                 continue;
@@ -362,15 +503,36 @@ impl Hud {
             }
             let shape = Rect::from_center_size(
                 top.lerp(bottom, 0.5),
-                v((sp * 0.61).clamp(33., 199.), sp + 29.),
+                v(
+                    (sp * if a.lootable { 1.6 } else { 0.61 }).clamp(33., 199.),
+                    sp + 29.,
+                ),
             );
             let hover = ui.under(shape);
+            let dist = a.pos.distance(g.driver.pos);
+            if !hover && !selected && (dist > 20. || a.lootable) {
+                continue;
+            }
+            if !terrain.visible(cam.eye.truncate(), pos + Vec3::Y * (height * 0.78)) {
+                continue;
+            }
             if hover && d < priority {
                 hit = Some(a.id.clone());
                 priority = d
             }
+            if a.lootable {
+                if hover || selected {
+                    outlined(
+                        ui,
+                        top - v(0., 15.),
+                        &format!("Loot  ·  {}", a.name),
+                        serif(16.),
+                        GOLD,
+                    );
+                }
+                continue;
+            }
             let friend = a.role == Role::Player && g.snapshot.party.contains(&a.id);
-            let dist = a.pos.distance(g.driver.pos);
             let col = match a.role {
                 Role::Npc => GREEN,
                 Role::Foe => RED,
@@ -399,62 +561,93 @@ impl Hud {
                 continue;
             }
             let mut label = top - v(0., if npc.is_some() { 32. } else { 16. });
-            let extent = v(
-                a.name.chars().count() as f32 * 8.6 + 10.,
-                if npc.is_some() { 36. } else { 23. },
-            );
-            let mut r = Rect::from_center_size(label, extent);
-            if labels.iter().any(|b| b.intersects(r)) {
-                if !active && mark.is_none() {
-                    continue;
-                }
-                label.y -= extent.y + 12.;
-                r = Rect::from_center_size(label, extent);
+            let cast = g.snapshot.foes.get(&a.id).and_then(|v| v.cast.as_ref());
+            let name = if a.role == Role::Foe {
+                format!("{}  ·  {}", a.level, a.name)
+            } else {
+                a.name.clone()
+            };
+            let font = body(if active { 18. } else { 17. });
+            let mut width = ui
+                .p()
+                .layout_no_wrap(name.clone(), font.clone(), col)
+                .size()
+                .x;
+            if let Some(npc) = npc {
+                width = width.max(
+                    ui.p()
+                        .layout_no_wrap(npc.role.clone(), body(14.), GREEN)
+                        .size()
+                        .x,
+                );
             }
-            if [
-                box_at(
-                    17.,
-                    15.,
-                    if g.view.target.is_some() { 604. } else { 286. },
-                    99.,
-                ),
-                box_at(w - 256., 0., 256., 298.),
-            ]
-            .iter()
-            .any(|b| b.intersects(r))
+            if cast.is_some() {
+                width = width.max(165.)
+            }
+            let above = if mark.is_some() {
+                53.
+            } else if cast.is_some() {
+                42.
+            } else {
+                13.
+            };
+            let below = if npc.is_some() { 29. } else { 19. };
+            let half = width * 0.5 + 5.;
+            let mut r = Rect::from_min_max(label - v(half, above), label + v(half, below));
+            let original = r;
+            for _ in 0..3 {
+                let Some(top) = labels
+                    .iter()
+                    .filter(|b| b.intersects(r))
+                    .map(Rect::top)
+                    .reduce(f32::min)
+                else {
+                    break;
+                };
+                let offset = (r.bottom() - top + 4.).max(0.);
+                label.y -= offset;
+                r = r.translate(v(0., -offset));
+            }
+            let rise = original.top() - r.top();
+            if r.top() < 2.
+                || rise
+                    > if active || mark.is_some() || cast.is_some() {
+                        94.
+                    } else {
+                        25.
+                    }
             {
                 continue;
+            }
+            if frames[0].intersects(r)
+                || (g.view.target.is_some() && frames[1].intersects(r))
+                || (g.snapshot.party.len() > 1 && frames[2].intersects(r))
+                || box_at(w - 256., 0., 256., 298.).intersects(r)
+            {
+                continue;
+            }
+            if rise > 24. {
+                ui.line(r.center_bottom(), top - v(0., 3.), 1., alpha(col, 122))
             }
             labels.push(r);
             if ui.under(r) && d < priority {
                 hit = Some(a.id.clone());
                 priority = d
             }
-            if let Some(cast) = g.snapshot.foes.get(&a.id).and_then(|v| v.cast.as_ref()) {
+            if let Some(cast) = cast {
                 let rect = center(label.x, label.y - 29., 165., 20.);
                 meter(
                     ui,
                     rect,
-                    1.65 - cast.left + g.elapsed,
-                    1.65,
+                    cast.progress(g.elapsed),
+                    1.,
                     rgb(0xe08029),
                     rgb(0x971d12),
                     &cast.title,
                 );
                 ui.border(rect.expand(1.), 1., RIM)
-            }
-            let name = if a.role == Role::Foe {
-                format!("{}  ·  {}", a.level, a.name)
-            } else {
-                a.name.clone()
             };
-            outlined(
-                ui,
-                label,
-                &name,
-                body(if active { 18. } else { 17. }),
-                if active { GOLD } else { col },
-            );
+            outlined(ui, label, &name, font, if active { GOLD } else { col });
             if let Some(npc) = npc {
                 outlined(ui, label + v(0., 18.), &npc.role, body(14.), GREEN);
                 if let Some(mark) = mark {

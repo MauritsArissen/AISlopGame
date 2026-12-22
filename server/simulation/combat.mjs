@@ -1,5 +1,7 @@
 import {teleport} from './movement.mjs'
 import {dist,move,beasts,bosses,solid,limit,lineOfSight} from '../../shared/world.mjs'
+import {windup,resolveAttack} from './encounters.mjs'
+import {approach,chase,homeward,wander} from './navigation.mjs'
 import {spellbooks} from '../../shared/spellbook.mjs'
 import {grant,rewind} from './buffs.mjs'
 import {focus,hit,heal,hurt,around,stun,mark,pull,taunt,members,location,shield,wounded} from './impact.mjs'
@@ -9,7 +11,7 @@ export {members}
 export function spawn(s,i){
  const [name,face,level,maxHp,damage]=beasts[s.type]
  return {...s,id:'e'+i,name,face,level,maxHp,hp:maxHp,damage,home:s,boss:bosses.includes(s.type),angle:i*2.4,
-  cd:1,root:0,stun:0,taunt:0,recover:0,threat:new Map(),contributors:new Set(),marks:new Map(),victim:null,cast:null,next:5,walk:false}
+  cd:1,root:0,stun:0,taunt:0,recover:0,threat:new Map(),contributors:new Set(),marks:new Map(),victim:null,cast:null,next:5,walk:false,route:null,returning:false,blocked:0}
 }
 function pulse(r,p,kind,center,times,target){
  r.pulses.push({p,kind,center,times,target,delay:0})
@@ -59,6 +61,7 @@ function heroic(r,p,to,k,from,cd){
 export function cast(r,p,m){
  const i=m.slot
  if(!Number.isInteger(i)||i<0||i>=spellbooks[p.c].length||p.gcd>0)return
+ if(!p.learned.includes(i))return p.fail('Visit your class trainer in Bellhaven to learn this spell.')
  if(p.buffs.silence&&i!==0&&!(p.c===2&&i===7))return p.fail('Hushed. Use your basic attack.')
  if(i===5&&p.c===1&&rewind(r,p))return
  if(i===5?p.special>0:p.cd[i]>0)return
@@ -83,7 +86,7 @@ export function cast(r,p,m){
  if(range&&!lineOfSight(p,a))return p.fail('Line of sight blocked.')
  p.gather=null;p.mounted=false;p.gcd=.64;p.energy-=cost
  if(i!==5)p.cd[i]=cd
- if(i===0)focus(p,8)
+ if(i===0)focus(p,p.gear.ring==='quillband'?11:8)
  if(p!==a)p.angle=Math.atan2(a.x-p.x,a.z-p.z)
  const from=location(p)
  r.fx('cast',p,a,{k,from,...(aim==='ground'?{radius:spell.radius}:{})})
@@ -164,27 +167,23 @@ export function petTick(r,p,dt){
  w.cd-=dt
  w.angle=Math.atan2(to.x-w.x,to.z-w.z)
  w.walk=false
- if(d>1.45||!lineOfSight(w,to))walk(w,to.x,to.z,10,dt)
+ if(d>1.45||!lineOfSight(w,to))approach(w,to,10*dt,r.time)
  else if(a&&w.cd<=0){w.cd=p.buffs.wild?.5:1;r.fx('fang',w,a);hit(r,p,a,.59)}
 }
-function reset(a){
+function reset(a,respawn=false){
  a.victim=null;a.marks.clear();a.threat.clear();a.contributors.clear()
  a.taunt=a.root=a.stun=0
- a.cd=1;a.next=5;a.cast=null;a.hp=a.maxHp;a.x=a.home.x;a.z=a.home.z
-}
-function walk(a,x,z,speed,dt){
- let dir=Math.atan2(x-a.x,z-a.z),d=dt*speed
- for(let turn of [0,.79,-.79,1.57,-1.57]){
-  let xx=a.x+Math.sin(dir+turn)*d,zz=a.z+Math.cos(dir+turn)*d
-  if(solid(xx,zz,.28))continue
-  a.x=xx;a.z=zz;a.angle=dir+turn;a.walk=true
-  break
- }
+ a.cd=1;a.next=5;a.cast=null;a.followUp=false;a.hp=a.maxHp;a.route=null;a.blocked=0
+ a.returning=!respawn&&dist(a,a.home)>.15
+ if(!a.returning){a.x=a.home.x;a.z=a.home.z;a.trail=null}
 }
 export function think(r,a,dt){
  a.walk=false
  if(!a.hp){
-  if((a.recover-=dt)<=0)reset(a)
+  if((a.recover-=dt)<=0){
+   for(const p of r.players.values())delete p.loot[a.id]
+   reset(a,true)
+  }
   return
  }
  for(let [id,m] of a.marks)if((m.time-=dt)<=0)a.marks.delete(id)
@@ -199,6 +198,12 @@ export function think(r,a,dt){
  }
  if(!p){
   if(a.victim||a.hp<a.maxHp){reset(a);return}
+  if(a.returning){
+   // A creature runs back along open ground after losing its quarry.
+   if(dist(a,a.home)<.14)reset(a)
+   else homeward(a,5.25*dt,r.time)
+   return
+  }
   // The town approaches are forgiving. Enemies in the outer regions hunt on sight.
   if(a.level>=3)for(let t of r.players.values()){
    if(t.hp&&dist(a,t)<(a.boss?7:4.7)&&lineOfSight(a,t)){p=t;a.threat.set(t.id,1);break}
@@ -207,20 +212,16 @@ export function think(r,a,dt){
  if(!p){
   let t=r.time*.35+Number(a.id.slice(1))*4.3
   if(!a.root&&!a.boss&&Math.sin(t)>.4&&Math.hypot(a.x-a.home.x-2*Math.cos(t*.32),a.z-a.home.z-2*Math.sin(t*.32))>.4)
-   walk(a,a.home.x+2*Math.cos(t*.32),a.home.z+2*Math.sin(t*.32),.75,dt)
+   wander(a,{x:a.home.x+2*Math.cos(t*.32),z:a.home.z+2*Math.sin(t*.32)},.75*dt)
   return
  }
- if(dist(a,a.home)>27||dist(p,a.home)>39){reset(a);return}
+ if(dist(a,a.home)>27||dist(p,a.home)>39||a.trail?.length>96){reset(a);return}
+ if(a.returning){a.returning=false;a.route=null}
  a.victim=p.id
  if(a.cast){
   const c=a.cast
   if((c.left-=dt)<=0){
-   for(let t of r.players.values())if(dist(c,t)<c.radius&&t.hp&&lineOfSight(c,t)){
-    if(c.title==='Raking rush'&&t.lift>.76)continue
-    const landed=hurt(r,a,t,a.boss?2.45:1.55)!==false
-    if(landed&&c.debuff&&t.hp)grant(r,t,c.debuff,c.debuff==='silence'?2.4:4)
-   }
-   r.fx('slam',a,c,{radius:c.radius})
+   resolveAttack(r,a,c)
    a.cast=null;a.cd=1.2
   }
   return
@@ -228,14 +229,16 @@ export function think(r,a,dt){
  const pet=p.pet?.target===a.id&&dist(a,p.pet)<2.5&&!a.taunt?p.pet:null
  let target=pet||p,d=dist(a,target)
  a.angle=Math.atan2(target.x-a.x,target.z-a.z)
- if(!a.next&&a.level>=2&&dist(a,p)<(a.boss?24:5)&&lineOfSight(a,p)){
-  let center=a.boss||a.face===14?p:a
-  const [title,debuff]=a.face===12||a.face===13?['Raking rush','bleed']:a.face===14?['Silent verse','silence']:['Winter toll','chill']
-  a.cast={...location(center),left:1.65,radius:a.boss?4.7:3.2,title,debuff}
+ if(!a.next&&a.level>=2&&dist(a,p)<(a.boss?24:a.face===19?11:5)&&lineOfSight(a,p)){
+  a.cast=windup(r,a,p)
   a.next=a.boss&&a.hp<a.maxHp*.5?4.2:7
  }else if(d>(a.boss?2.75:1.85)||!lineOfSight(a,target)){
-  if(!a.root)walk(a,target.x,target.z,a.boss?4.25:3.65,dt)
+  if(!a.root){
+   a.blocked=chase(a,target,(a.boss?4.25:3.65)*dt,r.time)?0:a.blocked+dt
+   if(a.blocked>4)reset(a)
+  }
  }else if(!a.cd){
+  a.blocked=0
   if(pet){pet.hp-=a.damage;r.fx('hurt',a,pet,{n:a.damage})}
   else hurt(r,a,p)
   a.cd=a.boss?1.65:2.1

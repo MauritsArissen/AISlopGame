@@ -1,15 +1,17 @@
+import {spellbooks} from '../shared/spellbook.mjs'
 import {Realm} from '../server/simulation/realm.mjs'
 import {newCharacter} from '../server/simulation/character.mjs'
 import {npcs,spawns} from '../shared/world.mjs'
 import {spawn} from '../server/simulation/combat.mjs'
 
-export function fixture({population=false}={}){
+export function fixture({population=false,mastered=false}={}){
  const realm=new Realm()
  if(!population)realm.mobs=[]
  const players=new Map()
  function add(name='Eira',c=0,style=0){
   const queue=[]
   const p=realm.login(newCharacter(name,c,style),m=>queue.push(structuredClone(m)))
+  if(mastered)p.learned=spellbooks[c].map(s=>s.id)
   players.set(p.id,queue)
   return p
  }

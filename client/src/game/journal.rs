@@ -79,19 +79,30 @@ impl Game {
                         .filter(|(i, n)| n.kind == *key && !self.snapshot.depleted.contains(i))
                         .map(|(_, n)| n.pos()),
                 ),
-                "kill" => {
-                    choices.extend(
-                        self.snapshot
-                            .foes
-                            .values()
-                            .filter(|n| n.kind == *key && n.hp > 0.)
-                            .map(|n| n.pos),
-                    );
+                "kill" | "collect" => {
+                    let prey = r.quest_drops.get(key).unwrap_or(key);
+                    if kind == "collect" {
+                        choices.extend(
+                            p.loot
+                                .iter()
+                                .filter(|(_, body)| body.finds.contains(key))
+                                .filter_map(|(id, _)| self.snapshot.foes.get(id).map(|a| a.pos)),
+                        );
+                    }
+                    if choices.is_empty() {
+                        choices.extend(
+                            self.snapshot
+                                .foes
+                                .values()
+                                .filter(|n| n.kind == *prey && n.hp > 0.)
+                                .map(|n| n.pos),
+                        );
+                    }
                     if choices.is_empty() {
                         choices.extend(
                             r.spawns
                                 .iter()
-                                .filter(|n| n.species == *key)
+                                .filter(|n| n.species == *prey)
                                 .map(|n| n.pos()),
                         )
                     }

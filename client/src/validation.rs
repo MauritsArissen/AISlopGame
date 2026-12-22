@@ -23,12 +23,17 @@ pub use gallery::gallery;
 struct CameraRig {
     gpu: Gpu,
     display: Display,
+    pointer: Option<egui::Pos2>,
 }
 impl CameraRig {
     fn new(assets: &Assets, r: &Rules, t: &Terrain) -> Result<Self> {
         let gpu = Gpu::new(&Gpu::instance(), None)?;
         let display = Display::new(&gpu, assets, FORMAT, r, t)?;
-        Ok(Self { gpu, display })
+        Ok(Self {
+            gpu,
+            display,
+            pointer: None,
+        })
     }
     fn capture(
         &mut self,
@@ -43,11 +48,14 @@ impl CameraRig {
         let frame = view(&dst);
         for _ in 0..2 {
             let mut input = egui::RawInput::default();
-            if g.view.aiming.is_some() {
-                input
-                    .events
-                    .push(egui::Event::PointerMoved(egui::pos2(834., 431.)));
+            if let Some(p) = self
+                .pointer
+                .or_else(|| g.view.aiming.is_some().then_some(egui::pos2(834., 431.)))
+            {
+                input.events.push(egui::Event::PointerMoved(p));
                 input.focused = true
+            } else {
+                input.events.push(egui::Event::PointerGone);
             }
             self.display.frame(&self.gpu, &frame, w, h, input, g, r, t);
         }
@@ -182,6 +190,13 @@ impl<'a> Fixture<'a> {
                 Endpoint::Public => bail!("Tests require a temporary private realm"),
             };
             ensure!(game.transport == expected);
+            for name in ["wax", "lash"] {
+                let Some(n) = game.actors.all.get(name) else {
+                    bail!("Missing courier {name}")
+                };
+                ensure!(n.role == crate::game::actors::Role::Npc);
+                ensure!(game.snapshot.post.iter().any(|(id, ..)| id == name));
+            }
         }
         Ok(())
     }
@@ -197,7 +212,14 @@ impl<'a> Fixture<'a> {
         self.wait("Party chat", |_, b| {
             b.notices
                 .iter()
-                .any(|e| e.1.contains("North road together"))
+                .any(|e| e.text.contains("North road together"))
+        })?;
+        self.b.chat("/w Aelwyn Meet me at the gate", "world");
+        self.wait("Incoming whisper", |a, b| {
+            a.last_whisper.as_deref() == Some("Liora")
+                && b.notices
+                    .iter()
+                    .any(|e| e.outgoing && e.contact.as_deref() == Some("Aelwyn"))
         })?;
         self.b.controls.axis.x = -1.;
         self.wait("Strafe", |_, b| b.driver.pos.x < -1.12)?;
@@ -231,11 +253,24 @@ impl<'a> Fixture<'a> {
         if self.b.transport == "QUIC" {
             ensure!(self.b.motion_samples > 0, "No motion datagrams");
         }
-        println!("Two-player party, private chat channel and server movement confirmed.");
+        self.a.chat("/r On my way", "world");
+        self.wait("Whisper reply", |_, b| {
+            b.last_whisper.as_deref() == Some("Aelwyn")
+                && b.notices
+                    .iter()
+                    .any(|e| e.kind == "whisper" && e.text == "On my way")
+        })?;
+        println!("Two-player party, private whisper and reply, and server movement confirmed.");
         Ok(())
     }
     fn loadout(&mut self) -> Result<()> {
         for hero in [&self.a.snapshot.me, &self.b.snapshot.me] {
+            ensure!(
+                hero.learned == [0, 1]
+                    && hero.bar[..2] == ["s:0", "s:1"]
+                    && hero.bar[2..].iter().all(String::is_empty),
+                "Unexpected starter spells"
+            );
             ensure!(
                 hero.gear.len() == 3
                     && hero.gear["shirt"] == "homespun"
@@ -264,6 +299,21 @@ impl<'a> Fixture<'a> {
                     .get(&b.snapshot.me.id)
                     .is_some_and(|hero| equipped(&hero.gear))
         })?;
+        self.b.controls.axis.x = 1.;
+        self.wait("Line up with Sable", |_, b| b.driver.pos.x >= 1.68)?;
+        self.b.controls.axis.x = 0.;
+        self.b.controls.axis.y = 1.;
+        self.wait("Reach Sable", |_, b| b.driver.pos.y <= -7.08)?;
+        self.b.controls.axis.y = 0.;
+        self.wait("Stop by trainer", |_, b| {
+            b.snapshot.me.dz == 0. && b.snapshot.me.z <= -6.7
+        })?;
+        self.b.send(json!({"t":"learn","npc":"sable","id":6}));
+        self.wait("Learn Astral Well", |_, b| {
+            b.snapshot.me.learned.contains(&6)
+        })?;
+        self.b.send(json!({"t":"bind","slot":3,"action":"s:6"}));
+        self.wait("Bind Astral Well", |_, b| b.snapshot.me.bar[3] == "s:6")?;
         self.b.hotkey(self.rules, 3);
         ensure!(self.b.view.aiming == Some(6), "Missing ground spell");
         self.b.view.reticle = Some(crate::game::actions::Reticle {
@@ -309,14 +359,19 @@ impl<'a> Fixture<'a> {
         self.a.send(json!({"t":"accept","npc":"orrin","id":"toll"}));
         self.wait("Accept", |a, _| a.snapshot.me.active.contains_key("toll"))?;
         self.a.controls.axis.y = 1.;
-        self.b.controls.axis.y = 1.;
         self.wait("Ida", |a, _| a.snapshot.me.z <= -12.)?;
         self.a.controls.axis.y = 0.;
+        self.a.send(json!({"t":"learn","npc":"auden","id":2}));
+        self.a.send(json!({"t":"bind","slot":2,"action":"s:2"}));
+        self.wait("Train and bind Oathchain", |a, _| {
+            a.snapshot.me.bar[2] == "s:2"
+        })?;
         self.a.send(json!({"t":"talk","npc":"ida"}));
         self.a.send(json!({"t":"turnin","npc":"ida","id":"toll"}));
         self.a.send(json!({"t":"accept","npc":"ida","id":"wood"}));
         self.a.send(json!({"t":"use","id":"grips"}));
-        self.wait("North gate", |_, b| b.snapshot.me.z < -15.)?;
+        self.b.controls.axis.y = 1.;
+        self.wait("North gate", |_, b| b.driver.pos.y < -12.06)?;
         self.b.controls.axis.y = 0.;
         self.wait("Quest reward", |a, _| {
             a.snapshot.me.gear.contains_key("hands") && a.snapshot.me.active.contains_key("wood")
@@ -328,10 +383,16 @@ impl<'a> Fixture<'a> {
         self.a.controls.axis.y = 1.;
         self.b.controls.axis.y = 1.;
         self.wait("North road", |a, b| {
-            a.snapshot.me.z <= -23. && b.snapshot.me.z <= -23.
+            a.driver.pos.y <= -23. && b.driver.pos.y <= -23.
         })?;
         self.a.controls.axis.y = 0.;
         self.b.controls.axis.y = 0.;
+        self.wait("North road stop", |a, b| {
+            a.snapshot.me.dz == 0.
+                && b.snapshot.me.dz == 0.
+                && a.snapshot.me.z < -22.
+                && b.snapshot.me.z < -22.
+        })?;
         self.a.tab(false);
         self.b.select(self.a.view.target.clone());
         self.a.hotkey(self.rules, 2);
@@ -343,7 +404,22 @@ impl<'a> Fixture<'a> {
         self.a.controls.repeat = None;
         self.b.controls.repeat = None;
         ensure!(self.a.snapshot.me.active["wood"][0] >= 1);
-        println!("Target, cast, damage, kill and shared loot passed.");
+        let id = self.a.view.target.clone().expect("target");
+        let mut hud = crate::interface::hud::Hud::default();
+        for (index, player) in [&mut self.a, &mut self.b].into_iter().enumerate() {
+            ensure!(
+                player.snapshot.me.loot.contains_key(&id),
+                "No personal loot"
+            );
+            ensure!(player.snapshot.me.count("fang") == 0, "Automatic looting");
+            let by_key = index == 0;
+            hud.interact(player, (!by_key).then(|| id.clone()));
+        }
+        self.wait("Collect each share", |a, b| {
+            a.snapshot.me.count("fang") > 0 && b.snapshot.me.count("fang") > 0
+        })?;
+        ensure!(self.a.pickups.iter().any(|(id, _, _)| id == "fang"));
+        println!("Training, combat, party credit and independent corpse looting passed.");
         Ok(())
     }
     pub fn reconnect(&mut self) -> Result<()> {
@@ -359,6 +435,8 @@ impl<'a> Fixture<'a> {
         ensure!(
             self.b.snapshot.me.bar[5] == "i:bread"
                 && self.b.snapshot.me.bar[6] == "i:starter1"
+                && self.b.snapshot.me.bar[3] == "s:6"
+                && self.b.snapshot.me.learned.contains(&6)
                 && self.b.snapshot.me.gear["weapon"] == "starter1",
             "Missing loadout after reconnect"
         );

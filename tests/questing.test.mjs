@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
-import {items,quests,trades,recipes,available,ready,objective,gift,destinations} from '../shared/content.mjs'
-import {dist,solid,npcs,nodes,spawns,landmarks,start,limit} from '../shared/world.mjs'
+import {items,quests,questDrops,trades,recipes,available,ready,objective,gift,destinations} from '../shared/content.mjs'
+import {levelCap} from '../shared/classes.mjs'
+import {dist,solid,npcs,nodes,spawns,landmarks,start,limit,beasts} from '../shared/world.mjs'
 
 test('all quest chains resolve, vendors and crafting stations carry valid data',()=>{
  for(const q of Object.values(quests)){
+  assert(Number.isInteger(q.suggested)&&q.suggested>=1&&q.suggested<=levelCap)
   const seen=new Set()
   let prev=q
   while(prev.pre){
@@ -17,6 +19,8 @@ test('all quest chains resolve, vendors and crafting stations carry valid data',
   for(const entry of q.objectives){
    const [action,key,count]=entry
    assert(objective(entry));assert(Number.isInteger(count)&&count>0)
+   if(action==='kill'||action==='collect')assert(q.suggested>=beasts[action==='kill'?key:questDrops[key]][2])
+   if(action==='collect')assert(items[key].quest&&spawns.some(o=>o.type===questDrops[key]))
    if(action==='kill')assert(spawns.some(o=>o.type===key))
    if(action==='gather')assert(nodes.some(o=>o.kind===key))
    if(action==='craft')assert(recipes[key])
@@ -121,12 +125,12 @@ test('entire story and all side chains through real command handlers',()=>{
   for(const [action,key,count] of q.objectives)for(let i=0;i<count;i++){
    if(action==='visit'){place(p,landmarks.find(v=>v.id===key));send(p,'visit',{id:key})}
    if(action==='talk'){place(p,key);send(p,'talk',{npc:key})}
-   if(action==='kill'){
+   if(action==='kill'||action==='collect'){
     // Fixtures accelerate combat and travel. Credit, loot, objectives and
     // quest dependencies all use the same commands as a connected player.
-    const enemy=mob(key,p.x,p.z+1);enemy.hp=1
+    const enemy=mob(questDrops[key]||key,p.x,p.z+1);enemy.hp=1
     send(p,'cast',{slot:0,target:enemy.id});tick(1.4)
-    assert.equal(enemy.hp,0);realm.mobs=[]
+    assert.equal(enemy.hp,0);send(p,'loot',{id:enemy.id,serial:enemy.death});realm.mobs=[]
    }
    if(action==='gather'){
     tick(6.1)
@@ -134,7 +138,8 @@ test('entire story and all side chains through real command handlers',()=>{
     place(p,nodes[index]);send(p,'gather',{index});tick(3)
    }
    if(action==='craft'){
-    const [trade,,cost]=recipes[key]
+    const [trade,rank,cost]=recipes[key]
+    p.skills[trade]=Math.max(p.skills[trade],rank)
     for(const [id,n] of Object.entries(cost))p.inventory[id]=n
     const station=npcs.find(n=>n.station===trade)
     place(p,station);send(p,'craft',{npc:station.id,id:key})

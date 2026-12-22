@@ -331,10 +331,24 @@ impl Hud {
             }
         }
     }
+    pub(super) fn whisper(&mut self, name: &str) {
+        self.chat = format!("/w {name} ");
+        self.chatting = true;
+        self.focus_chat = true;
+        self.chat_offset = 0;
+    }
     pub fn chat_bar(&mut self, ui: &mut Ink, g: &mut Game) {
         let bottom = ui.screen.bottom() - 25.;
-        let log = box_at(24., bottom - 168., 393., 168.);
-        let show = self.chatting || ui.under(log);
+        let compact = box_at(24., bottom - 176., 393., 176.);
+        let expanded = box_at(24., bottom - 257., 393., 257.);
+        let show = self.chatting
+            || ui.under(if self.chat_expanded {
+                expanded
+            } else {
+                compact
+            });
+        self.chat_expanded = show;
+        let log = if show { expanded } else { compact };
         ui.gradient(
             log,
             Color::from_black_alpha(if show { 145 } else { 0 }),
@@ -344,8 +358,8 @@ impl Hud {
         let clip = ui.p().with_clip_rect(log.shrink(5.));
         let mut y = bottom - 48.;
         let channels = ["world", "local", "party"];
-        for (ch, line) in g.notices.iter().rev().skip(self.chat_offset) {
-            let c = match ch.as_str() {
+        for entry in g.notices.iter().rev().skip(self.chat_offset) {
+            let c = match entry.kind.as_str() {
                 "world" => Color::WHITE,
                 "party" => AQUA,
                 "whisper" => rgb(0xe9a7ff),
@@ -353,13 +367,38 @@ impl Hud {
                 "loot" => GREEN,
                 _ => PALE,
             };
-            let galley = clip.layout(line.clone(), body(16.), c, log.width() - 22.);
+            let prefix = format!("[{}] ", entry.label());
+            let line = if let Some(contact) = &entry.contact {
+                format!("{prefix}{contact}   {}", entry.text)
+            } else {
+                entry.text.clone()
+            };
+            let galley = clip.layout(line, body(16.), c, log.width() - 22.);
+            let latest = y == bottom - 48.;
             y -= galley.size().y + 3.;
+            if !latest && y < log.top() + 5. {
+                break;
+            }
             let top = pt(log.left() + 11., y);
             clip.galley_with_override_text_color(top + v(0., 1.3), galley.clone(), Color::BLACK);
             clip.galley(top, galley, c);
-            if y < log.top() + 5. {
-                break;
+            if let Some(contact) = &entry.contact
+                && contact != &g.snapshot.me.name
+                && y >= log.top() + 4.
+            {
+                let left = clip.layout_no_wrap(prefix, body(16.), c).size().x;
+                let size = clip.layout_no_wrap(contact.to_owned(), body(16.), c).size();
+                let rect = Rect::from_min_size(top + v(left, 0.), size);
+                let name = ui.sense(rect, false);
+                ui.line(
+                    rect.left_bottom(),
+                    rect.right_bottom(),
+                    1.,
+                    if name.hovered() { GOLD } else { alpha(c, 125) },
+                );
+                if name.clicked() {
+                    self.whisper(contact)
+                }
             }
         }
         if ui.under(log) {
@@ -395,6 +434,14 @@ impl Hud {
         );
         if self.focus_chat {
             response.request_focus();
+            if let Some(mut state) = egui::TextEdit::load_state(ui.ui.ctx(), response.id) {
+                state
+                    .cursor
+                    .set_char_range(Some(egui::text::CCursorRange::one(
+                        egui::text::CCursor::new(self.chat.chars().count()),
+                    )));
+                state.store(ui.ui.ctx(), response.id);
+            }
             self.focus_chat = false;
             self.chatting = true
         } else if response.lost_focus() {

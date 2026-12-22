@@ -39,15 +39,19 @@ export function social(realm,p,m){
    case 'kick':if(to&&p.group&&to.group===p.group&&members(p)[0]===p)leave(to);return
    case 'chat':{
     if(typeof m.text!=='string'||p.chatCd>0)return
-    const text=m.text.trim().replace(/[\x00-\x1f]/g,' ').slice(0,200)
+    const text=Array.from(m.text.toWellFormed().trim().replace(/[\x00-\x1f]/g,' ')).slice(0,200).join('')
     if(!text)return
-    let ch=['party','local','world','whisper'].includes(m.ch)?m.ch:'world'
+    const ch=m.ch
+    if(!['party','local','world','whisper'].includes(ch))return p.fail('Choose a chat channel.')
     if(ch==='party'&&!p.group)return p.fail('You are not in a party.')
     if(ch==='whisper'&&!to)return p.fail('Player offline.')
+    if(ch==='whisper'&&to===p)return p.fail('Choose another player to whisper.')
     p.chatCd=.65
     for(let f of realm.players.values()){
      if(ch==='party'&&p.group!==f.group||ch==='local'&&dist(p,f)>38||ch==='whisper'&&f!==p&&f!==to)continue
-     f.send({t:'chat',ch,name:p.name,id:p.id,text})
+     const packet={t:'chat',ch,name:p.name,id:p.id,text}
+     if(ch==='whisper'){packet.to=to.id;packet.toName=to.name}
+     f.send(packet)
     }
     return
    }

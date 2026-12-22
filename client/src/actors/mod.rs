@@ -1,5 +1,10 @@
 mod animal;
+mod scabbard;
+pub use animal::{HORSE_SCALE, reins};
 pub mod pose;
+pub mod stride;
+pub mod trades;
+mod wildlife;
 
 use crate::{
     content::{Gear, Rules, Site},
@@ -7,6 +12,13 @@ use crate::{
 };
 use glam::{Mat4, Vec3, vec3};
 use pose::{Motion, Pose};
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum Display {
+    Portrait,
+    Armed,
+    Stowed,
+}
 
 #[derive(Clone, Debug, Hash, Eq, PartialEq, Default)]
 pub struct Look {
@@ -50,7 +62,19 @@ impl Look {
         if self.kind == "thorn" {
             return 1.77;
         }
+        if self.npc.is_some() {
+            return 1.075;
+        }
         match rules.skin(&self.kind) {
+            "reeve" => 1.35,
+            "gander" => 0.92,
+            "crab" => 0.88,
+            "hermit" => 1.46,
+            "fiddler" => 1.09,
+            "moth" | "lanternfly" => 0.89,
+            "couture" => 1.31,
+            "ram" | "copperhorn" => 1.08,
+            "flue" => 1.52,
             "wolf" => 0.91,
             "dire" => 1.13,
             "boar" => 1.06,
@@ -60,12 +84,12 @@ impl Look {
             "cantor" => 1.38,
             "king" => 1.86,
             "shade" => 1.01,
-            "horse" => 1.09,
+            "horse" => animal::HORSE_SCALE,
             _ => 1.,
         }
     }
     pub fn beast(&self, rules: &Rules) -> bool {
-        !self.kind.is_empty() && !rules.rigs.contains_key(rules.skin(&self.kind))
+        !self.kind.is_empty() && !rules.rigs.contains_key(&self.kind)
     }
     pub fn animate(&self, rules: &Rules, m: Motion) -> Pose {
         if self.beast(rules) {
@@ -75,7 +99,7 @@ impl Look {
         let key = if self.kind.is_empty() {
             &id
         } else {
-            rules.skin(&self.kind)
+            &self.kind
         };
         let unarmed =
             self.npc.is_none() && self.kind.is_empty() && !self.gear.contains_key("weapon");
@@ -90,38 +114,58 @@ impl Look {
     }
     pub fn add(
         &self,
-        rules: &Rules,
         lib: &Library,
         b: &mut Batch,
         world: Mat4,
         pose: &Pose,
         flash: f32,
-        portrait: bool,
+        display: Display,
     ) {
+        let portrait = display == Display::Portrait;
         let instance = Instance::at(world).skin(b.pose(pose), flash);
         if let Some(id) = self.npc {
             b.add(lib.id(&format!("npc/{id}")), instance);
             return;
         }
         if !self.kind.is_empty() {
-            let ink = match self.kind.as_str() {
-                "tusker" | "orchard" | "honey" => [1.23, 1.12, 0.82],
-                "warden" | "fenwolf" | "redmast" => [1.27, 0.79, 0.67],
-                "rime" | "echo" | "index" => [0.96, 1.31, 1.48],
-                "glass" | "slag" | "crucible" => [1.1, 0.78, 1.1],
-                "raider" | "castaway" | "wickless" => [0.75, 1.27, 1.26],
-                "dune" | "tide" | "surf" => [1.33, 1.14, 0.9],
-                "weaver" | "dusk" | "thorn" => [1.04, 0.79, 1.42],
-                "queen" | "ivory" | "choir" => [0.78, 1.18, 1.52],
-                _ => [1.; 3],
-            };
-            b.add(lib.id(rules.skin(&self.kind)), instance.shade(ink));
+            b.add(lib.id(&self.kind), instance);
             return;
         }
-        for slot in [
-            "head", "shirt", "chest", "hands", "feet", "pants", "weapon", "bag",
-        ] {
-            if portrait && matches!(slot, "hands" | "feet" | "pants" | "weapon" | "bag") {
+        let fit = if self.gear.contains_key("chest") {
+            "cloak"
+        } else {
+            "light"
+        };
+        if !portrait {
+            if let Some(id) = self.gear.get("ring") {
+                b.add(lib.id(&format!("ring/{id}")), instance);
+            }
+            if let Some(id) = self.gear.get("charm") {
+                let chest = self.gear.get("chest").map(String::as_str).unwrap_or("base");
+                b.add(lib.id(&format!("charm/{chest}/{id}")), instance);
+            }
+            let bag = self.gear.get("bag");
+            if let Some(id) = bag {
+                b.add(lib.id(&format!("bag/{fit}/{id}")), instance);
+            }
+            let packed = bag.is_some_and(|id| id != "buckle");
+            if display == Display::Stowed {
+                let carrier = if packed || self.class == 3 {
+                    "carrier/loops"
+                } else if fit == "cloak" {
+                    "carrier/cloak"
+                } else {
+                    "carrier/light"
+                };
+                b.add(lib.id(carrier), instance);
+            }
+            if self.class == 3 && self.gear.contains_key("weapon") {
+                let mount = if packed { "packed" } else { "strapped" };
+                b.add(lib.id(&format!("arrows/{fit}/{mount}")), instance);
+            }
+        }
+        for slot in ["head", "shirt", "chest", "hands", "feet", "pants", "weapon"] {
+            if portrait && matches!(slot, "hands" | "feet" | "pants" | "weapon") {
                 continue;
             }
             let id = if matches!(slot, "head" | "shirt" | "hands" | "chest") {
@@ -131,21 +175,15 @@ impl Look {
             };
             let equipped = self.gear.get(slot).map(String::as_str);
             let item = match (slot, equipped) {
-                ("head", Some("regent")) => "visor",
                 ("chest", None) => self.gear.get("shirt").map(String::as_str).unwrap_or("base"),
-                ("bag" | "weapon", None) => continue,
+                ("weapon", None) => continue,
                 ("weapon", Some(v)) if v.starts_with("starter") => "starter",
                 ("weapon", Some(v)) if v.starts_with("star") => "star",
                 ("weapon", Some(_)) => "dawn",
                 (_, Some(v)) => v,
                 (_, None) => "base",
             };
-            let ins = if slot == "head" && equipped == Some("regent") {
-                instance.shade([0.87, 1.14, 1.32])
-            } else {
-                instance
-            };
-            b.add(lib.id(&format!("{id}/{slot}/{item}")), ins);
+            b.add(lib.id(&format!("{id}/{slot}/{item}")), instance);
         }
     }
 }

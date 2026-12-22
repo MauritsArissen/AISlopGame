@@ -2,6 +2,18 @@ use super::{controller::Panel, hud::Hud, skin::*};
 use crate::{actors::Look, content::Quest, game::Game};
 use serde_json::json;
 
+fn difficulty(q: &Quest, level: u32) -> Color {
+    if q.suggested > level + 2 {
+        RED
+    } else if q.suggested > level {
+        GOLD
+    } else if q.suggested + 3 < level {
+        MUTED
+    } else {
+        GREEN
+    }
+}
+
 impl Hud {
     fn objectives_list(&self, ui: &mut Ink, g: &Game, q: &Quest, start: Pos2) -> f32 {
         let p = &g.snapshot.me;
@@ -11,7 +23,15 @@ impl Hud {
             let current = active.map_or(0, |v| v[i]);
             let total = q.objectives[i].2;
             let done = p.done.contains(&q.id) || current >= total;
-            ui.gem(pt(start.x + 4., y), 4.6, if done { GREEN } else { RIM });
+            let collect = q.objectives[i].0 == "collect";
+            if collect {
+                let item = &ui.rules.items[&q.objectives[i].1];
+                let icon = center(start.x + 4., y, 23., 23.);
+                ui.item(item, icon);
+                ui.hint(icon, &item.name, &item.note, GOLD);
+            } else {
+                ui.gem(pt(start.x + 4., y), 4.6, if done { GREEN } else { RIM });
+            }
             let text = if active.is_some() {
                 format!("{label}    {current}/{total}")
             } else if total > 1 {
@@ -23,7 +43,7 @@ impl Hud {
                 pt(start.x + 20., y),
                 LEFT,
                 text,
-                17.,
+                if collect { 15. } else { 17. },
                 if done { GREEN } else { PALE },
             );
             y += 26.
@@ -57,7 +77,15 @@ impl Hud {
             self.open(g, Panel::None);
             return;
         };
-        let r = box_at(41., ui.screen.center().y - 326., 536., 636.);
+        if n.trainer == Some(g.snapshot.me.c) {
+            return self.lessons(ui, g, n);
+        }
+        let r = super::layout::window(
+            ui,
+            &mut g.options,
+            Panel::Talk,
+            box_at(41., ui.screen.center().y - 326., 536., 636.),
+        );
         let a = r.min;
         ui.panel(r);
         if self.close_button(ui, g, r) {
@@ -118,6 +146,13 @@ impl Hud {
             let ready = q.ready(me);
             let active = me.active.contains_key(&q.id);
             ui.label(pt(x, row + 6.), LEFT, q.chain.to_uppercase(), 14., MUTED);
+            ui.label(
+                pt(r.right() - 28., row + 6.),
+                RIGHT,
+                format!("Suggested level {}", q.suggested),
+                15.,
+                difficulty(q, me.level),
+            );
             ui.title(pt(x, row + 38.), LEFT, &q.title, 23., GOLD);
             let bottom = ui.wrap(
                 pt(x, row + 63.),
@@ -157,7 +192,30 @@ impl Hud {
             }
         } else {
             ui.wrap(pt(x, row + 19.), 465., &n.say, serif(20.), PALE);
-            if n.shop.is_empty() && n.station.is_empty() {
+            if n.trainer.is_some() {
+                if let Some(t) = rules.npcs.iter().find(|t| t.trainer == Some(me.c)) {
+                    ui.wrap(
+                        pt(x, row + 145.),
+                        470.,
+                        format!(
+                            "You are a {}. Your trainer is {}.",
+                            rules.classes[me.c].name, t.name
+                        ),
+                        body(18.),
+                        GOLD,
+                    );
+                    if ui.button(
+                        box_at(x, row + 212., 472., 44.),
+                        "Mark my trainer on the map",
+                        true,
+                        true,
+                    ) {
+                        g.view.pin = Some(t.pos());
+                        self.open(g, Panel::None);
+                        return;
+                    }
+                }
+            } else if n.shop.is_empty() && n.station.is_empty() {
                 if ui.button(
                     box_at(x, r.bottom() - 117., 473., 44.),
                     "Farewell",
@@ -168,6 +226,56 @@ impl Hud {
                     return;
                 }
             } else {
+                if let Some(item) = rules.items.get(&n.order) {
+                    row += 51.;
+                    let card = box_at(x, row + 91., 470., 72.);
+                    let res = ui.sense(card, false);
+                    ui.gradient(
+                        card,
+                        alpha(rgb(0x295a4c), if res.hovered() { 229 } else { 148 }),
+                        alpha(SHADE, 76),
+                        true,
+                    );
+                    ui.border(card, 1., if res.hovered() { GOLD } else { BRASS });
+                    ui.item(item, box_at(x + 10., row + 101., 52., 52.));
+                    let each = super::equipment::price(item, true);
+                    ui.title(
+                        pt(x + 76., row + 113.),
+                        LEFT,
+                        format!("Wanted   ·   {}", item.name),
+                        17.,
+                        GOLD,
+                    );
+                    ui.label(
+                        pt(x + 76., row + 141.),
+                        LEFT,
+                        format!("{each} copper each   ·   {} in bags", me.count(&n.order)),
+                        16.,
+                        PALE,
+                    );
+                    if me.count(&n.order) > 0 {
+                        ui.title(
+                            card.right_center() - v(14., 0.),
+                            RIGHT,
+                            "Sell  ›",
+                            17.,
+                            GREEN,
+                        );
+                        if res.clicked() {
+                            self.open(g, Panel::Shop);
+                            self.sell = true;
+                            self.item = n.order.clone();
+                            return;
+                        }
+                    } else {
+                        ui.hint(
+                            card,
+                            &item.name,
+                            "Bring this material for the higher postal rate.",
+                            GREEN,
+                        );
+                    }
+                }
                 ui.rule(x, row + 176., 470.);
                 if !n.shop.is_empty() {
                     ui.title(pt(x, row + 211.), LEFT, "On the counter", 18., GOLD);
@@ -214,7 +322,12 @@ impl Hud {
     }
     pub fn journal(&mut self, ui: &mut Ink, g: &mut Game) {
         let r = ui.rules;
-        let panel = Rect::from_center_size(ui.screen.center(), v(930., 617.));
+        let panel = super::layout::window(
+            ui,
+            &mut g.options,
+            Panel::Journal,
+            Rect::from_center_size(ui.screen.center(), v(930., 617.)),
+        );
         let a = panel.min;
         ui.panel(panel);
         if self.close_button(ui, g, panel) {
@@ -233,6 +346,7 @@ impl Hud {
             ) {
                 self.page = i;
                 self.offset = 0;
+                self.sell = false;
                 self.info.clear()
             }
         }
@@ -245,20 +359,41 @@ impl Hud {
                 _ => p.done.contains(&q.id),
             })
             .collect();
-        quests.sort_by_key(|q| (!q.ready(p), q.id != "toll", &q.chain));
+        if self.page == 1 {
+            quests.sort_by_key(|q| {
+                (
+                    q.id != "toll",
+                    q.suggested > p.level + 1,
+                    q.suggested.abs_diff(p.level),
+                    r.npc(&q.from)
+                        .map_or(u32::MAX, |n| n.pos().distance(g.driver.pos).round() as u32),
+                    &q.chain,
+                )
+            });
+        } else {
+            quests.sort_by_key(|q| (!q.ready(p), q.id != "toll", &q.chain));
+        }
         if !quests.iter().any(|q| q.id == self.info) {
             self.info = quests.first().map_or_else(String::new, |q| q.id.clone())
         }
+        let old_page = self.offset;
         self.pages(
             ui,
             box_at(a.x + 21., a.y + 556., 316., 36.),
             quests.len(),
             8,
         );
+        if old_page != self.offset
+            && let Some(q) = quests.get(8 * self.offset)
+        {
+            self.info = q.id.clone();
+            self.sell = false;
+        }
         for (i, q) in quests.iter().skip(8 * self.offset).take(8).enumerate() {
             let rect = box_at(a.x + 21., a.y + 82. + i as f32 * 59., 316., 54.);
             let res = ui.sense(rect, false);
             if res.clicked() {
+                self.sell = false;
                 self.info = q.id.clone()
             }
             if q.id == self.info || res.hovered() {
@@ -272,6 +407,14 @@ impl Hud {
                 if q.ready(p) { GREEN } else { PALE },
             );
             ui.label(rect.min + v(10., 39.), LEFT, &q.chain, 14., MUTED);
+            if self.page != 2 {
+                let (text, color) = if q.ready(p) {
+                    ("Ready".into(), GREEN)
+                } else {
+                    (format!("Lv {}", q.suggested), difficulty(q, p.level))
+                };
+                ui.label(rect.right_top() + v(-10., 39.), RIGHT, text, 14., color);
+            }
         }
         let Some(q) = r.quests.get(&self.info) else {
             ui.label(
@@ -298,6 +441,15 @@ impl Hud {
                 format!("{}   ·   {:.0} m", n.name, n.pos().distance(g.driver.pos)),
                 17.,
                 GREEN,
+            );
+        }
+        if self.page != 2 {
+            ui.label(
+                pt(panel.right() - 38., y + 36.),
+                RIGHT,
+                format!("Suggested level {}", q.suggested),
+                16.,
+                difficulty(q, p.level),
             );
         }
         let bottom = ui.wrap(pt(x, y + 68.), 513., &q.story, body(18.), WHITE);

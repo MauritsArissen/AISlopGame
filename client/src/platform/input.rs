@@ -75,6 +75,8 @@ pub struct Input {
     pub look: super::look::MouseLook,
     raw: RawInput,
     pos: Pos2,
+    inside: bool,
+    last_scale: f32,
     pub focus: bool,
     clipboard: Option<arboard::Clipboard>,
     start: std::time::Instant,
@@ -85,6 +87,8 @@ impl Default for Input {
             raw: Default::default(),
             look: Default::default(),
             pos: Pos2::ZERO,
+            inside: false,
+            last_scale: 1.,
             focus: true,
             clipboard: None,
             start: std::time::Instant::now(),
@@ -92,13 +96,28 @@ impl Default for Input {
     }
 }
 impl Input {
+    fn sync_scale(&mut self, scale: f32) {
+        if self.last_scale == scale || self.look.grabbed {
+            return;
+        }
+        self.last_scale = scale;
+        if self.inside && self.focus {
+            self.pos = egui::pos2(
+                self.look.pointer.x as f32 / scale,
+                self.look.pointer.y as f32 / scale,
+            );
+            self.raw.events.push(Event::PointerMoved(self.pos));
+        }
+    }
     pub fn event(&mut self, ev: &WindowEvent, scale: f32) {
+        self.sync_scale(scale);
         let modifiers = self.raw.modifiers;
         let dest = &mut self.raw.events;
         match ev {
             WindowEvent::Focused(focus) => {
                 self.focus = *focus;
                 if !*focus {
+                    self.inside = false;
                     self.raw.modifiers = Modifiers::default();
                     dest.push(Event::PointerGone)
                 }
@@ -123,10 +142,14 @@ impl Input {
                 if self.look.grabbed {
                     return;
                 }
+                self.inside = true;
                 self.pos = egui::pos2(position.x as f32 / scale, position.y as f32 / scale);
                 dest.push(Event::PointerMoved(self.pos));
             }
-            WindowEvent::CursorLeft { .. } if !self.look.grabbed => dest.push(Event::PointerGone),
+            WindowEvent::CursorLeft { .. } if !self.look.grabbed => {
+                self.inside = false;
+                dest.push(Event::PointerGone)
+            }
             WindowEvent::MouseInput { state, button, .. } => {
                 self.look.button(*button, *state == ElementState::Pressed);
                 let button = match button {
@@ -196,7 +219,8 @@ impl Input {
             _ => {}
         }
     }
-    pub fn take(&mut self, dt: f32) -> RawInput {
+    pub fn take(&mut self, dt: f32, scale: f32) -> RawInput {
+        self.sync_scale(scale);
         self.raw.focused = self.focus;
         self.raw.predicted_dt = dt.clamp(1. / 300., 0.15);
         self.raw.time = Some(self.start.elapsed().as_secs_f64());
@@ -213,6 +237,9 @@ impl Input {
             Icon::ResizeHorizontal => CursorIcon::EwResize,
             _ => CursorIcon::Default,
         };
+        if !self.look.grabbed {
+            window.set_cursor_visible(!self.focus || o.cursor_icon != Icon::None);
+        }
         window.set_cursor(cursor);
         for cmd in o.commands {
             if let OutputCommand::CopyText(text) = cmd {
@@ -224,5 +251,32 @@ impl Input {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cursor_tracks_a_scale_change_without_mouse_motion() {
+        let mut input = Input {
+            inside: true,
+            ..Default::default()
+        };
+        input.look.pointer = winit::dpi::PhysicalPosition::new(768., 432.);
+        let first = input.take(0.016, 1.5);
+        assert!(
+            matches!(first.events.as_slice(),[Event::PointerMoved(p)] if *p==Pos2::new(512.,288.))
+        );
+        assert!(input.take(0.016, 1.5).events.is_empty());
+        input.look.grabbed = true;
+        assert!(input.take(0.016, 2.).events.is_empty());
+        input.look.grabbed = false;
+        assert_eq!(
+            input.take(0.016, 2.).events,
+            vec![Event::PointerMoved(Pos2::new(384., 216.))]
+        );
+        input.inside = false;
+        assert!(input.take(0.016, 1.).events.is_empty());
     }
 }

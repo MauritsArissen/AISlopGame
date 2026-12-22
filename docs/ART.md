@@ -2,6 +2,21 @@
 
 The native Rust client draws the playable world, character portraits and equipment previews with a real-time wgpu renderer. The authoring tools build the sculpted characters, clothing, structures, props and foliage from original meshes. The map is drawn from the actual heightfield, roads, bridges and buildings during the build. The illustration at login, icons and material sheets are generated art. The same equipped model appears in the world and character frame.
 
+## v0.4.0 passes, wildlife and equipment
+
+`client/assets/icons/passes.png` is a 4 × 4 atlas made with the built-in image generation tool using `items.png` and `outfit.png` as visual references. Match those sheets for future inventory icons. Use a dark blue painted field, strong contours, a single large silhouette and a few broad planes of colour. Check the result at bag and buff sizes. A glossy surface, white rim or fine decorative texture becomes noise at those sizes.
+
+| Row | Left to right |
+| --- | --- |
+| Quest finds | Quill, crown, letter, kettle |
+| Materials | Wing, amber, claw, horn |
+| Supplies | Cloth, pouch, cordial, crab cakes |
+| Rewards | Ring, pendant, stew, garnet |
+
+The authoring modules in `tools/art/models` generate separate meshes for the horse, four new wildlife families, the hunting packs and each armed faction. Clothing slots, charms, rings and luggage use the same local joints across outfits. The horse has a saddle pivot, bridle and moving stirrups. The rider's hip and boot targets use those same positions.
+
+Run `node tools/gallery.mjs goods trainer ride road0 party fishers mob-reeve mob-queen highpass` with `EVERCHIME_EXE` set to the current native build to compare a selection of scenes. The gallery renders scripted encounters from a disposable realm to `tmp/gallery`.
+
 ## v0.3.0 clothing and spell icons
 
 The authoring modules under `tools/art/models/people` build simple clothes and the four initiate weapons independently of class armor. The equipped slots select the visible pieces. The game uses an unarmed stance for empty weapon slots.
@@ -90,5 +105,3 @@ Second row — silver lance with a bright orange gem in spearhead, silver violet
 Third row — ornate dark golden sun lance with huge sunburst on top, opulent black purple star wand with amethyst, glowing emerald twisted tree bough staff with budding flowers, indigo bow laced with lightning.
 Fourth row — pink and silver whole freshwater fish on its side, a glass jar of glowing green sap, rich purple amethyst in rough stone, a cyan faceted waystone with golden wings.
 Exactly 16 icons in 4x4 with no gaps, every tile occupies a whole quadrant of a quadrant. No letters or digits anywhere. No grid outline, no bevels, no white or transparent background, no frame.
-
-

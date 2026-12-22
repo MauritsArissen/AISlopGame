@@ -1,0 +1,64 @@
+// Author an activity for each community and habitat. Search a small ring
+// around that site for solid, level, dry ground beside the trails.
+import {settlements,ground,foothold,pathDistance,bridgeAt,shoreline,dist,limit,zone} from './terrain.mjs'
+import {npcs,waystones,landmarks} from './sites.mjs'
+import {occupied,block} from './footprints.mjs'
+
+const footprints={
+ hiveyard:[2.78,1.9], washing:[3.8,2.38], cookpot:[1.65,2.06], mailbox:[1.33,2.3],
+ net:[3.04,2.32], tent:[3.93,3.8], pavise:[2.33,2.65], memorial:[1.79,4.78],
+ jaws:[2.56,2.7], glass:[2.91,4.4], drums:[1.87,1.53], starcap:[2.44,2.47],
+ banner:[.42,5.64], hutch:[2.38,1.68], orchard:[2.68,1.54], cairn:[2.05,2.15]
+}
+const villages={
+ cross:['hiveyard','orchard','hiveyard'],marsh:['drums','tent','pavise'],
+ frost:['cairn','banner','memorial'],kiln:['glass','cookpot','drums'],
+ lantern:['net','mailbox','banner'],tide:['net','cookpot','net'],
+ veil:['starcap','memorial','starcap'],crown:['pavise','banner','cairn'],
+ penny:['hutch','orchard'],rookery:['mailbox','net'],kettle:['cookpot','cairn'],moss:['washing','starcap']
+}
+const habitats={
+ wolf:['jaws'],boar:['drums'],dire:['jaws'],alpha:['jaws','cairn'],
+ guard:['tent','pavise'],king:['memorial','banner'],shade:['memorial'],cantor:['banner'],
+ warden:['pavise','drums'],fenwolf:['jaws'],redmast:['tent','banner'],
+ honey:['hiveyard'],tusker:['orchard'],orchard:['hiveyard','hutch'],
+ echo:['memorial'],rime:['cairn'],index:['cairn','memorial'],
+ slag:['glass'],glass:['tent'],crucible:['glass','pavise'],
+ raider:['tent','cookpot'],castaway:['net'],wickless:['banner','tent'],
+ dune:['jaws'],tide:['net'],surf:['net','memorial'],
+ dusk:['starcap'],weaver:['starcap'],thorn:['memorial','starcap'],
+ ivory:['pavise','tent'],choir:['memorial'],queen:['banner','pavise'],
+ gander:['hutch'],reeve:['hutch','banner'],crab:['net'],hermit:['mailbox','net'],
+ fiddler:['net'],ram:['cairn'],flue:['cookpot'],copperhorn:['glass'],
+ moth:['starcap'],couture:['washing'],lanternfly:['memorial']
+}
+const {sin,cos,abs}=Math
+export function encampments(camps,spawns,nodes){
+ const props=[]
+ const safe=[...waystones,...npcs,...landmarks]
+ function build(origin,kinds,range,settled=false){
+  for(const [j,kind] of kinds.entries()){
+   const [w,h]=footprints[kind]
+   const radius=w*.59
+   for(let i=0;i<80;i++){
+    const angle=(origin.x+3*origin.z)*.17+j*1.98+i*2.399963
+    const d=range*(.85+.049*(i%9)),x=origin.x+d*sin(angle),z=origin.z+d*cos(angle)
+    const p={x,z}
+    if(Math.max(abs(x),abs(z))>limit-9||Math.hypot(x,z)<32)continue
+    if(!foothold(x,z)||ground(x,z)<.06||pathDistance(x,z)<radius+2.99||shoreline(x,z)<radius+8.8||bridgeAt(x,z,4.5))continue
+    if(occupied(x,z,radius+1.28)||safe.some(v=>dist(v,p)<radius+3.1))continue
+    if(nodes.some(v=>dist(v,p)<radius+(v.kind==='fish'?6.62:2.68)))continue
+    if(spawns.some(v=>dist(v,p)<radius+3.02)||props.some(v=>dist(v,p)<5.4+radius))continue
+    if(!settled&&settlements.some(v=>dist(v,p)<v.r+2.1))continue
+    if([[1,1],[-1,-1],[-1,1],[1,-1]].some(([u,v])=>abs(ground(x+u*w*.44,z+v*w*.44)-ground(x,z))>.43))continue
+    props.push({kind,x,z,w,h,region:zone(x,z),yaw:Math.atan2(origin.x-x,origin.z-z),site:origin.id||origin.type})
+    block(x,z,w,w,h,true)
+    break
+   }
+  }
+ }
+ for(const s of settlements)if(villages[s.id])build(s,villages[s.id],s.r*.56,true)
+ for(const id of ['dell','tess','gull'])build(npcs.find(n=>n.id===id),['banner','tent','cookpot'],7.42)
+ for(const camp of camps)build(camp,habitats[camp.type]||['tent'],camp.count===1?8:9.58)
+ return props
+}

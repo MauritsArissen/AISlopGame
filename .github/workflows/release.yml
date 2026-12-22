@@ -122,7 +122,7 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: node tools/check-version.mjs "v$VERSION"
-      - run: node --test tests/{actions,characters,combat,heroics,movement,multiplayer,questing,transport,visibility,world}.test.mjs
+      - run: node --test tests/{actions,characters,combat,encounters,heroics,lessons,movement,multiplayer,navigation,passes,post,questing,transport,visibility,world}.test.mjs
       - name: Test installs, rollback and SQLite backups
         run: python3 tests/deploy_test.py -v
 

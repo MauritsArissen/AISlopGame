@@ -1,6 +1,8 @@
 import {T,X,Y,Z,S,chain,TAU,PI} from '../../render/math.mjs'
 import {shade,lock,band,stud,ring,patch,stoneCut,stone,ink,fabric,metal,leather,cream,gold,boot,belt,sole,surface} from './sculpt.mjs'
 import {jewel,clasp,pocket,crest,plume} from './insignia.mjs'
+import {armament} from './arsenal.mjs'
+export {mask} from './visors.mjs'
 import {mainHand,offHand} from './weapons.mjs'
 const {abs,cos,sin}=Math
 
@@ -81,61 +83,7 @@ function tool(m,a,side){
 
 export function arms(m,a,side){
  if(a.civil)return tool(m,a,side)
- if(a.foe){
-  if(side>0)return
-  const [cloth,deep,trim,light,steel]=a.palette
-  const ethereal=a.robes||a.job==='spectre'||a.job==='cantor'
-  band(m,[[0,-.756,0],[0,.79,0]],.035,deep,metal)
-  if(ethereal){
-   m.loop(0,.886,0,.183,.029,trim,metal)
-   stoneCut(m,0,.89,0,.079,light,1.72)
-   for(let s of [-1,1])lock(m,[[0,.643,0,.041],[s*.142,.771,0,.038],[s*.264,1.164,-.062,.003]],steel,[0,0,1],metal)
-  }else{
-   for(let s of [-1,1]){
-    patch(m,[[.006*s,.847],[s*.287,1.026],[s*.334,.852],[s*.312,.641],[s*.235,.451],[s*.108,.356],[s*.155,.631],[s*.006,.64]],steel,metal,.082)
-    band(m,[[s*.287,1.026,.018],[s*.334,.85,.018],[s*.312,.641,.018],[s*.235,.451,.018],[s*.108,.356,.018]],.019,light,stone)
-   }
-   crest(m,a,0,.723,.049,.159)
-  }
-  return
- }
+ if(a.foe)return armament(m,a,side)
  if(side===-1)mainHand(m,a)
  else offHand(m,a)
 }
-
-export function mask(m,a){
- const [cloth,deep,trim,light,steel]=a.palette
- const mage=a.job==='spectre'||a.job==='cantor',boss=a.job==='king'||a.job==='cantor'
- m.loft([[.034,.09,.137],[.126,.165,.186],[.28,.177,.176],[.369,.137,.16],[.434,.064,.08]],15,'171122',ink)
- for(let s of [-1,1]){
-  const slit=[[s*.024,.201,.193,.014],[s*.083,.216,.188,.021],[s*.146,.247,.131,.004]]
-  m.tube(slit,light,-2,7)
-  patch(m,[[s*.016,.213,.206],[s*.118,.282,.187],[s*.189,.332,.078],[s*.146,.402,.052],[s*.032,.383,.172]],steel)
-  band(m,[[s*.012,.219,.209],[s*.106,.274,.193],[s*.188,.335,.084]],.014,trim)
-  if(mage){
-   lock(m,[[s*.188,.261,.071,.047],[s*.162,.14,.123,.039],[s*.092,-.041,.185,.021],[s*.186,-.228,.162,.003]],shade(cloth,1.42),[0,0,1],fabric)
-   patch(m,[[s*.014,.194,.169],[s*.094,.161,.175],[s*.124,.077,.113],[s*.04,.009,.168]],'b2adab',metal)
-  }else{
-   lock(m,[[s*.128,.301,.02,.088],[s*.255,.318,0,.057],[s*.341,.472,-.052,.044],[s*(boss?.298:.411),boss?.71:.572,-.12,.001]],trim,[0,0,1],metal)
-   for(let j=0;j<3;j++){
-    const x=s*(.018+j*.041)
-    band(m,[[x,.165,.202-j*.021],[x,.086,.18-j*.016],[x*.74,.024,.139-j*.023,.51]],.016,steel)
-   }
-  }
- }
- if(mage){
-  m.loft([[.337,.18,.165],[.404,.142,.162],[.455,.08,.096],[.466,.043,.071]],16,steel,metal)
-  surface(m,26,8,(u,t)=>{
-   const w=u*TAU,r=(1-.916*t*t)
-   return [sin(w)*(.229-.041*cos(w))*r,.213+.282*cos(w)*r+.16*t,.098+.146*cos(w)-.429*t]
-  },(u,t)=>shade(cloth,.81+.19*cos(u*TAU*8)),fabric,{closed:true})
- }else m.loft([[.298,.186,.184],[.38,.164,.171],[.44,.115,.139],[.477,.051,.066]],13,steel,metal)
- if(boss){
-  for(let j=-2;j<=2;j++){
-   const x=j*.084
-   patch(m,[[x-.048,.316,.239-.031*j*j],[x,.614-.047*abs(j),.177-.054*j*j],[x+.043,.319,.242-.031*j*j]],trim,metal,.061)
-  }
- }
- jewel(m,0,.311,.237,.053,light,1.71,trim)
-}
-

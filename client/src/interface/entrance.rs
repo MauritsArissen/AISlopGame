@@ -388,9 +388,18 @@ impl Entrance {
         ui.rule(right, y + 395., 331.);
         ui.label(pt(right, y + 421.), LEFT, "STARTING SPELLS", 13., GOLD);
         let book = &ui.rules.spellbooks[chosen.class];
-        for (row, i) in [0, 1, 2, 6].into_iter().enumerate() {
+        ui.label(pt(right, y + 563.), LEFT, "FREE LESSONS", 13., GOLD);
+        if let Some(npc) = ui
+            .rules
+            .npcs
+            .iter()
+            .find(|npc| npc.trainer == Some(chosen.class))
+        {
+            ui.label(pt(right + 327., y + 563.), RIGHT, &npc.name, 14., PALE);
+        }
+        for (i, offset) in [(0, 443.), (1, 493.), (2, 585.), (6, 635.)] {
             let ability = &book[i];
-            let r = box_at(right, y + 446. + row as f32 * 52., 40., 40.);
+            let r = box_at(right, y + offset, 40., 40.);
             ui.spell(chosen.class, i, r);
             ui.title(r.center() + v(36., 0.), LEFT, &ability.name, 16., PALE);
             if ability.aim == "ground" {
@@ -399,7 +408,7 @@ impl Entrance {
             ui.ability_tip(box_at(r.min.x, r.min.y, 332., 40.), chosen.class, i);
         }
         ui.label(
-            pt(right, y + 678.),
+            pt(right, y + 707.),
             LEFT,
             "K  ·  Spellbook       N  ·  Talents",
             14.,

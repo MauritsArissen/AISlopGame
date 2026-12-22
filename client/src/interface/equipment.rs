@@ -26,10 +26,10 @@ fn bonus(item: &Item) -> String {
     }
     details.join("   ")
 }
-fn price(item: &Item) -> u32 {
-    (item.price * 45 / 100).max(1)
+pub(super) fn price(item: &Item, ordered: bool) -> u32 {
+    (item.price * if ordered { 80 } else { 45 } / 100).max(1)
 }
-fn info(r: &Rules, item: &Item) -> String {
+fn info(r: &Rules, item: &Item, ordered: bool) -> String {
     let mut lines = vec![format!(
         "{}  ·  {}",
         r.qualities[item.q],
@@ -56,7 +56,11 @@ fn info(r: &Rules, item: &Item) -> String {
     if !item.note.is_empty() {
         lines.push(item.note.clone())
     }
-    lines.push(format!("Sells for {} copper", price(item)));
+    lines.push(format!(
+        "{} for {} copper",
+        if ordered { "Post order" } else { "Sells" },
+        price(item, ordered)
+    ));
     lines.join("\n")
 }
 fn gap(ui: &Ink, p: Pos2, title: &str, value: u32, old: u32, new: u32) {
@@ -75,20 +79,21 @@ fn gap(ui: &Ink, p: Pos2, title: &str, value: u32, old: u32, new: u32) {
 }
 impl Hud {
     pub fn item_tip(&self, ui: &mut Ink, rect: Rect, item: &Item) {
+        self.sale_tip(ui, rect, item, false)
+    }
+    fn sale_tip(&self, ui: &mut Ink, rect: Rect, item: &Item, ordered: bool) {
         if ui.under(rect) {
             ui.hint(
                 rect,
                 &item.name,
-                info(ui.rules, item),
+                info(ui.rules, item, ordered),
                 hex(&ui.rules.colors[item.q]),
             );
         }
     }
     pub fn equipment(&mut self, ui: &mut Ink, g: &mut Game) {
-        let x = ui.screen.center().x;
-        let y = ui.screen.center().y - 313.;
-        let left = box_at(x - 577., y, 551., 622.);
-        let right = box_at(x - 8., y, 581., 622.);
+        let (left, right) =
+            super::layout::equipment(ui, &mut g.options, self.panel == Panel::Vault && !self.sell);
         let r = ui.rules;
         let p = &g.snapshot.me;
         let shop = self.panel == Panel::Shop;
@@ -189,33 +194,30 @@ impl Hud {
             self.item.clear();
             self.preview.clear()
         }
-        if entries.len() > 32 {
-            self.offset = self.offset.min((entries.len() - 1) / 32);
-            if ui.button(
-                box_at(a.x + 23., a.y + 407., 37., 28.),
-                "‹",
-                false,
-                self.offset > 0,
-            ) {
-                self.offset -= 1
-            }
-            if ui.button(
-                box_at(a.x + 74., a.y + 407., 37., 28.),
-                "›",
-                false,
-                (self.offset + 1) * 32 < entries.len(),
-            ) {
-                self.offset += 1
-            }
-        }
+        // Keep every slot in an equipped pouch on a single page. The vault
+        // can hold many more stacks and can shrink while its last page is open.
+        let cols = if slots > 32 && !buying && !withdraw || entries.len() > 32 {
+            9
+        } else {
+            8
+        };
+        let per_page = cols * 4;
+        self.pages(
+            ui,
+            box_at(a.x + 201., a.y + 17., 157., 34.),
+            entries.len(),
+            per_page,
+        );
+        let pitch = 536. / cols as f32;
+        let size = pitch - 7.;
         let mut hover = None;
-        for i in 0..32 {
-            let index = i + self.offset * 32;
+        for i in 0..per_page {
+            let index = i + self.offset * per_page;
             let rect = box_at(
-                a.x + 25. + (i % 8) as f32 * 67.,
-                a.y + 130. + (i / 8) as f32 * 67.,
-                60.,
-                60.,
+                a.x + 25. + (i % cols) as f32 * pitch,
+                a.y + 130. + (i / cols) as f32 * 67. + (60. - size) * 0.5,
+                size,
+                size,
             );
             let free = buying || withdraw || index < slots;
             ui.flat(rect, if free { rgb(0x0b111c) } else { rgb(0x161b22) });
@@ -227,6 +229,7 @@ impl Hud {
                 continue;
             };
             let item = &r.items[id];
+            let ordered = shop && self.sell && npc.is_some_and(|n| n.order == id);
             let bindable = !vendor && usable(item);
             let res = ui.sense(rect, bindable);
             if bindable && res.drag_started_by(egui::PointerButton::Primary) {
@@ -253,7 +256,7 @@ impl Hud {
                 );
             }
             if res.hovered() {
-                self.item_tip(ui, rect, item);
+                self.sale_tip(ui, rect, item, ordered);
                 hover = Some(id)
             }
             if res.clicked() {
@@ -266,12 +269,16 @@ impl Hud {
                 self.item.clear();
                 self.preview.clear()
             }
+            if ordered {
+                ui.border(rect.expand(2.), 2.4, GREEN);
+            }
             if res.hovered() || self.item == id {
                 ui.border(rect.expand(2.), 2.4, GOLD)
             }
         }
         ui.rule(a.x + 16., a.y + 400., right.width() - 32.);
         if let Some(item) = r.items.get(&self.item) {
+            let ordered = shop && self.sell && npc.is_some_and(|n| n.order == self.item);
             let pos = a + v(24., 424.);
             ui.item(item, Rect::from_min_size(pos, v(65., 65.)));
             ui.title(
@@ -318,7 +325,7 @@ impl Hud {
                     format!("{} slot is empty", slot_name(&item.slot))
                 }
             } else {
-                format!("Sells for {} copper", price(item))
+                format!("Sells for {} copper", price(item, ordered))
             };
             ui.wrap(pos + v(0., 81.), 514., text, body(16.), PALE);
             let (cmd, title, allow) = if buying {
@@ -328,7 +335,15 @@ impl Hud {
                     p.coins >= item.price,
                 )
             } else if shop {
-                ("sell", format!("Sell  ·  {} copper", price(item)), true)
+                (
+                    "sell",
+                    format!(
+                        "{}  ·  {} copper",
+                        if ordered { "Fill order" } else { "Sell" },
+                        price(item, ordered)
+                    ),
+                    true,
+                )
             } else if withdraw {
                 ("withdraw", "Withdraw".into(), true)
             } else if vault {

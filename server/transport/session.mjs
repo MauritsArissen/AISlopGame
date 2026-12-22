@@ -54,6 +54,7 @@ export function sessions(realm,store,cap,closing){
     const stream=new Replicator(roster)
     p=realm.login(saved,message=>ws.send(stream.encode(message)));p.account=username;ws.entered=true;ws.player=p
     ws.send({t:'entered',id:p.id,name:p.name,c:p.c,style:p.style,v:VERSION})
+    if(p.relocated)p.tell('The landscape has changed. You arrived on safe ground.','info')
     return
    }
    realm.command(p,m)

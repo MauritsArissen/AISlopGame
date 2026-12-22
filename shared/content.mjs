@@ -1,6 +1,16 @@
+import {passes,questDrops} from './passes.mjs'
+export {questDrops}
 import {frontier} from './frontier.mjs'
 import {CLASSES} from './classes.mjs'
-import {npcs,landmarks,nodes,spawns,dist,beasts} from './world.mjs'
+import {npcs,landmarks,nodes,spawns,dist,beasts,bosses} from './world.mjs'
+// Camp hints and personal loot use the same guaranteed drops. Random
+// extras are deliberately excluded from directions in the recipe book.
+export const guaranteedPrize=type=>type==='king'?'core':type==='cantor'?'wing':type==='alpha'?'fists':
+ beasts[type][2]>=7&&bosses.includes(type)?'amethyst':null
+export const guaranteedDrops=Object.fromEntries(Object.entries(beasts).map(([type,stats])=>{
+ const material=stats[6],bonus=guaranteedPrize(type)
+ return [type,bonus&&bonus!==material?[material,bonus]:[material]]
+}))
 export const items={}
 function item(id,name,icon,q,price,details={}){
  items[id]={name,icon,q,price,...details}
@@ -59,8 +69,17 @@ export const recipes={
  voice:['Smithing',5,{ingot:3,shard:4,core:1},1]
 }
 export const quests={}
+// A suggestion is guidance, never a lock. Let the strongest opponent set
+// the floor and account separately for travel through dangerous districts.
+const journey={
+ toll:1,river:2,fish:2,wreck:3,bud:1,metal:1,forge:2,chart:3,trail:5,letter:4,snow:7,
+ grove:7,mandate:9,vote:2,expenses:5,wrongway:5,handle:9,forecast:9,nightshirt:8,
+ semaphore:6,chorus:6
+}
 function quest(id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end){
- quests[id]={id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end}
+ const suggested=Math.max(journey[id]||1,...objectives.map(([action,key])=>
+  action==='kill'?beasts[key][2]:action==='collect'?beasts[questDrops[key]][2]:1))
+ quests[id]={id,title,chain,from,to,pre,story,objectives,suggested,xp,coin,gift,end}
 }
 const main='The Thirteenth Toll', west='A Debt of Silver', field='The Miller’s Table', craft='Bronze & Bloom'
 quest('toll','The Missing Note',main,'orrin','ida',null,
@@ -109,11 +128,13 @@ quest('jaw','A Saddle for Silver',west,'lark','lark','silver',
  'Old Copperjaw feeds beyond the bend to the southwest. Get my till back and you can have the horse. I’ll stick to boats.',
  [['kill','alpha',1]],250,54,'saddle','Take care of Chestnut. He likes apples and hates deep water.')
 frontier(item,recipes,quest)
+passes(item,recipes,quest)
 export const gift=(q,c)=>q.gift==='class'?'star'+c:q.gift
 export const ready=(p,q)=>!!p.active[q.id]&&q.objectives.every((o,i)=>p.active[q.id][i]>=o[2])
 export const available=(p,q)=>!p.done.includes(q.id)&&!p.active[q.id]&&(!q.pre||p.done.includes(q.pre))
 export function objective([type,key]){
  switch(type){
+  case 'collect':return 'Loot '+items[key].name+' from '+beasts[questDrops[key]][0]
   case 'kill':return 'Defeat '+beasts[key][0]
   case 'gather':return 'Gather '+items[key].name
   case 'craft':return 'Make '+items[key].name
@@ -127,13 +148,14 @@ export function destinations(p,q,monsters,resources){
  let goals=[]
  for(let [i,[t,k,n]] of q.objectives.entries()){
   if(p.active[q.id][i]>=n)continue
+  const prey=t==='collect'?questDrops[k]:k
   let choices=t==='talk'?npcs.filter(v=>v.id===k):t==='visit'?landmarks.filter(v=>v.id===k):
    t==='craft'?npcs.filter(v=>v.station===recipes[k][0]):t==='gather'?nodes.filter((v,j)=>v.kind===k&&!resources?.includes(j)):
-   monsters?.filter(v=>v.type===k&&v.hp>0)||[]
-  if(t==='kill'&&!choices.length){
+   monsters?.filter(v=>v.type===prey&&(v.hp>0||t==='collect'&&p.loot?.[v.id]?.finds.includes(k)))||[]
+  if((t==='kill'||t==='collect')&&!choices.length){
    const seen=new Set(monsters?.map(v=>v.id))
-   choices=spawns.filter((v,j)=>v.type===k&&!seen.has('e'+j))
-   if(!choices.length)choices=spawns.filter(v=>v.type===k)
+   choices=spawns.filter((v,j)=>v.type===prey&&!seen.has('e'+j))
+   if(!choices.length)choices=spawns.filter(v=>v.type===prey)
   }
   const near=choices.sort((a,b)=>dist(p,a)-dist(p,b))[0]
   if(near)goals.push(near)

@@ -79,11 +79,14 @@ impl Hud {
                 15.,
                 MUTED,
             );
-            if ui
-                .sense(box_at(row.left(), row.top(), 328., 61.), false)
-                .clicked()
-            {
+            let user = ui.sense(box_at(row.left(), row.top(), 328., 61.), false);
+            if user.clicked() {
                 click = Some(peer.id.clone())
+            }
+            if user.secondary_clicked() {
+                self.inspect = peer.id.clone();
+                self.open(g, Panel::Inspect);
+                return;
             }
             if own {
                 continue;
@@ -94,10 +97,9 @@ impl Hud {
                 false,
                 true,
             ) {
-                self.chat = format!("/w {} ", peer.name);
+                let name = peer.name.clone();
                 self.open(g, Panel::None);
-                self.chatting = true;
-                self.focus_chat = true;
+                self.whisper(&name);
                 return;
             }
             if ui.button(
@@ -115,183 +117,10 @@ impl Hud {
         ui.label(
             r.center_bottom() - v(0., 26.),
             CENTER,
-            "/p party     /s nearby     /world everyone     /w name message     /invite name",
+            "/p party    /s nearby    /world everyone    /w name message    /r reply    /invite name",
             15.,
             MUTED,
         );
-    }
-    pub fn trades(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
-        let a = r.min;
-        let rules = ui.rules;
-        let me = &g.snapshot.me;
-        if !me.skills.contains_key(&self.info) {
-            self.info = "Smithing".into()
-        }
-        for (i, (skill, level)) in me.skills.iter().enumerate() {
-            let row = box_at(a.x + 23., a.y + 89. + 64. * i as f32, 229., 57.);
-            let res = ui.sense(row, false);
-            if res.clicked() {
-                self.info = skill.clone();
-                self.item.clear();
-                self.offset = 0
-            }
-            if self.info == *skill || res.hovered() {
-                ui.gradient(row, alpha(RIM, 72), Color::TRANSPARENT, true)
-            }
-            let icon = match skill.as_str() {
-                "Herbalism" => 16,
-                "Mining" => 15,
-                "Fishing" => 14,
-                "Cooking" => 13,
-                "Alchemy" => 11,
-                _ => 33,
-            };
-            ui.tile(
-                ui.art.items.id(),
-                icon,
-                6,
-                6,
-                Rect::from_center_size(row.left_center() + v(29., 0.), v(44., 44.)),
-                RIM,
-            );
-            ui.title(row.left_center() + v(62., -10.), LEFT, skill, 16., PALE);
-            ui.label(
-                row.left_center() + v(62., 13.),
-                LEFT,
-                format!("Rank {level}"),
-                15.,
-                GOLD,
-            );
-        }
-        let x = a.x + 276.;
-        let work = rules
-            .npcs
-            .iter()
-            .filter(|n| n.station == self.info)
-            .min_by(|a, b| {
-                a.pos()
-                    .distance_squared(g.driver.pos)
-                    .total_cmp(&b.pos().distance_squared(g.driver.pos))
-            });
-        let Some(n) = work else {
-            ui.title(
-                pt(x, a.y + 108.),
-                LEFT,
-                format!("Gathering  ·  {}", self.info),
-                21.,
-                GOLD,
-            );
-            ui.wrap(pt(x,a.y+147.),487.,"Press F beside the resource and stay still until gathering finishes. Each harvest improves your rank. At rank 5, collect twice as much.",body(17.),WHITE);
-            for (i, (id, _)) in rules
-                .trades
-                .iter()
-                .filter(|(_, name)| **name == self.info)
-                .enumerate()
-            {
-                let y = a.y + 269. + 82. * i as f32;
-                let item = &rules.items[id];
-                let icon = box_at(x, y, 55., 55.);
-                ui.item(item, icon);
-                self.item_tip(ui, icon, item);
-                ui.title(pt(x + 73., y + 11.), LEFT, &item.name, 17., PALE);
-                if let Some((_, node)) = rules
-                    .nodes
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, n)| n.kind == *id && !g.snapshot.depleted.contains(i))
-                    .min_by(|(_, a), (_, b)| {
-                        a.pos()
-                            .distance_squared(g.driver.pos)
-                            .total_cmp(&b.pos().distance_squared(g.driver.pos))
-                    })
-                {
-                    ui.label(
-                        pt(x + 73., y + 38.),
-                        LEFT,
-                        format!("{:.0} m away", node.pos().distance(g.driver.pos)),
-                        16.,
-                        MUTED,
-                    );
-                    if ui.button(
-                        box_at(r.right() - 180., y + 6., 147., 37.),
-                        "Show on map",
-                        false,
-                        true,
-                    ) {
-                        g.view.pin = Some(node.pos());
-                        self.open(g, Panel::Map);
-                        return;
-                    }
-                }
-            }
-            return;
-        };
-        let close = n.pos().distance(g.driver.pos) < 4.75;
-        ui.title(pt(x, a.y + 103.), LEFT, &self.info, 20., GOLD);
-        ui.label(
-            pt(x, a.y + 135.),
-            LEFT,
-            format!("{}    ·    {:.0} m", n.name, n.pos().distance(g.driver.pos)),
-            16.,
-            if close { GREEN } else { MUTED },
-        );
-        if ui.button(
-            box_at(r.right() - 189., a.y + 91., 155., 38.),
-            "Find station",
-            false,
-            true,
-        ) {
-            g.view.pin = Some(n.pos());
-            self.open(g, Panel::Map);
-            return;
-        }
-        let mut recipes: Vec<_> = rules
-            .recipes
-            .iter()
-            .filter(|(_, v)| v.0 == self.info)
-            .collect();
-        recipes.sort_by_key(|(_, v)| v.1);
-        self.pages(ui, box_at(x, r.bottom() - 61., 262., 35.), recipes.len(), 4);
-        for (i, (id, (_, rank, cost, num))) in recipes
-            .into_iter()
-            .skip(self.offset * 4)
-            .take(4)
-            .enumerate()
-        {
-            let y = a.y + 178. + 98. * i as f32;
-            let item = &rules.items[id];
-            let icon = box_at(x, y, 53., 53.);
-            ui.item(item, icon);
-            self.item_tip(ui, icon, item);
-            ui.title(
-                pt(x + 66., y + 6.),
-                LEFT,
-                format!("{}   ×{}", item.name, num),
-                16.,
-                hex(&rules.colors[item.q]),
-            );
-            let can =
-                me.skills[&self.info] >= *rank && cost.iter().all(|(id, n)| me.count(id) >= *n);
-            let ingredients = cost
-                .iter()
-                .map(|(id, n)| format!("{} {}/{}", rules.items[id].name, me.count(id), n))
-                .collect::<Vec<_>>();
-            ui.wrap(
-                pt(x + 66., y + 22.),
-                318.,
-                format!("Rank {rank}   ·   {}", ingredients.join("   ")),
-                body(15.),
-                if can { GREEN } else { MUTED },
-            );
-            if ui.button(
-                box_at(r.right() - 138., y + 6., 105., 37.),
-                "Craft",
-                true,
-                can && close,
-            ) {
-                g.send(json!({"t":"craft","id":id,"npc":n.id}))
-            }
-        }
     }
     pub fn settings(&mut self, ui: &mut Ink, g: &mut Game, r: Rect, quit: &mut bool) {
         let a = r.min;
@@ -381,11 +210,11 @@ impl Hud {
         let x = a.x + 464.;
         ui.title(pt(x, a.y + 104.), LEFT, "Controls", 20., GOLD);
         for (i, (key, label)) in [
-            ("W A S D", "Move"),
+            ("W A S D  ·  V", "Move  ·  Walk or run"),
             ("Drag  ·  Q E", "Rotate camera"),
             ("Wheel", "Zoom"),
             ("Space  ·  Z", "Jump  ·  Auto-run"),
-            ("F", "Interact or gather"),
+            ("F", "Interact, gather or loot"),
             ("Tab  ·  Shift Tab", "Cycle enemies"),
             ("Right-click", "Attack, invite or interact"),
             ("1 – 9  ·  T", "Action bar · Auto-attack"),
@@ -394,7 +223,7 @@ impl Hud {
             ("R  ·  H  ·  G", "Ride · Recall · Heroic"),
             ("C  B  J", "Gear, bags, quests"),
             ("P O M", "Professions, social, map"),
-            ("Enter", "Chat"),
+            ("Enter", "Chat   ·   /r reply"),
             ("Esc", "Close or clear target"),
         ]
         .into_iter()
@@ -403,6 +232,42 @@ impl Hud {
             let y = a.y + 147. + 26. * i as f32;
             ui.label(pt(x, y), LEFT, key, 16., GOLD);
             ui.label(pt(x + 143., y), LEFT, label, 16., WHITE);
+        }
+        let y = a.y + 545.;
+        ui.title(pt(a.x + 30., y + 21.), LEFT, "Interface", 18., GOLD);
+        ui.label(pt(a.x + 30., y + 59.), LEFT, "HUD size", 16., WHITE);
+        for (i, pct) in [0, 75, 85, 100].into_iter().enumerate() {
+            let label = if pct == 0 {
+                "Auto".into()
+            } else {
+                format!("{pct}%")
+            };
+            if ui.button(
+                box_at(a.x + 140. + i as f32 * 68., y + 43., 65., 32.),
+                &label,
+                g.options.ui_percent == pct,
+                true,
+            ) {
+                g.options.ui_percent = pct
+            }
+        }
+        ui.label(
+            pt(x, y + 15.),
+            LEFT,
+            "Drag a window by its title to reposition it.",
+            15.,
+            PALE,
+        );
+        if ui.button(box_at(x, y + 39., 163., 37.), "Edit frames", false, true) {
+            return self.begin_edit(g);
+        }
+        if ui.button(
+            box_at(x + 171., y + 39., 182., 37.),
+            "Reset positions",
+            false,
+            true,
+        ) {
+            super::layout::reset(&mut g.options);
         }
         ui.rule(a.x + 18., r.bottom() - 97., r.width() - 36.);
         if ui.button(

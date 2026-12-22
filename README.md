@@ -1,14 +1,22 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Four classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 37 quests, learn six professions and explore 14 regions connecting nine settlements.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Four classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 55 quests, practice six professions and explore 14 regions connecting 13 settlements.
 
-![Bellhaven market](snapshots/0.3.0/harbor.png)
+![Bellhaven market](snapshots/0.4.0/harbor.png)
 
 ## Play
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** after the host publishes a release. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [Screenshots](snapshots/0.3.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.4.0 illustrated guide](docs/0.4.0.md) · [Screenshots](snapshots/0.4.0/) · [Releasing](docs/RELEASING.md)
+
+## On the road in 0.4.0
+
+New heroes know two spells. Find your class trainer with **K** for two free lessons, including your first ground spell. Loot sparkling enemies with **F**. Each nearby party member has a personal share.
+
+Travel west to Pennywick to investigate a disputed election or head southeast to the Rookery and apply for a job already held by a crab. Seven postal merchants travel the roads. Watch for an envelope on the minimap.
+
+[![Taking the road through the highlands](snapshots/0.4.0/highpass.png)](snapshots/0.4.0/highpass.png)
 
 ## Build from source
 
@@ -32,7 +40,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.3.0
+node tools/check-version.mjs v0.4.0
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check
@@ -45,4 +53,3 @@ See [the architecture guide](docs/ARCHITECTURE.md), [the VPS guide](deploy/READM
 ## Verification
 
 For build verification, run `cargo test --release --workspace --locked` with the pinned Node version available on PATH. The UI test launches a disposable memory-only server. After packaging, `cargo test --release --locked -p everchime-update --lib -- install::rehearsal --ignored --nocapture` uses the full standalone client to rehearse replacing a running process in a temporary directory.
-

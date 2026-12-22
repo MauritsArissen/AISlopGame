@@ -1,4 +1,4 @@
-export const VERSION='0.3.0'
+export const VERSION='0.4.0'
 export const CLASSES=[
  {name:'Sunwarden',role:'Tank',weapon:'Sunlance',color:'#ffbe4a',maxHp:185,armor:12,power:16,
   intro:'Bind foes to your shield. Every blow it turns aside becomes fire for your next lance.',
@@ -59,6 +59,9 @@ export const buffs={
  bark:{icon:10,sheet:'arts',name:'Elderbark',note:'30% less damage. Receive 25% more healing.'},
  ghost:{icon:14,sheet:'arts',name:'Ghostwing',note:'Evade one strike, regain focus and prime a free Forked Sky.'},
  survey:{icon:32,sheet:'items',name:'Surveyor',note:'Resources appear on the map within 85 metres.'},
+ frost:{icon:10,sheet:'passes',name:'Snowmelt',note:'New chills and bleeds last half as long.'},
+ brine:{icon:11,sheet:'passes',name:'Sweetclaw',note:'Every second harvest yields one extra material.'},
+ stew:{icon:14,sheet:'passes',name:'Second breakfast',note:'Killing blows recover 6% health.'},
  honey:{icon:13,sheet:'outfit',name:'Orchard honey',note:'Restore 2 extra focus every second.'},
  relay:{icon:0,name:'Beacon Relay',note:'Damage taken reduced by 40%.'},
  borrowed:{icon:1,name:'Borrowed Hour',note:'Recast to return to your anchor. Lethal damage triggers it automatically.'},

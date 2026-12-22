@@ -1,4 +1,4 @@
-import {move,speed,height} from '../../shared/world.mjs'
+import {move,speed,height,maxGrade,steep} from '../../shared/world.mjs'
 import {supportAt} from '../../shared/world/footprints.mjs'
 
 // A standing jump lasts .75 s on level terrain and peaks at 1.46 m.
@@ -8,16 +8,21 @@ export function land(p){
  p.lift=p.vy=p.jump=0
 }
 function jump(p){
- if(p.jump>0||p.vy!==0)return
+ if(p.jump>0||p.vy!==0||(!p.lift&&steep(p.x,p.z)))return
  p.jump=.75;p.vy=impulse;p.gather=null
 }
 function advance(p,dx,dz,dt){
  if(!dt||(!dx&&!dz))return
  const step=dt*speed(p)
  const raised=p.jump>0||p.lift>0
- const feet=raised?height(p.x,p.z)+p.lift:undefined
+ const x=p.x,z=p.z,altitude=height(x,z)+p.lift
+ const feet=raised?altitude:undefined
  move(p,dx*step,dz*step,feet)
- if(raised)p.lift=Math.max(0,feet-height(p.x,p.z))
+ const clearance=altitude-height(p.x,p.z)
+ if(raised||clearance>Math.hypot(p.x-x,p.z-z)*maxGrade+.00001){
+  p.lift=Math.max(0,clearance)
+  if(p.lift>.001&&!p.jump&&supportAt(p.x,p.z,height(p.x,p.z))<altitude-.01)p.jump=.07
+ }
 }
 function valid(sample){
  if(!Array.isArray(sample)||sample.length!==5)return false

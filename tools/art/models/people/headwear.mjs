@@ -94,7 +94,37 @@ function helm(m,a){
  }
  stoneCut(m,0,.342,.258,.037,light)
 }
+// Salt-stained silver, wave filigree and the drop of sea glass from
+// the lost queen. The open band keeps the eyes and face unobstructed.
+function diadem(m){
+ const pearl='fcf0ca',silver='9ebfc4',teal='134967',glass='52fbfa'
+ const edge=(t,h,r)=>[Math.sin(t)*(.221+r),h+.027*sin(t*2)**2+.02*cos(t),Math.cos(t)*(.251+r)]
+ const loop=(h,r,c,w)=>band(m,Array.from({length:37},(_,i)=>edge(i*TAU/36,h,r)),w,c,metal)
+ for(const [h,r,c,w] of [[.313,.003,silver,.027],[.319,.008,teal,.021],[.34,.009,pearl,.008],[.294,.014,gold,.009]])loop(h,r,c,w)
+ for(let j=0;j<12;j++){
+  const t=TAU*j/12,h=.415+.011*cos(2*t)+(j%3===0?.139:.039)
+  const blade=[edge(t,.32,.022),edge(t-.24,.34,.013),edge(t-.112,.411,.029),edge(t,h,.071),edge(t+.112,.409,.028),edge(t+.24,.34,.013)]
+  patch(m,blade,silver,metal,.018)
+  band(m,blade.slice(1),.008,pearl)
+  const p=edge(t,.382,.046)
+  stud(m,...p,.021,j%2?teal:glass)
+ }
+ for(const s of [-1,1]){
+  const scroll=[[0,.316,.272],[s*.06,.378,.262],[s*.139,.397,.223],[s*.201,.391,.163],[s*.252,.461,.059],[s*.233,.51,.003]]
+  band(m,scroll,.016,gold)
+  for(let j=0;j<2;j++){
+   const k=j*.062
+   patch(m,[[s*.187,.329-k,.131],[s*.263,.348-k,.093],[s*.306,.466-k,-.039],[s*.229,.393-k,.057]],pearl,metal,.015)
+  }
+  band(m,[[s*.218,.373,.105],[s*.197,.289,.115],[s*.201,.212,.111]],.007,silver)
+  stoneCut(m,s*.204,.187,.111,.023,glass,1.77)
+ }
+ patch(m,[[0,.289,.282],[-.068,.392,.264],[0,.524,.291],[.068,.392,.264]],gold,metal,.023)
+ stoneCut(m,0,.395,.298,.05,glass,1.86)
+ stud(m,.019,.423,.327,.013,pearl)
+}
 export function headwear(m,a){
+ if(a.gear.head==='regent'){diadem(m);return}
  if(a.gear.head==='visor'){helm(m,a);return}
  if(a.hood){hood(m,a);return}
  if(a.civil){hat(m,a);return}
