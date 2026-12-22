@@ -10,7 +10,7 @@ import numpy as np
 from mathutils.bvhtree import BVHTree
 
 
-def audit(source):
+def audit(source, mount=None):
     data = json.loads(source.read_text())
     points = np.column_stack((data["positions"], np.ones(len(data["positions"]))))
     bind = np.array(data["bind"]).reshape(-1, 4, 4).transpose(0, 2, 1)
@@ -23,6 +23,12 @@ def audit(source):
     sets = list(map(set, triangles))
     names = data["groups"]
 
+    # Retain only the BVH for the horse. Compare mounted bodies to the
+    # matching frame in the same gait, in actual world units.
+    clips = {"ride": "run", "trot": "walk", "fence": "jump"}
+    standing_mount = source.stem == "horse"
+    active_mount = mount is not None
+
     def contacts(vertices):
         tree = BVHTree.FromPolygons(vertices.tolist(), triangles, all_triangles=True)
         touched = {}
@@ -30,9 +36,9 @@ def audit(source):
             if a < b and sets[a].isdisjoint(sets[b]):
                 pair = "/".join(sorted((names[a // 2], names[b // 2])))
                 touched.setdefault(pair, []).append((a, b))
-        return touched
+        return touched, tree
 
-    rest = contacts(points[:, :3])
+    rest, _ = contacts(points[:, :3])
     if rest:
         raise ValueError(f"{source.stem} intersects at bind {list(rest)[:6]}")
     membership = [[] for _ in data["positions"]]
@@ -49,9 +55,21 @@ def audit(source):
         skin = np.einsum("ni,nijk->njk", weights, matrices[joints])
         vertices = np.einsum("ijk,ik->ij", skin[:, :3], points)
         assert np.isfinite(vertices).all()
-        overlap = contacts(vertices)
+        overlap, tree = contacts(vertices)
         hits = Counter({g: len(pairs) for g, pairs in overlap.items()})
         clip = key[:-2]
+        if active_mount:
+            if standing_mount:
+                mount[key] = (tree, names)
+            elif clip in clips:
+                pair = clips[clip] + key[-2:]
+                if pair in mount:
+                    horse, coat = mount[pair]
+                    ridden = tree.overlap(horse)
+                    for a, b in ridden:
+                        tag = names[a // 2] + "/horse:" + coat[b // 2]
+                        overlap.setdefault(tag, []).append((a, a))
+                        hits[tag] += 1
         low[clip] = min(low.get(clip, np.inf), vertices[:, 1].min())
         groups.setdefault(clip, Counter()).update(hits)
         bottom = vertices[:, 1].argmin()
@@ -76,5 +94,7 @@ def audit(source):
 
 if __name__ == "__main__":
     folder, *actors = sys.argv[sys.argv.index("--") + 1:]
-    result = {actor: audit(Path(folder) / (actor + ".json")) for actor in actors}
+    mount = {} if "horse" in actors and any(id.startswith(("hero", "armed")) for id in actors) else None
+    actors.sort(key=lambda actor: actor != "horse")
+    result = {actor: audit(Path(folder) / (actor + ".json"), mount) for actor in actors}
     Path("tmp/motion-report.json").write_text(json.dumps(result, indent=2))

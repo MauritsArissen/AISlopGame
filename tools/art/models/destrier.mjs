@@ -11,6 +11,8 @@ const {sin,cos,abs,min,max,exp}=Math
 const fall=(x,s)=>exp(-((x/s)**2))
 const arc=(n,fn)=>Array.from({length:n},(_,i)=>fn(i*TAU/n,i))
 const head=chain(T(0,.761,.808),X(.69))
+export const sculptFrame=head
+const skull=inverseBind(head)
 const sign=i=>i%2?1:-1
 function rim(m,rows,a,b,j,count,start,reverse=false){
  const ring=m.rim(rows,a,b,j,count)
@@ -203,13 +205,21 @@ export function paintHorse(group,{pos:[x,y,z],normal:[nx,ny,nz],light},a=plain){
  const dapple=.028*cos(27*x+13*y-11*z)+.028*sin(19*y+3*z+3*sin(6*x-z*4))
  light+=dapple
  switch(group){
-  case 'muzzle':color=hue(a.point,'27182a',.27);break
-  case 'nose':color=hue(a.coat,a.point,.58+sin(11*z)*.24);break
+  case 'muzzle':case 'nose':case 'face':case 'poll':case 'neck':case 'throat':{
+   const [u,v,q]=point(skull,[x,y,z])
+   const bridge=.032+.009*cos(q*19.7)+.028*fall(q-.166,.058)+.026*fall(q-.529,.059)
+   const spot=.008*sin(19*q)+.008*cos(q*42)
+   const blaze=ease((v+.039)*13)*ease((bridge-abs(u-spot)+.011)*71)*ease((q-.061)*12)
+   const patch=fall(v-.06,.074)*fall(q-.216,.137)
+   const cheek=fall(q-.059,.114)*fall(v+.106,.089)
+   const coat=hue(a.coat,a.light,.307*cheek+.41*max(0,ny))
+   const muzzle=hue(a.point,'291425',.21+.171*ease((q-.564)*52))
+   color=hue(hue(coat,muzzle,ease((q-.336)*4.84)),a.pale,blaze)
+   light+=.142*cheek-.149*patch+.039*sin(q*51+cos(y*8))-.164*fall(z-.704,.151)*fall(y-.482,.174)
+   break
+  }
   case 'ear':color=hue(a.light,'c35466',.5);break
   case 'tip':color=a.point;break
-  case 'face':color=hue(a.coat,a.light,max(0,ny));break
-  case 'poll':case 'neck':color=hue(a.coat,a.point,max(0,-nz)*.59);break
-  case 'throat':color=hue(a.coat,a.point,.42);break
   case 'hoof':color=night?'68488d':'352635';mat=leather;break
   case 'shoe':color=night?'b39aca':'54424a';mat=leather;break
   default:

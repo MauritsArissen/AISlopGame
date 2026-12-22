@@ -56,7 +56,7 @@ pub fn pelvis(m: Motion, model: &Rig, weight: f32, bob: f32) -> Mat4 {
     if m.mounted {
         // Put the pelvis at a fixed distance above the saddle even for
         // short characters. The same transform drives the stirrups below.
-        return animal::saddle(m) * tr(0., 0.128 * model.stature, 0.) * scale(model.stature);
+        return animal::saddle(m) * tr(0., 0.138 * model.stature, 0.) * scale(model.stature);
     }
     let jog = m.speed * (1. - smooth(0., 0.13, m.jump));
     let compression = (m.phase * 2. - 1.65).cos();
@@ -183,11 +183,14 @@ impl Leg {
             pitch += 0.49
         }
         if m.mounted {
-            goal = animal::saddle(m)
-                .transform_point3(vec3(side * 0.357, -0.493, 0.091) * animal::HORSE_SCALE);
-            pitch = 0.035;
-            yaw = side * 0.21;
-            pole = vec3(side * 0.61, 0., 1.);
+            let saddle = animal::saddle(m);
+            // The leather tread is 0.574 m below the seat in horse
+            // space. Vary ankle height by boot depth so the soles meet it.
+            let local = vec3(side * 0.431, -0.574, 0.083) * animal::HORSE_SCALE;
+            goal = saddle.transform_point3(local + Vec3::Y * 0.128 * s);
+            pitch = 0.018;
+            yaw = side * 0.163;
+            pole = saddle.transform_vector3(vec3(side * 0.948, 0., 1.));
         } else {
             let brace = m
                 .work
@@ -206,7 +209,12 @@ impl Leg {
         let end = hip + axis * d;
         b[leg] = frame(hip, knee) * scale(s);
         b[leg + 1] = frame(knee, end) * scale(s);
-        b[leg + 2] = Mat4::from_translation(end) * ry(yaw) * rx(pitch) * scale(s);
+        let boot = if m.mounted {
+            Mat4::from_quat(animal::saddle(m).to_scale_rotation_translation().1)
+        } else {
+            Mat4::IDENTITY
+        };
+        b[leg + 2] = Mat4::from_translation(end) * boot * ry(yaw) * rx(pitch) * scale(s);
     }
 }
 
@@ -274,6 +282,8 @@ mod tests {
                 animal::reins(&mut horse, &b);
                 for i in 0..2 {
                     let hand = b[5 + i * 3].transform_point3(palm_center(i));
+                    let side = i as f32 * 2. - 1.;
+                    assert!(hand.distance(animal::hold(m, side)) < 0.001);
                     let high = horse[20 + i * 2];
                     let low = horse[21 + i * 2];
                     assert!(
@@ -296,13 +306,17 @@ mod tests {
                 let saddle = animal::saddle(m);
                 assert!(
                     b[0].transform_point3(Vec3::ZERO)
-                        .distance(saddle.transform_point3(Vec3::Y * 0.128 * stature))
+                        .distance(saddle.transform_point3(Vec3::Y * 0.138 * stature))
                         < 0.002
                 );
                 assert!(
-                    b[11].transform_point3(Vec3::ZERO).distance(
-                        saddle.transform_point3(vec3(-0.357, -0.493, 0.091) * animal::HORSE_SCALE)
-                    ) < 0.003
+                    b[11]
+                        .transform_point3(vec3(-0.022, -0.128, 0.139))
+                        .distance(
+                            saddle
+                                .transform_point3(vec3(-0.47, -0.574, 0.198) * animal::HORSE_SCALE)
+                        )
+                        < 0.026
                 );
             }
         }

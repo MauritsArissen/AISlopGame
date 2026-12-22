@@ -424,7 +424,9 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             0.
         };
     let hips = super::stride::pelvis(m, model, weight, bob);
-    let yaw = if !job.is_empty() {
+    let yaw = if mounted {
+        0.
+    } else if !job.is_empty() {
         0.02
     } else if class == 3 {
         0.18
@@ -540,7 +542,12 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
                     "keeper" | "captain" | "smith" | "miller" | "scholar" | "herbalist" | "ferry"
                 )
         };
-        let contact = hand.p + vec3(0., -0.069, 0.029);
+        let contact = if mounted {
+            b[1].inverse()
+                .transform_point3(super::animal::hold(m, side))
+        } else {
+            hand.p + vec3(0., -0.069, 0.029)
+        };
         let mut grasp = if m.work.is_some() {
             Some(rx(-1.039))
         } else if mounted {
@@ -557,12 +564,11 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             // denotes the centre of the item in the closed hand.
             let offset = if m.work.is_some() {
                 vec3(0., -0.069, 0.029)
-            } else if mounted {
-                vec3(0., -0.068, 0.039)
             } else {
                 vec3(0., -0.067, 0.044)
             };
-            hand.p += offset - aligned.transform_vector3(palm_center(i));
+            hand.p = (if mounted { contact } else { hand.p + offset })
+                - aligned.transform_vector3(palm_center(i));
         }
         // The shoulder blade follows a forward reach and lifts when the
         // hand passes shoulder height. The wrist follows through the swing.
@@ -601,6 +607,16 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             // grip. Solve back from there to the wrist and elbow.
             for _ in 0..3 {
                 let rotation = work_grasp(activity, i, lower);
+                let goal = contact - rotation.transform_vector3(palm_center(i));
+                (upper, lower, wrist) = reach(shoulder, goal, side, spread);
+                grasp = Some(rotation);
+            }
+        }
+        if mounted {
+            for _ in 0..4 {
+                let rotation = Mat4::from_quat(lower.to_scale_rotation_translation().1)
+                    * ry(-0.233 * side)
+                    * rx(0.162);
                 let goal = contact - rotation.transform_vector3(palm_center(i));
                 (upper, lower, wrist) = reach(shoulder, goal, side, spread);
                 grasp = Some(rotation);

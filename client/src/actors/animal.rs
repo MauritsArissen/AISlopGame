@@ -26,11 +26,25 @@ pub fn saddle(m: Motion) -> Mat4 {
     scale(HORSE_SCALE) * back(m) * tr(0., 0.382, -0.082) * scale(1. / HORSE_SCALE)
 }
 
+/// Follow the pommel with a small delayed rise from the elbow. Keeping
+/// the target in saddle space leaves room for the neck and crest when the
+/// rider turns or leans during the gallop.
+pub fn hold(m: Motion, side: f32) -> Vec3 {
+    let bounce = 0.024 * m.speed * (m.phase - 0.779).sin();
+    let give = 0.023 * m.speed * (m.phase - 1.144).sin();
+    let jump = smooth(0., 0.19, m.jump) * (1. - smooth(0.47, 0.75, m.jump));
+    let local = vec3(
+        side * 0.193,
+        0.557 + bounce + 0.049 * jump,
+        0.191 + give + 0.042 * jump,
+    );
+    back(m).transform_point3(local) * HORSE_SCALE
+}
 pub fn reins(mount: &mut Pose, rider: &Pose) {
     for i in 0..2 {
         let s = i as f32 * 2. - 1.;
         let grip = rider[5 + i * 3].transform_point3(palm_center(i)) / HORSE_SCALE;
-        let bend = mount[0].transform_point3(vec3(0.269 * s, 0.421, 0.603));
+        let bend = mount[0].transform_point3(vec3(0.365 * s, 0.317, 0.502));
         let bit = mount[1].transform_point3(vec3(0.157 * s, -0.127, 0.426));
         for (j, (from, to)) in [(grip, bend), (bend, bit)].into_iter().enumerate() {
             mount[20 + i * 2 + j] =
@@ -151,6 +165,16 @@ pub fn gait(m: Motion) -> Pose {
         * tr(0., -0.064, 0.037)
         * rx(0.026 * ((t * 2.181).sin() + 0.55 * (t * 3.73).sin() + 1.55) * (1. - speed))
         * tr(0., 0.064, -0.037);
+    let cycle = (t + 0.187 * (t * 1.54).sin()).rem_euclid(5.347);
+    let blink = if m.portrait {
+        1.
+    } else {
+        0.079 + 0.921 * smooth(0.009, 0.12, (cycle - 2.134).abs())
+    };
+    for eye in 28..=29 {
+        b[eye] =
+            b[1] * tr(0., 0.059, 0.) * Mat4::from_scale(vec3(1., blink, 1.)) * tr(0., -0.059, 0.);
+    }
     // Follow-through travels down the tail one section at a time.
     let swish = (t * 1.31).sin().max(0.).powi(7);
     let lateral = |delay: f32| {

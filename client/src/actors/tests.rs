@@ -70,7 +70,17 @@ fn animated_bones_stay_finite() {
                     );
                 }
                 if path.is_some() {
-                    frames.insert(format!("{clip}{i:02}"), pose.map(|m| m.to_cols_array()));
+                    // Capture the same physical size used for the mounted
+                    // actor so Blender can also test the two surfaces together.
+                    let world = if horse {
+                        super::pose::scale(super::animal::HORSE_SCALE)
+                    } else {
+                        glam::Mat4::IDENTITY
+                    };
+                    frames.insert(
+                        format!("{clip}{i:02}"),
+                        pose.map(|m| (world * m).to_cols_array()),
+                    );
                 }
             };
             let rest = Motion {
@@ -135,6 +145,22 @@ fn animated_bones_stay_finite() {
                     },
                 );
                 if hero {
+                    add(
+                        "trot",
+                        Motion {
+                            mounted: true,
+                            slow: 1.,
+                            ..run
+                        },
+                    );
+                    add(
+                        "fence",
+                        Motion {
+                            mounted: true,
+                            jump: time * 0.75,
+                            ..run
+                        },
+                    );
                     add(
                         "ride",
                         Motion {
