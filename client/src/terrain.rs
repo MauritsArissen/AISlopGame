@@ -363,7 +363,9 @@ mod tests {
         let mut count = 0;
         for room in &t.rooms {
             let at = vec2(room.x, room.z);
-            if at.length() > 76. {
+            // The West Ferry cottage also falls inside the town radius.
+            // Only the named plots belong to the directory of angled houses.
+            if r.venues[room.id - 1].is_empty() {
                 continue;
             }
             count += 1;
