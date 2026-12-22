@@ -1,0 +1,190 @@
+//! Carry a small, bounded set of local lights in the camera uniform. Light
+//! candidates are shared by all surfaces, including skin and equipped gear.
+//! The shadow pass, portraits and transparent effects need no extra draws.
+use super::{camera::Camera, effects};
+use crate::{
+    actors::pose::smooth,
+    content::{Room, Rules},
+    game::Game,
+    terrain::Terrain,
+};
+use bytemuck::{Pod, Zeroable};
+use glam::{Vec3, Vec3Swizzles, Vec4, vec2, vec4};
+
+const LIMIT: usize = 10;
+
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+#[repr(C)]
+struct Source {
+    position: Vec4,
+    color: Vec4,
+    walls: Vec4,
+}
+
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+#[repr(C)]
+pub(crate) struct Lights {
+    meta: [u32; 4],
+    bulbs: [Source; LIMIT],
+}
+
+impl Lights {
+    // Halos share the same positions and envelope as diffuse light. No
+    // extra scene traversal, and a chandelier uses one broad bounce only.
+    pub(super) fn halos(&self) -> impl Iterator<Item = (Vec3, Vec3, f32)> + '_ {
+        self.bulbs[..self.meta[0] as usize]
+            .iter()
+            .filter_map(|bulb| {
+                let p = bulb.position.truncate();
+                let reach = 1. / bulb.position.w.sqrt();
+                if reach > 7. || bulb.color.w > 0. && p.y > bulb.color.w - 1. {
+                    return None;
+                }
+                Some((p, bulb.color.truncate(), reach))
+            })
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Lighting {
+    candidates: Vec<(f32, Source)>,
+}
+
+fn walls(room: Option<&Room>) -> Vec4 {
+    room.map_or(Vec4::ZERO, |r| vec4(r.x, r.z, r.w * 0.5, r.d * 0.5))
+}
+
+impl Lighting {
+    pub fn nearby(&mut self, camera: &Camera, g: &Game, r: &Rules, t: &Terrain) -> Lights {
+        let focus = camera.eye.truncate() + camera.forward.truncate() * camera.forward.w;
+        let night = camera.params[1];
+        let active = t.room(focus.xz());
+        self.candidates.clear();
+        let mut offer = |point: Vec3, tint: Vec3, radius: f32, room: Option<&Room>| {
+            let d = focus.distance_squared(point);
+            if d > 26. * 26. {
+                return;
+            }
+            let weight = 1. - smooth(14. * 14., 26. * 26., d);
+            let priority = tint.max_element() * weight * radius / (7. + d);
+            if priority <= 0.0001 {
+                return;
+            }
+            let bounds = walls(room);
+            self.candidates.push((
+                priority,
+                Source {
+                    position: point.extend(1. / (radius * radius)),
+                    color: (tint * weight).extend(room.map_or(0., |r| r.ceiling)),
+                    walls: bounds,
+                },
+            ));
+        };
+        for l in &r.lights {
+            let p = Vec3::from(l.pos);
+            if p.distance_squared(focus) > 26. * 26. {
+                continue;
+            }
+            let room = l.room.checked_sub(1).map(|id| &r.rooms[id]);
+            if l.room != 0 && active != l.room && p.distance_squared(focus) > 88. {
+                continue;
+            }
+            let angle = g.time * 11.82 + p.x * 6.37 + p.z * 7.9;
+            let flutter = 1. + l.pulse * (angle.sin() + 0.44 * (angle * 0.611).sin());
+            let daylight = if room.is_some() {
+                0.87 + 0.22 * night
+            } else {
+                0.055 + 1.41 * night
+            };
+            offer(p, Vec3::from(l.tone) * flutter * daylight, l.reach, room)
+        }
+        let room_at = |pos: Vec3| t.room(pos.xz()).checked_sub(1).map(|i| &r.rooms[i]);
+        for fx in g.effects.iter().rev().take(36) {
+            if let Some((pos, tone, reach)) = effects::spell_light(fx, t) {
+                offer(pos, tone, reach, room_at(pos))
+            }
+        }
+        for f in &g.snapshot.fields {
+            let left = f.until - g.snapshot.time - g.elapsed;
+            if left <= 0. {
+                continue;
+            }
+            let position = t.point(vec2(f.x, f.z)) + Vec3::Y * 0.78;
+            let color = effects::field_color(f.kind)
+                * smooth(0., 0.41, left)
+                * (0.66 + 0.134 * (g.time * 4.01).sin());
+            offer(
+                position,
+                color,
+                (f.radius * 1.37).clamp(2.8, 6.51),
+                room_at(position),
+            )
+        }
+        let max = match g.options.quality {
+            0 => 4,
+            1 => 7,
+            _ => LIMIT,
+        };
+        self.finish(max)
+    }
+    fn finish(&mut self, limit: usize) -> Lights {
+        let mut lights = Lights::default();
+        self.candidates.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+        let cutoff = self.candidates.get(limit).map_or(0., |c| c.0);
+        for &(priority, mut src) in self.candidates.iter().take(limit) {
+            // A lamp leaving the budget fades into its replacement. Close
+            // lights at the same distance (e.g. a hall) stay equally bright.
+            let k = if cutoff > 0. {
+                0.21 + 0.79 * smooth(cutoff, cutoff * 1.84, priority)
+            } else {
+                1.
+            };
+            src.color = (src.color.truncate() * k).extend(src.color.w);
+            lights.bulbs[lights.meta[0] as usize] = src;
+            lights.meta[0] += 1;
+        }
+        lights
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lamps_match_every_room_and_have_a_fixed_gpu_budget() {
+        let r = Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
+        let mut counts = vec![0; r.rooms.len() + 1];
+        for l in &r.lights {
+            counts[l.room] += 1;
+            assert!(Vec3::from(l.pos).is_finite() && l.reach > 0. && l.pulse >= 0.);
+            if l.room != 0 {
+                let room = r.rooms[l.room - 1];
+                assert!(
+                    room.contains(Vec3::from(l.pos).xz()) && l.pos[1] < room.ceiling,
+                    "room {} lamp {:?}",
+                    l.room,
+                    l.pos
+                )
+            }
+        }
+        assert!(counts[0] > 100);
+        assert!(counts.iter().skip(1).all(|n| *n >= 2));
+        let mut set = Lighting::default();
+        for n in 1..=35 {
+            set.candidates.push((
+                n as f32,
+                Source {
+                    position: Vec4::splat(n as f32),
+                    ..Default::default()
+                },
+            ))
+        }
+        for k in [4, 7, LIMIT] {
+            let list = set.finish(k);
+            assert_eq!(list.meta[0] as usize, k);
+            assert_eq!(list.bulbs[0].position.x, 35.);
+            assert_eq!(list.bulbs[k - 1].position.x, (36 - k) as f32);
+        }
+        assert_eq!(std::mem::size_of::<Lights>(), 16 + LIMIT * 48);
+    }
+}

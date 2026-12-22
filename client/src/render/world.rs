@@ -15,6 +15,7 @@ use glam::{Mat4, Vec3, Vec3Swizzles, vec3};
 
 pub struct World {
     terrain: Landscape,
+    lamps: super::lighting::Lighting,
     batch: Batch,
     arm: f32,
     last_time: f32,
@@ -49,6 +50,7 @@ impl World {
     pub fn new(g: &Gpu, r: &mut Renderer, t: &Terrain, rules: &Rules) -> Self {
         Self {
             terrain: Landscape::new(g, &mut r.library, t, rules),
+            lamps: Default::default(),
             batch: Batch::default(),
             arm: 0.,
             last_time: 0.,
@@ -123,7 +125,8 @@ impl World {
         rules: &Rules,
         t: &Terrain,
     ) -> Camera {
-        let cam = self.camera(target, g, t);
+        let mut cam = self.camera(target, g, t);
+        cam.lighting = self.lamps.nearby(&cam, g, rules, t);
         let b = &mut self.batch;
         b.reset(r.library.meshes.len());
         self.terrain.add(

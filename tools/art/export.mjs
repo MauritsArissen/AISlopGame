@@ -59,8 +59,10 @@ function put(id,data,zip=false){
  chunks.push(chunk);size+=chunk.length
 }
 put('item-art',Buffer.from(JSON.stringify(checkArtwork(content.items,rules.buffs))))
+const fixtures=new Map()
 let triangles=0
 function mesh(name,m){
+ if(m.lamps?.length)fixtures.set(name,m.lamps)
  if(!m.idx.length||m.v.length%14||!m.v.every(Number.isFinite))throw Error('Bad mesh '+name)
  const v=Buffer.from(Float32Array.from(m.v).buffer)
  triangles+=m.idx.length/3
@@ -266,7 +268,16 @@ const camps=world.camps.map(({type,x,z,count})=>{
  const camp=sites.sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z))[0]
  return {...camp,boss:world.bosses.includes(type)}
 })
+const lights=[]
+for(const {name,x,y,z,yaw,kind,room} of [...buildings,{name:'town',x:0,y:0,z:0,yaw:0}]){
+ const c=Math.cos(yaw),s=Math.sin(yaw)
+ for(const {pos:[u,h,v],...lamp} of fixtures.get(name)??[]){
+  const interior=kind==='furnishing'||kind==='ceiling'
+  lights.push({...lamp,pos:[x+c*u+s*v,y+h,z+c*v-s*u],room:interior?room:0})
+ }
+}
 const data={
+ lights,
  version:VERSION,styles,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
  slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,bonuses,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,chance_drops:content.chanceDrops,

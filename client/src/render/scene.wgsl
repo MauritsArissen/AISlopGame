@@ -1,5 +1,10 @@
 // Material ids are flat across each triangle.
 diagnostic(off, derivative_uniformity);
+struct Lamp {
+    position: vec4f, // world position and inverse squared range
+    color: vec4f, // energy and ceiling height
+    walls: vec4f, // horizontal centre and half extents of the enclosing room
+}
 struct Scene {
     vp: mat4x4<f32>,
     sun_vp: mat4x4<f32>,
@@ -9,6 +14,8 @@ struct Scene {
     up: vec4f,
     forward: vec4f,
     params: vec4f, // clock, night, studio lighting, shadows
+    lamp_count: vec4u,
+    lamps: array<Lamp,10>,
 }
 struct Instance {
     world: mat4x4<f32>,
@@ -192,6 +199,31 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
     return c*mix(vec3f(1.),vec3f(.64,.74,.98),scene.params.y);
 }
 
+fn lamplight(pos:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
+    if(scene.lamp_count.x==0u || d>46.){return c;}
+    var glow=vec3f(0.);
+    for(var i=0u;i<scene.lamp_count.x;i++){
+        let lamp=scene.lamps[i];
+        let to=lamp.position.xyz-pos;
+        let d2=dot(to,to);
+        let x=d2*lamp.position.w;
+        if(x>=1.){continue;}
+        var amount=1.;
+        if(lamp.walls.z>0.){
+            let edges=lamp.walls.zw-abs(pos.xz-lamp.walls.xy);
+            let edge=min(min(edges.x,edges.y),lamp.color.w-pos.y);
+            amount=smoothstep(.04,.31,edge);
+        }
+        let facing=max(0.,dot(n,to)*inverseSqrt(.04+d2));
+        let intensity=(1.-x)*(1.-x)/(1.+2.77*x);
+        glow+=lamp.color.xyz*amount*(.163+.837*facing)*intensity;
+    }
+    // A broad, soft ramp keeps the local colour of paint and metal at the
+    // wick. Keep the brightest parts of the painting below the white point.
+    let bounce=glow/(1.+.69*glow);
+    return c+max(vec3f(0.),1.-c)*bounce*(.123+.97*c);
+}
+
 @fragment fn object_fs(f:Fragment)->@location(0) vec4f{
     let t=scene.params.x;
     let night=scene.params.y;
@@ -261,7 +293,7 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
     let dir=normalize(scene.eye.xyz-pos);
     let shade=shade_at(f,n);
     if(layer<=-10){
-        let model=character(f,n,dir,shade);
+        let model=lamplight(pos,n,character(f,n,dir,shade),d);
         return vec4f(fog(mix(model,vec3f(1.,.85,.68),f.flash),d),1.);
     }
     var c=f.col;
@@ -381,7 +413,7 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
         c*=.77+.22*sky+.14*sin(n.y*13.);
         c+=mix(vec3f(.07,.04,.05),vec3f(.25,.36,.48),sky)*.29+spec*vec3f(1.,.85,.56)*shade;
     }
-    c=mix(c,vec3f(1.,.79,.65),f.flash);
+    c=mix(lamplight(pos,n,c,d),vec3f(1.,.79,.65),f.flash);
     return vec4f(fog(c,d),1.);
 }
 

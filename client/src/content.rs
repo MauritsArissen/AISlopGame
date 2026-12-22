@@ -283,7 +283,16 @@ pub struct Styles {
     pub shaved: usize,
 }
 #[derive(Deserialize)]
+pub struct Lamp {
+    pub pos: [f32; 3],
+    pub reach: f32,
+    pub tone: [f32; 3],
+    pub pulse: f32,
+    pub room: usize,
+}
+#[derive(Deserialize)]
 pub struct Rules {
+    pub lights: Vec<Lamp>,
     pub styles: Styles,
     pub spellbooks: Vec<Vec<Spell>>,
     pub trees_of_talents: Vec<Vec<Talent>>,

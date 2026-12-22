@@ -12,6 +12,50 @@ use crate::{
 use glam::{Vec3, Vec3Swizzles, vec2, vec3};
 use std::f32::consts::TAU;
 
+// Match the source and flight of bolts. Ground spells light their impact
+// point and remain present in the field list for the spell's full duration.
+pub(super) fn spell_light(fx: &crate::game::Effect, t: &Terrain) -> Option<(Vec3, Vec3, f32)> {
+    use crate::{
+        actors::pose::smooth,
+        net::replication::{n, s},
+    };
+    let age = fx.age;
+    if !(0. ..0.74).contains(&age) {
+        return None;
+    }
+    let k = n(&fx.data["k"]) as usize;
+    let color = match s(&fx.data["type"]) {
+        "cast" => match k {
+            0..=4 | 20 => SUN,
+            5..=9 | 21 => MOON,
+            10..=14 | 22 => LEAF,
+            15..=19 | 23 => SKY,
+            _ => arts::tint(k),
+        },
+        "slam" => BLUSH,
+        "heal" => LEAF,
+        "level" => SUN,
+        _ => return None,
+    };
+    let start = t.point(fx.from) + Vec3::Y * 1.47;
+    let end = t.point(fx.to) + Vec3::Y * 1.03;
+    let travel = match k {
+        0 => 4.8,
+        5 | 10 | 15 => 3.9,
+        _ => 0.,
+    };
+    let position = if travel > 0. && s(&fx.data["type"]) == "cast" {
+        start.lerp(end, (age * travel).min(1.))
+    } else {
+        end
+    };
+    let power = smooth(0., 0.086, age) * (1. - smooth(0.17, 0.74, age));
+    Some((position, color * power * 1.36, 4.56))
+}
+pub(super) fn field_color(kind: usize) -> Vec3 {
+    arts::tint(kind)
+}
+
 pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, water: f32) {
     let mut brush = Brush::new(&mut b.dynamic, &mut b.glow, t, c);
     ambience::draw(&mut brush, c, g, water);

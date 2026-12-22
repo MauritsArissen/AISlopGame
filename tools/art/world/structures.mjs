@@ -26,7 +26,8 @@ export function flag(m,x,y,z,w,h,color='22418a'){
   emblem(m,0,-h*.385,.11,w*.36,gilt,'ffbe52')
  })
 }
-export function lamp(m,x,y,z,s=1){
+export function lamp(m,x,y,z,s=1,lit=true){
+ if(lit)m.light(x,y-.07*s,z,4.7+Math.min(1.43,s),.85+.28*s,'ffab53',.034)
  m.at(chain(T(x,y,z),S(s)),()=>{
   m.loft([[-.44,.061],[-.288,.191],[-.183,.133],[.129,.204],[.144,.235],[.305,.047],[.371,.048]],6,steel,13,{smooth:false})
   m.loft([[-.223,.166],[.107,.229]],6,'ffb342',-2,{smooth:false})

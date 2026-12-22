@@ -58,6 +58,15 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
     }
     let base = (centre / 8.).floor().as_ivec2();
     let night = cam.params[1];
+    for (p, color, radius) in cam.lighting.halos() {
+        let d = p.distance(eye);
+        if d < 1.6 || (p - eye).dot(brush.forward) < 0. {
+            continue;
+        }
+        let fade = ((d - 1.6) * 0.63).min(1.);
+        let at = p + (eye - p) * (0.22 / d);
+        brush.flare(at, radius * 0.202, color * 0.16 * fade);
+    }
     let span = if quality == 2 { 3 } else { 2 };
     for x in base.x - span..=base.x + span {
         for z in base.y - span..=base.y + span {

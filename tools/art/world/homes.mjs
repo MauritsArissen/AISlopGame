@@ -409,13 +409,14 @@ export function soffit(room){
   if(hall){
    const sun=room.use==='observatory',drop=sun?1.451:1.817
    const c=sun?gilt:iron
+   m.light(0,h-drop-.45,z,8.68,1.44,sun?'7da6ff':'ffb960',.025)
    m.tube([[0,h-.154,z,.069],[0,h-drop,z,.041]],c,12,8)
    m.at(chain(T(0,h-drop,z),X(PI/2)),()=>{
     for(const rad of [1.01,1.214])m.loop(0,0,0,rad,.056,c,12,22)
    })
    for(let j=0;j<8;j++)m.at(chain(T(0,h-drop,z),Y(PI*.25*j)),()=>{
     m.tube([[0,.062,.032,.029],[0,-.11,.533,.048],[0,0,1.303,.035]],gilt,12,6)
-    lamp(m,0,-.344,1.267,.832)
+    lamp(m,0,-.344,1.267,.832,false)
    })
   }else if(i===n-1||!i){
    const x=a*(i===0?-.653:.653)

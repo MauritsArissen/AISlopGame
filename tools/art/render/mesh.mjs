@@ -4,6 +4,14 @@ const white=[1,1,1]
 export const dye=(c,t)=>times(rgb(c),t)
 export class Mesh{
  constructor(){this.v=[];this.idx=[];this.m=I();this.bone=0;this.wind=0;this.tint=white}
+ // Record the wick in mesh coordinates alongside the geometry. The packer
+ // then instances both with the very same transform.
+ light(x,y,z,reach,gain,color='ff9042',pulse=.05){
+  const pos=point(this.m,[x,y,z])
+  const tone=rgb(color).map(c=>c*gain)
+  if(![...pos,...tone,reach,pulse].every(Number.isFinite)||reach<=0)throw Error('Invalid lamp')
+  ;(this.lamps??=[]).push({pos,reach,tone,pulse})
+ }
  at(mat,fn){
   const before=this.m
   this.m=mul(before,mat)

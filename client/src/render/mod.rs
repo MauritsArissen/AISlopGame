@@ -4,6 +4,7 @@ mod effects;
 pub mod gpu;
 pub mod gui;
 pub mod landscape;
+mod lighting;
 pub mod mesh;
 pub mod pipeline;
 pub mod studio;

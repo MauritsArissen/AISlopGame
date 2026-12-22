@@ -461,9 +461,16 @@ for(const [name,x,z,yaw,pitch=.24,distance=7.6] of [
  ['lionglass',416,340,.71],['foxrun',-410,339,-.267],['reedwake',15,434,2.597],
  ['inside',-11.3,-5.7,1.98,.318,6.41],['loom',10.8,22.9,1.16,.428,5.78],
  ['tavern',23,-462,1.07,.229,5.69],['library',-15.94,-16.23,-.771,.541,6.6],['hall',49,-471,.26,.259,7.08],
- ['baths',436,-12,1.214,.238,7.1],['cottage',-10,15,-.422,.194,7.6],
+ ['baths',426,-28,1.214,.238,7.1],['cottage',-12.5,11,1.235,.262,6.1],
  ['roomout',-6.1,-5.7,1.418,.113,6.8],['streetgate',0,44,.12,.187,8.3]
 ])add(name,{world:false,c:2,point:[x,z],yaw,pitch,distance})
+for(const [name,x,z,yaw,pitch=.21,distance=6.75] of [
+ ['evening',23,-462,1.07,.229,5.69],['candle',-12.5,11,1.235,.262,6.1],
+ ['inkwell',-15.94,-16.23,-.771,.35,5.6],['curfew',49,-471,.26,.259,7.08],
+ ['gatehouse',49,-380,.12,.099,9.3],['duskmarket',54,-432,.443,.136,8.6],
+ ['lanternroad',445,19,.113,.161,8.17],['afterhours',0,8,-.138,.19,7.2],
+ ['reednight',15,434,2.597],['moonpier',-446,-112,-1.31,.068,8.85]
+])add(name,{world:false,c:2,point:[x,z],yaw,pitch,distance,time:599})
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))
 if(!list.length||missing.length)throw Error('Unknown gallery views: '+missing.join(' '))

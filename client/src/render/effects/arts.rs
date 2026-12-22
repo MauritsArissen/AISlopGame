@@ -5,7 +5,7 @@ use crate::{
 };
 use glam::{Vec3, Vec3Swizzles, vec2, vec3};
 use std::f32::consts::{PI, TAU};
-fn tint(k: usize) -> Vec3 {
+pub(super) fn tint(k: usize) -> Vec3 {
     match k {
         24..=27 => SUN,
         28..=31 => MOON,

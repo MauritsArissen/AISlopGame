@@ -13,6 +13,7 @@ pub struct Camera {
     pub up: Vec4,
     pub forward: Vec4,
     pub params: [f32; 4],
+    pub(crate) lighting: super::lighting::Lights,
 }
 impl Camera {
     pub fn new(
@@ -46,6 +47,7 @@ impl Camera {
             up: (up * k).extend(0.),
             forward: forward.extend(eye.distance(aim)),
             params: [time, night, studio as u8 as f32, shadow as u8 as f32],
+            lighting: Default::default(),
         }
     }
     pub fn project(&self, pos: Vec3, w: f32, h: f32) -> Option<(f32, f32, f32)> {
