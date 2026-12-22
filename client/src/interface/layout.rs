@@ -68,7 +68,7 @@ pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Re
         Panel::Social => (8, 800.),
         Panel::Map => (9, 613.),
         Panel::Menu => (10, 860.),
-        Panel::Talk => (11, 540.),
+        Panel::Talk | Panel::Mirror => (11, 540.),
         Panel::Paths => (12, 626.),
         Panel::Inspect => (13, 710.),
         _ => return base,

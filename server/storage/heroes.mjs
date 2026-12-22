@@ -1,3 +1,4 @@
+import {appearance,readAppearance} from '../../shared/appearance.mjs'
 import {Accounts} from './accounts.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdirSync} from 'node:fs'
@@ -21,8 +22,8 @@ export class HeroStore{
  }
  roster(username){
   return this.list.all(username).map(row=>{
-   const {name,c,style,level,gear}=JSON.parse(row.state)
-   return {name,c,style,level,gear}
+   const {name,c,style,level,gear,appearance:look}=JSON.parse(row.state)
+   return {name,c,style,level,gear,appearance:readAppearance(look)||appearance(c,style)}
   })
  }
  // Called only for a server-authenticated account. An unclaimed legacy
@@ -53,6 +54,11 @@ export class HeroStore{
   if(!m.create)return {error:'No hero found with that name.'}
   if(![0,1,2,3].includes(m.c)||![0,1].includes(m.style))return {error:'Select a class and appearance.'}
   const token=randomBytes(24).toString('base64url'),saved=newCharacter(m.name,m.c,m.style)
+  if(m.appearance!=null){
+   const look=readAppearance(m.appearance)
+   if(!look)return {error:'Select a valid appearance.'}
+   saved.appearance=look
+  }
   this.insert.run(saved.name,hash(token),serialize(saved),Date.now())
   return {saved,token}
  }

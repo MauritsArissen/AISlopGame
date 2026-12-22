@@ -155,13 +155,13 @@ impl Game {
         self.busy = true;
         self.send(json!({"t":if create{"register"}else{"login"},"v":VERSION,"username":username.trim(),"password":password}));
     }
-    pub fn enter(&mut self, name: &str, c: usize, style: usize, create: bool, key: &str) {
+    pub fn enter(&mut self, name: &str, look: &crate::actors::Look, create: bool, key: &str) {
         if self.busy || !self.online {
             return;
         }
         self.error.clear();
         self.busy = true;
-        self.send(json!({"t":"enter","v":VERSION,"name":name.trim(),"c":c,"style":style,"create":create,"key":key}));
+        self.send(json!({"t":"enter","v":VERSION,"name":name.trim(),"c":look.class,"style":look.style,"appearance":look.appearance,"create":create,"key":key}));
     }
     pub fn send(&self, m: Value) {
         let _ = self.link.send(m);
@@ -224,7 +224,7 @@ impl Game {
                 self.busy = false;
                 self.mode = Mode::Heroes;
                 if self.resuming && !self.last_hero.is_empty() {
-                    self.enter(&self.last_hero.clone(), 0, 0, false, "");
+                    self.enter(&self.last_hero.clone(), &Default::default(), false, "");
                 }
                 self.resuming = false;
             }

@@ -376,6 +376,22 @@ for (const [name,opts] of [
   }
  })
 }
+import {styles as stylesOfHeroes} from '../shared/appearance.mjs'
+const reflection={...stylesOfHeroes.presets[2],cut:12,hair:5,marks:6,iris:2,skin:3}
+add('reflection',{c:2,npc:'min',panel:'Mirror',world:false,reflection,gear:{weapon:'starter2'}})
+add('newlook',{c:2,npc:'min',panel:'Talk',world:false,heroState:{appearance:reflection}})
+add('silks',{c:2,npc:'rima',panel:'Mirror',page:1,gear:{weapon:'star2',head:'silkenhead',chest:'silkenchest',feet:'silkenfeet',pants:'silkenpants'},reflection})
+for(let i=0;i<stylesOfHeroes.cuts.length;i++){
+ const id=i%8,c=id%4,style=id>>2
+ const appearance={...stylesOfHeroes.presets[id],cut:i}
+ const sample={c,style,world:false,point:[0,-28],pitch:.023,distance:2.214,yaw:3.37,pose:1+i*.851,heroState:{appearance}}
+ add('styling'+i,sample)
+ add('nape'+i,{...sample,yaw:.33})
+ add('fringe'+i,{...sample,yaw:4.405})
+ add('dye'+i,{...sample,heroState:{appearance:{cut:i,hair:i*5%12,skin:(i+2)%12,iris:(i*7+1)%12,
+   marks:i%9,beard:i%9,hide:false}}})
+ add('cover'+i,{...sample,gear:{head:['hood','visor','regent','silkenhead','briarhead','nighthead','valehead','rosenhead'][i%8]}})
+}
 // A full turn under the same lighting is useful for detecting open seams
 // at equipment boundaries. The mounted set includes each footfall phase.
 for(let i=0;i<8;i++){

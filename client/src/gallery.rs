@@ -24,6 +24,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         "Map" => Panel::Map,
         "Trades" => Panel::Trades,
         "Guild" => Panel::Guild,
+        "Mirror" => Panel::Mirror,
         "Menu" => Panel::Menu,
         "Bags" => Panel::Bags,
         "Social" => Panel::Social,
@@ -85,6 +86,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         hud.open(&mut g, panel(s(&v["panel"])));
         hud.page = num("page", 0.) as usize;
         hud.sell = v["sell"] == true;
+        hud.reflection = serde_json::from_value(v["reflection"].clone()).ok();
         hud.offset = num("offset", 0.) as usize;
         if hud.panel == Panel::Map {
             hud.zoom = num("zoom", 1.);

@@ -5,6 +5,7 @@ import {attach,saveFields} from './character.mjs'
 import {train,bind,learn} from './loadout.mjs'
 import {claim} from './loot.mjs'
 import {economy} from './economy.mjs'
+import {mirror} from './mirror.mjs'
 import {guildCommand} from './guilds.mjs'
 import {gather,finishGather,craft,technique,hospitality} from './professions.mjs'
 import {questCommand} from './quests.mjs'
@@ -90,6 +91,7 @@ export class Realm{
    case 'craft':return craft(p,m,this)
    case 'technique':return technique(p)
    case 'stopWork':p.gather=null;return
+   case 'mirror':case 'helm':return mirror(p,m)
    case 'deliver':case 'companion':case 'barding':return guildCommand(p,m)
    case 'gather':return gather(p,m,this)
    default:return economy(p,m,this)

@@ -42,6 +42,9 @@ struct Fragment {
     @location(6) flash: f32,
     @location(7) @interpolate(flat) cutaway: f32,
 }
+fn pigment(rgb:f32)->vec3f{
+    return vec3f((vec3u(u32(rgb))>>vec3u(16,8,0))&vec3u(255))/255.;
+}
 fn animated(v: Vertex) -> Fragment {
     let inst=instances[v.index];
     var object=inst.world;
@@ -81,7 +84,19 @@ fn animated(v: Vertex) -> Fragment {
     out.clip=scene.vp*vec4f(pos,1.);
     out.uv=v.uv;
     out.kind=i32(v.attributes.x);
-    out.col=v.color*inst.tint.rgb;
+    if(inst.info.w>.5){
+        var tone=vec3f(1.);
+        if(out.kind == -10){tone=pigment(inst.tint.x);}
+        if(out.kind == -14){tone=pigment(inst.tint.y);}
+        if(out.kind == -15){tone=pigment(inst.tint.z);}
+        if(out.kind == -30){
+            tone=mix(pigment(inst.tint.x),pigment(inst.tint.y),.46);
+            out.kind=-10;
+        }
+        out.col=v.color*tone;
+    }else{
+        out.col=v.color*inst.tint.rgb;
+    }
     out.flash=inst.info.y;
     out.cutaway=inst.info.z;
     out.sun_pos=(scene.sun_vp*vec4f(pos,1.)).xyz;
@@ -165,6 +180,9 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
         c+=vec3f(.92,.8,.55)*shade*(bevel*.168+glint*.093);
         c+=vec3f(.032,.077,.14)*smoothstep(.85,1.,refl.y);
         c-=.47*max(c-vec3f(.82),vec3f(0.));
+    }else if(layer == -14){
+        let excess=max(vec3f(0.),c-.71);
+        c=c-excess+excess/(1.+excess*3.1);
     }else if(layer == -17){
         c=albedo*(.6+.6*up+.44*direct)+vec3f(.18,.19,.17)*smoothstep(.71,.81,n.y);
     }

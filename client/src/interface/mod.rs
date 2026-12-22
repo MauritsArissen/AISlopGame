@@ -2,6 +2,7 @@ mod controller;
 mod cursor;
 mod entrance;
 mod skin;
+mod stylist;
 pub use controller::Panel;
 mod actionbar;
 mod bindings;

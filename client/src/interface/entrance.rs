@@ -14,6 +14,9 @@ pub struct Entrance {
     pub creating: bool,
     pub class: usize,
     pub style: usize,
+    pub customizing: bool,
+    pub full: bool,
+    pub looks: [Option<crate::content::Appearance>; 8],
     pub name: String,
     pub angle: f32,
     choice: u32,
@@ -30,6 +33,9 @@ impl Default for Entrance {
             creating: false,
             class: 0,
             style: 0,
+            customizing: false,
+            full: false,
+            looks: [None; 8],
             name: String::new(),
             angle: -0.12,
             choice: 0,
@@ -291,7 +297,7 @@ impl Entrance {
         }
         let create = self.creating || !some;
         let left = x - 725.;
-        let chosen = if create {
+        let mut chosen = if create {
             ui.title(
                 pt(left + 173., y + 245.),
                 CENTER,
@@ -321,13 +327,16 @@ impl Entrance {
                 let pos = pt(x + (i as f32 - 0.5) * 156., y + 769.);
                 let rect = Rect::from_center_size(pos, v(51., 51.));
                 if ui.sense(rect, false).clicked() {
-                    self.style = i
+                    self.style = i;
+                    self.angle = -0.12;
                 }
                 if i == self.style {
                     ui.p().circle_filled(pos, 26., alpha(GOLD, 127));
                 }
+                let mut sample = Look::hero(self.class, i);
+                sample.appearance = self.looks[sample.identity()];
                 ui.portrait(
-                    &Look::hero(self.class, i),
+                    &sample,
                     pos,
                     19.,
                     if i == self.style { GOLD } else { BRASS },
@@ -336,7 +345,7 @@ impl Entrance {
                     ui.p().circle_filled(pos, 20., Color::from_black_alpha(92));
                 }
             }
-            ui.title(pt(x, y + 769.), CENTER, "Appearance", 14., PALE);
+            ui.title(pt(x, y + 769.), CENTER, "Build", 15., PALE);
             Look::hero(self.class, self.style)
         } else {
             ui.title(
@@ -376,58 +385,96 @@ impl Entrance {
                 alpha(SHADE, 23),
             ));
         }
-        ui.title(pt(right, y + 246.), LEFT, &class.name, 37., GOLD);
-        ui.label(
-            pt(right, y + 286.),
-            LEFT,
-            class.weapon.to_uppercase(),
-            15.,
-            hex(&class.color),
-        );
-        ui.wrap(pt(right, y + 307.), 331., &class.intro, serif(16.), PALE);
-        ui.rule(right, y + 395., 331.);
-        ui.label(pt(right, y + 421.), LEFT, "STARTING SPELLS", 13., GOLD);
-        let book = &ui.rules.spellbooks[chosen.class];
-        ui.label(pt(right, y + 563.), LEFT, "FREE LESSONS", 13., GOLD);
-        if let Some(npc) = ui
-            .rules
-            .npcs
-            .iter()
-            .find(|npc| npc.trainer == Some(chosen.class))
-        {
-            ui.label(pt(right + 327., y + 563.), RIGHT, &npc.name, 14., PALE);
-        }
-        for (i, offset) in [(0, 443.), (1, 493.), (2, 585.), (6, 635.)] {
-            let ability = &book[i];
-            let r = box_at(right, y + offset, 40., 40.);
-            ui.spell(chosen.class, i, r);
-            ui.title(r.center() + v(36., 0.), LEFT, &ability.name, 16., PALE);
-            if ability.aim == "ground" {
-                ui.label(pt(right + 327., r.center().y), RIGHT, "Area", 13., GOLD);
+        if create {
+            chosen.appearance = self.looks[chosen.identity()];
+            for (i, title) in ["Class guide", "Customize"].iter().enumerate() {
+                if ui.button(
+                    box_at(right + 171. * i as f32, y + 151., 160., 42.),
+                    title,
+                    self.customizing == (i == 1),
+                    true,
+                ) {
+                    self.customizing = i == 1;
+                    self.angle = -0.12;
+                    self.full = false;
+                    g.sound.push("open".into());
+                }
             }
-            ui.ability_tip(box_at(r.min.x, r.min.y, 332., 40.), chosen.class, i);
         }
-        ui.label(
-            pt(right, y + 707.),
-            LEFT,
-            "K  ·  Spellbook       N  ·  Talents",
-            14.,
-            PALE,
-        );
+        let editing = create && self.customizing;
+        if editing {
+            let id = chosen.identity();
+            let original = ui.rules.styles.presets[id];
+            let colors = self.looks[id].get_or_insert(original);
+            ui.title(pt(right, y + 235.), LEFT, "Appearance", 29., GOLD);
+            ui.rule(right, y + 261., 331.);
+            super::stylist::choices(ui, pt(right, y + 282.), colors, original);
+            chosen.appearance = Some(*colors);
+            if ui.button(
+                box_at(right, y + 716., 331., 40.),
+                if self.full { "Close-up" } else { "Full outfit" },
+                false,
+                true,
+            ) {
+                self.full = !self.full;
+            }
+        } else {
+            ui.title(pt(right, y + 246.), LEFT, &class.name, 37., GOLD);
+            ui.label(
+                pt(right, y + 286.),
+                LEFT,
+                class.weapon.to_uppercase(),
+                15.,
+                hex(&class.color),
+            );
+            ui.wrap(pt(right, y + 307.), 331., &class.intro, serif(16.), PALE);
+            ui.rule(right, y + 395., 331.);
+            ui.label(pt(right, y + 421.), LEFT, "STARTING SPELLS", 13., GOLD);
+            let book = &ui.rules.spellbooks[chosen.class];
+            ui.label(pt(right, y + 563.), LEFT, "FREE LESSONS", 13., GOLD);
+            if let Some(npc) = ui
+                .rules
+                .npcs
+                .iter()
+                .find(|npc| npc.trainer == Some(chosen.class))
+            {
+                ui.label(pt(right + 327., y + 563.), RIGHT, &npc.name, 14., PALE);
+            }
+            for (i, offset) in [(0, 443.), (1, 493.), (2, 585.), (6, 635.)] {
+                let ability = &book[i];
+                let r = box_at(right, y + offset, 40., 40.);
+                ui.spell(chosen.class, i, r);
+                ui.title(r.center() + v(36., 0.), LEFT, &ability.name, 16., PALE);
+                if ability.aim == "ground" {
+                    ui.label(pt(right + 327., r.center().y), RIGHT, "Area", 13., GOLD);
+                }
+                ui.ability_tip(box_at(r.min.x, r.min.y, 332., 40.), chosen.class, i);
+            }
+            ui.label(
+                pt(right, y + 707.),
+                LEFT,
+                "K  ·  Spellbook       N  ·  Talents",
+                14.,
+                PALE,
+            );
+        }
         let hero = center(x, y + 445., 484., 559.);
-        let res = ui.sense(hero, true);
-        if res.dragged() {
-            self.angle += res.drag_motion().x * 0.012
+        super::stylist::rotate(ui, hero, &mut self.angle);
+        let close = editing && !self.full;
+        if close {
+            let id = ui.requests.close_up(&chosen, self.angle);
+            super::stylist::mirror_glass(ui, hero, id);
+        } else {
+            for i in (0..10).rev() {
+                ui.p().add(Shape::ellipse_filled(
+                    pt(x, y + 688.),
+                    v(81. + i as f32 * 9., 7. + i as f32 * 1.9),
+                    Color::from_black_alpha(26),
+                ));
+            }
+            let id = ui.requests.request(&chosen, Some(self.angle));
+            ui.p().image(id, hero, UV, Color::WHITE);
         }
-        for i in (0..10).rev() {
-            ui.p().add(Shape::ellipse_filled(
-                pt(x, y + 688.),
-                v(81. + i as f32 * 9., 7. + i as f32 * 1.9),
-                Color::from_black_alpha(26),
-            ));
-        }
-        let id = ui.requests.request(&chosen, Some(self.angle));
-        ui.p().image(id, hero, UV, Color::WHITE);
         ui.label(
             pt(x, y + 729.),
             CENTER,
@@ -498,13 +545,7 @@ impl Entrance {
             can,
         ) || enter && can
         {
-            g.enter(
-                &text,
-                chosen.class,
-                chosen.style,
-                create && !self.legacy,
-                &self.claim,
-            );
+            g.enter(&text, &chosen, create && !self.legacy, &self.claim);
             self.claim.clear()
         }
         if !g.error.is_empty() {

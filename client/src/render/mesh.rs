@@ -36,6 +36,13 @@ impl Instance {
         self.tint[..3].copy_from_slice(&color);
         self
     }
+    // Each 24-bit RGB code fits exactly in one float and has no effect on
+    // the cost of a static instance. Keep the shadow palette untouched.
+    pub fn pigments(mut self, skin: u32, hair: u32, eyes: u32) -> Self {
+        self.tint = [skin as f32, hair as f32, eyes as f32, 1.];
+        self.info[3] = 1.;
+        self
+    }
     pub fn cutaway(mut self) -> Self {
         self.info[2] = 1.;
         self
@@ -90,13 +97,17 @@ impl Mesh {
 }
 pub type MeshId = usize;
 pub struct Library {
+    pub styles: crate::content::Styles,
+    pub fine: [bool; 8],
     pub meshes: Vec<Mesh>,
     lookup: HashMap<String, MeshId>,
     bind: HashMap<String, Vec<Mat4>>,
 }
 impl Library {
-    pub fn load(g: &Gpu, assets: &Assets) -> Result<Self> {
+    pub fn load(g: &Gpu, assets: &Assets, rules: &crate::content::Rules) -> Result<Self> {
         let mut models = Self {
+            styles: rules.styles.clone(),
+            fine: std::array::from_fn(|i| rules.rigs[&i.to_string()].fine),
             meshes: vec![],
             lookup: HashMap::new(),
             bind: HashMap::new(),

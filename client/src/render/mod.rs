@@ -41,7 +41,7 @@ impl Display {
         r: &Rules,
         t: &Terrain,
     ) -> anyhow::Result<Self> {
-        let mut renderer = Renderer::new(gpu, assets, 4)?;
+        let mut renderer = Renderer::new(gpu, assets, r, 4)?;
         let world = World::new(gpu, &mut renderer, t, r);
         Ok(Self {
             ui: Desktop::new(assets)?,

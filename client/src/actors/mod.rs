@@ -12,7 +12,7 @@ pub use wilds::pace;
 mod tests;
 
 use crate::{
-    content::{Gear, Rules, Site},
+    content::{Appearance, Gear, Rules, Site},
     render::mesh::{Batch, Instance, Library},
 };
 use glam::{Mat4, Vec3, vec3};
@@ -29,6 +29,7 @@ pub enum Display {
 pub struct Look {
     pub class: usize,
     pub style: usize,
+    pub appearance: Option<Appearance>,
     pub npc: Option<usize>,
     pub kind: String,
     pub gear: Gear,
@@ -197,6 +198,27 @@ impl Look {
                 b.add(lib.id(&format!("arrows/{fit}/{mount}")), instance);
             }
         }
+        let id = self.identity();
+        let colors = &lib.styles;
+        let prefs = self
+            .appearance
+            .filter(|p| p.valid(colors))
+            .unwrap_or(colors.presets[id]);
+        let painted = instance.pigments(
+            colors.skin[prefs.skin].1,
+            colors.hair[prefs.hair].1,
+            colors.iris[prefs.iris].1,
+        );
+        let covered = !prefs.hide && self.gear.contains_key("head");
+        if prefs.cut != colors.shaved {
+            let cut = format!("cut/{}/{}/{}", lib.fine[id] as u8, covered as u8, prefs.cut);
+            b.add(lib.id(&cut), painted);
+        }
+        for (prefix, index) in [("beard", prefs.beard), ("marks", prefs.marks)] {
+            if index > 0 {
+                b.add(lib.id(&format!("{prefix}/{id}/{index}")), painted);
+            }
+        }
         for slot in ["head", "shirt", "chest", "hands", "feet", "pants", "weapon"] {
             if portrait && matches!(slot, "hands" | "feet" | "pants" | "weapon") {
                 continue;
@@ -208,6 +230,7 @@ impl Look {
             };
             let equipped = self.gear.get(slot).map(String::as_str);
             let item = match (slot, equipped) {
+                ("head", _) if !covered => "base",
                 ("chest", None) => self.gear.get("shirt").map(String::as_str).unwrap_or("base"),
                 ("weapon", None) => continue,
                 ("weapon", Some(v)) if v.starts_with("starter") => "starter",
@@ -216,7 +239,10 @@ impl Look {
                 (_, Some(v)) => v,
                 (_, None) => "base",
             };
-            b.add(lib.id(&format!("{id}/{slot}/{item}")), instance);
+            b.add(
+                lib.id(&format!("{id}/{slot}/{item}")),
+                if slot == "weapon" { instance } else { painted },
+            );
         }
     }
 }

@@ -18,6 +18,7 @@ pub struct Hud {
     pub item: String,
     pub selected_slot: String,
     pub preview: String,
+    pub reflection: Option<crate::content::Appearance>,
     pub turn: f32,
     pub page: usize,
     pub offset: usize,
@@ -289,6 +290,7 @@ impl Hud {
             Panel::Social => (759., 607.),
             Panel::Trades => (825., 626.),
             Panel::Guild => (900., 626.),
+            Panel::Mirror => (786., 624.),
             Panel::Menu => (856., 729.),
             _ => (536., 563.),
         };
@@ -309,6 +311,7 @@ impl Hud {
             Panel::Social => self.social(ui, g, r),
             Panel::Trades => self.trades(ui, g, r),
             Panel::Guild => self.guild(ui, g, r),
+            Panel::Mirror => self.mirror(ui, g, r),
             Panel::Paths => self.paths(ui, g, r),
             Panel::Menu => self.settings(ui, g, r, quit),
             _ => {}

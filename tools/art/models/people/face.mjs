@@ -36,7 +36,7 @@ export function contour(a){
   const cheek=(fine?.011:.015)*falloff(abs(x)-.098,.041)*falloff(y-.18,.031)
   const lip=.008*falloff(y-.104,.017)*falloff(x,.063)
   const bridge=.009*falloff(y-.263,.021)*falloff(abs(x)-.064,.06)
-  return z+d*w+(ridge+nostril-socket+cheek+lip+bridge)*min(1,w*3)+.021*(chin-1)
+  return z+d*w+(ridge+nostril-socket+cheek+lip+bridge)*min(1,w*3)+.021*(chin-1)-.004*falloff(y-.135,.009)*falloff(x,.009)
  }
  return {shape,face}
 }
@@ -46,8 +46,8 @@ function eyes(m,a,face,s){
  const w=youthful?.055:stern?.054:.052,center=a.job==='smith'?.085:.077
  const tilt=a.smile?.002:a.elf?.009:youthful?.006:stern?.009:.004
  const radius=youthful?.0235:.019
- const height=youthful?.026:stern?.017:a.smile?.023:.019
- const brows=hue(a.hair,'22131e',a.age>.7?.42:.57)
+ const height=youthful?.026:stern?.019:a.smile?.023:.021
+ const brows=a.civil||a.foe?hue(a.hair,'22131e',a.age>.7?.42:.57):shade(a.hair,.61)
  const extent=t=>max(0,1-t*t)
  const upper=t=>eyeLine+tilt*t+height*extent(t)**.72-.002
  const lower=t=>eyeLine+tilt*t-(youthful?.016:.013)*extent(t)**.84-.002
@@ -89,21 +89,63 @@ function eyes(m,a,face,s){
  if(a.age){
   for(let n=0;n<2;n++)band(m,Array.from({length:8},(_,i)=>[...wrinkle(i*.22-.63,t=>lower(t)-.012-.007*n+.004*t),max(.04,sin(i*PI/7))]),.0024,hue(a.skin,lid,.35*a.age),ink,4)
  }
- if(a.glasses){
+ if(a.glasses)spectacles(m,s)
+}
+
+function spectacles(m,s){
   m.at(chain(T(s*.081,.22,.186),Y(s*.295)),()=>{
    m.loop(0,0,0,.057,.0048,'a66c36',metal,16,.91)
    m.loop(0,0,.002,.053,.0016,cream,ink,16,.91)
   })
   band(m,[[s*.134,.226,.166],[s*.17,.245,.113],[s*.189,.212,.013]],.0043,'69432b',metal)
   band(m,[[s*.026,.227,.2],[0,.237,.212]],.0039,'bb8842',metal)
+
+}
+function tattoo(m,s,face,style){
+ // Paint raised strokes against the same curving cheek and brow as the face.
+ const dab=(x,y,w,h,angle,color,cut=1)=>{
+  surface(m,4,9,(u,v)=>{
+   const q=2*v-1,l=(u*2-1)*w*max(.0001,1-abs(q)**cut)**(1/cut)
+   const a=s*(x+q*h*sin(angle)+l*cos(angle)),b=y+q*h*cos(angle)-l*sin(angle)
+   return [a,b,face(a,b)+.004]
+  },color,ink,{flip:s})
+ }
+ if(style==='tide'){
+  for(let i=0;i<2;i++)surface(m,2,14,(u,v)=>{
+   const x=s*(.038+v*.112)
+   const y=.172+.013*sin(5.4*v-.26)+v*.008-.021*i+(u-.5)*.021*sin(PI*v)**.52
+   return [x,y,face(x,y)+.004]
+  },i?'56dacf':'216376',ink,{flip:-s})
+ }
+ if(style==='stars'){
+  const mark=(x,y,r)=>{
+   for(let j=0;j<2;j++)dab(x,y,r*.28,r,j*PI*.5,'fce4a0',.83)
+  }
+  mark(.1,.173,.018)
+  if(s<0){mark(.126,.188,.009);mark(.059,.182,.008)}
+  else mark(.079,.15,.007)
+  for(const [x,y] of [[.135,.174],[.071,.188],[.112,.148],[.086,.16]])dab(x,y,.002,.003,.4,'ffe4a0',2)
+ }
+ if(style==='laurel'&&s>0){
+  const axis=t=>[.07+.07*t,.134+.055*t-.008*sin(t*PI)]
+  const path=Array.from({length:14},(_,j)=>{
+   const [x,y]=axis(j/13)
+   return [x,y,face(x,y)+.003,.14+.86*sin(j/13*PI*.87)]
+  })
+  band(m,path,.0031,'215c40',ink,4)
+  for(let i=0;i<4;i++){
+   const [x,y]=axis(.96-.22*i)
+   dab(x-.009,y+.011,.0067,.015,-.51,i%2?'37754f':'93ae47',1.45)
+   dab(x+.013,y-.003,.0056,.014,1.66,i%2?'78a744':'245641',1.4)
+  }
  }
 }
 
 function details(m,a,face){
  const blush=hue(a.skin,'a02d2e',a.fine?.61:.32)
  const mouth=hue(a.skin,'3d1521',.81)
- const width=a.smile?.066:a.fine?.049:.058
- const crease=t=>.102+(.0015+.011*a.smile+.049*(a.brow+.1))*t*t-.0014*cos(t*PI)+(a.freckles||a.scar?.005:.001)*t
+ const width=a.smile?.061:a.fine?.051:.057
+ const crease=t=>.102+(.0015+.012*a.smile+.035*(a.brow+.1))*t*t-.0021*cos(t*PI)+(a.freckles||a.scar?.005:.001)*t
  if(!a.low){
   for(let s of [-1,1]){
    const tip=Array.from({length:6},(_,i)=>{
@@ -123,26 +165,36 @@ function details(m,a,face){
   let t=j/7-1,x=width*t,y=crease(t)
   return [x,y,face(x,y)+.0051,.54+.46*(1-abs(t))]
  }),.0031,mouth,ink,5)
- if(a.low)return
+ if(!a.civil&&!a.foe||a.low)return
+ markings(m,a,face)
+}
+
+export function paintMarks(m,a,mark){
+ const {face}=contour(a)
+ if(mark==='specs'){for(const s of [-1,1])spectacles(m,s);return}
+ markings(m,{...a,scar:mark==='scar',freckles:mark==='freckles',paint:['sun','violet'].includes(mark)?mark:'',mark},face)
+}
+function markings(m,a,face){
  for(let s of [-1,1]){
+  if(a.mark)tattoo(m,s,face,a.mark)
   if(a.scar&&s<0){
    for(let [x0,y0,x1,y1] of [[.091,.204,.069,.151],[.129,.304,.107,.253]]){
     const path=Array.from({length:8},(_,i)=>{
      let x=s*mix(x0,x1,i/7),y=mix(y0,y1,i/7)
      return [x,y,face(x,y)+.004,.1+.9*sin(i/7*PI)]
     })
-    band(m,path,.0048,hue(a.skin,'793335',.72),ink)
-    band(m,path.map(([x,y,z,w])=>[x-.003,y,z+.0015,w]),.0015,hue(a.skin,cream,.5),ink)
+    band(m,path,.0043,hue(a.skin,'793335',.72),ink)
+    band(m,path.map(([x,y,z,w])=>[x-.003,y,z+.0015,w]),.0018,hue(a.skin,cream,.41),skin)
    }
   }
   if(a.freckles){
    for(let j=0;j<12;j++){
     const x=s*(.058+.07*((j*7)%13)/13),y=.184+.012*Math.sin(13*j+7*s)
-    const r=.0018+.001*sin(j*77)
+    const r=.0024+.0011*sin(j*77)
     surface(m,4,1,(u,v)=>{
      const t=u*2-1
      return [x+t*r,y+(v*2-1)*sqrt(1-t*t)*r,face(x,y)+.003]
-    },hue(a.skin,'78262a',.53),ink)
+    },shade(a.skin,.55),skin)
    }
   }
   if(a.paint){
@@ -179,7 +231,7 @@ export function complexion(a,x,y,f){
  const front=clamp(f*1.7,0,1)
  const cheek=falloff(y-.176,.028)*falloff(abs(x)-.105,.056)*front
  const ao=.2*falloff(y-.241,.028)*falloff(abs(x)-.078,.057)+.08*falloff(y-.14,.008)*falloff(x,.042)
- const intensity=.74+.25*front-ao+.05*falloff(y-.209,.102)-.2*smooth(.28,.398,y)
+ const intensity=.79+.214*front-ao+.05*falloff(y-.209,.102)-.2*smooth(.28,.398,y)
  const shadow=falloff(y-.151,.013)*falloff(x,.037)*.21
  const side=falloff(y-.185,.046)*falloff(abs(x)-.025,.009)*.066
  return shade(hue(a.skin,'bd4545',cheek*.29),intensity+.112*falloff(y-.173,.018)*falloff(x,.017)-shadow-side)

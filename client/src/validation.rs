@@ -73,6 +73,22 @@ pub fn entrance(assets: &Assets, r: &Rules, t: &Terrain) -> Result<()> {
     rig.display.ui.entrance.name = "Aelwyn".into();
     rig.capture(&mut g, r, t, 1600, 900, "tmp/selection.png")?;
     rig.display.ui.entrance.class = 1;
+    rig.display.ui.entrance.customizing = true;
+    rig.capture(&mut g, r, t, 1600, 900, "tmp/customize.png")?;
+    rig.display.ui.entrance.style = 1;
+    rig.display.ui.entrance.class = 3;
+    rig.display.ui.entrance.looks[7] = Some(crate::content::Appearance {
+        cut: 12,
+        marks: 6,
+        hair: 5,
+        skin: 3,
+        iris: 2,
+        ..r.styles.presets[7]
+    });
+    rig.capture(&mut g, r, t, 2560, 1080, "tmp/customize2.png")?;
+    rig.display.ui.entrance.class = 1;
+    rig.display.ui.entrance.style = 0;
+    rig.display.ui.entrance.customizing = false;
     rig.capture(&mut g, r, t, 1024, 768, "tmp/selection2.png")
 }
 
@@ -174,8 +190,10 @@ impl<'a> Fixture<'a> {
         self.wait("Account creation", |a, b| {
             a.mode == Mode::Heroes && b.mode == Mode::Heroes
         })?;
-        self.a.enter("Aelwyn", 0, 0, true, "");
-        self.b.enter("Liora", 1, 0, true, "");
+        self.a
+            .enter("Aelwyn", &crate::actors::Look::hero(0, 0), true, "");
+        self.b
+            .enter("Liora", &crate::actors::Look::hero(1, 0), true, "");
         self.wait("World entry", |a, b| {
             a.mode == Mode::World && b.mode == Mode::World && a.population == 2 && b.population == 2
         })?;

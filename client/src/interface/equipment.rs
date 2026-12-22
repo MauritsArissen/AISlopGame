@@ -583,6 +583,10 @@ impl Hud {
         if res.double_clicked() {
             self.turn = -0.16
         }
+        let show_try_on = trying.is_some_and(|it| it.slot == "head");
+        if show_try_on && let Some(a) = &mut look.appearance {
+            a.hide = false
+        }
         let tex = ui.requests.request(&look, Some(self.turn));
         ui.p().image(
             tex,
@@ -597,6 +601,24 @@ impl Hud {
             14.,
             MUTED,
         );
+        if p.gear.contains_key("head") && !show_try_on {
+            let hidden = p.appearance.is_some_and(|a| a.hide);
+            let toggle = box_at(bg.left() + 6., bg.top() + 5., 109., 32.);
+            if ui.button(
+                toggle,
+                if hidden { "Show helm" } else { "Hide helm" },
+                false,
+                true,
+            ) {
+                g.send(json!({"t":"helm","hide":!hidden}));
+            }
+            ui.hint(
+                toggle,
+                "Helmet visibility",
+                "Keeps the item equipped and its stats active. Other players see your choice.",
+                GOLD,
+            );
+        }
         for (i, key) in r.slots.iter().enumerate() {
             let x = if i < 5 { a.x + 50. } else { left.right() - 50. };
             let pos = pt(x, a.y + 109. + (i % 5) as f32 * 80.);

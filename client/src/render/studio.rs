@@ -24,6 +24,7 @@ pub struct Portraits {
 struct Request {
     look: Look,
     full: bool,
+    close: bool,
     yaw: f32,
 }
 impl Portraits {
@@ -31,17 +32,27 @@ impl Portraits {
         self.list.clear()
     }
     pub fn request(&mut self, look: &Look, yaw: Option<f32>) -> TextureId {
+        self.add(look, yaw, false)
+    }
+    pub fn close_up(&mut self, look: &Look, yaw: f32) -> TextureId {
+        self.add(look, Some(yaw), true)
+    }
+    fn add(&mut self, look: &Look, yaw: Option<f32>, close: bool) -> TextureId {
         let pos = self
             .list
             .iter()
             .position(|o| {
-                o.look == *look && o.full == yaw.is_some() && o.yaw == yaw.unwrap_or(-0.278)
+                o.look == *look
+                    && o.full == yaw.is_some()
+                    && o.close == close
+                    && o.yaw == yaw.unwrap_or(-0.278)
             })
             .unwrap_or_else(|| {
                 let i = self.list.len();
                 self.list.push(Request {
                     look: look.clone(),
                     full: yaw.is_some(),
+                    close,
                     yaw: yaw.unwrap_or(-0.278),
                 });
                 i
@@ -97,7 +108,7 @@ impl Studio {
                 r,
                 Motion {
                     t: time,
-                    portrait: !req.full,
+                    portrait: !req.full || req.close,
                     ..Default::default()
                 },
             );
@@ -108,13 +119,17 @@ impl Studio {
                 rotation,
                 &pose,
                 0.,
-                if req.full {
+                if req.full && !req.close {
                     Display::Armed
                 } else {
                     Display::Portrait
                 },
             );
-            let (focus, eye, fov) = if req.full {
+            let (focus, eye, fov) = if req.close {
+                let mut focus = rotation.transform_point3(look.joint(r, &pose));
+                focus.y -= 0.075;
+                (focus, focus + vec3(0., 0.055, 2.25), 0.435)
+            } else if req.full {
                 (vec3(0., 1.16, 0.), vec3(0., 1.36, 5.49), 0.481)
             } else {
                 let focus = rotation.transform_point3(look.joint(r, &pose));

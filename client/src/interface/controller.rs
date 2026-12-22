@@ -20,6 +20,7 @@ pub enum Panel {
     Map,
     Menu,
     Talk,
+    Mirror,
     Shop,
     Vault,
     Paths,
@@ -39,6 +40,7 @@ impl Panel {
             Self::Map => "The Chimevale",
             Self::Menu => "Game menu",
             Self::Talk => "Conversation",
+            Self::Mirror => "The inn mirror",
             Self::Shop => "Market",
             Self::Vault => "Bellhaven vault",
             Self::Paths => "Waystones",
@@ -46,7 +48,7 @@ impl Panel {
         }
     }
     pub fn needs_npc(self) -> bool {
-        matches!(self, Self::Talk | Self::Vault | Self::Shop)
+        matches!(self, Self::Talk | Self::Vault | Self::Shop | Self::Mirror)
     }
 }
 pub const PANELS: [(Panel, Key, &str); 8] = [
@@ -86,6 +88,7 @@ impl Hud {
         }
         self.unit_menu = None;
         self.panel = p;
+        self.reflection = None;
         self.drag_binding = None;
         self.refund = false;
         if p != Panel::None {

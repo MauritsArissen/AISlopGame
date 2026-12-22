@@ -2,7 +2,7 @@
 //! A fresh baseline replaces all caches, including during reconnect.
 use crate::{
     actors::Look,
-    content::{Bag, Gear, Rules},
+    content::{Appearance, Bag, Gear, Rules},
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Vec2, vec2};
@@ -16,6 +16,7 @@ pub struct HeroSummary {
     pub name: String,
     pub c: usize,
     pub style: usize,
+    pub appearance: Option<Appearance>,
     pub level: u32,
     pub gear: Gear,
 }
@@ -24,6 +25,7 @@ impl HeroSummary {
         Look {
             class: self.c,
             style: self.style,
+            appearance: self.appearance,
             gear: self.gear.clone(),
             ..Default::default()
         }
@@ -69,6 +71,7 @@ pub struct Hero {
     pub name: String,
     pub c: usize,
     pub style: usize,
+    pub appearance: Option<Appearance>,
     pub gear: Gear,
     pub x: f32,
     pub z: f32,
@@ -133,6 +136,7 @@ impl Hero {
         Look {
             class: self.c,
             style: self.style,
+            appearance: self.appearance,
             gear: self.gear.clone(),
             ..Default::default()
         }
@@ -151,6 +155,7 @@ pub struct Peer {
     pub name: String,
     pub c: usize,
     pub style: usize,
+    pub appearance: Option<Appearance>,
     pub gear: Gear,
     pub x: f32,
     pub z: f32,
@@ -184,6 +189,7 @@ impl Peer {
         Look {
             class: self.c,
             style: self.style,
+            appearance: self.appearance,
             gear: self.gear.clone(),
             ..Default::default()
         }

@@ -219,6 +219,15 @@ fn first_session_through_native_interface() {
     p.until(|g| g.mode == Mode::Heroes);
     p.click(249., 413.);
     p.click(878., 769.);
+    p.click(1420., 171.);
+    assert!(p.ui.entrance.customizing);
+    p.click(1500., 302.);
+    p.click(1201., 566.);
+    p.click(1479., 637.);
+    p.click(1343., 738.);
+    assert!(p.ui.entrance.full);
+    let design = p.ui.entrance.looks[5].unwrap();
+    assert_eq!((design.cut, design.hair, design.iris), (6, 0, 10));
     p.click(648., 831.);
     p.text("Ivory");
     assert_eq!(p.ui.entrance.name, "Ivory");
@@ -227,6 +236,7 @@ fn first_session_through_native_interface() {
     assert_eq!(p.game.snapshot.me.name, "Ivory");
     assert_eq!(p.game.snapshot.me.c, 1);
     assert_eq!(p.game.snapshot.me.style, 1);
+    assert_eq!(p.game.snapshot.me.look().appearance, Some(design));
     p.press(Key::Num1);
     p.press(Key::T);
     assert_eq!(p.game.view.target, None);
@@ -411,7 +421,8 @@ fn multiplayer_frame_actions_and_custom_layout() {
     p.until(|g| g.online);
     p.game.login("UiChecks", "local-secret-ui".into(), true);
     p.until(|g| g.mode == Mode::Heroes);
-    p.game.enter("Marin", 0, 0, true, "");
+    p.game
+        .enter("Marin", &crate::actors::Look::hero(0, 0), true, "");
     p.until(|g| g.mode == Mode::World);
     let me = p.game.snapshot.me.id.clone();
     p.press(Key::B);
@@ -465,7 +476,10 @@ fn multiplayer_frame_actions_and_custom_layout() {
         .unwrap()
         .login("UiFriend", "local-secret-friend".into(), true);
     p.wait_peer(|g| g.mode == Mode::Heroes);
-    p.peer.as_mut().unwrap().enter("Liora", 1, 1, true, "");
+    p.peer
+        .as_mut()
+        .unwrap()
+        .enter("Liora", &crate::actors::Look::hero(1, 1), true, "");
     p.wait_peer(|g| g.mode == Mode::World);
     let other = p.peer.as_ref().unwrap().snapshot.me.id.clone();
     p.until(|g| g.actors.all.contains_key(&other));

@@ -16,6 +16,8 @@ import {charger} from './models/stable.mjs'
 import {workshop} from './models/workshop.mjs'
 import {pick,fishingRod,sickle} from './models/trades.mjs'
 import {orders} from './models/people/orders.mjs'
+import {wardrobe} from './models/head.mjs'
+import {styles} from '../../shared/appearance.mjs'
 import {identity} from './models/people/identity.mjs'
 import {localTree} from './world/biomes.mjs'
 import {oak,spruce,rockModel,grass,mountains} from './world/landscape.mjs'
@@ -62,6 +64,7 @@ function mesh(name,m){
  triangles+=m.idx.length/3
  put('mesh/'+name,geometry(v,m.idx),true)
 }
+wardrobe(mesh)
 const rigs={}
 for(let i=0;i<8;i++){
  const a={c:i%4,style:i>>2}
@@ -262,7 +265,7 @@ const camps=world.camps.map(({type,x,z,count})=>{
  return {...camp,boss:world.bosses.includes(type)}
 })
 const data={
- version:VERSION,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
+ version:VERSION,styles,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
  slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,
  platforms:world.platforms.map(({t,x,z,w,d,stairs})=>{

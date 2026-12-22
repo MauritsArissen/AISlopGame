@@ -1,6 +1,6 @@
 use crate::assets::Assets;
 use anyhow::{Result, ensure};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
@@ -86,6 +86,7 @@ pub struct Site {
     pub station: String,
     pub town: String,
     pub guild: String,
+    pub mirror: bool,
     pub trade: String,
     pub bank: Option<[f32; 2]>,
     pub trainer: Option<usize>,
@@ -248,8 +249,41 @@ pub struct Barding {
     pub id: String,
     pub seals: usize,
 }
+#[derive(Copy, Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
+pub struct Appearance {
+    pub cut: usize,
+    pub beard: usize,
+    pub marks: usize,
+    pub skin: usize,
+    pub hair: usize,
+    pub iris: usize,
+    pub hide: bool,
+}
+impl Appearance {
+    pub fn valid(&self, s: &Styles) -> bool {
+        self.cut < s.cuts.len()
+            && self.beard < s.beards.len()
+            && self.marks < s.marks.len()
+            && self.skin < s.skin.len()
+            && self.hair < s.hair.len()
+            && self.iris < s.iris.len()
+    }
+}
+#[derive(Clone, Deserialize)]
+pub struct Styles {
+    pub cuts: Vec<String>,
+    pub beards: Vec<String>,
+    pub marks: Vec<String>,
+    pub skin: Vec<(String, u32)>,
+    pub hair: Vec<(String, u32)>,
+    pub iris: Vec<(String, u32)>,
+    pub fee: u32,
+    pub presets: [Appearance; 8],
+    pub shaved: usize,
+}
 #[derive(Deserialize)]
 pub struct Rules {
+    pub styles: Styles,
     pub spellbooks: Vec<Vec<Spell>>,
     pub trees_of_talents: Vec<Vec<Talent>>,
     pub version: String,
@@ -312,6 +346,11 @@ impl Rules {
                     .all(|book| book.len() == 10 && book.iter().enumerate().all(|(i, s)| i == s.id))
                 && data.trees_of_talents.iter().all(|tree| tree.len() == 9),
             "Incomplete spell or talent definitions"
+        );
+        ensure!(
+            data.styles.shaved < data.styles.cuts.len()
+                && data.styles.presets.iter().all(|p| p.valid(&data.styles)),
+            "Invalid character presets"
         );
         Ok(data)
     }

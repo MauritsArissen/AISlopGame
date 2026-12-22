@@ -350,6 +350,9 @@ impl Hud {
         if !n.station.is_empty() {
             services.push((Panel::Trades, n.station.as_str()))
         }
+        if n.mirror {
+            services.push((Panel::Mirror, "Inn mirror"))
+        }
         if n.id == "ness" {
             services.push((Panel::Vault, "Vault"))
         }

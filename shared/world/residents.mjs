@@ -6,7 +6,7 @@ function resident(town,use,u,v,id,name,role,face,c,say,station='',shop=[]){
  const room=rooms.find(r=>r.town===town&&r.use===use)
  if(!room)throw Error('Missing home for '+id)
  const angle=room.q*Math.PI/2+Math.atan2(-u,room.d/2-v)
- residents.push({id,name,role,...localPoint(room,u,v),angle,face,c,say,station,shop,room:room.id})
+ residents.push({id,name,role,...localPoint(room,u,v),angle,face,c,say,station,shop,room:room.id,mirror:use==='tavern'})
 }
 resident('haven','tavern',-1.42,.4,'min','Min Nutmeg','The Tin Cup',56,0,
  'If you need to put your feet up, stay a spell. Eight seconds indoors will get your second wind back.','Cooking',['bread','feast','potion','bud','fish'])

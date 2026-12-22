@@ -122,8 +122,13 @@ pub struct Renderer {
     sparks: Scratch,
 }
 impl Renderer {
-    pub fn new(g: &Gpu, assets: &Assets, samples: u32) -> Result<Self> {
-        let library = Library::load(g, assets)?;
+    pub fn new(
+        g: &Gpu,
+        assets: &Assets,
+        rules: &crate::content::Rules,
+        samples: u32,
+    ) -> Result<Self> {
+        let library = Library::load(g, assets, rules)?;
         let atlas = Atlas::load(g, assets)?;
         let shadow = view(&g.target("Sunlight", 2048, 2048, DEPTH, 1));
         let sampler = g.d.create_sampler(&SamplerDescriptor {

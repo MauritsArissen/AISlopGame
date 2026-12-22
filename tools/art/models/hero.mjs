@@ -3,7 +3,7 @@ import {S} from '../render/math.mjs'
 import {localSleeve} from './people/finery.mjs'
 import {wear} from '../../../shared/catalog/vestments.mjs'
 import {outfit} from './people/identity.mjs'
-import {head} from './head.mjs'
+import {head,pigment} from './head.mjs'
 import {torso,waist,skirt} from './people/tailoring.mjs'
 import {bracer,hand,thigh,greave,shoe,mantle} from './people/limbs.mjs'
 import {cloak} from './people/cloak.mjs'
@@ -63,5 +63,5 @@ export function costume(actor,slot){
    m.part(leg+2,()=>(simple?slippers:shoe)(m,a,side))
   }
  }
- return m
+ return player&&slot!=='weapon'?pigment(m,a):m
 }
