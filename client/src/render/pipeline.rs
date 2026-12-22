@@ -138,7 +138,11 @@ impl Renderer {
             std::mem::size_of::<Camera>() as u64,
         );
         let instances = g.data_buffer("Instances", BufferUsages::STORAGE, 96 * 65536);
-        let joints = g.data_buffer("Joint palettes", BufferUsages::STORAGE, 64 * 24 * 512);
+        let joints = g.data_buffer(
+            "Joint palettes",
+            BufferUsages::STORAGE,
+            64 * 2 * crate::actors::pose::JOINTS as u64 * 512,
+        );
         let f = ShaderStages::FRAGMENT;
         let v = ShaderStages::VERTEX;
         let layout = g.d.create_bind_group_layout(&BindGroupLayoutDescriptor {

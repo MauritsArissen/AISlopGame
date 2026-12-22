@@ -2,13 +2,13 @@
 export function frontier(item,recipes,quest){
  item('amethyst','Nightglass',14,3,44,{sheet:'outfit',note:'A shard that catches the starlight. Used in high smithing.'})
  item('mariner','Light of the Lost',15,3,150,{sheet:'outfit',slot:'charm',power:6,hp:20,level:4,note:'Shaves 45 seconds off your Bellhaven recall.'})
- item('braid','Thornweave Band',28,4,270,{slot:'ring',power:10,hp:33,armor:4,level:7,note:'At full focus, dealing damage restores 4% health. 8s recovery.'})
- item('glacier','Rimeglass Signet',8,4,293,{slot:'ring',power:13,hp:25,level:8,note:'Rooted and stunned enemies take 12% more damage from you.'})
- item('eclipse','Starmoth Lantern',14,4,380,{sheet:'outfit',slot:'charm',power:17,armor:8,hp:25,level:8,note:'Critical hits restore 5 focus.'})
- item('regent','Diadem of Salt',4,5,1180,{slot:'head',power:14,armor:16,hp:45,level:11,note:'The lost crown of Ione, with sea glass set in its crest.'})
+ item('braid','Thornweave Band',1,4,270,{sheet:'heirlooms',slot:'ring',power:10,hp:33,armor:4,level:7,note:'At full focus, dealing damage restores 4% health. 8s recovery.'})
+ item('glacier','Rimeglass Signet',2,4,293,{sheet:'heirlooms',slot:'ring',power:13,hp:25,level:8,note:'Rooted and stunned enemies take 12% more damage from you.'})
+ item('eclipse','Starmoth Lantern',4,4,380,{sheet:'heirlooms',slot:'charm',power:17,armor:8,hp:25,level:8,note:'Critical hits restore 5 focus.'})
+ item('regent','Diadem of Salt',0,5,1180,{sheet:'heirlooms',slot:'head',power:14,armor:16,hp:45,level:11,note:'The lost crown of Ione, with sea glass set in its crest.'})
  item('atlas','Wayfarer’s Chart',32,2,37,{buff:'survey',note:'Reveal nearby resources on the world map for five minutes.'})
- item('caravan','Orchard Honey',13,2,23,{sheet:'outfit',buff:'honey',note:'Restore an extra 2 focus per second for five minutes.'})
- item('tackle','Silverline Charm',9,2,89,{slot:'charm',hp:17,power:4,note:'Fish 35% faster.'})
+ item('caravan','Orchard Honey',5,2,23,{sheet:'heirlooms',buff:'honey',note:'Restore an extra 2 focus per second for five minutes.'})
+ item('tackle','Silverline Charm',3,2,89,{sheet:'heirlooms',slot:'charm',hp:17,power:4,note:'Fish 35% faster.'})
  Object.assign(recipes,{
   tackle:['Smithing',2,{ingot:1,fish:2,fang:2},1],
   caravan:['Cooking',2,{bud:3,lily:1},2],

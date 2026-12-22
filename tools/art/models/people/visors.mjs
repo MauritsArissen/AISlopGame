@@ -5,7 +5,7 @@ import {head} from '../head.mjs'
 
 const sides=[-1,1]
 const {sin,cos,abs}=Math
-const unveiled={
+export const unveiled={
  tiara:{skin:'84acc5',hair:'e2f4ff',iris:'52e6ea',cut:'silk',elf:true,paint:'violet',brow:-.199},
  sail:{skin:'aa5e37',hair:'412534',iris:'92745d',cut:'windswept',beard:'trim',scar:true,smile:.58},
  plumes:{skin:'b26b4e',hair:'7b2822',iris:'f1be46',cut:'short',beard:'forge',scar:true,age:.56,brow:-.23},

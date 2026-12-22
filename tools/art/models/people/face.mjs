@@ -9,7 +9,7 @@ export const eyeLine=.226
 
 // Anatomical rings give a real back of the skull, jaw, cheek ridge and brow.
 // The facial details evaluate the same surface, including asymmetric marks.
-function contour(a){
+export function contour(a){
  const fine=a.fine
  const wide=a.job==='smith'||a.job==='miller'
  const jaw=a.elf?(fine?a.paint==='sun'?.946:.817:.916):fine?(a.smile?1.048:a.freckles?.971:.897):wide?1.14:a.beard==='scruff'?.927:1.086
@@ -175,22 +175,17 @@ function ear(m,a,s){
  }
 }
 
+export function complexion(a,x,y,f){
+ const front=clamp(f*1.7,0,1)
+ const cheek=falloff(y-.176,.028)*falloff(abs(x)-.105,.056)*front
+ const ao=.2*falloff(y-.241,.028)*falloff(abs(x)-.078,.057)+.08*falloff(y-.14,.008)*falloff(x,.042)
+ const intensity=.74+.25*front-ao+.05*falloff(y-.209,.102)-.2*smooth(.28,.398,y)
+ const shadow=falloff(y-.151,.013)*falloff(x,.037)*.21
+ const side=falloff(y-.185,.046)*falloff(abs(x)-.025,.009)*.066
+ return shade(hue(a.skin,'bd4545',cheek*.29),intensity+.112*falloff(y-.173,.018)*falloff(x,.017)-shadow-side)
+}
 export function visage(m,a){
- const {face,shape}=contour(a),sides=a.low?22:54
- surface(m,sides,shape.length-1,(u,v,i,j)=>{
-  const [y,r,d,z]=shape[j],angle=(u-.5)*TAU
-  let x=r*sin(angle)
-  return [x,y,cos(angle)>=0?face(x,y):z+d*cos(angle)]
- },(u,v,[x,y])=>{
-  const front=clamp(cos((u-.5)*TAU)*1.7,0,1)
-  const cheek=falloff(y-.176,.028)*falloff(abs(x)-.105,.056)*front
-  const ao=.2*falloff(y-.241,.028)*falloff(abs(x)-.078,.057)+.08*falloff(y-.14,.008)*falloff(x,.042)
-  const intensity=.74+.25*front-ao+.05*falloff(y-.209,.102)-.2*smooth(.28,.398,y)
-  const shadow=falloff(y-.151,.013)*falloff(x,.037)*.21
-  const side=falloff(y-.185,.046)*falloff(abs(x)-.025,.009)*.066
-  return shade(hue(a.skin,'bd4545',cheek*.29),intensity+.112*falloff(y-.173,.018)*falloff(x,.017)-shadow-side)
- },skin,{closed:true})
+ const {face}=contour(a)
  details(m,a,face)
  for(let s of [-1,1]){ear(m,a,s);eyes(m,a,face,s)}
 }
-

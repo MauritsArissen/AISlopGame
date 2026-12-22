@@ -22,7 +22,9 @@ fn back(m: Motion, horse: bool) -> Mat4 {
     let spring = 0.046 * (m.land * PI).sin();
     tr(
         0.,
-        0.808 + (bob - 0.041) * m.speed - 0.054 * m.windup + 0.014 * cast - spring,
+        (if horse { 0.969 } else { 0.808 }) + (bob - 0.041) * m.speed - 0.054 * m.windup
+            + 0.014 * cast
+            - spring,
         0.126 * cast,
     ) * rx(
         slope + 0.013 * (m.t * 2.).sin() + m.speed * 0.047 * m.phase.cos() - 0.068 * m.windup
@@ -83,8 +85,16 @@ fn step(b: &mut Pose, m: Motion, i: usize, horse: bool) {
         -0.004,
         if rear { -0.511 } else { 0.416 },
     );
-    let hinge = vec3(0., -0.376, if rear { 0.098 } else { -0.065 });
-    let ankle = vec3(0., -0.334, if rear { -0.145 } else { 0.053 });
+    let hinge = vec3(
+        0.,
+        if horse { -0.447 } else { -0.376 },
+        if rear { 0.098 } else { -0.065 },
+    );
+    let ankle = vec3(
+        0.,
+        if horse { -0.424 } else { -0.334 },
+        if rear { -0.145 } else { 0.053 },
+    );
     let trot = if horse { m.slow } else { 0. };
     let offset = if horse {
         let run = [0.199, 0.038, 0.689, 0.54][i];
@@ -139,7 +149,7 @@ pub fn gait(kind: &str, m: Motion) -> Pose {
     } = m;
     let attack = (m.cast * PI).sin();
     let idle = if m.portrait { 0.29 } else { 1. - speed * 0.57 };
-    let mut b = [Mat4::IDENTITY; 24];
+    let mut b = [Mat4::IDENTITY; JOINTS];
     b[0] = back(m, horse);
     let yaw = (if horse { 0.041 } else { 0.129 }) * (t * 1.6).sin() * idle;
     let nod = if horse {
@@ -173,7 +183,44 @@ pub fn gait(kind: &str, m: Motion) -> Pose {
     let wag = (t * 4.21).sin();
     b[10] =
         b[0] * tr(0., 0.176, -0.689) * ry(0.208 * wag) * rx(0.11 * (t * 2.91).sin() + speed * 0.26);
-    if !horse && !ram {
+    if horse {
+        // A quick pinna twitch is independent on each side. The poll
+        // guides the cheeks while the lower lip moves about the jaw.
+        for i in 0..2 {
+            let side = i as f32 * 2. - 1.;
+            let twitch = ((t * 1.376 + side * 1.12).sin().max(0.)).powi(19);
+            b[12 + i] = b[1]
+                * tr(side * 0.111, 0.217, -0.046)
+                * rz(-side * (0.14 * twitch + 0.12 * speed))
+                * rx(-0.31 * twitch - 0.18 * speed)
+                * tr(-side * 0.111, -0.217, 0.046);
+        }
+        b[11] = b[1]
+            * tr(0., -0.064, 0.037)
+            * rx(0.026 * ((t * 2.181).sin() + 0.55 * (t * 3.73).sin() + 1.55) * (1. - speed))
+            * tr(0., 0.064, -0.037);
+        // Follow-through travels down the tail one section at a time.
+        let swish = (t * 1.31).sin().max(0.).powi(7);
+        let lateral = |delay: f32| {
+            0.121 * (t * 2.41 - delay).sin()
+                + 0.412 * swish * (t * 5.31 - delay).sin()
+                + speed * 0.128 * (phase - delay).sin()
+        };
+        b[10] = b[0]
+            * tr(0., 0.176, -0.689)
+            * rz(lateral(0.))
+            * rx(speed * 0.379 + 0.04 * (t * 2.31).sin());
+        b[14] = b[10]
+            * tr(0., -0.19, -0.311)
+            * rz(lateral(0.641))
+            * rx(0.147 * speed * (phase - 0.51).sin())
+            * tr(0., 0.19, 0.311);
+        b[15] = b[14]
+            * tr(0., -0.544, -0.363)
+            * rz(lateral(1.092))
+            * rx(0.164 * speed * (phase - 1.08).sin() + 0.129 * (t * 2.01).sin())
+            * tr(0., 0.544, 0.363);
+    } else if !ram {
         let open =
             0.026 + (t * 3.1).sin() * 0.023 + 0.13 * m.windup + 0.271 * attack + 0.073 * speed;
         b[11] = b[1]

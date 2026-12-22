@@ -45,13 +45,26 @@ struct Fragment {
 fn animated(v: Vertex) -> Fragment {
     let inst=instances[v.index];
     var object=inst.world;
-    if(inst.info.x>0.){
+    if(v.attributes.z<0. && inst.info.x>0.){
+        // Weighted surfaces live in the common bind pose. Props, eyes,
+        // blades and other joint-local meshes use the first palette.
+        let base=u32(inst.info.x)+28u;
+        let ids=(vec4u(u32(v.attributes.y))>>vec4u(0,5,10,15))&vec4u(31);
+        let packed=u32(-v.attributes.z-1.);
+        let w=vec3f((vec3u(packed)>>vec3u(0,8,16))&vec3u(255));
+        let weights=vec4f(w,255.-w.x-w.y-w.z)/255.;
+        var skin=joints[base+ids.x]*weights.x;
+        if(weights.y>0.){skin+=joints[base+ids.y]*weights.y;}
+        if(weights.z>0.){skin+=joints[base+ids.z]*weights.z;}
+        if(weights.w>0.){skin+=joints[base+ids.w]*weights.w;}
+        object=object*skin;
+    }else if(inst.info.x>0.){
         object=object*joints[u32(inst.info.x+v.attributes.y)];
     }
     var out: Fragment;
     var pos=(object*vec4f(v.pos,1.)).xyz;
     let wind=v.attributes.z;
-    if(wind!=0.){
+    if(wind!=0. && inst.info.x==0.){
         let t=scene.params.x;
         let w=sin(t*1.72+pos.x*.62+pos.z*.43)+.4*sin(t*3.1+pos.z*1.3);
         pos+=wind*w*vec3f(.083,.017,.037);
@@ -324,4 +337,3 @@ fn noise(p:vec2f)->f32{
     c+=vec3f(smoothstep(.9982,1.,hash(floor(v.xz/y*350.)))*night*smoothstep(.04,.3,y));
     return vec4f(c,1.);
 }
-

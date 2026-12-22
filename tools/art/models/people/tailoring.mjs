@@ -124,14 +124,6 @@ function tunic(m,a){
   {warp:([x,y,z],t,i)=>[x,y-.048*i*max(0,cos(t)),z]})
 }
 export function torso(m,a){
- const [cloth,deep,trim,light,steel,accent]=a.palette
- const waisted=a.fine&&!a.plate,stocky=a.job==='miller'||a.job==='smith'
- const r=waisted?.174:stocky?.255:.204
- const broad=a.plate?.31:.28
- m.loft([[-.034,r+.036,.157],[.053,r+.017,.146],[.108,r,.14],[.195,r+.014,.153],[.269,r+.039,.166],[.331,broad*.94,.185],
-  [.394,broad,.178],[.451,broad*.971,.151],[.492,.211,.144],[.53,.126,.112]],18,a.plate?deep:cloth,fabric,{
-   power:.87,shade:(c,j,i)=>shade(c,.74+sin(.221*j)*.24+.054*cos(i*4.186))})
- m.loft([[.471,.118,.089],[.54,.113,.11],[.612,.111,.105],[.691,.12,.113]],14,a.foe?deep:shade(a.skin,.82),a.foe?ink:skin)
  if(!a.civil&&!a.foe&&!a.gear.chest){
   if(!a.gear.shirt||a.gear.shirt==='homespun')neckline(m,a)
   else tunic(m,a)
@@ -144,7 +136,6 @@ export function torso(m,a){
 export function waist(m,a){
  const [cloth,deep,trim,light,steel,accent]=a.palette
  const w=a.fine?.221:a.job==='smith'||a.job==='miller'?.29:.247
- m.loft([[-.19,w*.95,.146],[-.098,w+.011,.163],[.041,w,.158],[.151,w*.82,.14]],16,deep,fabric)
  const lean=([x,y,z])=>[x,y-.113*x,z]
  ring(m,[[-.073,w+.012,.174],[-.017,w+.012,.173],[.057,w,.166],[.084,w*.93,.168]],belt,leather,{warp:lean})
  for(let y of [-.072,.061])ring(m,[[y,w+.02,.18],[y+.016,w+.019,.179]],y>0?trim:'a35a2e',y>0?metal:leather,{warp:lean})

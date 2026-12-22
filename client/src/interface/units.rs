@@ -291,68 +291,86 @@ impl Hud {
         };
         let mut overflow = Vec::new();
         let mut i = 0;
-        let mut draw =
-            |sprite: usize, duration: f32, label: &str, desc: &str, charges: u32, harmful: bool| {
-                if duration <= 0. && charges == 0 {
-                    return;
-                }
-                if i >= 19 && count > 20 {
-                    overflow.push(label.to_owned());
-                    return;
-                }
-                let step = size + if dense { 4. } else { 5. };
-                let cols = if dense { 10 } else { 8 };
-                let k = i % cols;
-                let row = i / cols;
-                let r = box_at(
-                    pos.x + 5. + k as f32 * step,
-                    pos.y + if compact { 65. } else { 85. } + row as f32 * step,
-                    size,
-                    size,
-                );
-                let edge = if harmful { RED } else { RIM };
-                let tile = |sheet: TextureId, n| ui.tile(sheet, n, 4, 4, r, edge);
-                match sprite {
-                    400.. => tile(ui.art.passes.id(), sprite - 400),
-                    300.. => tile(ui.art.arts.id(), sprite - 300),
-                    200.. => tile(ui.art.outfit.id(), sprite - 200),
-                    100.. => tile(ui.art.heroics.id(), sprite - 100),
-                    20.. => ui.tile(ui.art.items.id(), sprite - 20, 6, 6, r, edge),
-                    _ => {
-                        ui.spell(sprite / 5, sprite % 5, r);
-                        if harmful {
-                            ui.border(r.expand(1.), 1.4, RED);
-                        }
+        let mut draw = |sheet: &str,
+                        sprite: usize,
+                        duration: f32,
+                        label: &str,
+                        desc: &str,
+                        charges: u32,
+                        harmful: bool| {
+            if duration <= 0. && charges == 0 {
+                return;
+            }
+            if i >= 19 && count > 20 {
+                overflow.push(label.to_owned());
+                return;
+            }
+            let step = size + if dense { 4. } else { 5. };
+            let cols = if dense { 10 } else { 8 };
+            let k = i % cols;
+            let row = i / cols;
+            let r = box_at(
+                pos.x + 5. + k as f32 * step,
+                pos.y + if compact { 65. } else { 85. } + row as f32 * step,
+                size,
+                size,
+            );
+            let edge = if harmful { RED } else { RIM };
+            match sheet {
+                "spells" => {
+                    ui.spell(sprite / 5, sprite % 5, r);
+                    if harmful {
+                        ui.border(r.expand(1.), 1.4, RED);
                     }
                 }
-                if duration.is_finite() {
-                    let timer = if charges > 0 {
-                        charges.to_string()
-                    } else if duration > 60. {
-                        format!("{}m", (duration / 60.).ceil())
-                    } else {
-                        format!("{}", duration.ceil())
-                    };
-                    outlined(
-                        ui,
-                        r.center_bottom() - v(0., 3.),
-                        &timer,
-                        serif(if compact { 11. } else { 13. }),
-                        WHITE,
-                    );
-                }
-                ui.hint(r, label, desc, if harmful { RED } else { GOLD });
-                i += 1;
-            };
+                "arts" => ui.tile(ui.art.arts.id(), sprite, 4, 4, r, edge),
+                "heroics" | "" => ui.tile(ui.art.heroics.id(), sprite, 4, 4, r, edge),
+                other => ui.icon(other, sprite, r, edge),
+            }
+            if duration.is_finite() {
+                let timer = if charges > 0 {
+                    charges.to_string()
+                } else if duration > 60. {
+                    format!("{}m", (duration / 60.).ceil())
+                } else {
+                    format!("{}", duration.ceil())
+                };
+                outlined(
+                    ui,
+                    r.center_bottom() - v(0., 3.),
+                    &timer,
+                    serif(if compact { 11. } else { 13. }),
+                    WHITE,
+                );
+            }
+            ui.hint(r, label, desc, if harmful { RED } else { GOLD });
+            i += 1;
+        };
         if let Some(foe) = g.snapshot.foes.get(&a.id) {
             if foe.hp <= 0. {
                 return;
             }
             if foe.stunned {
-                draw(3, f32::INFINITY, "Stunned", "Cannot act.", 0, true)
+                draw(
+                    "spells",
+                    3,
+                    f32::INFINITY,
+                    "Stunned",
+                    "Cannot act.",
+                    0,
+                    true,
+                )
             }
             if foe.rooted {
-                draw(13, f32::INFINITY, "Rooted", "Cannot move.", 0, true)
+                draw(
+                    "spells",
+                    13,
+                    f32::INFINITY,
+                    "Rooted",
+                    "Cannot move.",
+                    0,
+                    true,
+                )
             }
             if foe.marks > 0 {
                 let (sprite, name) = if me.c == 1 {
@@ -361,6 +379,7 @@ impl Hud {
                     (15, "Static")
                 };
                 draw(
+                    "spells",
                     sprite,
                     0.,
                     name,
@@ -387,19 +406,13 @@ impl Hud {
             if info.is_null() {
                 continue;
             }
-            let first = match s(&info["sheet"]) {
-                "items" => 20,
-                "outfit" => 200,
-                "arts" => 300,
-                "passes" => 400,
-                _ => 100,
-            };
             let mut note = s(&info["note"]).to_owned();
             if own && matches!(id.as_str(), "midnight" | "parallax") {
                 note = format!("Starfall Thread echoes left — {}.", me.echoes)
             }
             draw(
-                first + n(&info["icon"]) as usize,
+                s(&info["sheet"]),
+                n(&info["icon"]) as usize,
                 *left,
                 s(&info["name"]),
                 &note,
@@ -416,7 +429,8 @@ impl Hud {
                 _ => (1, "Barrier"),
             };
             draw(
-                icon,
+                if icon >= 300 { "arts" } else { "spells" },
+                icon % 300,
                 guard,
                 label,
                 &format!("Absorbs {barrier:.0} more damage."),
@@ -426,6 +440,7 @@ impl Hud {
         }
         if own {
             draw(
+                "spells",
                 0,
                 0.,
                 "Radiance",
@@ -434,9 +449,18 @@ impl Hud {
                 false,
             )
         }
-        draw(18, haste, "Featherstep", "Move 55% faster.", 0, false);
         draw(
-            34,
+            "spells",
+            18,
+            haste,
+            "Featherstep",
+            "Move 55% faster.",
+            0,
+            false,
+        );
+        draw(
+            "heirlooms",
+            7,
             fed,
             "Well fed",
             "Gain 6 power from a River Supper.",

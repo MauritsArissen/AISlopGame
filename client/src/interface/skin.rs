@@ -10,7 +10,7 @@ pub use egui::{
     StrokeKind, TextureId, Vec2, pos2 as pt, vec2 as v,
 };
 use egui::{Response, Sense, TextureHandle, Ui, epaint::Vertex};
-use std::f32::consts::TAU;
+use std::{collections::HashMap, f32::consts::TAU};
 
 pub const GOLD: Color = rgb(0xffdb87);
 pub const PALE: Color = rgb(0xfff1cf);
@@ -69,12 +69,9 @@ pub struct Art {
     pub haven: TextureHandle,
     pub heroics: TextureHandle,
     pub arts: TextureHandle,
-    pub supplies: TextureHandle,
-    pub passes: TextureHandle,
-    pub outfit: TextureHandle,
+    pub catalog: HashMap<String, (TextureHandle, usize)>,
     pub chimevale: TextureHandle,
     pub spells: TextureHandle,
-    pub items: TextureHandle,
 }
 impl Art {
     pub fn load(ctx: &Context, assets: &Assets) -> anyhow::Result<Self> {
@@ -128,12 +125,16 @@ impl Art {
             );
             Ok(ctx.load_texture(id, color, egui::TextureOptions::LINEAR))
         };
+        let manifest: HashMap<String, usize> = serde_json::from_slice(&assets.get("item-art")?)?;
+        let mut catalog = HashMap::with_capacity(manifest.len());
+        for (name, n) in manifest {
+            let texture = read(&format!("icons/{name}.png"))?;
+            catalog.insert(name, (texture, n));
+        }
         Ok(Self {
+            catalog,
             heroics: read("icons/heroics.png")?,
             arts: read("icons/arts.png")?,
-            supplies: read("icons/supplies.png")?,
-            passes: read("icons/passes.png")?,
-            outfit: read("icons/outfit.png")?,
             chimevale: ctx.load_texture(
                 "Chimevale",
                 egui::ColorImage::from_rgba_unmultiplied([2048, 2048], &assets.get("art/chart")?),
@@ -141,7 +142,6 @@ impl Art {
             ),
             haven: read("art/haven.png")?,
             spells: read("icons/spells.png")?,
-            items: read("icons/items.png")?,
         })
     }
 }
@@ -401,22 +401,19 @@ impl Ink<'_> {
             _ => {}
         }
     }
+    pub fn icon(&self, sheet: &str, index: usize, r: Rect, c: Color) {
+        let key = if sheet.is_empty() { "items" } else { sheet };
+        let (image, side) = &self.art.catalog[key];
+        self.tile(image.id(), index, *side, *side, r, c)
+    }
     pub fn item(&self, it: &Item, r: Rect) {
         let c = hex(&self.rules.colors[it.q]);
-        if it.sheet == "passes" {
-            self.tile(self.art.passes.id(), it.icon, 4, 4, r, c)
-        } else if it.sheet == "supplies" {
-            let icon = if it.icon == 12 {
-                it.icon + self.class
-            } else {
-                it.icon
-            };
-            self.tile(self.art.supplies.id(), icon, 4, 4, r, c)
-        } else if it.sheet == "outfit" {
-            self.tile(self.art.outfit.id(), it.icon, 4, 4, r, c)
+        let icon = if it.sheet == "supplies" && it.icon == 12 {
+            it.icon + self.class
         } else {
-            self.tile(self.art.items.id(), it.icon, 6, 6, r, c)
-        }
+            it.icon
+        };
+        self.icon(&it.sheet, icon, r, c)
     }
     pub fn hint(
         &mut self,

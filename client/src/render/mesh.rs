@@ -66,13 +66,26 @@ pub type MeshId = usize;
 pub struct Library {
     pub meshes: Vec<Mesh>,
     lookup: HashMap<String, MeshId>,
+    bind: HashMap<String, Vec<Mat4>>,
 }
 impl Library {
     pub fn load(g: &Gpu, assets: &Assets) -> Result<Self> {
         let mut models = Self {
             meshes: vec![],
             lookup: HashMap::new(),
+            bind: HashMap::new(),
         };
+        for file in assets.names().filter(|n| n.starts_with("bind/")) {
+            let matrices: Vec<[f32; 16]> = serde_json::from_slice(&assets.get(file)?)?;
+            ensure!(
+                !matrices.is_empty() && matrices.len() <= crate::actors::pose::JOINTS,
+                "Invalid skeleton {file}"
+            );
+            models.bind.insert(
+                file[5..].to_string(),
+                matrices.iter().map(Mat4::from_cols_array).collect(),
+            );
+        }
         for file in assets.names().filter(|n| n.starts_with("mesh/")) {
             let bytes = assets.get(file)?;
             let n = u32::from_le_bytes(bytes[..4].try_into()?) as usize;
@@ -88,6 +101,15 @@ impl Library {
             );
         }
         Ok(models)
+    }
+    pub fn skeleton(&self, batch: &mut Batch, id: &str, pose: &crate::actors::pose::Pose) -> usize {
+        let start = batch.pose(pose);
+        if let Some(inverse) = self.bind.get(id) {
+            batch
+                .bones
+                .extend(pose.iter().zip(inverse).map(|(&joint, &bind)| joint * bind));
+        }
+        start
     }
     pub fn id(&self, name: &str) -> MeshId {
         *self

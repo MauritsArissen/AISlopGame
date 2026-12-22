@@ -157,7 +157,7 @@ impl Hud {
                 active = p.mounted;
                 (0., 1., !p.horse || p.combat > 0., String::new())
             } else if i == 10 {
-                ui.tile(ui.art.items.id(), 31, 6, 6, r, RIM);
+                ui.icon("items", 31, r, RIM);
                 let seconds = if p.gear.get("charm").is_some_and(|s| s == "mariner") {
                     45.
                 } else {

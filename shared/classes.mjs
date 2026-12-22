@@ -1,4 +1,4 @@
-export const VERSION='0.4.0'
+export const VERSION='0.5.0'
 export const CLASSES=[
  {name:'Sunwarden',role:'Tank',weapon:'Sunlance',color:'#ffbe4a',maxHp:185,armor:12,power:16,
   intro:'Bind foes to your shield. Every blow it turns aside becomes fire for your next lance.',
@@ -62,7 +62,7 @@ export const buffs={
  frost:{icon:10,sheet:'passes',name:'Snowmelt',note:'New chills and bleeds last half as long.'},
  brine:{icon:11,sheet:'passes',name:'Sweetclaw',note:'Every second harvest yields one extra material.'},
  stew:{icon:14,sheet:'passes',name:'Second breakfast',note:'Killing blows recover 6% health.'},
- honey:{icon:13,sheet:'outfit',name:'Orchard honey',note:'Restore 2 extra focus every second.'},
+ honey:{icon:5,sheet:'heirlooms',name:'Orchard honey',note:'Restore 2 extra focus every second.'},
  relay:{icon:0,name:'Beacon Relay',note:'Damage taken reduced by 40%.'},
  borrowed:{icon:1,name:'Borrowed Hour',note:'Recast to return to your anchor. Lethal damage triggers it automatically.'},
  seed:{icon:2,name:'Seed of Tomorrow',note:'Survive the next killing blow with 35% health or heal for 18% when the seed blooms.'},
@@ -77,10 +77,9 @@ export const buffs={
  quiver:{icon:11,name:'Endless quiver',note:'Your next Forked Sky costs no focus.'},
  bleed:{icon:12,name:'Raking wound',note:'Bleed once per second for 4s.',harmful:true},
  silence:{icon:13,name:'Hushed',note:'Only your basic attack is available.',harmful:true},
- sap:{icon:14,name:'King’s resin',note:'Gain 15% more healing from spells.'},
+ sap:{icon:13,sheet:'outfit',name:'King’s resin',note:'Gain 15% more healing from spells.'},
  chill:{icon:15,name:'Rime',note:'Movement speed reduced by 25%.',harmful:true}
 }
 export const slots=['head','shirt','chest','pants','feet','weapon','hands','ring','charm','bag']
 export const qualities=['Poor','Common','Uncommon','Rare','Epic','Legendary']
 export const colors=['#aaa8a1','#f5eee1','#5ce476','#59afff','#c77cff','#ff9e38']
-

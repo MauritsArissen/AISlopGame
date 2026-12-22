@@ -618,7 +618,7 @@ impl Hud {
         let known = me.attuned.contains(&self.npc);
         let start = r.left_top() + v(28., 94.);
         ui.tile(
-            ui.art.outfit.id(),
+            ui.art.catalog["outfit"].0.id(),
             15,
             4,
             4,

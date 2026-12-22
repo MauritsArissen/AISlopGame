@@ -15,7 +15,7 @@ if(mode==='--release')validate(tag)
 assert(['--check','--main','--release'].includes(mode),'Choose --check, --main or --release.')
 const repo='https://github.com/MauritsArissen/AISlopGame.git'
 const sources=['.cargo/config.toml','.github/workflows/release.yml','.gitattributes','.gitignore','.node-version','Cargo.toml','Cargo.lock',
- 'README.md','package.json','client','crates','server',
+ 'AGENTS.md','README.md','package.json','client','crates','server',
  'shared','tests','tools','docs','deploy','snapshots/'+version]
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:10e6,windowsHide:true}).trimEnd()
 const lists=(...args)=>git(...args).split('\0').filter(Boolean)

@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn stowing_only_moves_the_held_pieces() {
-        let mut joints = [Mat4::IDENTITY; 24];
+        let mut joints = [Mat4::IDENTITY; JOINTS];
         let before = joints;
         assert!(!Look::hero(0, 0).stow(&mut joints));
         assert_eq!(before, joints);
@@ -84,7 +84,7 @@ mod tests {
                     hero.gear.insert("weapon".into(), format!("{tier}{class}"));
                     hero.gear.insert("bag".into(), bag.into());
                     hero.gear.insert("chest".into(), "mail".into());
-                    let mut pose = [ry(0.54) * rx(0.18); 24];
+                    let mut pose = [ry(0.54) * rx(0.18); JOINTS];
                     let prev = pose;
                     assert!(hero.stow(&mut pose));
                     assert_eq!(&pose[..20], &prev[..20]);

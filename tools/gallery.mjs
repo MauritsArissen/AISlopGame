@@ -293,6 +293,16 @@ for (const [name,opts] of [
   }
  })
 }
+// A full turn under the same lighting is useful for detecting open seams
+// at equipment boundaries. The mounted set includes each footfall phase.
+for(let i=0;i<8;i++){
+ const c=i%4,style=i>>2,settings={c,style,world:false,point:[0,-28],pitch:.132,yaw:3.37,distance:4.29,pose:1+i*.851}
+ add('form'+i,settings)
+ add('fit'+i,{...settings,gear:kit,yaw:3.41+i*.145})
+ add('turn'+i,{...settings,yaw:Math.PI*i/4,run:1,phase:Math.PI*i/4,distance:4.64})
+ add('horse'+i,{...settings,yaw:Math.PI*i/4,distance:5.72,heroState:{mounted:true}})
+ add('canter'+i,{...settings,yaw:1.55,distance:6.11,heroState:{mounted:true},run:1,phase:Math.PI*i/4})
+}
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))
 if(!list.length||missing.length)throw Error('Unknown gallery views: '+missing.join(' '))

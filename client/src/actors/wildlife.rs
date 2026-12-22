@@ -6,7 +6,7 @@ pub fn goose(m: Motion) -> Pose {
     let Motion {
         phase, speed, t, ..
     } = m;
-    let mut b = [Mat4::IDENTITY; 24];
+    let mut b = [Mat4::IDENTITY; super::pose::JOINTS];
     let strike = (PI * m.cast).sin();
     let roll = 0.132 * speed * phase.sin();
     let stretch = (t * 2.35).sin() * 0.03 - 0.427 * m.windup;
@@ -37,7 +37,7 @@ pub fn goose(m: Motion) -> Pose {
     b
 }
 pub fn moth(m: Motion) -> Pose {
-    let mut b = [Mat4::IDENTITY; 24];
+    let mut b = [Mat4::IDENTITY; super::pose::JOINTS];
     let t = m.t;
     let strike = (m.cast * PI).sin();
     let flutter = t * (if m.portrait { 4.7 } else { 12.2 }) + m.phase * 0.34;
@@ -63,7 +63,7 @@ pub fn moth(m: Motion) -> Pose {
     b
 }
 pub fn crab(m: Motion, kind: &str) -> Pose {
-    let mut b = [Mat4::IDENTITY; 24];
+    let mut b = [Mat4::IDENTITY; super::pose::JOINTS];
     let t = m.t;
     let strike = (m.cast * PI).sin();
     let cycle = m.phase * 2.;

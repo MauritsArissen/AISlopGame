@@ -4,6 +4,7 @@ import {fixture} from './fixture.mjs'
 import {attach,serialize} from '../server/simulation/character.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 import {heroicLevel,heroics,xpFor,buffs} from '../shared/classes.mjs'
+import {effectGrids} from '../tools/art/icons.mjs'
 import {speed} from '../shared/world.mjs'
 
 function trial(c){
@@ -108,7 +109,7 @@ test('herbal buffs survive reconnect with elapsed time, expiry and debuff state'
  grant(realm,p,'silence',1);send(p,'cast',{slot:1,target:p.id});assert.equal(p.cd[1],0)
  tick(1.1);assert.equal(p.buffs.silence,undefined)
  for(const buff of Object.values(buffs)){
-  const count={heroics:16,outfit:16,items:36,arts:16,passes:16}[buff.sheet??'heroics']
+  const count=effectGrids[buff.sheet??'heroics']**2
   assert(Number.isInteger(buff.icon)&&buff.icon>=0&&buff.icon<count,'Invalid buff icon for '+buff.name)
  }
 })

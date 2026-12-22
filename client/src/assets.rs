@@ -54,3 +54,83 @@ impl Assets {
         Ok(image::load_from_memory(&self.get(name)?)?.into_rgba8())
     }
 }
+
+#[cfg(test)]
+mod art_checks {
+    use super::*;
+    use crate::content::Rules;
+
+    #[test]
+    fn every_item_owns_distinct_painted_pixels() -> Result<()> {
+        let assets = Assets::bundled()?;
+        let rules = Rules::read(&assets)?;
+        let manifest: HashMap<String, usize> = serde_json::from_slice(&assets.get("item-art")?)?;
+        let mut seen: Vec<(String, Vec<u8>)> = vec![];
+        // Compare an interior crop after averaging into a small thumbnail.
+        // This also catches a pasted copy shifted a pixel by the atlas grid.
+        for (name, side) in manifest {
+            let image = assets.image(&format!("icons/{name}.png"))?;
+            let width = image.width() as usize;
+            assert_eq!(width, image.height() as usize);
+            let d = width as f32 / side as f32;
+            for (id, it) in &rules.items {
+                if name
+                    != if it.sheet.is_empty() {
+                        "items"
+                    } else {
+                        &it.sheet
+                    }
+                {
+                    continue;
+                }
+                let variants = if id == "homespun" {
+                    rules.classes.len()
+                } else {
+                    1
+                };
+                for n in it.icon..it.icon + variants {
+                    assert!(n < side * side, "{id} is outside {name}");
+                    let mut pixels = Vec::with_capacity(24 * 24 * 3);
+                    for y in 0..24 {
+                        for x in 0..24 {
+                            let mut sum = [0_u32; 3];
+                            for k in 0..36 {
+                                let at = |tile: usize, pixel: usize| {
+                                    ((tile as f32 + 0.05 + (pixel as f32 + 0.5) * (0.9 / 144.)) * d)
+                                        as u32
+                                };
+                                let color = image.get_pixel(
+                                    at(n % side, x * 6 + k % 6),
+                                    at(n / side, y * 6 + k / 6),
+                                );
+                                for c in 0..3 {
+                                    sum[c] += color[c] as u32
+                                }
+                            }
+                            pixels.extend(sum.map(|s| (s / 36) as u8));
+                        }
+                    }
+                    let owner = format!("{id} ({name}/{n})");
+                    assert!(
+                        pixels.iter().max().unwrap() - pixels.iter().min().unwrap() > 60,
+                        "Empty painting on {owner}"
+                    );
+                    for (other, sample) in &seen {
+                        let error: u32 = sample
+                            .iter()
+                            .zip(&pixels)
+                            .map(|(a, b)| a.abs_diff(*b) as u32)
+                            .sum();
+                        assert!(
+                            error > pixels.len() as u32 * 4,
+                            "Repeated artwork on {owner} and {other}"
+                        );
+                    }
+                    seen.push((owner, pixels));
+                }
+            }
+        }
+        assert_eq!(seen.len(), rules.items.len() + rules.classes.len() - 1);
+        Ok(())
+    }
+}

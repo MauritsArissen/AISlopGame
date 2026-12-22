@@ -108,7 +108,7 @@ impl Hud {
                 _ => 33,
             };
             ui.tile(
-                ui.art.items.id(),
+                ui.art.catalog["items"].0.id(),
                 icon,
                 6,
                 6,

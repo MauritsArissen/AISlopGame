@@ -122,7 +122,12 @@ impl Look {
         display: Display,
     ) {
         let portrait = display == Display::Portrait;
-        let instance = Instance::at(world).skin(b.pose(pose), flash);
+        let rig = if self.kind.is_empty() {
+            self.identity().to_string()
+        } else {
+            self.kind.clone()
+        };
+        let instance = Instance::at(world).skin(lib.skeleton(b, &rig, pose), flash);
         if let Some(id) = self.npc {
             b.add(lib.id(&format!("npc/{id}")), instance);
             return;
@@ -168,7 +173,7 @@ impl Look {
             if portrait && matches!(slot, "hands" | "feet" | "pants" | "weapon") {
                 continue;
             }
-            let id = if matches!(slot, "head" | "shirt" | "hands" | "chest") {
+            let id = if slot != "weapon" {
                 self.identity()
             } else {
                 self.class

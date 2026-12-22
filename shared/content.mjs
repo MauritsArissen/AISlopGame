@@ -13,6 +13,7 @@ export const guaranteedDrops=Object.fromEntries(Object.entries(beasts).map(([typ
 }))
 export const items={}
 function item(id,name,icon,q,price,details={}){
+ if(Object.hasOwn(items,id))throw Error('Duplicate item '+id)
  items[id]={name,icon,q,price,...details}
 }
 for(const [i,key] of ['lance','wand','bough','bow'].entries()){
@@ -45,7 +46,7 @@ item('pack','Wayfarer’s Pack',29,3,154,{slot:'bag',slots:14})
 item('potion','Crimson Tonic',11,1,8,{heal:.48,note:'Restores 48% health. 14s recovery.'})
 item('focus','Stormwater',12,1,9,{focus:65,note:'Restores 65 focus. Shares tonic recovery.'})
 item('bread','Warm Loaf',13,1,3,{heal:.35,food:true,note:'Restores 35% health outside combat.'})
-item('feast','River Supper',14,2,14,{heal:1,food:true,note:'Restores all health outside combat. +6 power for 5 minutes.'})
+item('feast','River Supper',7,2,14,{sheet:'heirlooms',heal:1,food:true,note:'Restores all health outside combat. +6 power for 5 minutes.'})
 item('ore','Sun Copper',15,1,6)
 item('bud','Kingsleaf',16,1,5)
 item('lily','Dusk Lily',17,2,9)
@@ -55,7 +56,7 @@ item('hide','Thick Pelt',18,1,7)
 item('fang','Chipped Fang',19,0,4)
 item('ingot','Bell Bronze',20,2,21)
 item('shard','Echo Crystal',21,2,17)
-item('core','Bell Heart',22,4,280)
+item('core','Bell Heart',6,4,280,{sheet:'heirlooms'})
 item('saddle','Chestnut Reins',30,3,160,{mount:true,note:'Learn to ride a chestnut horse. Use R outside combat.'})
 export const trades={bud:'Herbalism',lily:'Herbalism',ore:'Mining',fish:'Fishing'}
 export const recipes={

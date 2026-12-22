@@ -4,11 +4,14 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync} from 'node:fs'
 import {join,resolve,dirname,relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {deflateRawSync} from 'node:zlib'
+import {checkArtwork} from './icons.mjs'
 import {necklace,signet} from './models/people/jewelry.mjs'
 import {luggage,arrows,carrier} from './models/people/luggage.mjs'
+import {bodyBind} from './models/people/body.mjs'
 import {costume,equipment} from './models/hero.mjs'
 import {passKinds,wildlife} from './models/wildlife.mjs'
 import {huntKinds,hunted} from './models/hunt.mjs'
+import {horseBind} from './models/destrier.mjs'
 import {charger} from './models/stable.mjs'
 import {pick,fishingRod,sickle} from './models/trades.mjs'
 import {orders} from './models/people/orders.mjs'
@@ -39,6 +42,7 @@ function put(id,data,zip=false){
  index[id]=[size,chunk.length,zip?data.length:0]
  chunks.push(chunk);size+=chunk.length
 }
+put('item-art',Buffer.from(JSON.stringify(checkArtwork(content.items,rules.buffs))))
 let triangles=0
 function mesh(name,m){
  if(!m.idx.length||m.v.length%14||!m.v.every(Number.isFinite)||m.idx.some(i=>i<0||i>=m.v.length/14))throw Error('Bad mesh '+name)
@@ -56,7 +60,7 @@ for(let i=0;i<8;i++){
  for(const shirt of equipment.shirt.slice(1))mesh(i+'/chest/'+shirt,costume({...a,gear:{shirt}},'chest'))
  for(const [slot,list] of Object.entries(equipment))for(const item of list){
   // Identical costume pieces shared by both styles need only one copy.
-  if(i>=4&&slot!=='head'&&slot!=='shirt'&&slot!=='hands'&&slot!=='chest')continue
+  if(i>=4&&slot==='weapon')continue
   const gear=item==='base'?{}:{[slot]:item}
   mesh(i+'/'+slot+'/'+item,costume({...a,gear},slot))
  }
@@ -83,11 +87,15 @@ for(const {face,c} of [...world.npcs,...world.couriers]){
 }
 for(const type of passKinds)mesh(type,wildlife(type))
 mesh('horse',charger())
+put('bind/horse',Buffer.from(JSON.stringify(horseBind())),true)
 for(const type of huntKinds)mesh(type,hunted(type))
 for(const type of Object.keys(orders)){
  const a={c:4,type}
  rigs[type]=identity(a)
  mesh(type,costume(a))
+}
+for(const [id,rig] of Object.entries(rigs)){
+ put('bind/'+id,Buffer.from(JSON.stringify(bodyBind({...rig,foe:!!rig.type}))),true)
 }
 for(const type of Object.keys(world.beasts))if(!index['mesh/'+type])throw Error('Missing enemy '+type)
 for(let i=0;i<4;i++)for(let lod=0;lod<2;lod++){

@@ -336,7 +336,7 @@ impl Hud {
             );
             let icon = Rect::from_min_size(pos + v(12., 13.), v(52., 52.));
             if i < 6 {
-                ui.tile(ui.art.supplies.id(), i, 4, 4, icon, tone);
+                ui.icon("supplies", i, icon, tone);
             } else {
                 let link = [[1, 0, 2], [2, 1, 7], [1, 0, 3], [3, 1, 0]][p.c][i - 6];
                 ui.spell(p.c, link, icon);

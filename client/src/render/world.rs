@@ -96,7 +96,9 @@ impl World {
         for a in g.actors.all.values() {
             let Some(look) = &a.look else { continue };
             let p = a.location();
-            if p.distance_squared(cam.eye.truncate()) > 65. * 65. || b.bones.len() >= 24 * 508 {
+            if p.distance_squared(cam.eye.truncate()) > 65. * 65.
+                || b.bones.len() >= 2 * crate::actors::pose::JOINTS * 508
+            {
                 continue;
             }
             if a.id == g.snapshot.me.id && self.arm < 1.6 {
