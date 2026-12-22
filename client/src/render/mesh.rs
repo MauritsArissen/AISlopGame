@@ -61,7 +61,15 @@ impl Instance {
         self
     }
 }
+/// Ground, solid surfaces and pictures of leaves each have a pipeline.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Class {
+    Ground,
+    Solid,
+    Foliage,
+}
 pub struct Mesh {
+    pub(super) class: Class,
     pub(super) bounds: super::visibility::Bounds,
     pub vertices: Buffer,
     pub indices: Buffer,
@@ -70,7 +78,10 @@ pub struct Mesh {
 }
 impl Mesh {
     fn upload(g: &Gpu, name: &str, v: &[u8], i: &[u8], n: u32, format: wgpu::IndexFormat) -> Self {
+        let kind = |row: &[u8]| bytemuck::pod_read_unaligned::<f32>(&row[44..48]);
+        let leafy = v.chunks_exact(4 * STRIDE).any(|row| kind(row) >= 16.);
         Self {
+            class: if leafy { Class::Foliage } else { Class::Solid },
             bounds: super::visibility::Bounds::from_vertices(v),
             vertices: g.buffer(name, BufferUsages::VERTEX, v),
             indices: g.buffer(name, BufferUsages::INDEX, i),
@@ -81,6 +92,7 @@ impl Mesh {
     pub(super) fn ground(g: &Gpu, v: &[[f32; 14]], indices: &Buffer) -> Self {
         let bytes = bytemuck::cast_slice(v);
         Self {
+            class: Class::Ground,
             bounds: super::visibility::Bounds::from_vertices(bytes),
             vertices: g.data_buffer("Ground cache", BufferUsages::VERTEX, bytes.len() as u64),
             n: (indices.size() / 2) as u32,

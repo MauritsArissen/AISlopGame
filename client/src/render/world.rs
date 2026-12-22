@@ -1,9 +1,11 @@
 use super::{
-    camera::Camera,
+    camera::{Camera, DETAIL},
     gpu::{Gpu, Target},
-    landscape::Landscape,
+    landscape::{HORIZON, Landscape},
     mesh::{Batch, Instance},
     pipeline::Renderer,
+    sky::{Moment, Sky, Weather, darkness},
+    turf::Turf,
     visibility::{Frustum, IndoorBounds},
 };
 use crate::{
@@ -16,6 +18,8 @@ use glam::{Mat4, Vec3, Vec3Swizzles, vec3};
 
 pub struct World {
     terrain: Landscape,
+    turf: Turf,
+    weather: Weather,
     lamps: super::lighting::Lighting,
     batch: Batch,
     arm: f32,
@@ -51,13 +55,15 @@ impl World {
     pub fn new(g: &Gpu, r: &mut Renderer, t: &Terrain, rules: &Rules) -> Self {
         Self {
             terrain: Landscape::new(g, &mut r.library, t, rules),
+            turf: Turf::new(g),
+            weather: Default::default(),
             lamps: Default::default(),
             batch: Batch::default(),
             arm: 0.,
             last_time: 0.,
         }
     }
-    fn camera(&mut self, target: &Target, g: &Game, t: &Terrain) -> Camera {
+    fn camera(&mut self, target: &Target, g: &Game, r: &Rules, t: &Terrain) -> Camera {
         let dt = (g.time - self.last_time).clamp(0., 0.15);
         self.last_time = g.time;
         // The character and camera consume the very same predicted transform.
@@ -104,18 +110,34 @@ impl World {
             self.arm + (dist - self.arm) * (1. - (-dt * 16.).exp())
         };
         let eye = focus + dir * self.arm;
-        let night =
-            ((g.snapshot.time * std::f32::consts::TAU / 1200.).cos() * -1.6 - 0.39).clamp(0., 1.);
-        Camera::new(
-            target,
-            eye,
-            focus,
-            0.944,
-            g.time,
-            night,
-            false,
-            g.options.quality > 0,
-        )
+        let time = g.realm_seconds().rem_euclid(super::sky::DAY as f64) as f32;
+        let (climate, indoors) = self.weather.advance(t, focus.xz(), interior != 0, dt);
+        let quality = g.options.quality;
+        let sky = Sky::over(Moment {
+            time,
+            climate: &climate,
+            indoors,
+            horizon: HORIZON[quality],
+            wind: 1.,
+        });
+        let mut camera = Camera::new(target.size(), eye, focus, 0.944, g.time, sky);
+        camera.outdoors(&DETAIL[quality], darkness(time), &climate, r.water);
+        if interior != 0 {
+            let room = r.rooms[interior - 1];
+            let middle = glam::vec2(room.x, room.z);
+            camera.room = middle.extend(room.w * 0.5).extend(room.d * 0.5);
+            camera.room_axis = room
+                .axis
+                .extend(room.ceiling)
+                .extend(t.sample(middle, true));
+        }
+        camera.part_grass(g.actors.all.values().filter_map(|a| {
+            let p = a.location();
+            let wide = if a.motion.mounted { 1.25 } else { 0.72 };
+            (p.distance_squared(eye) < 32. * 32.).then(|| p.extend(wide))
+        }));
+        camera.flatten_grass(super::effects::footprints(g));
+        camera
     }
     pub fn render(
         &mut self,
@@ -126,7 +148,7 @@ impl World {
         rules: &Rules,
         t: &Terrain,
     ) -> Camera {
-        let mut cam = self.camera(target, g, t);
+        let mut cam = self.camera(target, g, rules, t);
         cam.lighting = self.lamps.nearby(&cam, g, rules, t);
         let b = &mut self.batch;
         b.reset(r.library.meshes.len());
@@ -147,7 +169,9 @@ impl World {
             active_room,
         );
         let eye = Frustum::new(cam.vp);
-        let sun = (cam.params[3] > 0.5).then(|| Frustum::new(cam.sun_vp));
+        // Off screen, someone still matters while their shadow is in view.
+        let suns: Vec<_> = cam.slices().iter().map(|&m| Frustum::new(m)).collect();
+        let shaded = |p: Vec3| suns.iter().any(|s| s.sees_person(p));
         // The paddock is scenery. Reuse the mount's skinning palette and
         // lighting without introducing targetable enemies or network actors.
         let seconds = g.realm_seconds();
@@ -157,7 +181,7 @@ impl World {
                 continue;
             }
             let p = vec3(at.x, t.sample(at, true), at.y);
-            if !eye.sees_person(p) && !sun.as_ref().is_some_and(|s| s.sees_person(p)) {
+            if !eye.sees_person(p) && !shaded(p) {
                 continue;
             }
             let pose = crate::actors::graze(
@@ -192,7 +216,7 @@ impl World {
             // Cull townspeople before solving their arm and leg poses.
             // Keep an offscreen resident when their shadow is still visible.
             if look.npc.is_some() {
-                if !eye.sees_person(p) && !sun.as_ref().is_some_and(|s| s.sees_person(p)) {
+                if !eye.sees_person(p) && !shaded(p) {
                     continue;
                 }
                 if a.workplace != 0 && active_room != a.workplace {
@@ -344,7 +368,8 @@ impl World {
             );
         }
         super::effects::draw(b, &cam, g, t, rules.water);
-        r.render(gpu, b, target, cam);
+        self.turf.grow(gpu, t, rules, &cam);
+        r.render(gpu, b, target, cam, Some(&self.turf));
         cam
     }
 }

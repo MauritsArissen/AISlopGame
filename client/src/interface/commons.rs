@@ -174,9 +174,9 @@ impl Hud {
             );
         }
         ui.title(a + v(30., 412.), LEFT, "Graphics", 19., GOLD);
-        for (i, label) in ["Low", "Balanced", "High"].into_iter().enumerate() {
+        for (i, label) in ["Low", "Balanced", "High", "Ultra"].into_iter().enumerate() {
             if ui.button(
-                box_at(a.x + 30. + 130. * i as f32, a.y + 436., 124., 37.),
+                box_at(a.x + 30. + 96.5 * i as f32, a.y + 436., 91.5, 37.),
                 label,
                 g.options.quality == i,
                 true,

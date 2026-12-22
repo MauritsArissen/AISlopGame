@@ -43,6 +43,8 @@ pub struct Desktop {
 impl Desktop {
     pub fn new(assets: &Assets) -> anyhow::Result<Self> {
         let ctx = Context::default();
+        // The continent chart is wider than egui's conservative default.
+        ctx.input_mut(|i| i.max_texture_side = 8192);
         let art = Art::load(&ctx, assets)?;
         Ok(Self {
             ctx,

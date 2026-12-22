@@ -90,6 +90,18 @@ World geometry is partitioned into 24 metre tiles. The client keeps reusable rin
 
 `shared/world/bellhaven/quay.mjs` defines the landing in metres from the fishing edge. Platforms carry the surface to both simulations and the navigation grid. The art, the inked map and the boarding check share the same deck plan. Mark clues that already have a physical model as embedded, so the exporter leaves out the generic stone plinth. Street props use local terrain instances. A mesh key must include every input that changes its shape or material. Position, yaw and uniform scale belong to the instance.
 
+### Light, air and the finished frame
+
+`client/src/render/sky.rs` turns the realm clock and the province into one `Sky`: sun, moon, fill light, haze, cloud cover and colour grade. The world, the water, the cloud march and the finishing pass all read that same value, so nothing keeps a private idea of the time of day. `Weather` eases from one province to the next and settles at once after a warp.
+
+The shaders live in `client/src/render/shaders` and `shaders.rs` joins them into modules. Painted pigments are mixed in display space, converted once by `linear()`, then lit in linear high dynamic range. `Camera` in `camera.rs` mirrors `Scene` in `shared.wgsl` field for field. Change both together.
+
+`pipeline.rs` draws a frame in this order: cascaded shadows, solid geometry with 4x multisampling, distance, contact shadows, sunbeams, clouds, then sky, water and glows. `stage.rs` owns the images in between. The last steps gather the samples, spread the bloom, and apply exposure, grading and sharpening. Portraits use the same materials with the fixed studio light and skip the outdoor passes.
+
+`turf.rs` plants blades of grass per 24 metre tile from the same ground pigments, keeping them off roads, floors, water and snow. Blades bend for whoever walks through and lie flat below combat markers. A new ground effect must add itself to `footprints` in `effects/mod.rs`, or tall grass will hide it.
+
+`DETAIL` in `camera.rs` lists what each of the four graphics settings pays for. Set `EVERCHIME_PREVIEW_SHADERS` to the shader folder to let a debug build read WGSL from disk, and `WGPU_BACKEND` to `dx12` or `vulkan` to choose a driver.
+
 ### Meshes, poses and pictures
 
 `tools/art/render/cage.mjs` validates connected surfaces before subdivision. Each animated vertex has up to four influences. `client/src/actors` builds a 30-joint pose. World and studio passes use the same poses, inverse binds and equipment visibility. The shader supports both rigid attachments and weighted vertices. `tools/art/render/packing.mjs` separates vertex byte lanes and stores local triangle index deltas at 16 or 32 bits. `render/mesh/decode.rs` reverses this layout when loading the EC03 pack. Keep the shader, layout, pack reader and the [motion checks](art/MODELING.md) in sync.

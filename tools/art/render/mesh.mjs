@@ -146,6 +146,41 @@ export class Mesh{
  card(x,y,z,w,h,yaw,lean,tilt,tex,col,wind=1){
   this.at(chain(T(x,y,z),Y(yaw),Z(tilt),X(lean)),()=>this.face([-w/2,-h/2,0],[w/2,-h/2,0],[w/2,h/2,0],[-w/2,h/2,0],col,tex,1,1,[0,.9,.3],wind))
  }
+ // A spray of leaves, domed like a cupped hand and facing `out`. Its normals
+ // fan away from `heart`, so light wraps a whole crown instead of one card.
+ spray([x,y,z],out,w,h,roll,tex,col,wind,heart,{bend=.2,flat=false,soft=.55}={}){
+  const f=norm(out),guide=Math.abs(f[1])>.93?[Math.sin(roll*7),0,Math.cos(roll*7)]:[0,1,0]
+  const side=norm(cross(guide,f)),rise=cross(f,side),c=Math.cos(roll),s=Math.sin(roll)
+  const u=add(times(side,c),times(rise,s)),v=add(times(rise,c),times(side,-s))
+  const n=flat?1:2,grid=[]
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+   const a=i/n*2-1,b=j/n*2-1
+   const p=add(add([x,y,z],times(f,(.5-(a*a+b*b)*.5)*bend*w)),add(times(u,a*w*.5),times(v,b*h*.5)))
+   const away=norm(sub(p,heart))
+   const normal=norm(add(add(times(away,1-soft*.5),times(f,soft*.5)),[0,.16,0]))
+   // The lower inside of a crown receives less of the sky.
+   const shade=.9+.13*b+.07*away[1]
+   grid.push(this.vertex(p,normal,[i/n,1-j/n],dye(col,shade),tex,wind*(.72+.28*b)))
+  }
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   const k=j*(n+1)+i
+   this.tri(grid[k],grid[k+1],grid[k+n+2]);this.tri(grid[k],grid[k+n+2],grid[k+n+1])
+  }
+ }
+ // Leaves around one bough end, spread evenly over a slightly flattened ball.
+ clump([x,y,z],r,count,tex,col,wind,heart,random,{low=false,size=1.42,squash=.8}={}){
+  const start=random()*TAU
+  for(let i=0;i<count;i++){
+   const up=1-(i+.5)/count*1.62,ring=Math.sqrt(Math.max(0,1-up*up)),a=start+i*2.39996
+   const out=[ring*Math.sin(a),up,ring*Math.cos(a)]
+   const at=[x+out[0]*r*.66,y+out[1]*r*.66*squash,z+out[2]*r*.66]
+   // Nobody sees the side that faces the trunk.
+   const inner=norm(sub(heart,[x,y,z]))
+   if(out[0]*inner[0]+out[1]*inner[1]+out[2]*inner[2]>.72)continue
+   const wide=r*size*(.88+random()*.27)
+   this.spray(at,add(out,[0,.12,0]),wide,wide*.88,(random()-.5)*1.1,tex,dye(col,.83+.2*(up*.5+.5)+random()*.11),wind,heart,{flat:low})
+  }
+ }
  blob(x,y,z,w,d,c=[.45,.45,.45]){
   this.face([x-w,y,z+d],[x+w,y,z+d],[x+w,y,z-d],[x-w,y,z-d],c,-5)
  }

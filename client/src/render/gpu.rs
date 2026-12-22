@@ -10,10 +10,65 @@ pub struct Gpu {
     pub d: Device,
     pub q: Queue,
 }
+/// Times the work between two marks on the graphics card itself.
+pub struct Stopwatch {
+    set: QuerySet,
+    buf: Buffer,
+    out: Buffer,
+    ballast: [Buffer; 2],
+}
+impl Stopwatch {
+    const BALLAST: u64 = 128 << 20;
+    const NEEDS: Features =
+        Features::TIMESTAMP_QUERY.union(Features::TIMESTAMP_QUERY_INSIDE_ENCODERS);
+    pub fn new(g: &Gpu) -> Option<Self> {
+        g.d.features().contains(Self::NEEDS).then(|| Self {
+            set: g.d.create_query_set(&QuerySetDescriptor {
+                label: Some("Stopwatch"),
+                ty: QueryType::Timestamp,
+                count: 2,
+            }),
+            buf: g.data_buffer(
+                "Ticks",
+                BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC,
+                16,
+            ),
+            out: g.data_buffer("Read ticks", BufferUsages::MAP_READ, 16),
+            ballast: [(); 2]
+                .map(|_| g.data_buffer("Ballast", BufferUsages::COPY_SRC, Self::BALLAST)),
+        })
+    }
+    /// Milliseconds the card spent on whatever `work` submits.
+    pub fn time(&self, g: &Gpu, work: impl FnOnce()) -> Result<f32> {
+        // Keep the card busy until the whole frame is queued. The clock then
+        // starts on work alone, without the gaps in which the card waits.
+        let mut first = g.encoder();
+        for i in 0..64 {
+            let [a, b] = [&self.ballast[i % 2], &self.ballast[1 - i % 2]];
+            first.copy_buffer_to_buffer(a, 0, b, 0, Self::BALLAST);
+        }
+        first.write_timestamp(&self.set, 0);
+        g.q.submit([first.finish()]);
+        work();
+        let mut last = g.encoder();
+        last.write_timestamp(&self.set, 1);
+        last.resolve_query_set(&self.set, 0..2, &self.buf, 0);
+        last.copy_buffer_to_buffer(&self.buf, 0, &self.out, 0, 16);
+        g.q.submit([last.finish()]);
+        self.out.slice(..).map_async(MapMode::Read, |_| {});
+        g.d.poll(PollType::wait_indefinitely())?;
+        let ticks: [u64; 2] = *bytemuck::from_bytes(&self.out.slice(..).get_mapped_range());
+        self.out.unmap();
+        Ok(ticks[1].saturating_sub(ticks[0]) as f32 * g.q.get_timestamp_period() * 1e-6)
+    }
+}
+
 impl Gpu {
     pub fn instance() -> Instance {
         Instance::new(&InstanceDescriptor {
-            backends: Backends::VULKAN | Backends::DX12 | Backends::METAL,
+            // WGPU_BACKEND=dx12 or vulkan overrides the choice of driver.
+            backends: Backends::from_env()
+                .unwrap_or(Backends::VULKAN | Backends::DX12 | Backends::METAL),
             ..Default::default()
         })
     }
@@ -32,6 +87,7 @@ impl Gpu {
             let (d, q) = adapter
                 .request_device(&DeviceDescriptor {
                     label: Some("Everchime"),
+                    required_features: adapter.features() & Stopwatch::NEEDS,
                     ..Default::default()
                 })
                 .await?;
@@ -65,12 +121,10 @@ impl Gpu {
         format: TextureFormat,
         samples: u32,
     ) -> Texture {
-        let usage = TextureUsages::RENDER_ATTACHMENT
-            | if samples == 1 {
-                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC
-            } else {
-                TextureUsages::empty()
-            };
+        let mut usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
+        if samples == 1 {
+            usage |= TextureUsages::COPY_SRC
+        }
         self.d.create_texture(&TextureDescriptor {
             label: Some(label),
             size: extent(w, h),
@@ -149,45 +203,24 @@ pub fn view(t: &Texture) -> TextureView {
     t.create_view(&Default::default())
 }
 
+/// A finished picture. The renderer owns the buffers that lead up to it.
 pub struct Target {
     pub(super) color: Texture,
     pub image: TextureView,
-    pub depth: TextureView,
-    pub multi: Option<TextureView>,
     pub width: u32,
     pub height: u32,
 }
 impl Target {
-    pub fn new(g: &Gpu, w: u32, h: u32, samples: u32) -> Self {
+    pub fn new(g: &Gpu, w: u32, h: u32) -> Self {
         let color = g.target("Scene", w, h, FORMAT, 1);
-        let image = view(&color);
-        let depth = view(&g.target("Depth", w, h, DEPTH, samples));
-        let multi = (samples > 1).then(|| view(&g.target("MSAA", w, h, FORMAT, samples)));
         Self {
+            image: view(&color),
             color,
-            image,
-            depth,
-            multi,
             width: w,
             height: h,
         }
     }
-    pub fn aspect(&self) -> f32 {
-        self.width as f32 / self.height as f32
-    }
-    pub fn attachment(&self, clear: Color) -> RenderPassColorAttachment<'_> {
-        RenderPassColorAttachment {
-            view: self.multi.as_ref().unwrap_or(&self.image),
-            resolve_target: self.multi.as_ref().map(|_| &self.image),
-            depth_slice: None,
-            ops: Operations {
-                load: LoadOp::Clear(clear),
-                store: if self.multi.is_some() {
-                    StoreOp::Discard
-                } else {
-                    StoreOp::Store
-                },
-            },
-        }
+    pub fn size(&self) -> [u32; 2] {
+        [self.width, self.height]
     }
 }

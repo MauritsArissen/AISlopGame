@@ -8,10 +8,10 @@ use crate::{content::Rules, terrain::Terrain};
 use glam::{Mat4, Vec2, Vec3, Vec4Swizzles, vec2, vec3};
 use std::collections::BTreeSet;
 
-mod ground;
-const HORIZON: [f32; 3] = [224., 310., 406.];
-const TILE: i32 = 24;
-const SIGHT: [f32; 3] = [96., 127., 165.];
+pub(super) mod ground;
+pub const HORIZON: [f32; 4] = [224., 310., 406., 480.];
+pub const TILE: i32 = 24;
+const SIGHT: [f32; 4] = [96., 127., 165., 200.];
 
 // Submit opaque geometry near to far, so the depth buffer rejects
 // covered samples before expensive ground and shadow shading. The
@@ -147,7 +147,7 @@ impl ClockPart {
 
 pub struct Landscape {
     chunks: Vec<Chunk>,
-    views: [Vec<glam::IVec2>; 3],
+    views: [Vec<glam::IVec2>; 4],
     size: glam::IVec2,
     fine: ground::Ring,
     distant: ground::Ring,
@@ -428,8 +428,8 @@ impl Landscape {
         Self {
             chunks,
             size,
-            fine: ground::Ring::new(g, lib, SIGHT[2], false),
-            distant: ground::Ring::new(g, lib, HORIZON[2], true),
+            fine: ground::Ring::new(g, lib, SIGHT[3], false),
+            distant: ground::Ring::new(g, lib, HORIZON[3], true),
             cover: (0..81)
                 .map(|_| Understory {
                     tile: glam::IVec2::MIN,
@@ -462,7 +462,9 @@ impl Landscape {
         let eye = c.eye.xz();
         let dir = c.forward.xz();
         let sight = SIGHT[quality];
-        let grass = [18., 32., 43.][quality];
+        let grass = [18., 32., 43., 52.][quality];
+        // Living turf takes over from the painted tufts. The flowers stay.
+        let turf = c.levels.y > 0.;
         let identity = Instance::at(Mat4::IDENTITY);
         // World space remains stationary. Even the far silhouette is
         // sampled from the very same mountains the player can visit.
@@ -530,11 +532,11 @@ impl Landscape {
                 for a in &patch.flora {
                     let delta = a.pos - eye;
                     let range = delta.length();
-                    if range > sight || (range > 39. && delta.dot(dir) < -6.) {
+                    if range > sight || (range > 39. && delta.dot(dir) < -14.) {
                         continue;
                     }
                     b.add(
-                        if range < if quality == 0 { 27. } else { 46. } {
+                        if range < [27., 46., 58., 80.][quality] {
                             a.near
                         } else {
                             a.far
@@ -552,6 +554,9 @@ impl Landscape {
                 }
                 for a in &lawn.blades {
                     let delta = a.pos - eye;
+                    if turf && a.mesh == self.grass[0] {
+                        continue;
+                    }
                     if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
                         b.add(a.mesh, a.instance())
                     }
@@ -571,11 +576,6 @@ impl Landscape {
                 );
             }
         }
-        let p = vec3(eye.x, water, eye.y);
-        let u = Vec3::X * (HORIZON[quality] + 28.);
-        let v = Vec3::Z * (HORIZON[quality] + 28.);
-        b.dynamic
-            .quad([p - u + v, p + u + v, p + u - v, p - u - v], [1.; 3], -4.);
     }
 }
 
@@ -626,7 +626,7 @@ mod tests {
                 section,
                 room: 1,
             };
-            for sight in [96., 127., 165.] {
+            for sight in SIGHT {
                 for z in [24., 26., 33., 36., 54., sight - 1.] {
                     assert!(part.visible(vec3(0., 2., z), sight, 0, &rooms));
                 }

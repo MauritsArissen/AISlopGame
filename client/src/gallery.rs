@@ -5,7 +5,7 @@ use crate::{
     game::Game,
     interface::Panel,
     net::{Endpoint, replication::s},
-    render::gpu::{FORMAT, view},
+    render::gpu::{FORMAT, Stopwatch, view},
     terrain::Terrain,
 };
 use anyhow::{Result, ensure};
@@ -40,6 +40,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         let mut g = Game::new(Endpoint::Local(1));
         g.online = true;
         g.message(record["first"].clone(), r, t)?;
+        g.options.quality = (num("quality", 2.) as usize).min(3);
         g.time = num("pose", 1.3);
         g.view.yaw = num("yaw", 0.);
         g.view.distance = num("distance", g.view.distance);
@@ -162,7 +163,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         }
         rig.capture(&mut g, r, t, w, h, &format!("tmp/gallery/{id}.png"))?;
         if bench {
-            for quality in [2, 0] {
+            for quality in [3, 2, 1, 0] {
                 g.options.quality = quality;
                 let dst = rig.gpu.target("Benchmark", 1920, 1080, FORMAT, 1);
                 let frame = view(&dst);
@@ -191,14 +192,36 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
                     }
                 }
                 rig.gpu.d.poll(wgpu::PollType::wait_indefinitely())?;
+                let fps = 120. / start.elapsed().as_secs_f32();
+                // The card alone, one finished frame at a time.
+                let mut card = Vec::new();
+                if let Some(watch) = Stopwatch::new(&rig.gpu) {
+                    for _ in 0..40 {
+                        g.time += 1. / 100.;
+                        card.push(watch.time(&rig.gpu, || {
+                            rig.display.frame(
+                                &rig.gpu,
+                                &frame,
+                                1920,
+                                1080,
+                                egui::RawInput::default(),
+                                &mut g,
+                                r,
+                                t,
+                            );
+                        })?);
+                    }
+                    card.sort_by(f32::total_cmp);
+                }
                 samples.sort_by(f32::total_cmp);
                 println!(
-                    "{} 1080p quality {}   {:.1} fps   {:.2} ms median   {:.2} ms p95",
+                    "{} 1080p quality {}   {:.1} fps   {:.2} ms median   {:.2} ms p95   {:.2} ms card",
                     id,
                     quality,
-                    120. / start.elapsed().as_secs_f32(),
+                    fps,
                     samples[60],
-                    samples[114]
+                    samples[114],
+                    card.get(20).copied().unwrap_or(f32::NAN)
                 );
             }
         }

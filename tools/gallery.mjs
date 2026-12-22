@@ -747,6 +747,21 @@ for(const [name,point,yaw,pitch=.114] of [
  const heroState={level:18,angle:yaw+Math.PI,mounted:true,barding:'palfrey'}
  add(name,{c:2,point,yaw,pitch,distance:9.33,heroState,gear:outfitFor('briar','petalstaff'),hidden:true,time:102,phase:.81,run:.79})
 }
+// One realm day. The clock runs from high noon through sunset at 352.
+for(const [name,point,yaw,time,pitch=.09] of [
+ ['noonbay',chart(1481,446),1.62,0],['goldenroad',chart(1110,394),1.35,292],
+ ['sunsetbay',chart(1481,446),1.62,341,.07],['afterglow',chart(1110,394),1.62,384],
+ ['moonwood',chart(1032,669),-.093,612],['starfield',chart(1399,293),2.4,560,-.12],
+ ['northsky',[-2360,-1280],1.178,600,-.2],['daybreak',local('rose',117,0),4.6,862,.06],
+ ['sunrisetown',[0,30],4.5,880,.07],['morningmist',local('arbor',0,82),-1.7,905]
+]){
+ add(name,{c:2,point,yaw,pitch,distance:8.4,heroState:{level:18,angle:yaw+Math.PI},gear:outfitFor('briar','petalstaff'),hidden:true,time})
+}
+// The same two views at every graphics setting.
+for(let quality=0;quality<4;quality++){
+ add('tier'+quality,{c:2,point:chart(1110,394),yaw:1.35,pitch:.12,distance:8.4,heroState:{level:18,angle:1.35+Math.PI},hidden:true,time:292,quality})
+ add('lamps'+quality,{c:2,point:[0,30],yaw:4.5,pitch:.1,distance:8.4,hidden:true,time:560,quality})
+}
 add('route-north',{panel:'Map',pin:local('firn')})
 add('route-west',{panel:'Map',pin:local('crown')})
 add('route-east',{panel:'Map',pin:local('lion')})

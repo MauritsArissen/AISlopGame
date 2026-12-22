@@ -11,7 +11,15 @@ use crate::{
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec3Swizzles, Vec4, vec2, vec4};
 
-const LIMIT: usize = 10;
+const LIMIT: usize = 24;
+// Tones are painted in display space. Lamps shine in linear light.
+const POWER: f32 = 1.05;
+fn energy(tone: Vec3) -> Vec3 {
+    tone.max(Vec3::ZERO).powf(1.4) * POWER
+}
+fn paint(energy: Vec3) -> Vec3 {
+    (energy / POWER).powf(1. / 1.4)
+}
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
 #[repr(C)]
@@ -41,7 +49,7 @@ impl Lights {
                 if reach > 7. || bulb.color.w > 0. && p.y > bulb.color.w - 1. {
                     return None;
                 }
-                Some((p, bulb.color.truncate(), reach))
+                Some((p, paint(bulb.color.truncate()), reach))
             })
     }
 }
@@ -76,7 +84,7 @@ impl Lighting {
                 priority,
                 Source {
                     position: point.extend(1. / (radius * radius)),
-                    color: (tint * weight).extend(room.map_or(0., |r| r.ceiling)),
+                    color: (energy(tint) * weight).extend(room.map_or(0., |r| r.ceiling)),
                     walls: bounds,
                     axis: room.map_or(Vec4::ZERO, |r| {
                         vec4(r.axis.x, -r.axis.y, r.axis.y, r.axis.x)
@@ -98,7 +106,7 @@ impl Lighting {
             let daylight = if room.is_some() {
                 0.87 + 0.22 * night
             } else {
-                0.055 + 1.41 * night
+                0.055 + 1.95 * night
             };
             offer(p, Vec3::from(l.tone) * flutter * daylight, l.reach, room)
         }
@@ -129,8 +137,8 @@ impl Lighting {
             )
         }
         let max = match g.options.quality {
-            0 => 4,
-            1 => 7,
+            0 => 6,
+            1 => 12,
             _ => LIMIT,
         };
         self.finish(max)
@@ -187,7 +195,7 @@ mod tests {
                 },
             ))
         }
-        for k in [4, 7, LIMIT] {
+        for k in [6, 12, LIMIT] {
             let list = set.finish(k);
             assert_eq!(list.meta[0] as usize, k);
             assert_eq!(list.bulbs[0].position.x, 35.);

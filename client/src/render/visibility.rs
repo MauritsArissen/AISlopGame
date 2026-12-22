@@ -12,6 +12,19 @@ pub struct Bounds {
 }
 
 impl Bounds {
+    pub fn around(center: Vec3, half: Vec3) -> Self {
+        Self { center, half }
+    }
+    /// Distance from a point to the nearest side of the box.
+    pub fn gap(self, p: Vec3) -> f32 {
+        ((p - self.center).abs() - self.half)
+            .max(Vec3::ZERO)
+            .length()
+    }
+    /// Longest half extent.
+    pub fn reach(self) -> f32 {
+        self.half.max_element()
+    }
     pub fn from_vertices(bytes: &[u8]) -> Self {
         let mut min = Vec3::splat(f32::INFINITY);
         let mut max = -min;

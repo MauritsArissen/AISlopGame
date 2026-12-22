@@ -59,7 +59,7 @@ impl Options {
         if !(70..=100).contains(&result.ui_percent) {
             result.ui_percent = 0;
         }
-        result.quality = result.quality.min(2);
+        result.quality = result.quality.min(3);
         result.camera_speed = result.camera_speed.clamp(0.25, 2.);
         result
     }

@@ -83,7 +83,7 @@ impl Studio {
         for (i, req) in requests.list.iter().enumerate() {
             let (w, h) = if req.full { (655, 756) } else { (176, 176) };
             if self.slots.get(i).is_none_or(|slot| slot.image.width != w) {
-                let target = Target::new(g, w, h, renderer.samples);
+                let target = Target::new(g, w, h);
                 painter.register(g, i as u64 + 100, &target.image);
                 let slot = Slot {
                     image: target,
@@ -152,8 +152,8 @@ impl Studio {
                     },
                 )
             };
-            let cam = Camera::new(&slot.image, eye, focus, fov, time, 0., true, false);
-            renderer.render(g, &self.batch, &slot.image, cam);
+            let cam = Camera::studio(slot.image.size(), eye, focus, fov, time);
+            renderer.render(g, &self.batch, &slot.image, cam, None);
         }
         // Release the potentially large paper-doll buffer when menus close.
         self.slots.truncate(requests.list.len());

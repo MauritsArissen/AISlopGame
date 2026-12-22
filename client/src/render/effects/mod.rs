@@ -10,7 +10,7 @@ use crate::{
     game::{Game, actors::Role},
     terrain::Terrain,
 };
-use glam::{Vec3, Vec3Swizzles, vec2, vec3};
+use glam::{Vec2, Vec3, Vec3Swizzles, Vec4, vec2, vec3};
 use std::f32::consts::TAU;
 
 // Match the source and flight of bolts. Ground spells light their impact
@@ -57,6 +57,34 @@ pub(super) fn spell_light(fx: &crate::game::Effect, t: &Terrain) -> Option<(Vec3
 }
 pub(super) fn field_color(kind: usize) -> Vec3 {
     arts::tint(kind)
+}
+
+/// Everything drawn flat on the ground that a player has to read.
+pub(super) fn footprints(g: &Game) -> impl Iterator<Item = Vec4> + '_ {
+    let casts = g.snapshot.foes.values().filter_map(|a| a.cast.as_ref());
+    let warnings = casts.flat_map(|c| {
+        let mut discs: Vec<(Vec2, f32)> = Vec::new();
+        if let Some(axis) = c.axis {
+            let axis = Vec2::from(axis);
+            let steps = (axis.length() / c.radius.max(0.8)).ceil().clamp(1., 5.) as i32;
+            let r = c.radius.max(axis.length() / steps as f32 * 0.62);
+            discs.extend((0..=steps).map(|i| (c.origin() + axis * (i as f32 / steps as f32), r)));
+        } else if c.fan.is_some() {
+            discs.push((c.origin(), c.radius));
+        } else {
+            discs.extend(c.centers().map(|p| (p, c.radius)));
+        }
+        discs
+    });
+    let fields = g.snapshot.fields.iter();
+    let fields = fields.map(|f| (vec2(f.x, f.z), f.radius));
+    let aim = g.view.reticle.iter().map(|r| (r.at, r.radius));
+    let chosen = g.selected().filter(|a| a.active()).map(|a| (a.pos, 1.05));
+    warnings
+        .chain(fields)
+        .chain(aim)
+        .map(|(p, r)| p.extend(r + 0.35).extend(1.))
+        .chain(chosen.map(|(p, r)| p.extend(r).extend(0.75)))
 }
 
 pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, water: f32) {

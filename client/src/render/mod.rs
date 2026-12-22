@@ -6,9 +6,14 @@ pub mod gui;
 pub mod landscape;
 mod lighting;
 pub mod mesh;
+mod noise;
 mod photo;
 pub mod pipeline;
+mod shaders;
+pub mod sky;
+mod stage;
 pub mod studio;
+mod turf;
 mod visibility;
 mod world;
 
@@ -45,7 +50,7 @@ impl Display {
         r: &Rules,
         t: &Terrain,
     ) -> anyhow::Result<Self> {
-        let mut renderer = Renderer::new(gpu, assets, r, 4)?;
+        let mut renderer = Renderer::new(gpu, assets, r)?;
         let world = World::new(gpu, &mut renderer, t, r);
         Ok(Self {
             ui: Desktop::new(assets)?,
@@ -69,7 +74,8 @@ impl Display {
         t: &Terrain,
     ) -> egui::PlatformOutput {
         let camera = if g.mode == Mode::World {
-            let resolution = [0.7, 0.875, 1.][g.options.quality];
+            self.renderer.quality = g.options.quality;
+            let resolution = camera::DETAIL[g.options.quality].resolution;
             let (w, h) = (
                 (w as f32 * resolution).round() as u32,
                 (h as f32 * resolution).round() as u32,
@@ -79,7 +85,7 @@ impl Display {
                 .as_ref()
                 .is_none_or(|a| a.width != w || a.height != h)
             {
-                let target = Target::new(gpu, w.max(1), h.max(1), self.renderer.samples);
+                let target = Target::new(gpu, w.max(1), h.max(1));
                 self.painter.register(gpu, 0, &target.image);
                 self.scene = Some(target);
             }

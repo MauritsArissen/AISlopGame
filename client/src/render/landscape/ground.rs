@@ -137,9 +137,9 @@ impl Ring {
 
 // A kernel in world space blends the four pigment channels. Opposite
 // ends of a channel are used only for geographically separated biomes.
-struct Pigment([Vec4; 25]);
+pub(in crate::render) struct Pigment([Vec4; 25]);
 impl Pigment {
-    fn new(t: &Terrain, origin: IVec2) -> Self {
+    pub fn new(t: &Terrain, origin: IVec2) -> Self {
         Self(std::array::from_fn(|i| {
             let x = origin.x + i as i32 % 5 * 6;
             let z = origin.y + i as i32 / 5 * 6;
@@ -173,7 +173,11 @@ impl Pigment {
         }))
     }
     fn at(&self, x: i32, z: i32) -> Vec4 {
-        let (x, z) = (x as f32 / 6., z as f32 / 6.);
+        self.sample(glam::vec2(x as f32, z as f32))
+    }
+    /// The blend at a point in metres from the corner of the tile.
+    pub fn sample(&self, p: glam::Vec2) -> Vec4 {
+        let (x, z) = (p.x / 6., p.y / 6.);
         let (u, v) = ((x as usize).min(3), (z as usize).min(3));
         let k = u + 5 * v;
         let row = |i: usize| self.0[i].lerp(self.0[i + 1], x - u as f32);

@@ -67,7 +67,7 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
         let at = p + (eye - p) * (0.22 / d);
         brush.flare(at, radius * 0.202, color * 0.16 * fade);
     }
-    let span = if quality == 2 { 3 } else { 2 };
+    let span = if quality >= 2 { 3 } else { 2 };
     for x in base.x - span..=base.x + span {
         for z in base.y - span..=base.y + span {
             let cell = vec2(x as f32 + 0.5, z as f32 + 0.5) * 8.;
@@ -87,7 +87,7 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
             };
             let tile = ((x + 128) * 257 + (z + 128)) as usize;
             for k in 0..count {
-                let id = (tile * 53 + k) * 11;
+                let id = tile.wrapping_mul(53).wrapping_add(k).wrapping_mul(11);
                 let origin = cell + (vec2(hash(id), hash(id + 1)) - 0.5) * 8.;
                 let distance = origin.distance(eye.xz());
                 if !(1.65..29.).contains(&distance) {

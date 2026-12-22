@@ -1,4 +1,4 @@
-# Everchime v0.9.2
+# Everchime v0.10.0
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -52,7 +52,7 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 | Escape | Cancel, close a panel, clear a target or open settings |
 | F10, F11, F12 | Hide or restore the interface, toggle fullscreen, save a photo |
 
-**Taking a photo** works with the interface visible or hidden. F12 saves the 3D view as a PNG in the `Pictures/Everchime` folder under your home directory. It leaves out names, chat and the HUD. Choose High in the graphics menu for the full window resolution. You can still move, jump, zoom and orbit with the HUD hidden. Press Escape to bring it back. The world keeps running.
+**Taking a photo** works with the interface visible or hidden. F12 saves the 3D view as a PNG in the `Pictures/Everchime` folder under your home directory. It leaves out names, chat and the HUD. Choose High or Ultra in the graphics menu for the full window resolution. You can still move, jump, zoom and orbit with the HUD hidden. Press Escape to bring it back. The world keeps running.
 
 ## Set up your bar
 

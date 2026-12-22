@@ -72,20 +72,35 @@ function cactus(m,k,far,r){
 function cap(m,h,w,r,c,far){
  const q=r()-.5
  const a=q*h*.335,b=h*.083
- m.tube([[0,-.196,0,.331],[0,.168,0,.369],[.217*q,h*.29,.197,.311],[a,h*.63,b,.187],[a,h*.923,b,.339]],'ede2bb',6,far?6:10)
+ m.tube([[0,-.196,0,.41],[0,.05,0,.4],[.08*q,h*.14,.09,.318],[.217*q,h*.29,.197,.288],[a*.86,h*.5,b*1.5,.214],[a,h*.68,b,.2],[a,h*.86,b,.31]],'ede2bb',5,far?7:14)
  m.at(chain(T(a,h*.8,b),Z(q*.357)),()=>{
-  const shape=[[-.142,.279],[-.086,.561],[.092,.969],[.161,1],[.329,.944],[.542,.769],[.779,.531],[.856,.319],[.903,.061]]
-  m.loft(shape.map(([y,k])=>[y*w,k*w,k*w*.887,.187*y*w,.31*q*w*y]),far?10:17,c,15,{
-   warp:([x,y,z],a,j)=>[x,y+.04*w*sin(a*5)*sin(j*.437),z],smooth:false,u:w*2,v:w,
-   shade:(c,j)=>dye(j<2?'b2e8c1':j===2?'75eecc':c,.73+.049*j)})
-  if(!far)for(let i=0;i<13;i++)m.at(Y(i*TAU/13),()=>{
-   m.tube([[0,-.103*w,.187*w,.048],[0,-.056*w,.419*w,.042],[0,.073*w,.788*w,.022]],'56ddbd',-2,5)
-   if(i%3===0)m.at(chain(T(0,w*.112,w*.813),X(-.339)),()=>{
-    const l=w*(.339+.55*r())
-    m.tube([[0,0,0,.069],[.12,-l*.37,.086,.041],[.16,-l,0,.016]],'458374',15,4)
-    m.loft([[-l-.192,.006,.007,.16],[-l-.117,.073,.064,.16],[-l,.044,.058,.16]],6,'8ef1b8',-2)
+  // The brim rolls under, the crown stays a soft bell.
+  const bell=t=>{
+   const s=sin(t*PI*.5),y=.9*w*(1-s**2.1)+.05*w
+   return [y,w*s**.82,w*.887*s**.82,.187*y,.31*q*y]
+  }
+  const rows=[[-.085*w,w*.93,w*.82],[-.035*w,w*1.005,w*.89],...Array.from({length:far?5:9},(_,j)=>bell(1-j/(far?5:9))),[w*.955,w*.03,w*.03,.187*w*.95,.31*q*w*.95]]
+  const wave=([x,y,z],t)=>[x,y+.035*w*sin(t*5)*Math.min(1,Math.hypot(x,z)/w)**3,z]
+  m.loft(rows,far?12:26,c,14,{warp:wave,u:Math.round(w*3),v:w,cap:false,
+   shade:(c,j)=>j<2?dye('75eecc',.72+.1*j):dye(c,.7+.44*(j/rows.length))})
+  // Pale gills run from the brim to the ring around the stem.
+  m.loft([[-.085*w,w*.93,w*.82],[.02*w,w*.7,w*.62],[.09*w,w*.42,w*.37],[.05*w,.24,.24]],far?12:52,'9fe0cf',14,{warp:wave,cap:false,u:8,
+   shade:(c,j,i)=>dye(c,(i%2?.5:.94)*(1-.17*j))})
+  if(!far){
+   for(let i=0;i<9;i++){
+    const t=.3+.52*((i*.618)%1),turn=i*2.39996+.4,[y,d,e,x,z]=bell(t),size=w*(.052+.04*((i*.37)%1))
+    const [y1,d1]=bell(t+.03),tilt=Math.atan2(y-y1,d1-d)
+    m.at(chain(T(x+sin(turn)*d,y,z+cos(turn)*e),Y(turn),X(tilt)),()=>
+     m.loft([[-.03,size*1.05],[.018,size],[.042,size*.66],[.05,.004]],10,'bdf3e6',14,{cap:false}))
+   }
+   for(let i=0;i<13;i++)m.at(Y(i*TAU/13),()=>{
+    if(i%3===0)m.at(chain(T(0,-.05*w,w*.82),X(-.2)),()=>{
+     const l=w*(.339+.55*r())
+     m.tube([[0,.05,0,.06],[.12,-l*.37,.086,.036],[.16,-l,0,.014]],'458374',14,6)
+     m.loft([[-l-.2,.006,.006,.16],[-l-.16,.05,.05,.16],[-l-.1,.074,.074,.16],[-l-.03,.052,.052,.16],[-l,.018,.018,.16]],9,'8ef1b8',-2)
+    })
    })
-  })
+  }
  })
 }
 function mushrooms(m,k,far,r){
@@ -105,10 +120,7 @@ function willow(m,k,far,r){
   const a=i*TAU/8+.317*r(),d=i===7?.057:2.158+r()*.613,y=h*(i===7?.961:.68+.201*r())
   m.at(Y(a),()=>{
    m.tube([[.096,h*.376,0,.331],[-.364,y*.786,.627,.227],[-.186,y*.965,d*.692,.144],[.086,y,d,.042]],bark,7,far?4:7)
-   for(let j=0;j<(far?2:4);j++){
-    const t=j*2.39+r()*.092
-    m.card(sin(t)*.447,y+.324*cos(t),d,3.148+(i===7?.997:0),2.581,t,j===0?1.136:r()*.41,.181,16,dye('79cfc0',.839+.26*r()),far?.469:.881)
-   }
+   m.clump([0,y+.16,d],i===7?1.95:1.6,far?5:12,16,dye('79cfc0',.86+.22*r()),far?.469:.72,[0,h*.62,0],r,{low:far,size:far?1.6:1.42,squash:.72})
    for(let j=-1;j<=(far?0:1);j++){
     const x=j*.741,l=1.849+r()*2.58,z=d+.19
     if(!far)m.tube([[x*.661,y,z-.19,.063],[x,y-.754,z,.041],[x+.123,y-l,z-.236,.008]],'438a6c',7,4)
@@ -126,12 +138,9 @@ function orchard(m,k,far,r){
   const a=i*2.395,d=i>6?.565:1.846+r()*.402,y=i>6?h+.199:h*.576+i*.291
   m.at(Y(a),()=>{
    m.tube([[.04,1.62,0,.168],[.134,y*.64,d*.461,.14],[-.316,y*.716,d*.816,.081],[-.214,y,d,.02]],bark,7,far?4:7)
-   for(let j=0;j<(far?2:4);j++){
-    const t=j*2.369
-    // Separate pigment ranges on the pink blossom card enable the
-    // material shader to keep its pale greens below a cloud of petals.
-    m.card(.443*sin(t),y+.229*cos(t),d,3.16,2.748,t,.322*r(),.261,16,ripe?'ff8083':'d8f6c6',.821)
-   }
+   // Separate pigment ranges on the pink blossom sprays enable the
+   // material shader to keep its pale greens below a cloud of petals.
+   m.clump([0,y+.1,d],i>6?1.5:1.62,far?5:12,16,ripe?'ff8083':'d8f6c6',far?.5:.72,[0,h*.56,0],r,{low:far,size:far?1.6:1.42,squash:.78})
    if(!far)for(let j=0;j<4;j++){
     const x=.889*sin(j*2.39),z=d+.479*cos(j*2.39),v=y-.731+.328*sin(j)
     if(ripe)m.at(chain(T(x,v,z),Z(j*1.43)),()=>rose(m,0,0,0,.217,'ee6b7a','ffd589'))
