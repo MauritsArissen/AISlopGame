@@ -42,6 +42,8 @@ export function rewind(r,p){
  Object.assign(p,{x,z,hp:Math.min(p.maxHp,Math.max(hp,p.hp)),energy:Math.max(p.energy,energy),dx:0,dz:0,gather:null,anchor:null})
  delete p.buffs.borrowed
  teleport(p);p.gcd=.64
+ // A lethal blow can trigger a time rewind between two enemies' turns.
+ r.vision.prepare(r.players)
  r.fx('cast',p,p,{k:21,from,rewind:true})
  return true
 }

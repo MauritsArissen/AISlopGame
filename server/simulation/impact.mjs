@@ -8,7 +8,7 @@ export function members(p){
 }
 export function focus(p,n){p.energy=Math.min(100,p.energy+n)}
 export const location=a=>({x:a.x,z:a.z})
-export const around=(r,o,rad)=>r.mobs.filter(a=>a.hp&&dist(o,a)<=rad&&lineOfSight(o,a))
+export const around=(r,o,rad)=>r.mobs.filter(a=>a.hp&&(a.x-o.x)**2+(a.z-o.z)**2<=rad*rad&&lineOfSight(o,a))
 export const stun=(a,d)=>{a.cast=null;a.stun=Math.max(a.stun,a.boss?Math.min(.6,d):d)}
 export const mark=(a,p,n=1)=>a.marks.set(p.id,{count:Math.min(3,n+(a.marks.get(p.id)?.count||0)),time:p.c===1?9:8})
 export const pull=(a,b,d)=>{let l=dist(a,b);if(!a.boss&&l>d)move(a,(b.x-a.x)*(1-d/l),(b.z-a.z)*(1-d/l))}

@@ -1,3 +1,4 @@
+import {Visibility} from './visibility.mjs'
 import {input,simulate,teleport} from './movement.mjs'
 import {dist,start,spawns} from '../../shared/world.mjs'
 import {peerFields} from '../../shared/protocol.mjs'
@@ -40,6 +41,7 @@ function home(p){
 }
 export class Realm{
  constructor(){
+  this.vision=new Visibility()
   this.post=startPost()
   this.time=0;this.players=new Map();this.mobs=spawns.map(spawn)
   this.depleted=new Map();this.pulses=[];this.serial=0
@@ -118,6 +120,7 @@ export class Realm{
    petTick(this,p,dt)
   }
   pulses(this,dt)
+  this.vision.prepare(this.players)
   for(let a of this.mobs)think(this,a,dt)
  }
  broadcast(){
@@ -127,13 +130,8 @@ export class Realm{
    x:decimals((s.center||s.target).x),z:decimals((s.center||s.target).z),kind:s.kind,owner:s.p.id,
    radius:s.radius||0,until:decimals(s.until)
   }))
-  const monsters=this.mobs.map(a=>[a.id,a.type,decimals(a.x),decimals(a.z),decimals(a.angle),a.hp,+a.walk,a.victim,a.cast,a.root>0,a.stun>0])
-  for(let p of this.players.values()){
-   const nearby=[]
-   for(let [i,a] of this.mobs.entries())if(dist(a,p)<58){
-    let m=a.marks.get(p.id)
-    nearby.push(m?[...monsters[i],m.count]:monsters[i])
-   }
+  const observers=this.vision.collect(this.players,this.mobs,decimals)
+  for(const [p,nearby] of observers){
    p.send({t:'state',time:decimals(this.time),me:select(p,privateKeys),users,party:party(p),post:nearbyPost(this,p),monsters:nearby,depleted,fields:fields.filter(a=>dist(a,p)<43)})
   }
  }

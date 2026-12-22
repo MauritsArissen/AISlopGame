@@ -4,6 +4,8 @@ import {Realm} from '../server/simulation/realm.mjs'
 import {newCharacter} from '../server/simulation/character.mjs'
 import {Replicator,RosterChanges} from '../server/transport/replication.mjs'
 import {VERSION} from '../shared/classes.mjs'
+import {waystones} from '../shared/world.mjs'
+const mode=process.argv.includes('--routes')?'routes':process.argv.includes('--hunts')?'hunts':'square'
 const count=Number(process.argv[2]||64),frames=Number(process.argv[3]||160)
 const run=compressed=>{
  const r=new Realm(),roster=new RosterChanges()
@@ -14,6 +16,13 @@ const run=compressed=>{
    size+=Buffer.byteLength(JSON.stringify(compressed?writer.encode(msg):msg))
   })
   p.z=9+(i%6)*.52;p.x=i%5-2
+  if(mode==='routes'){
+   const town=waystones[i%waystones.length]
+   p.x=town.x+(i%3)*.51;p.z=town.z+(i%4)*.36
+  }else if(mode==='hunts'){
+   const camp=r.mobs[(i*73+11)%r.mobs.length]
+   p.x=camp.x;p.z=camp.z;p.hp=p.maxHp=1e6
+  }
   return p
  })
  for(let t=0;t<frames;t++){
@@ -30,5 +39,5 @@ const run=compressed=>{
  return {medianMs:pct(.5),p95Ms:pct(.95),p99Ms:pct(.99),KiBpsPerClient:Number((size*10/frames/count/1024).toFixed(2))}
 }
 const before=run(false),after=run(true)
-console.log(JSON.stringify({version:VERSION,players:count,frames,before,after,trafficReduction:Math.round((1-after.KiBpsPerClient/before.KiBpsPerClient)*100)+'%'},null,2))
+console.log(JSON.stringify({version:VERSION,mode,players:count,frames,before,after,trafficReduction:Math.round((1-after.KiBpsPerClient/before.KiBpsPerClient)*100)+'%'},null,2))
 

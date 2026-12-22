@@ -1,3 +1,4 @@
+import {creature} from './visibility.mjs'
 import {teleport} from './movement.mjs'
 import {dist,move,beasts,bosses,solid,limit,lineOfSight} from '../../shared/world.mjs'
 import {windup,resolveAttack} from './encounters.mjs'
@@ -77,7 +78,7 @@ export function cast(r,p,m){
   if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>limit||Math.abs(z)>limit||solid(x,z,.12))return p.fail('Choose open ground.')
   a={x,z}
  }else if(aim==='enemy'){
-  a=r.mobs.find(e=>e.id===m.target)
+  a=creature(r,m.target)
  }else if(aim==='ally'){
   a=members(p).find(ally=>ally.id===m.target)||p
  }
@@ -161,7 +162,8 @@ export function petTick(r,p,dt){
  const w=p.pet
  if(!w)return
  if((w.time-=dt)<=0||w.hp<=0){p.pet=null;return}
- const a=r.mobs.find(e=>e.id===w.target&&e.hp&&dist(e,p)<28)
+ const quarry=creature(r,w.target)
+ const a=quarry?.hp&&dist(quarry,p)<28?quarry:null
  if(!a)w.target=null
  const to=a||p,d=dist(w,to)
  w.cd-=dt
@@ -205,7 +207,11 @@ export function think(r,a,dt){
    return
   }
   // The town approaches are forgiving. Enemies in the outer regions hunt on sight.
-  if(a.level>=3)for(let t of r.players.values()){
+  // Sleep only idle wander. Timers, corpses, active chases and paths back
+  // to camp advance even if the last observer leaves the province.
+  if(!r.vision.awake(a))return
+  const nearby=a.level>=3&&r.vision.candidates(a)
+  if(nearby)for(const t of nearby){
    if(t.hp&&dist(a,t)<(a.boss?7:4.7)&&lineOfSight(a,t)){p=t;a.threat.set(t.id,1);break}
   }
  }

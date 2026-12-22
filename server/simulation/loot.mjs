@@ -1,3 +1,4 @@
+import {creature} from './visibility.mjs'
 import {beasts,dist,lineOfSight} from '../../shared/world.mjs'
 import {fieldWardrobe} from '../../shared/catalog/vestments.mjs'
 import {fieldArm} from '../../shared/catalog/armory.mjs'
@@ -30,7 +31,7 @@ export function reward(p,a,now){
 
 export function claim(r,p,{id,serial}){
  if(typeof id!=='string'||!Object.hasOwn(p.loot,id))return
- const parcel=p.loot[id],a=r.mobs.find(a=>a.id===id)
+ const parcel=p.loot[id],a=creature(r,id)
  if(!a||a.hp||parcel.serial!==serial||a.death!==serial)return
  if(dist(p,a)>4.8||!lineOfSight(p,a))return p.fail('Move closer to the body.')
  const received=[]
