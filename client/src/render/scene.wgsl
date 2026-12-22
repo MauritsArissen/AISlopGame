@@ -69,6 +69,13 @@ fn animated(v: Vertex) -> Fragment {
         let w=sin(t*1.72+pos.x*.62+pos.z*.43)+.4*sin(t*3.1+pos.z*1.3);
         pos+=wind*w*vec3f(.083,.017,.037);
     }
+    if(v.attributes.x == -25. || v.attributes.x == -26.){
+        // Candle and hearth flames stay attached to the wick or ember.
+        // Taper the displacement towards the root of each authored tongue.
+        let phase=scene.params.x*9.5+pos.x*6.37+pos.z*7.9;
+        let amp=select(.079,.014,v.attributes.x == -26.)*v.uv.y*v.uv.y;
+        pos+=amp*vec3f(sin(phase*1.41),1.46*cos(phase)+sin(phase*2.39),cos(phase*.79));
+    }
     out.pos=pos;
     out.normal=(object*vec4f(v.normal,0.)).xyz;
     out.clip=scene.vp*vec4f(pos,1.);
@@ -203,6 +210,28 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
         let r=length(uv*2.-vec2f(1.));
         let a=select(pow(max(0.,1.-r),2.),1.,layer == -7);
         return vec4f(f.col,select(a,.33,layer == -8));
+    }
+    if(layer == -24){
+        // Old glass. The two diagonal cuts alternate broad, uneven panes.
+        // Soften the leading as it falls below a pixel at street distance.
+        let diamond=vec2f(uv.x*1.55+uv.y*4.9,uv.x*1.55-uv.y*4.9);
+        let rag=fract(diamond+.018*sin(diamond.yx*6.28));
+        let lead=min(rag,1.-rag);
+        let px=max(fwidth(diamond.x),fwidth(diamond.y));
+        let edge=1.-smoothstep(.021,.055+min(.18,px),min(lead.x,lead.y));
+        let daub=.5+.5*sin(dot(floor(diamond),vec2f(9.23,31.54)));
+        let center=(1.-abs(uv.x))*(1.-abs(uv.y-.44));
+        let warm=mix(f.col*vec3f(.91,.67,.67),f.col,clamp(uv.y+center,.04,1.));
+        let cool=mix(vec3f(.18,.28,.36),vec3f(.68,.77,.78),uv.y);
+        let reflected=mix(cool,warm,.45+.37*center+.18*night);
+        let color=reflected*(.81+.16*daub+.26*night+.11*center);
+        let bar=edge*(1.-smoothstep(.065,.25,px));
+        return vec4f(fog(mix(color,vec3f(.21,.152,.162),bar*.72),d),1.);
+    }
+    if(layer == -25 || layer == -26){
+        let flicker=sin(11.82*t+6.37*pos.x+pos.z*7.9);
+        let glow=mix(vec3f(1.,.844,.425),f.col,smoothstep(.03,.81,uv.y));
+        return vec4f(fog(glow*(1.12+.071*flicker),d),1.);
     }
     if(layer == -2){return vec4f(fog(f.col*1.16,d),1.);}
     var n=normalize(f.normal+vec3f(0.,.000001,0.));

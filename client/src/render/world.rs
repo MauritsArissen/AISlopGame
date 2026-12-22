@@ -48,7 +48,16 @@ impl World {
         let mut dist = if interior == 0 {
             view.distance
         } else {
-            view.distance.min(7.6)
+            // Keep a shallow camera under the rafters when looking across
+            // the room. Beyond a steep pitch the ceiling lifts for an
+            // overhead view, without trapping the camera against a lamp.
+            let clearance = t.ceiling(interior) - focus.y - 0.31;
+            let ceiling_arm = if up > 0.01 {
+                (clearance / up).max(4.05)
+            } else {
+                7.6
+            };
+            view.distance.min(7.6).min(ceiling_arm)
         };
         for i in 1..=(dist / 0.125).ceil() as usize {
             let d = (i as f32 * 0.125).min(dist);

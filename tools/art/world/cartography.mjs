@@ -1,6 +1,6 @@
 // Cartographic pass of the native art compiler. Coordinates come from the
 // collision heightfield. All marks use world space even on the close radar.
-import {buildings,monuments,siege,roomAt,bridges,trees,rocks,limit,settlements,rng,water} from '../../../shared/world.mjs'
+import {platforms,buildings,monuments,siege,roomAt,bridges,trees,rocks,limit,settlements,rng,water} from '../../../shared/world.mjs'
 const {abs,min,max,hypot,floor,ceil,round,sin,cos,sqrt}=Math
 const width=2048
 export const extent=limit+32
@@ -74,7 +74,7 @@ export function cartography(grid,radius){
   const rough=grain*.21+fleck*.052
   const h=sample(u,v)+rough
   const offset=(round(u)+round(v)*stride)*12
-  const cell=grid[offset+11]&127
+  const cell=grid[offset+11]&63
   const hill=(sample(u+1,v+1)-sample(u-1,v-1))*.145
   let c
   if(h<water){
@@ -85,7 +85,7 @@ export function cartography(grid,radius){
   }else if(h<water+.147)c=umber
   else{
    const a=round(u+fog*33),b=round(v+grain*35)
-   const pigment=colors[grid[(a+b*stride)*12+11]&127]||colors[cell]
+   const pigment=colors[grid[(a+b*stride)*12+11]&63]||colors[cell]
    c=mix(colors[cell],pigment,.42)
    if(h<water+.32)c=mix(c,parchment,.86)
    const contour=h+60
@@ -106,7 +106,7 @@ export function cartography(grid,radius){
   dot(x,y,c)
  }
  const rand=rng(391)
- const which=t=>grid[(round(t.x+radius)+round(t.z+radius)*stride)*12+11]&127
+ const which=t=>grid[(round(t.x+radius)+round(t.z+radius)*stride)*12+11]&63
  function mound(t){
   const x=at(t.x),y=at(t.z),r=2.93*t.s
   const snow=which(t)===8
@@ -177,6 +177,17 @@ export function cartography(grid,radius){
   const ray=(a,k,c,l,s,color)=>b.alongZ?line(x+a,y+k,x+c,y+l,s,color):line(x+k,y+a,x+l,y+c,s,color)
   for(let i=-h;i<h;i+=1.24)ray(-w,i,w,i,1.24,i%4<1.26?rim:parchment)
   for(const d of [-w,w])ray(d,-h,d,h,1.29,umber)
+ }
+ for(const o of platforms){
+  const u=at(o.x),v=at(o.z),a=o.w*.5*scale,b=o.d*.5*scale
+  const p=(s,t)=>[u+a*s,v+b*t]
+  const color=o.t.town==='rose'?ink(0xbb9180):o.t.town==='arbor'?ink(0x8f6840):ink(0xe4b458)
+  fill([p(-1,-1),p(1,-1),p(1,1),p(-1,1)],umber)
+  fill([p(-.92,-.88),p(.93,-.88),p(.93,.88),p(-.92,.88)],color)
+  if(o.stairs)for(let k=-.85;k<.9;k+=.2){
+   const f=s=>o.t.dx?p(k,s):p(s,k)
+   line(...f(-.8),...f(.8),.9,parchment,.84)
+  }
  }
  const center=ink(0x8c4931)
  for(const [kind,u,v,q,w,d,r] of buildings){

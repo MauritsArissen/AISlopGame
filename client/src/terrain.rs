@@ -1,8 +1,8 @@
-//! Triangle and analytic bridge height lookups for the camera, feet and client prediction.
+//! Triangle, bridge and elevated walkway height lookups for the camera, feet and client prediction.
 //! Collision still resolves on the realm. Both use the same exported footprints.
 use crate::{
     assets::Assets,
-    content::{Room, Rules},
+    content::{Platform, Room, Rules},
 };
 use anyhow::{Result, ensure};
 use glam::{Vec2, Vec3, vec2, vec3};
@@ -22,7 +22,10 @@ pub struct Cell {
 }
 impl Cell {
     pub fn zone(&self) -> usize {
-        (self.region & 127) as usize
+        (self.region & 63) as usize
+    }
+    pub fn near_platform(&self) -> bool {
+        self.region & 64 != 0
     }
     pub fn bridge(&self) -> bool {
         self.region & 128 != 0
@@ -43,6 +46,7 @@ pub struct Terrain {
     pub cells: Vec<Cell>,
     pub trails: trails::Chart,
     bridges: Vec<(f32, f32, bool)>,
+    platforms: Vec<Platform>,
     rooms: Vec<Room>,
     grid: HashMap<(i32, i32), Vec<Obstacle>>,
 }
@@ -75,6 +79,7 @@ impl Terrain {
             radius: r.radius,
             limit: r.limit,
             bridges: r.bridges.clone(),
+            platforms: r.platforms.clone(),
             rooms: r.rooms.clone(),
             trails: trails::Chart::load(a, r.limit as i32)?,
             grid,
@@ -98,6 +103,14 @@ impl Terrain {
         let base = p.floor();
         let (x, z) = (base.x as i32, base.y as i32);
         let h = |x, z| self.cell(x, z).floor;
+        // Platforms use an exact footprint and continuous stair pitch.
+        // The extra cell around them only narrows the lookup.
+        if walk
+            && self.cell(x, z).near_platform()
+            && let Some(y) = self.platforms.iter().find_map(|s| s.level(p))
+        {
+            return y;
+        }
         // Never blend across the edge of a bridge. That would turn the
         // vertical side of its deck into a ramp for one entire grid cell.
         if walk
@@ -137,7 +150,7 @@ impl Terrain {
         } else {
             self.cell(x, z + 1)
         };
-        if (low.bridge() || high.bridge() || side.bridge())
+        if (low.near_platform() || low.bridge() || high.bridge() || side.bridge())
             && self.sample(p, true) != self.sample(p, false)
         {
             return false;
@@ -182,6 +195,9 @@ impl Terrain {
             .iter()
             .find(|r| r.contains(p))
             .map_or(0, |r| r.id)
+    }
+    pub fn ceiling(&self, room: usize) -> f32 {
+        self.rooms[room - 1].ceiling
     }
     pub fn visible(&self, eye: Vec3, point: Vec3, interior: usize) -> bool {
         // Only look through a cut wall into the same building. A nameplate
@@ -252,6 +268,7 @@ impl Terrain {
             radius: 24,
             limit: 23.,
             bridges: Vec::new(),
+            platforms: Vec::new(),
             rooms: Vec::new(),
             trails: Default::default(),
             cells: vec![bytemuck::Zeroable::zeroed(); 49 * 49],
@@ -279,6 +296,41 @@ mod tests {
         t.step(&mut p, Vec2::splat(-0.15), f32::NEG_INFINITY);
         assert!(p.distance(Vec2::splat(-0.15)) < 0.001);
     }
+    #[test]
+    fn stairs_rise_smoothly_without_opening_the_sides_of_the_walkway() {
+        let a = Assets::bundled().unwrap();
+        let r = Rules::read(&a).unwrap();
+        let t = Terrain::load(&a, &r).unwrap();
+        assert_eq!(t.platforms.len(), 10);
+        for s in &t.platforms {
+            let gradient = vec2(s.dx, s.dz);
+            let span = vec2(s.w, s.d);
+            let p = vec2(s.x, s.z);
+            assert!((t.sample(p, true) - s.y).abs() < 0.001);
+            for j in -2..=2 {
+                let v = p + span * j as f32 * 0.25;
+                assert!((t.sample(v, true) - s.level(v).unwrap()).abs() < 0.001);
+            }
+            if gradient.length_squared() == 0. {
+                continue;
+            }
+            let direction = gradient.normalize();
+            let start = p - direction * (span * 0.5 + Vec2::ONE);
+            let end = p + direction * (span * 0.5 + Vec2::ONE);
+            let mut here = start;
+            for goal in [end, start] {
+                let delta = goal - here;
+                t.step(&mut here, delta, f32::NEG_INFINITY);
+                assert!(here.distance(goal) < 0.01, "Blocked on {p:?}");
+            }
+            let edge = p + direction.perp() * (span * 0.5 + Vec2::ONE);
+            here = edge;
+            let peak = t.sample(here, true) + 1.46;
+            t.step(&mut here, p - edge, peak);
+            assert!((here - p).length() > span.min_element() / 2.);
+        }
+    }
+
     #[test]
     fn exported_bridges_have_open_decks_and_match_collision() {
         let assets = Assets::bundled().unwrap();

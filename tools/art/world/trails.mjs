@@ -1,7 +1,7 @@
 // Build a small compass graph for the printed chart. Each edge must be
 // walkable in both directions. No jumping, dropping off ledges or squeezing
 // between fence posts. This never changes the movement of an actual player.
-import {solid,steep,height,limit,maxGrade,water,bridge,pathDistance,start,paving} from '../../../shared/world.mjs'
+import {solid,streetEdge,steep,height,platformAt,limit,maxGrade,water,bridge,pathDistance,start,paving} from '../../../shared/world.mjs'
 
 const side=limit*2+1
 const offset=(x,z)=>x+limit+(z+limit)*side
@@ -15,13 +15,23 @@ export function trails(){
  for(let z=-limit;z<=limit;z++)for(let x=-limit;x<=limit;x++){
   if(!open(x,z))continue
   const i=offset(x,z),h=height(x,z)
-  const d=pathDistance(x,z)
+  const d=Math.min(pathDistance(x,z),streetEdge(x,z)+1.62)
   grade[i]=h
   // Small integer weights allow crossings to be worth a detour.
   graph[2*i+1]=h<water?59:bridge(x,z)||d<1.6?10:d<2.6||paving(x,z)>.5?11:h<water+.16?27:16
   const link=(dir,x,z)=>{
    const j=i-offsets[dir]
    if(!graph[j*2+1]||Math.abs(grade[j]-h)>maxGrade||solid(x,z,.52))return
+   // Adjacent cells on opposite sides of a low stair can be close in
+   // elevation yet separated by an abrupt vertical riser.
+   if(platformAt(x,z,1)){
+    let previous=grade[j]
+    for(let k=1;k<=8;k++){
+     const along=k/8-.5,next=height(x+(dir===0?along:0),z+(dir===1?along:0))
+     if(Math.abs(next-previous)>maxGrade/8)return
+     previous=next
+    }
+   }
    graph[2*j]|=1<<dir
    graph[2*i]|=4<<dir
   }

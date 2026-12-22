@@ -6,7 +6,7 @@ const quarters={
   ['hall',0,-27,0,26,17,8,'court'],['inn',-26,-16,1,13,10,9,'tavern'],
   ['forge',28,-20,-1,14,10,8,'foundry'],['house',-21,13,0,11,9,8,'library'],
   ['house',-29,29,1,10,8,9,'home'],['house',25,24,-1,12,10,9,'tailor'],
-  ['stall',15,11,3,5,3,9],['stall',16,19,3,5,3,9],
+  ['stall',15,8.75,3,5,3,9],['stall',16,16.5,3,5,3,9],
   ['stall',-12,26,1,5,3,8]
  ],
  arbor:[
@@ -88,7 +88,7 @@ stone('curtain',0,-41,2,92,2.52,11.5)
 export const monuments=[
  {kind:'mother',x:-433,z:-118,w:9.1,d:8.6,height:27,yaw:-1.6},
  {kind:'canopy',x:-473,z:-86,w:7,d:6.7,height:21,yaw:.9},
- {kind:'canopy',x:-418,z:-78,w:6.7,d:6.7,height:23,yaw:-2},
+ {kind:'canopy',x:-418,z:-78,w:6.7,d:6.7,height:23,yaw:.26},
  {kind:'canopy',x:-480,z:-138,w:6.7,d:6.7,height:22,yaw:.7},
  {kind:'baths',x:427,z:-13,w:12,d:6,height:1.04,yaw:0},
  {kind:'obelisk',x:471,z:-14,w:4,d:4,height:14,yaw:0},

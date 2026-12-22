@@ -1,9 +1,10 @@
 import {rng,limit,pathDistance,ground,bridgeAt,shoreline,settlements,zone,crag,steep} from './terrain.mjs'
 import {isPool} from '../catalog/harvest.mjs'
+import {garden} from './streets.mjs'
 import {rooms} from './rooms.mjs'
 import {buildings,npcs,waystones,landmarks} from './sites.mjs'
 import {nodes,spawns,bosses,scenery} from './ecology.mjs'
-import {occupied,block} from './footprints.mjs'
+import {occupied,block,streetEdge} from './footprints.mjs'
 
 const rand=rng(476249),{abs,hypot,sin,cos,max}=Math
 export const trees=[],rocks=[]
@@ -45,12 +46,8 @@ function plant(x,z,s,pine,variant=Math.floor(rand()*4)){
  keep(x,z,3.33+.94*s)
 }
 // The pruned garden trees are smaller and intentionally closer to paths.
-for(const [x,z,s,v] of [
- [-5,13,.79,4],[5,18.9,.86,0],[-16,4.9,.82,2],[9.55,4.4,.74,3],
- [-15.65,-19,1.08,0],[-29.96,14,.88,2],[-12,-23,1.12,3],[16,-15.4,1.06,2],
- [9.18,30.23,.99,3],[-13.8,29.3,1.13,0],[-12.6,17,.75,1]
-]){
- if(pathDistance(x,z)>2.78+crownRadius(s,false,v)&&!occupied(x,z,s*2.35)&&ground(x,z)>-.19&&!npcs.some(n=>hypot(n.x-x,n.z-z)<3.1))plant(x,z,s,false,v)
+for(const [x,z,s,v] of garden){
+ if(streetEdge(x,z)>crownRadius(s,false,v)&&pathDistance(x,z)>2.78+crownRadius(s,false,v)&&!occupied(x,z,s*2.35)&&ground(x,z)>-.19&&!npcs.some(n=>hypot(n.x-x,n.z-z)<3.1))plant(x,z,s,false,v)
 }
 for(let i=0;i<80300;i++){
  const x=(rand()-.5)*(limit*2+56),z=(rand()-.5)*(limit*2+56)
@@ -67,7 +64,7 @@ for(let i=0;i<80300;i++){
  if(!rock&&s<.667)continue
  const crown=rock?1.1*s:crownRadius(s,pine)
  const room=rock?crown:(pine?1.69:2.54)*s
- if(path<3.05+crown||occupied(x,z,room+1.))continue
+ if(path<3.05+crown||streetEdge(x,z)<crown+.31||occupied(x,z,room+1.))continue
  const y=ground(x,z)
  if(y<-.1||max(abs(ground(x+1.23,z)-y),abs(ground(x,z+1.23)-y))>(rock?1.32:.92))continue
  if(rock){

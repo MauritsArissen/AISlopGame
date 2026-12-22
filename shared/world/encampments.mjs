@@ -1,10 +1,10 @@
 // Author an activity for each community and habitat. Search a small ring
 // around that site for solid, level, dry ground beside the trails.
-import {settlements,ground,foothold,pathDistance,bridgeAt,shoreline,dist,limit,zone} from './terrain.mjs'
+import {platformAt,settlements,ground,foothold,pathDistance,bridgeAt,shoreline,dist,limit,zone} from './terrain.mjs'
 import {isPool} from '../catalog/harvest.mjs'
 import {rooms,indoors} from './rooms.mjs'
 import {npcs,waystones,landmarks} from './sites.mjs'
-import {occupied,block} from './footprints.mjs'
+import {occupied,block,streetEdge} from './footprints.mjs'
 
 const footprints={
  hiveyard:[2.78,1.9], washing:[3.8,2.38], cookpot:[1.65,2.06], mailbox:[1.33,2.3],
@@ -50,7 +50,7 @@ export function encampments(camps,spawns,nodes){
     const p={x,z}
     if(Math.max(abs(x),abs(z))>limit-9||Math.hypot(x,z)<32)continue
     if(!foothold(x,z)||ground(x,z)<.06||pathDistance(x,z)<radius+2.99||shoreline(x,z)<radius+8.8||bridgeAt(x,z,4.5))continue
-    if(indoors(x,z)||occupied(x,z,radius+1.28)||safe.some(v=>dist(v,p)<radius+3.1))continue
+    if(streetEdge(x,z)<radius+1||indoors(x,z)||platformAt(x,z,radius+2)||occupied(x,z,radius+1.28)||safe.some(v=>dist(v,p)<radius+3.1))continue
     if(nodes.some(v=>dist(v,p)<radius+(isPool(v.kind)?7.31:2.68)))continue
     if(spawns.some(v=>dist(v,p)<radius+3.02)||props.some(v=>dist(v,p)<5.4+radius))continue
     if(!settled&&settlements.some(v=>dist(v,p)<v.r+2.1))continue

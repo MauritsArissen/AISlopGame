@@ -25,8 +25,11 @@ import {identity} from './models/people/identity.mjs'
 import {localTree} from './world/biomes.mjs'
 import {oak,spruce,rockModel,grass,mountains} from './world/landscape.mjs'
 import {stronghold} from './world/citadels.mjs'
+import {pageant} from './world/pageant.mjs'
+import {gardenArt} from './world/gardens.mjs'
+import {gallery} from './world/galleries.mjs'
 import {monument} from './world/monuments.mjs'
-import {floor,upper,wall} from './world/homes.mjs'
+import {floor,upper,wall,soffit} from './world/homes.mjs'
 import {furnishing} from './world/woodwork.mjs'
 import {structure,sails} from './world/structures.mjs'
 import {district,localTower,trim} from './world/skyline.mjs'
@@ -35,10 +38,10 @@ import {cartography,extent} from './world/cartography.mjs'
 import {campsite} from './world/camps.mjs'
 import {market} from './world/market.mjs'
 import {relic,waystone} from './world/relics.mjs'
-import {Mesh} from './render/mesh.mjs'
 import {geometry} from './render/packing.mjs'
 import {resource} from './world/resources.mjs'
-import {details,crossing,stand} from './world/props.mjs'
+import {stall} from './world/stalls.mjs'
+import {details,crossing} from './world/props.mjs'
 import * as world from '../../shared/world.mjs'
 import * as rules from '../../shared/classes.mjs'
 import * as content from '../../shared/content.mjs'
@@ -134,9 +137,6 @@ mesh('town',details())
 mesh('market',market())
 mesh('crossing',crossing())
 mesh('waystone',waystone())
-const merchant=new Mesh()
-stand(merchant)
-mesh('stall',merchant)
 mesh('sails',sails())
 for(const [kind,trade] of Object.entries(content.trades))mesh('node/'+kind,resource(kind,trade))
 const buildings=[{kind:'market',name:'market',x:0,z:0,y:0,yaw:0}]
@@ -161,6 +161,21 @@ for(const spec of world.siege){
  const {kind,x,z,q,w,d,height}=spec
  instance(['stronghold',kind,w,d,height].join('/'),kind,x,z,world.ground(x,z),q*Math.PI/2,()=>stronghold(spec))
 }
+for(const spec of world.markets){
+ const {id,x,z,q}=spec
+ instance('market/'+id,'stall',x,z,world.ground(x,z),q*Math.PI/2,()=>stall(spec))
+}
+for(const spec of world.civic){
+ const {kind,town,x,z,q}=spec
+ const build=['regatta','netrack','woodcarver','armour','playhouse'].includes(kind)?pageant:gardenArt
+ const district=['rose','silk','lion','arbor','reed','fox'].includes(town)?town:'valley'
+ const mark=kind==='regatta'?Number(x>0):kind==='woodcarver'?Number(x<-410):''
+ instance(['civic',district,kind,mark].join('/'),'civic',x,z,world.ground(x,z),q*Math.PI/2,()=>build(spec))
+}
+for(const spec of world.terraces){
+ const {id,x0,x1,z0,z1,base}=spec
+ instance('gallery/'+id,'gallery',(x0+x1)/2,(z0+z1)/2,base,0,()=>gallery(spec))
+}
 for(const spec of world.monuments){
  const {kind,x,z,yaw,w,height}=spec
  instance(['monument',kind,w,height].join('/'),kind,x,z,world.ground(x,z),yaw,()=>monument(spec))
@@ -169,6 +184,7 @@ function interior(room){
  const {x,z,w,d,q,id,town,kind,roof,use}=room
  const y=world.ground(x,z),yaw=q*Math.PI/2
  const name=[town,kind,w,d].join('/')
+ instance('soffit/'+name,'ceiling',x,z,y,yaw,()=>soffit(room),{room:id})
  instance('floor/'+name,'floor',x,z,y,yaw,()=>floor(room),{room:id})
  instance('upper/'+name+'/'+roof+'/'+(use==='kitchen'?'hearth':'plain'),'upper',x,z,y,yaw,()=>upper(room),{room:id})
  for(let i=0;i<4;i++){
@@ -185,9 +201,7 @@ for(const spec of world.buildings){
  if(kind==='well')continue
  const room=world.roomAt(x,z)
  if(room){interior(room);continue}
- if(kind==='stall'){
-  buildings.push({name:'stall',kind,x,z,y:world.ground(x,z),yaw:q*Math.PI/2});continue
- }
+ if(kind==='stall')continue
  const style=district(spec,world.settlements)
  const special=kind==='tower'&&style
  const name=special?'tower/'+style:[kind,w,d,roof].join('/')
@@ -216,14 +230,15 @@ function terrainGrid(){
   const path=pathDistance(x,z)+.19*sin(.85*x+z*1.1)+.09*cos(2.4*z)
   const paved=1-smooth(1.13+town*.88,2.52+town*.86,path)
   const center=1-smooth(5.4,8.2,hypot(x,z-3))
-  const dirt=max(paved,center,world.shoreline(x,z)<10?1-smooth(-.2,.46,y):0)
+  const lane=1-smooth(-.52,.62,world.streetEdge(x,z)+.096*sin(2.1*x+.49*z))
+  const dirt=max(lane,paved,center,world.shoreline(x,z)<10?1-smooth(-.2,.46,y):0)
   const crag=world.crag?.(x,z)??max(smooth(32,86,x)*.7,smooth(-48,-81,z)*.92,smooth(96,133,hypot(x,z)))
   buffer.writeFloatLE(y,k)
   buffer.writeFloatLE(height(x,z),k+4)
   buffer[k+8]=Math.round(255*clamp(dirt,0,1))
   buffer[k+9]=Math.round(255*clamp(town,0,1))
   buffer[k+10]=Math.round(255*clamp(crag,0,1))
-  buffer[k+11]=cell+(bridge(x,z)?128:0)
+  buffer[k+11]=cell+(bridge(x,z)?128:0)+(world.platformAt(x,z,1)?64:0)
   k+=12
  }
  put('terrain',buffer,true)
@@ -248,6 +263,10 @@ const data={
  version:VERSION,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
  slots,colors,qualities,actor_fields:actorFields,items,trades,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,
+ platforms:world.platforms.map(({t,x,z,w,d,stairs})=>{
+  const pitch=stairs?t.rise/t.run:0
+  return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}
+ }),
  extent,bridges:world.bridges.map(b=>[b.x,b.z,b.alongZ]),radius:terrainGrid(),grades:world.grades,water,limit,buildings,rooms:world.rooms.map(({id,x,z,q,w,d,ceiling})=>({id,x,z,w:q%2?d:w,d:q%2?w:d,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
  camps,couriers:world.couriers.map(({stops,...n})=>n),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}

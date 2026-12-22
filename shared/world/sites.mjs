@@ -1,4 +1,5 @@
 export {buildings} from './buildings.mjs'
+import {overlooks} from './terraces.mjs'
 import {residents} from './residents.mjs'
 import {frontiers} from './provinces.mjs'
 import {settlements} from './terrain.mjs'
@@ -107,6 +108,7 @@ landmarks.push(
  {id:'moth',name:'The midnight cup',x:-243,z:250,form:'flower'},
  {id:'crown',name:'The drowned throne',x:255,z:261,form:'bell'}
 )
+landmarks.push(...overlooks)
 landmarks.push(...frontiers.map(([id,name,x,z,,form])=>({id,name,x,z,form})))
 const stoneNames=['Bellhaven','Honeycross','Redfen Watch','Greycliff','Glassworks','Lamplight','Tidecross','Veilgrove','Salt Keep','Pennywick','The Rookery','Kettletop','Mosswake']
 const offsets=[[4.64,-7.95],[-4,-3.9],[4,4],[4,-4],[-4,-4],[-4,4],[4,4],[-4,-4],[4,4],[-4,-3],[4,4],[4,-4],[-4,4]]

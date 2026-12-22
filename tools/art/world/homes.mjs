@@ -346,7 +346,7 @@ export function upper(room){
  const w=room.w+(inn?.46:0),d=room.d+(inn?.46:0)
  const base=room.ceiling,y=base+depth
  m.timber(0,base+.048,0,w+.037,.139,d+.023,post)
- for(let i=-1;i<=1;i++)m.timber(0,base-.097,i*d*.333,w-.342,.237,.152,post)
+
  if(inn){
   m.timber(0,base+depth/2,0,w,depth,d,plaster,style==='dome'||style==='fort'?4:5)
   m.timber(0,base+.046,0,w+.217,.239,d+.217,post)
@@ -368,5 +368,64 @@ export function upper(room){
  if(style==='dome'||style==='terrace')terrace(m,room,y,w,d,p)
  else if(style==='bower')bower(m,w,d,y,p)
  else roof(m,room,y,w,d,p)
+ return m
+}
+
+// Interior ceiling lining. The exterior roof may have to lift when the
+// camera crosses a wall, but the underside remains visible from the room.
+export function soffit(room){
+ const m=new Mesh()
+ const {town,w,d,ceiling:h,kind}=room
+ const {style,post,plaster,cloth}=localStyle(town)
+ const hall=kind==='hall',arbor=style==='bower',fort=style==='fort',dome=style==='dome'
+ const stone=fort||dome,beam=stone?dye(plaster,.81):post
+ const r=hall?.61:.339,a=w/2-r,b=d/2-r
+ const ceiling=dome?cloth:stone?dye(plaster,.713):dye(kind==='inn'?oak:honey,.792)
+ const n=round(d/(hall?4.1:2.534))
+ m.face([-a-.21,h,b+.21],[a+.21,h,b+.21],[a+.21,h,-b-.21],[-a-.21,h,-b-.21],ceiling,stone?4:6,w*.472,d*.428,[0,-1,0])
+ for(let i=0;i<n;i++){
+  const z=(i+.5-n/2)*2*b/n
+  m.timber(0,h-.097,z,a*2+.024,.191,hall?.349:.158,beam,stone?4:6)
+  for(const s of sides){
+   const x=a*s
+   if(stone){
+    const c=hall?2.16:.98
+    m.at(chain(T(x,h,z),S(s*c,c,.873)),()=>{
+     m.tube([[-.001,-1,0,.083],[-.045,-.66,0,.076],[-.229,-.362,0,.079],
+      [-.563,-.171,0,.071],[-1.037,-.039,0,.113]],dye(plaster,.9),4,7)
+     m.relief([[0,-.719,.075],[0,-.037,.075],[-.787,-.047,.075],[-.286,-.238,.075],[-.061,-.492,.075]],.156,cloth,15)
+     rose(m,-.144,-.149,.081,.132,gilt,cloth)
+     m.at(Y(PI),()=>rose(m,.144,-.149,.081,.132,gilt,cloth))
+    })
+   }else if(arbor){
+    m.tube([[x,h-.891,z,.157],[x-s*.123,h-.587,z,.119],[x-s*.578,h-.223,z,.082],[x-s*1.41,h-.04,z,.037]],oak,6,6)
+    for(let j=0;j<5;j++)m.card(x-s*(.21+j*.187),h-.405+.066*j,z+.067,.617,.43,j*.246,.307,-.491*s,16,cloth,.12)
+   }else{
+    m.beam([x,h-.859,z],[x-s*.936,h-.053,z],.143,.136,post)
+    m.beam([x,h-.699,z],[x-s*.04,h-.119,z],.185,.161,oak)
+    m.tube([[x-s*.219,h-.613,z-.103,.036],[x-s*.219,h-.613,z+.111,.036]],iron,13,6)
+   }
+  }
+  if(hall){
+   const sun=room.use==='observatory',drop=sun?1.451:1.817
+   const c=sun?gilt:iron
+   m.tube([[0,h-.154,z,.069],[0,h-drop,z,.041]],c,12,8)
+   m.at(chain(T(0,h-drop,z),X(PI/2)),()=>{
+    for(const rad of [1.01,1.214])m.loop(0,0,0,rad,.056,c,12,22)
+   })
+   for(let j=0;j<8;j++)m.at(chain(T(0,h-drop,z),Y(PI*.25*j)),()=>{
+    m.tube([[0,.062,.032,.029],[0,-.11,.533,.048],[0,0,1.303,.035]],gilt,12,6)
+    lamp(m,0,-.344,1.267,.832)
+   })
+  }else if(i===n-1||!i){
+   const x=a*(i===0?-.653:.653)
+   m.tube([[x,h-.106,z,.033],[x,h-.352,z,.029]],iron,13,5)
+   lamp(m,x,h-.623,z,.676)
+  }
+ }
+ for(const s of sides){
+  m.timber(s*a*.68,h-.058,0,.114,.127,d-.407,stone?gilt:oak,stone?12:6)
+  m.timber(s*(a-.087),h-.109,0,.184,.176,d-r*2,beam,stone?4:6)
+ }
  return m
 }

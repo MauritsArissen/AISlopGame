@@ -1,3 +1,4 @@
+import {platforms} from './terraces.mjs'
 import {provinces,newTowns,newRoads,newRidges,lakes,frontiers} from './provinces.mjs'
 export const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 export const mix=(a,b,t)=>a+(b-a)*t
@@ -89,9 +90,20 @@ export const bridge=(x,z)=>!!bridgeAt(x,z)
 export function deckHeight(d){
  return .21+1.28*cos(clamp(d,-10,10)*Math.PI/20)
 }
+const galleries=localIndex(platforms,a=>max(a.w,a.d)*.5+8)
+export function platformAt(x,z,extra=0){
+ for(const a of galleries(x,z)){
+  if(abs(x-a.x)<=a.w*.5+extra&&abs(z-a.z)<=a.d*.5+extra)return a
+ }
+ return null
+}
 export function height(x,z){
  const b=bridgeAt(x,z)
- return b?deckHeight(b.alongZ?z-b.z:x-b.x):ground(x,z)
+ if(b)return deckHeight(b.alongZ?z-b.z:x-b.x)
+ const a=platformAt(x,z)
+ if(!a)return ground(x,z)
+ const t=a.t
+ return t.base+t.rise*(a.stairs?((x-t.ax)*t.dx+(z-t.az)*t.dz)/t.run:1)
 }
 
 // Places with a shared grade. A broad apron around each village blends it
@@ -240,7 +252,7 @@ export function ground(x,z){
 // speed limit alone would allow climbing a steep diagonal by zigzagging.
 export const maxGrade=.94
 export function steep(x,z){
- if(bridgeAt(x,z))return false
+ if(bridgeAt(x,z)||platformAt(x,z))return false
  const a=floor(x),b=floor(z),low=vertex(a,b),high=vertex(a+1,b+1)
  const side=x-a>z-b?vertex(a+1,b):vertex(a,b+1)
  return (side-low)**2+(high-side)**2>maxGrade**2

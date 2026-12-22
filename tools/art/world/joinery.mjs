@@ -7,6 +7,14 @@ export const sides=[-1,1]
 export const oak='ad6b3b',walnut='70402f',heart='4b2830',honey='e2974d'
 export const gilt='e3a23f',iron='4e4553',steel='918591',chalk='e8d2b4',linen='e6c691'
 
+// Use a single motion weight per cloth corner. Two adjoining pieces
+// must deform together along their seam.
+export function fabricPatch(m,points,weights,color,normal=[0,0,1]){
+ const ids=points.map((p,i)=>m.vertex(p,normal,[[0,0],[1,0],[1,1],[0,1]][i],color,15,weights[i]))
+ m.tri(ids[0],ids[1],ids[2])
+ if(points.length===4)m.tri(ids[0],ids[2],ids[3])
+}
+
 // A burnished top edge and a shadow under the advancing lip. The ends
 // slope very slightly differently from the long edges of the board.
 export function slab(m,x,y,z,w,h,d,color,tex=6,lip=.08,power=.22){
@@ -86,7 +94,11 @@ export function casement(m,x,y,z,r,h,style,lit,inside=false){
   const arc=t=>[-r*cos(t),h+rise*sin(t)*(1-point*abs(cos(t))),.026]
   const pts=[[-r,0,.026],[r,0,.026]]
   for(let k=12;k>=0;k--)pts.push(arc(PI*k/12))
-  m.relief(pts,.031,lit,-2)
+  // Parametric glass keeps the painted leading aligned to the outline
+  // even where the point of the arch is sharper than the main field.
+  const pane=p=>m.vertex(p,[0,0,1],[p[0]/r,p[1]/(h+rise)],lit,-24)
+  const center=pane([0,h*.66,.026]),edges=pts.map(pane)
+  for(const [i,v] of edges.entries())m.tri(v,edges[(i+1)%edges.length],center)
   const curve=[[-r,0,.051,.056]]
   for(let i=0;i<=12;i++)curve.push([...arc(i*PI/12).slice(0,2),.051,.077])
   m.tube([...curve,[r,0,.051,.057]],rim,sun?12:fort?4:6,6)

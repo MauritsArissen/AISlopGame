@@ -1,3 +1,6 @@
+import {dressStreets} from './civic.mjs'
+import {linkStreets} from './streets.mjs'
+import {balustrades,displays} from './terraces.mjs'
 import {siege,monuments} from './capitals.mjs'
 import {roomAt} from './rooms.mjs'
 import {height,bridges} from './terrain.mjs'
@@ -41,6 +44,8 @@ for(const a of siege){
  if(a.kind==='portal')continue
  block(a.x,a.z,a.q%2?a.d:a.w,a.q%2?a.w:a.d,a.height)
 }
+for(const a of displays)block(a.x,a.z,a.w,a.d,a.h,true)
+for(const a of balustrades)block(a.x,a.z,a.w,a.d,a.h,true)
 for(const a of monuments)block(a.x,a.z,a.w,a.d,a.height)
 for(const [kind,x,z,w,d,h] of furniture){
  if(kind==='table'){
@@ -81,6 +86,11 @@ export function supportAt(x,z,floor){
 export function solid(x,z,r=.37){
  return grid.get(Math.floor(x/8)*1024+Math.floor(z/8))?.some(b=>Math.abs(x-b.x)<b.w*.5+r&&Math.abs(z-b.z)<b.d*.5+r)??false
 }
+// The static layout is now complete. Reserve streets before any trees,
+// hunting camps or market activities are positioned.
+export const {streets,streetEdge}=linkStreets(solid)
+export const civic=dressStreets({solid,block,streetEdge})
+
 // Sweep a ground-level radius along a line. Sampling points alone can
 // miss the corner of a post when the return stride is longer than the chase.
 export function blockedPath(a,x,z,r){

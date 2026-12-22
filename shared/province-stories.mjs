@@ -129,6 +129,31 @@ export function provinceStories(quest){
   'The Walking Treasury has the winged key. Bring me the extra sun plate from the Sundial of Rain. The wells will open again at sunset.',
   [take('wingkey'),search('sundisk')],1165,226,'aureole','Listen to that. Running water, all the way to Lionglass. And the beetle has applied for a refund.')
 
+ const visit=id=>['visit',id,1]
+ const watch=line('Double Time','clovis',11)
+ watch('peals','A Ring of Truth','tilly',
+  'The watch billed me for two bells and two bell ringers. Yet the east and west bells strike the very same note at the very same instant. Try them both on the south wall. Take the stairs on either side of the gate.',
+  [visit('portwatch'),visit('starwatch')],332,69,'bronzePin','See this fine wire? One end on each clapper. A fellow could sit halfway along that wall and pull once for two wages. Clever.')
+ watch('wirepuller','A Third Opinion','aurelia',
+  'I made the wire. Clovis made the arrangement. Get his side of it before you speak to Her Grace.',
+  [talk('clovis')],245,36,'rubytart','One ringer on duty for two wages? I hope you have been taking notes. We pay four people to open my curtains.')
+
+ const bird=line('The Singing Stair','pip',12)
+ bird('nesting','Speech Lessons','cora',
+  'A blue shrike can sing thirteen notes and a golden shrike can sing twelve. I left one toy bird in each nest to learn. Climb the stairs in southern Thornweald and listen. Cora can tell you which song is which.',
+  [visit('rookloft'),visit('windloft')],397,78,'packet','Oh dear. That was the sound of my shutters. Both families have been teaching the chicks how to squeak until I feed them.')
+ bird('hinges','The Silent Treatment','pip',
+  'Twelve days of squeaking. A drop of Fiddlehead Polish on these hinges will give us a little peace. Take the rest to Pip.',
+  [make('polish')],418,81,'cog','Do you hear that? My toy birds have learned exactly three seconds of perfect silence. I can make a fortune selling them to innkeepers.')
+
+ const sky=line('A Star for Two','rima',14)
+ sky('spyglass','The Smallest Moon','nadim',
+  'The little yellow moon over my kitchen turns red at breakfast. Nadim says it is the dust. Take the broad steps past the south gate, look through his telescope and tell him it has spots.',
+  [visit('morningstar')],428,96,'candy','That is extraordinary. Three spots, a stalk and a tiny bite on the right. Fetch Sola.')
+ sky('sidereal','Fruit of the Heavens','rima',
+  'Sola flies a carpet over the tea garden every morning. Ask her what she carries in that enormous basket.',
+  [talk('sola')],352,77,'smokeeel','Apricots! Well, that explains my missing pie. And last Tuesday’s eclipse.')
+
  const stage=line('The Last Matinée','jax',15)
  stage('dusk','A Brush with Fame','nila',
   'There has been no night in Lionglass for weeks. Nila thinks she can paint us one. Find her palette in the gilded beetles’ spoils.',

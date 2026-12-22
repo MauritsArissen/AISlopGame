@@ -102,6 +102,24 @@ impl Site {
     }
 }
 #[derive(Deserialize, Clone, Copy)]
+pub struct Platform {
+    pub x: f32,
+    pub z: f32,
+    pub w: f32,
+    pub d: f32,
+    pub y: f32,
+    pub dx: f32,
+    pub dz: f32,
+}
+impl Platform {
+    pub fn level(&self, p: glam::Vec2) -> Option<f32> {
+        let u = p.x - self.x;
+        let v = p.y - self.z;
+        (u.abs() <= self.w * 0.5 && v.abs() <= self.d * 0.5)
+            .then_some(self.y + u * self.dx + v * self.dz)
+    }
+}
+#[derive(Deserialize, Clone, Copy)]
 pub struct Room {
     pub id: usize,
     pub x: f32,
@@ -231,6 +249,7 @@ pub struct Rules {
     pub extent: f32,
     pub radius: i32,
     pub bridges: Vec<(f32, f32, bool)>,
+    pub platforms: Vec<Platform>,
     pub limit: f32,
     pub water: f32,
     pub grades: Vec<String>,

@@ -1,4 +1,4 @@
-import {npcs,landmarks,dist,lineOfSight} from '../../shared/world.mjs'
+import {npcs,landmarks,dist,lineOfSight,height} from '../../shared/world.mjs'
 import {quests,available,ready,gift,items,canSearch,searches} from '../../shared/content.mjs'
 import {xp} from './character.mjs'
 import {add} from './inventory.mjs'
@@ -32,6 +32,7 @@ export function questCommand(p,{t,id,npc:who}){
  }
  if(t==='visit'){
   const site=landmarks.find(v=>v.id===id)
+  if(site?.overlook&&Math.abs(height(p.x,p.z)-height(site.x,site.z))>.9)return p.fail('Take the stairs to the lookout.')
   if(!close(p,site))return p.fail('Move closer and keep the site in sight.')
   advance(p,t,id)
   let found=false

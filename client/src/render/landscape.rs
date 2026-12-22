@@ -20,6 +20,7 @@ enum Section {
     Furnishing,
     Wall(Vec2),
     Upper,
+    Ceiling,
 }
 struct Structure {
     pos: Vec2,
@@ -50,11 +51,13 @@ impl Structure {
             return match self.section {
                 Section::Furnishing => dist < 34. * 34.,
                 Section::Floor => dist < 52. * 52.,
+                Section::Ceiling => dist < 25. * 25.,
                 _ => true,
             };
         }
         let r = rooms[active - 1];
         match self.section {
+            Section::Ceiling => eye.y < r.ceiling - 0.12,
             Section::Wall(outward) => delta.dot(outward) < -0.65,
             Section::Upper => {
                 eye.y < r.ceiling - 0.35
@@ -148,6 +151,7 @@ impl Landscape {
                     let cell = t.at(p);
                     if cell.dirt > 64
                         || cell.floor < r.water + 0.12
+                        || cell.near_platform()
                         || t.blocked(p, 0.28, cell.floor)
                         || t.room(p) != 0
                         || cell.zone() == 16 && random() < 0.87
@@ -300,6 +304,7 @@ impl Landscape {
             }
             let section = match a.kind.as_str() {
                 "floor" => Section::Floor,
+                "ceiling" => Section::Ceiling,
                 "wall" => Section::Wall(Vec2::from_array(a.wall)),
                 "upper" => Section::Upper,
                 "furnishing" => Section::Furnishing,
