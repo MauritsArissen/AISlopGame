@@ -419,6 +419,12 @@ for(let i=0;i<8;i++){
  add('ambleform'+i,{...settings,yaw:1.52,distance:4.71,run:1,slow:1,phase:Math.PI*i/4})
  add('sprint'+i,{...settings,yaw:1.52,distance:4.71,run:1,phase:Math.PI*i/4})
 }
+for(const [name,npc,lodging] of [['register','dorrit',''],['regular','burl','burl']]){
+ add(name,{npc,panel:'Talk',world:false,c:2,heroState:{lodging},setup:({place},p)=>{
+  const n=npcs.find(a=>a.id===npc)
+  place(p,{x:n.x+1.6*Math.sin(n.angle),z:n.z+1.6*Math.cos(n.angle)})
+ }})
+}
 for(const n of npcs.filter(n=>n.room)){
  const yaw=n.angle
  const point=[n.x+1.93*Math.sin(yaw),n.z+1.93*Math.cos(yaw)]

@@ -1,10 +1,9 @@
-import {dist,nodes,npcs,lineOfSight,indoors} from '../../shared/world.mjs'
+import {dist,nodes,npcs,lineOfSight} from '../../shared/world.mjs'
 import {items,recipes,trades} from '../../shared/content.mjs'
 import {xp} from './character.mjs'
 import {advance} from './quests.mjs'
 import {add,canAdd,exchange} from './inventory.mjs'
 import {findMaterial} from './guilds.mjs'
-import {grant} from './buffs.mjs'
 
 // A trade has its own action, animation contact and timing. A normal job
 // succeeds without any input. A single well-timed input improves the yield.
@@ -131,15 +130,4 @@ function complete(p,realm,job){
  advance(p,'craft',id)
  p.tell((perfect?'Perfect!  ':'')+'Made '+n+' × '+items[id].name+' • '+trade+' '+p.skills[trade],'loot',trade==='Smithing'?'forge':trade==='Alchemy'?'drink':'loot')
  if(remaining>1)craft(p,{id,npc:npc.id,count:remaining-1},realm)
-}
-export function hospitality(p,realm,dt){
- if(p.combat||p.dx||p.dz||!p.hp||p.buffs.rested||indoors(p.x,p.z)?.use!=='tavern'){
-  p.restTime=0;return
- }
- p.restTime=(p.restTime||0)+dt
- if(p.restTime>=8){
-  grant(realm,p,'rested',900)
-  p.tell('Well rested • 25% more experience from enemies for 15 minutes.','level')
-  p.restTime=0
- }
 }

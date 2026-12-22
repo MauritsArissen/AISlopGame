@@ -537,12 +537,33 @@ impl Hud {
             }
             if let Some(mark) = quest {
                 caption(ui, pos, mark, 20., GOLD);
+            } else if n.mirror && self.zoom > 2.42 {
+                // Innkeepers use the same stone as the action bar.
+                ui.icon(
+                    "items",
+                    31,
+                    center(pos.x, pos.y, 18., 18.),
+                    if n.id == g.snapshot.me.lodging {
+                        AQUA
+                    } else {
+                        GOLD
+                    },
+                );
             } else if n.trainer == Some(g.snapshot.me.c) {
                 ui.gem(pos, 6., AQUA);
             } else {
                 ui.p().circle(pos, 4., GREEN, (1.3, SHADE));
             }
-            ui.hint(center(pos.x, pos.y, 18., 18.), &n.name, &n.role, GOLD);
+            if n.mirror {
+                ui.hint(
+                    center(pos.x, pos.y, 18., 18.),
+                    &n.role,
+                    format!("{} · Innkeeper\nHearthstone, rest and appearance", n.name),
+                    GOLD,
+                )
+            } else {
+                ui.hint(center(pos.x, pos.y, 18., 18.), &n.name, &n.role, GOLD)
+            }
         }
         for a in &ui.rules.waystones {
             let pos = transform(a.pos());

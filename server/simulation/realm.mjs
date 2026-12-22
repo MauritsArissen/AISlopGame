@@ -1,14 +1,14 @@
 import {Visibility} from './visibility.mjs'
 import {input,simulate,teleport} from './movement.mjs'
-import {dist,start,spawns} from '../../shared/world.mjs'
+import {dist,spawns} from '../../shared/world.mjs'
 import {peerFields} from '../../shared/protocol.mjs'
 import {attach,saveFields} from './character.mjs'
 import {train,bind,learn} from './loadout.mjs'
 import {claim} from './loot.mjs'
 import {economy} from './economy.mjs'
-import {mirror} from './mirror.mjs'
+import {visitInn,hearth,hospitality} from './inns.mjs'
 import {guildCommand} from './guilds.mjs'
-import {gather,finishGather,craft,technique,hospitality} from './professions.mjs'
+import {gather,finishGather,craft,technique} from './professions.mjs'
 import {questCommand} from './quests.mjs'
 import {startPost,tickPost,hail,nearbyPost} from './post.mjs'
 import {party,leave,social} from './social.mjs'
@@ -35,7 +35,7 @@ function publicState(p){
  return state
 }
 function home(p){
- Object.assign(p,start,{dx:0,dz:0,hp:p.maxHp,energy:100,mounted:false,combat:0,gather:null,angle:Math.PI})
+ Object.assign(p,hearth(p),{dx:0,dz:0,hp:p.maxHp,energy:100,mounted:false,combat:0,gather:null,restTime:0})
  p.anchor=null;p.pet=null;p.jump=0;delete p.buffs.borrowed
  teleport(p)
 }
@@ -93,7 +93,7 @@ export class Realm{
    case 'craft':return craft(p,m,this)
    case 'technique':return technique(p)
    case 'stopWork':p.gather=null;return
-   case 'mirror':case 'helm':return mirror(p,m)
+   case 'lodging':case 'mirror':case 'helm':return visitInn(p,m)
    case 'deliver':case 'companion':case 'barding':return guildCommand(p,m)
    case 'gather':return gather(p,m,this)
    default:return economy(p,m,this)

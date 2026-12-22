@@ -67,3 +67,16 @@ export const provincialPost=[
  ['f1ac80','7c151f','57ac96','pony',.93,1.03,['3c4475','361b48','f4bb63','ffe7a7','85849c','ca4381'],{job:'courier',fine:true,brow:.01,smile:.87,glasses:true}],
  ['985634','e6d9c6','4aa5bb','elder',1.12,1.052,['295585','212c4c','dda456','ffe777','7e9c92','5bc2c3'],{job:'courier',age:.95,beard:'full',scar:true,smile:.56}]
 ]
+
+
+export const publicans=[
+ ['d28353','e06b24','7fc372','windswept',1.148,.986,honey,{job:'miller',beard:'trim',freckles:true,smile:.87}],
+ ['864833','cecfc5','dbc557','braid',1.04,1.08,wine,{job:'vendor',fine:true,age:.68,smile:.43,scar:true}],
+ ['d5875d','ded8b1','67b6be','elder',1.167,.911,river,{job:'miller',beard:'full',age:.92,brow:-.27,glasses:true}],
+ ['ecae83','734134','8da582','bun',1.05,1.04,sun,{job:'vendor',freckles:true,fine:true,smile:1}],
+ ['743c26','211a22','bee495','coils',1.081,1.011,river,{job:'ferry',beard:'moustache',age:.31,smile:.93}],
+ ['8d629e','e6e2fc','6495bd','silk',.921,1.026,dream,{job:'keeper',fine:true,elf:true,paint:'violet',smile:.27}],
+ ['cb774a','623225','809460','curly',1.145,.952,moss,{job:'vendor',fine:true,age:.63,glasses:true,smile:.74}],
+ ['f1ac7d','a03f1b','67a78f','pony',1.09,1.082,brass,{job:'miller',fine:true,age:.56,brow:-.12,smile:.533}],
+ ['ab7d9c','392d51','adba6c','short',.962,.991,petal,{job:'vendor',elf:true,beard:'goatee',freckles:true,smile:.58}]
+]

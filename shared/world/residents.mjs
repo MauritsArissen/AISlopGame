@@ -6,7 +6,7 @@ function resident(town,use,u,v,id,name,role,face,c,say,station='',shop=[]){
  const room=rooms.find(r=>r.town===town&&r.use===use)
  if(!room)throw Error('Missing home for '+id)
  const angle=room.q*Math.PI/2+Math.atan2(-u,room.d/2-v)
- residents.push({id,name,role,...localPoint(room,u,v),angle,face,c,say,station,shop,room:room.id,mirror:use==='tavern'})
+ residents.push({id,name,role,...localPoint(room,u,v),angle,face,c,say,station,shop,town,room:room.id,mirror:use==='tavern'})
 }
 resident('haven','tavern',-1.42,.4,'min','Min Nutmeg','The Tin Cup',56,0,
  'If you need to put your feet up, stay a spell. Eight seconds indoors will get your second wind back.','Cooking',['bread','feast','potion','bud','fish'])
@@ -52,3 +52,25 @@ resident('reed','kitchen',-1.28,-.38,'brine','Briny May','Soup adjudicator',76,2
  'Stir clockwise for soup, widdershins for chowder. Never change directions mid-stew.','Cooking',['fish','bread','whiskercut','feast'])
 resident('reed','woodshop',-1.32,-.22,'will','Will Wicker','Creel maker',77,3,
  'Pull at the reed and the river comes with it. Shake it well before weaving.','Leatherworking',['hide','leather','thread'])
+
+
+// Hearths on the old roads. Each buys travellers' wares and carries a
+// dish tied to a nearby resource. The coordinates stay on the bar side.
+resident('cross','tavern',-1.42,.37,'beck','Beck Mead','The Lost Spoon',96,0,
+ 'My bees work all summer. Every winter, I put a little dish of honey by the hive. I know they’ve got their own. It’s polite.','Cooking',['bread','toffee','potion','bud'])
+resident('marsh','tavern',-1.31,-.34,'etna','Etna Clove','The Crooked Eel',97,3,
+ 'You can pay me for a dry room or take a free room with a frog. Same room. Costs extra to get him out.','Cooking',['potion','focus','whiskercut','eel'])
+resident('frost','tavern',-1.37,.39,'burl','Burl Frostbeard','The Three Mittens',98,1,
+ 'The third mitten is for whoever has to go out and chip the first two off the door.','Cooking',['potion','focus','icehorn','stew'])
+resident('lantern','tavern',-1.53,.39,'mist','Misty Haddock','The Guiding Wick',99,2,
+ 'The ships use the kitchen window as a lighthouse. If you wonder why the pies are burnt, there was fog on the water.','Cooking',['bread','focus','fish','shorebite'])
+resident('tide','tavern',-1.65,-.27,'sloop','Hector Sloop','The Dry Oar',100,3,
+ 'The menu changes with the tide. So do the table numbers. Sit tight and I’ll bring you a hook.','Cooking',['potion','focus','jellymold','catfish'])
+resident('veil','tavern',-1.41,.4,'whit','Whit Willow','The Sleeping Bell',101,1,
+ 'If you wake up remembering someone else’s childhood, that’s room three. Please leave the memories with me on your way out.','Cooking',['potion','petalmist','packet','glowcap'])
+resident('penny','tavern',-1.28,-.38,'dorrit','Dorrit Waddle','The Empty Nest',102,2,
+ 'The mayor once tried to outlaw roast goose. The bill passed. Then he ate the bill.','Cooking',['bread','focus','toffee','haunch'])
+resident('kettle','tavern',-1.53,.32,'moira','Moira Cinder','The Spitting Kettle',103,0,
+ 'Soup is free if you can carry it to your table without spilling a drop. I’m afraid the bowls are round underneath.','Cooking',['potion','stew','hotclaw','bread'])
+resident('moss','tavern',-1.29,-.33,'bobbin','Basil Bobbin','The Unravelling Hem',104,1,
+ 'I used to hang curtains. The local moths used to have seconds. Now we both have shutters.','Cooking',['focus','potion','rubytart','lily'])

@@ -38,9 +38,9 @@ test('character creation and old saves resolve to safe, persistent, independent 
  assert.deepEqual(restored.saved.appearance,p.appearance)
  assert.equal(restored.saved.coins,24)
 })
-test('all seven mirrors validate range, price, unchanged requests and combat before payment',()=>{
+test('all inn mirrors validate range, price, unchanged requests and combat before payment',()=>{
  const inns=npcs.filter(n=>n.mirror)
- assert.equal(inns.length,7)
+ assert.equal(inns.length,16)
  for(let {id:npc} of inns){
   const {add,place,send}=fixture(),p=add()
   const request=()=>send(p,'mirror',{npc,appearance:custom})

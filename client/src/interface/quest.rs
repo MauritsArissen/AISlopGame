@@ -342,7 +342,7 @@ impl Hud {
         }
         let mut services = vec![];
         if !n.shop.is_empty() {
-            services.push((Panel::Shop, "Browse goods"))
+            services.push((Panel::Shop, if n.mirror { "Goods" } else { "Browse goods" }))
         }
         if !n.guild.is_empty() {
             services.push((Panel::Guild, "All guild orders"))
@@ -356,7 +356,29 @@ impl Hud {
         if n.id == "ness" {
             services.push((Panel::Vault, "Vault"))
         }
-        let width = 481. / services.len().max(1) as f32;
+        let width = 481. / (services.len() + usize::from(n.mirror)).max(1) as f32;
+        if n.mirror {
+            let home = me.lodging == n.id;
+            let button = box_at(
+                x + services.len() as f32 * width,
+                r.bottom() - 58.,
+                width - 7.,
+                36.,
+            );
+            if ui.button(
+                button,
+                if home { "Unbind" } else { "Set home" },
+                !home,
+                true,
+            ) {
+                g.send(json!({"t":"lodging","npc":n.id,"bind":!home}))
+            }
+            ui.hint(button,if home{"Return to Bellhaven"}else{"Set your Hearthstone"},if home{
+                "Release this room. Your Hearthstone and revivals will return you to Bellhaven."
+            }else{
+                "Return to this inn when you revive or use your Hearthstone. Signing the guest book is free."
+            },GOLD);
+        }
         for (i, (panel, name)) in services.into_iter().enumerate() {
             if ui.button(
                 box_at(x + i as f32 * width, r.bottom() - 58., width - 7., 36.),

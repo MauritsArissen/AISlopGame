@@ -123,6 +123,7 @@ pub struct Hero {
     pub fed: f32,
     pub haste: f32,
     pub rescue: f32,
+    pub lodging: String,
     pub home: f32,
     pub gather: Option<Gathering>,
     pub buffs: BTreeMap<String, f32>,

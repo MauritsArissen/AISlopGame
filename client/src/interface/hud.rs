@@ -206,7 +206,12 @@ impl Hud {
             let label = if cooldown > 0. {
                 format!("Revive in {:.0}s", cooldown.ceil())
             } else {
-                "Return to Bellhaven".to_owned()
+                let name = ui
+                    .rules
+                    .npc(&g.snapshot.me.lodging)
+                    .and_then(|n| ui.rules.waystones.iter().find(|s| s.kind == n.town))
+                    .map_or("Bellhaven", |site| site.name.as_str());
+                format!("Return to {name}")
             };
             if ui.button(
                 Rect::from_center_size(r.center() + v(0., 27.), v(253., 44.)),

@@ -166,15 +166,26 @@ impl Hud {
                 (0., 1., !p.horse || p.combat > 0., String::new())
             } else if i == 10 {
                 ui.icon("items", 31, r, RIM);
-                let seconds = if p.gear.get("charm").is_some_and(|s| s == "mariner") {
-                    45.
-                } else {
-                    90.
+                let seconds = match p.gear.get("charm").map(String::as_str) {
+                    Some("hour") => 30.,
+                    Some("mariner") => 45.,
+                    _ => 90.,
                 };
+                let inn = ui.rules.npc(&p.lodging).filter(|n| n.mirror);
+                let name = inn.map_or("Bellhaven", |n| n.role.as_str());
+                if response.secondary_clicked() && g.view.aiming.is_none() {
+                    g.view.pin = inn.map(|n| n.pos()).or_else(|| {
+                        ui.rules
+                            .waystones
+                            .iter()
+                            .find(|w| w.kind == "haven")
+                            .map(|w| w.pos())
+                    })
+                }
                 ui.hint(
                     r,
                     "Hearthstone",
-                    format!("Return to Bellhaven outside combat. {seconds}s recovery."),
+                    format!("Return to {name} outside combat. {seconds}s recovery.\n\nAsk an innkeeper to set your home. Right-click to mark it on the map."),
                     GOLD,
                 );
                 (p.home, seconds, p.combat > 0., String::new())

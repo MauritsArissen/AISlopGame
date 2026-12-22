@@ -305,6 +305,24 @@ fn first_session_through_native_interface() {
     p.press(Key::Escape);
     assert_eq!(p.ui.hud.panel, Panel::None);
     p.walk(Key::A, |g| g.driver.pos.x < 0.15);
+    // Walk into the Tin Cup through the real door, sign the guest book,
+    // find the inn on the bar and return after walking out.
+    p.walk(Key::S, |g| g.driver.pos.y >= -5.8);
+    p.walk(Key::A, |g| g.driver.pos.x <= -11.2);
+    p.press(Key::F);
+    assert_eq!(p.ui.hud.npc, "min");
+    p.click(489., 719.);
+    p.until(|g| g.snapshot.me.lodging == "min");
+    p.click(365., 719.);
+    assert_eq!(p.ui.hud.panel, Panel::Mirror);
+    p.press(Key::Escape);
+    p.pointer(1111., 820., PointerButton::Secondary);
+    assert_eq!(p.game.view.pin, Some(p.r.npc("min").unwrap().pos()));
+    p.walk(Key::D, |g| g.driver.pos.x >= -5.86);
+    p.press(Key::H);
+    p.until(|g| g.snapshot.me.home > 0. && g.driver.pos.x < -11.);
+    p.walk(Key::D, |g| g.driver.pos.x >= -0.08);
+    p.walk(Key::W, |g| g.driver.pos.y <= -7.81);
     p.press(Key::F1);
     let me = p.game.view.target.clone();
     p.press(Key::Num4);
