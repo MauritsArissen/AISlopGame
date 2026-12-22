@@ -1,5 +1,4 @@
-// Quest finds go in the journal. Ordinary materials occupy bag slots and
-// remain useful after their story ends.
+// Quest finds go in the journal. Ordinary materials stay in the reagent roll.
 export const questDrops={quill:'gander',tiara:'reeve',letter:'crab',kettle:'flue'}
 export function passes(item,recipes,quest){
  const add=(id,name,icon,q,price,note,traits={})=>item(id,name,icon,q,price,{sheet:'passes',note,...traits})

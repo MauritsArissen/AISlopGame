@@ -15,21 +15,32 @@ export const pull=(a,b,d)=>{let l=dist(a,b);if(!a.boss&&l>d)move(a,(b.x-a.x)*(1-
 export const taunt=(a,p,n)=>{a.taunt=n;a.victim=p.id;a.threat.set(p.id,1+Math.max(0,...a.threat.values()))}
 export function hit(r,p,a,mult){
  if(!a?.hp||!p.hp)return
- let crit=Math.random()<.095
+ const weapon=p.gear.weapon
+ const crit=Math.random()<.095+(p.buffs.candy?.03:0)+(p.gear.ring==='seer'?.04:0)+(weapon==='brushbow'?.05:0)
  const resistance=1+.09*Math.max(0,a.level-p.level-2)
  const glass=p.gear.ring==='glacier'&&(a.stun>0||a.root>0)?1.12:1
- const fresh=p.gear.charm==='pendant'&&a.hp===a.maxHp?1.3:1
- const n=Math.max(1,Math.round(fresh*p.power*mult*(crit?1.5:1)*glass/resistance))
+ const fresh=(p.gear.charm==='pendant'&&a.hp===a.maxHp?1.3:1)*(p.gear.ring==='ouroband'&&a.hp<a.maxHp*.3?1.14:1)
+ const tonic=p.buffs.firecord&&a.hp>a.maxHp*.75?1.08:p.buffs.umbral&&(a.stun>0||a.root>0)?1.12:1
+ const special=weapon==='planetwand'&&p.energy>80?1.12:weapon==='polarwand'&&a.stun>0?1.15:a.hp===a.maxHp?(weapon==='prismbow'?1.08:weapon==='royalbow'?1.18:1):1
+ const n=Math.max(1,Math.round(fresh*tonic*special*p.power*mult*(crit?1.5:1)*glass/resistance))
  if(p.gear.ring==='braid'&&p.energy>=100&&!p.thornHeal&&p.hp<p.maxHp){
   p.thornHeal=8;heal(r,p,p,p.maxHp*.04)
  }
- if(p.gear.charm==='eclipse'&&crit)focus(p,5)
+ if(crit){
+  if(p.gear.charm==='eclipse')focus(p,5)
+  if(weapon==='thunderrod'||weapon==='polarwand'||weapon==='royalbow')focus(p,weapon==='thunderrod'?4:weapon==='polarwand'?7:5)
+ }
  a.hp=Math.max(0,a.hp-n);p.combat=6;a.contributors.add(p.id)
- a.threat.set(p.id,(a.threat.get(p.id)||0)+n*(p.c===0?1.75:1))
+ a.threat.set(p.id,(a.threat.get(p.id)||0)+n*(p.c===0?1.75:1)*(p.buffs.paleoil?.75:1))
  r.fx('hit',p,a,{n,crit})
  if(!a.hp){
   a.cast=null;a.walk=false;a.recover=a.boss?65:22
   a.death=(a.death||0)+1
+  if(p.gear.ring==='eves')focus(p,9)
+  if(p.gear.charm==='shellsong')heal(r,p,p,p.maxHp*.03)
+  if(weapon==='eggstaff')heal(r,p,p,p.maxHp*.05)
+  if(p.buffs.smokeeel)focus(p,12)
+  if(p.buffs.links)heal(r,p,p,p.maxHp*.03)
   if(p.buffs.stew)heal(r,p,p,p.maxHp*.06)
   const rewarded=new Set()
   for(let id of a.contributors){
@@ -46,7 +57,9 @@ export function hit(r,p,a,mult){
 }
 export function heal(r,p,t,n,res=false){
  if(!t.hp&&!res)return
- n=Math.min(t.maxHp-t.hp,Math.round(n*(t.buffs.sap?1.15:1)*(t.buffs.bark?1.25:1)*(1+.07*t.talents[3])))
+ const w=p.gear.weapon
+ const staff=w==='petalstaff'?1.07:w==='teardropstaff'&&t.hp<t.maxHp*.5?1.2:w==='eggstaff'?1.15:1
+ n=Math.min(t.maxHp-t.hp,Math.round(n*staff*(p.buffs.rubytart?1.12:1)*(t.buffs.petalmist?1.08:1)*(t.buffs.sap?1.15:1)*(t.gear.charm==='roseheart'?1.15:1)*(t.buffs.bark?1.25:1)*(1+.07*t.talents[3])))
  if(n<=0)return
  t.hp+=n;t.dead=0
  r.fx('heal',p,t,{n})
@@ -59,13 +72,19 @@ export function hurt(r,a,p,mult=1){
   r.fx('evade',p,p,{k:38})
   return false
  }
+ if(p.buffs.undertow)focus(p,4)
  const ward=p.buffs.relay?.6:p.buffs.molten?.65:p.buffs.bark?.7:p.buffs.corona?.82:1
- let damage=Math.ceil(a.damage*mult*ward*100/(100+p.armor))
+ const shielded=p.barrier>0,arm=p.gear.weapon
+ let damage=Math.ceil(a.damage*mult*ward*(shielded&&arm==='scythe'?.88:1)*(p.gear.charm==='moontear'&&p.hp<p.maxHp*.5?.88:1)*100/(100+p.armor))
  if(p.c===0&&(p.barrier>0||p.buffs.molten))p.charge=Math.min(3,p.charge+1)
  if(p.barrier>0){
   let n=Math.min(p.barrier,damage)
   if(p.c===0&&p.talents[6])focus(p,8)
   damage-=n;p.barrier-=n
+  if(arm==='jadeguard')focus(p,2)
+  if(arm==='lionsun'){
+   focus(p,4);heal(r,p,p,p.maxHp*.02)
+  }
  }
  p.hp=Math.max(0,p.hp-damage)
  r.fx('hurt',a,p,{n:damage})

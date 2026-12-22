@@ -4,6 +4,7 @@ import {hue,shade,lock,band,stud,ring,patch,stoneCut,stone,skin,ink,fabric,metal
 import {jewel,clasp,pocket,crest,plume} from './insignia.mjs'
 const {abs,cos,sin,max,min}=Math
 
+import {localChest,localShirt} from './finery.mjs'
 import {neckline} from './travel.mjs'
 function collar(m,a){
  const [cloth,deep,trim,light,steel,accent]=a.palette
@@ -43,14 +44,14 @@ function chestplate(m,a){
  for(let s of [-1,1]){
   const mid=hostile?shade(cloth,.783):cloth
   patch(m,[[s*.006,.211,.259],[s*.128,.246,.222],[s*.198,.351,.173],[s*.176,.432,.158],[s*.102,.416,.202],[s*.002,.386,.239]],mid,fabric,.017)
-  for(let j=0;j<2;j++){
+  if(!a.set)for(let j=0;j<2;j++){
    const h=.278+j*.049
    patch(m,[[s*.036,h,.253],[s*.137,h+.04,.223],[s*.19,h+.096,.188],[s*.099,h+.069,.239],[s*.033,h+.029,.259]],j===1?cream:trim,metal,.018)
   }
   band(m,[[s*.238,.458,.152],[s*.183,.489,.137],[s*.132,.512,0],[s*.193,.45,-.163],[s*.156,.21,-.162]],.029,boot,leather)
   stud(m,s*.224,.454,.17,.016)
  }
- crest(m,a,0,.323,.269,.106)
+ if(!a.set)crest(m,a,0,.323,.269,.106)
 }
 
 function layers(m,a){
@@ -119,6 +120,11 @@ function tunic(m,a){
    patch(m,[[s*.008,.307,.223],[s*.072,.237,.202],[s*.033,.139,.191],[-s*.013,.195,.19]],accent,fabric,.008)
   }
  }
+ if(a.gear.shirt==='linen'){
+  const tie='2f2633'
+  patch(m,[[-.039,.411,.209],[.039,.411,.209],[.028,.349,.221],[.051,.142,.19],[0,.084,.173],[-.049,.142,.19],[-.027,.349,.221]],tie,fabric,.011)
+  band(m,[[-.028,.368,.221],[.026,.372,.224]],.012,'463646',fabric)
+ }
  if(blue)jewel(m,0,.289,.223,.026,'1ba9c9',1.33,trim)
  ring(m,[[.492,.143,.127],[.532,.136,.127],[.554,.144,.123]],blue?deep:cloth,fabric,
   {warp:([x,y,z],t,i)=>[x,y-.048*i*max(0,cos(t)),z]})
@@ -127,10 +133,12 @@ export function torso(m,a){
  if(!a.civil&&!a.foe&&!a.gear.chest){
   if(!a.gear.shirt||a.gear.shirt==='homespun')neckline(m,a)
   else tunic(m,a)
+  if(a.set)localShirt(m,a)
   return
  }
  if(a.plate)chestplate(m,a)
- else layers(m,a)
+ else if(!a.set)layers(m,a)
+ if(a.set)localChest(m,a)
  collar(m,a)
 }
 export function waist(m,a){

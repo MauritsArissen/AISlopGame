@@ -14,6 +14,59 @@ struct Decoration {
     near: MeshId,
     far: MeshId,
 }
+enum Section {
+    Outside,
+    Floor,
+    Furnishing,
+    Wall(Vec2),
+    Upper,
+}
+struct Structure {
+    pos: Vec2,
+    inst: Instance,
+    mesh: MeshId,
+    room: usize,
+    section: Section,
+}
+impl Structure {
+    fn visible(
+        &self,
+        eye: Vec3,
+        sight: f32,
+        active: usize,
+        rooms: &[crate::content::Room],
+    ) -> bool {
+        let delta = vec2(eye.x, eye.z) - self.pos;
+        let dist = delta.length_squared();
+        if dist > sight * sight {
+            return false;
+        }
+        if self.room == 0 {
+            return true;
+        }
+        // Keep the doorway dressed even on approach. Interiors on the far
+        // side of town cost nothing beyond their normal exterior meshes.
+        if self.room != active {
+            return match self.section {
+                Section::Furnishing => dist < 34. * 34.,
+                Section::Floor => dist < 52. * 52.,
+                _ => true,
+            };
+        }
+        let r = rooms[active - 1];
+        match self.section {
+            Section::Wall(outward) => delta.dot(outward) < -0.65,
+            Section::Upper => {
+                eye.y < r.ceiling - 0.35
+                    && delta
+                        .abs()
+                        .cmplt(vec2(r.w, r.d) * 0.5 - Vec2::splat(0.7))
+                        .all()
+            }
+            _ => true,
+        }
+    }
+}
 struct Chunk {
     center: Vec2,
     ground: MeshId,
@@ -22,9 +75,10 @@ struct Chunk {
 }
 pub struct Landscape {
     chunks: Vec<Chunk>,
-    buildings: Vec<Decoration>,
+    buildings: Vec<Structure>,
+    rooms: Vec<crate::content::Room>,
     sails: Vec<Mat4>,
-    nodes: Vec<Decoration>,
+    nodes: Vec<(Decoration, bool)>,
     town: MeshId,
     mountains: MeshId,
     wheel: MeshId,
@@ -94,7 +148,9 @@ impl Landscape {
                     let cell = t.at(p);
                     if cell.dirt > 64
                         || cell.floor < r.water + 0.12
-                        || t.blocked(p, 0.22, cell.floor)
+                        || t.blocked(p, 0.28, cell.floor)
+                        || t.room(p) != 0
+                        || cell.zone() == 16 && random() < 0.87
                         || p.distance(vec2(0., 3.)) < 7.
                     {
                         continue;
@@ -107,7 +163,7 @@ impl Landscape {
                         continue;
                     }
                     let flower = random()
-                        > if matches!(cell.zone(), 6 | 12) {
+                        > if matches!(cell.zone(), 6 | 12 | 14 | 15) {
                             0.69
                         } else {
                             0.86
@@ -122,6 +178,10 @@ impl Landscape {
                         10 | 11 => [0.81, 1.1, 0.91],
                         12 => [1.11, 0.71, 1.39],
                         13 => [1.19, 1.1, 0.97],
+                        14 if flower => [1.27, 0.73, 0.82],
+                        14 => [1.13, 0.93, 0.80],
+                        15 => [0.48, 0.88, 1.27],
+                        16 => [1.33, 0.82, 0.45],
                         _ => [0.86, 0.93, 0.93],
                     };
                     let inst = model(
@@ -157,9 +217,14 @@ impl Landscape {
             let Some(cell) = chunks.get_mut(index(p)) else {
                 continue;
             };
-            let prefix = if a.pine { "pine" } else { "oak" };
-            let id = |lod| lib.id(&format!("{prefix}/{}/{lod}", a.variant));
             let cell_zone = t.at(p).zone();
+            let id = |lod| {
+                if !a.pine && matches!(cell_zone, 14..=16) {
+                    return lib.id(&format!("regional/{cell_zone}/{}/{lod}", a.variant));
+                }
+                let prefix = if a.pine { "pine" } else { "oak" };
+                lib.id(&format!("{prefix}/{}/{lod}", a.variant))
+            };
             let warm = matches!(cell_zone, 2 | 4 | 6) || matches!(a.variant, 1 | 4);
             let tint = match cell_zone {
                 6 if a.variant != 1 => [1.33, 1.05, 0.54],
@@ -170,6 +235,9 @@ impl Landscape {
                 12 if a.variant % 2 == 0 => [1.19, 0.67, 1.52],
                 12 => [0.77, 0.94, 1.39],
                 13 => [1.21, 0.99, 1.12],
+                14 => [1.12, 0.85, 0.81],
+                15 => [0.71, 0.9, 1.04],
+                16 => [1.2, 0.92, 0.74],
                 _ if a.pine => [0.89, 1., 1.06],
                 _ if warm => [1.32, 0.68, 0.45],
                 _ if a.variant == 0 => [1.08, 0.96, 0.79],
@@ -196,6 +264,9 @@ impl Landscape {
                 7 => [0.92, 0.65, 0.58],
                 12 => [0.89, 0.71, 1.17],
                 13 => [1.38, 1.25, 1.09],
+                14 => [1.07, 0.94, 1.02],
+                15 => [0.72, 0.91, 0.99],
+                16 => [1.38, 0.82, 0.52],
                 _ => [1.; 3],
             };
             cell.flora.push(Decoration {
@@ -217,6 +288,9 @@ impl Landscape {
                 9 => [1.07, 0.88, 0.78],
                 12 => [0.98, 0.88, 1.17],
                 13 => [1.12, 1.14, 1.17],
+                14 => [1.17, 1.11, 1.08],
+                15 => [0.98, 1.05, 1.02],
+                16 => [1.21, 1.22, 1.23],
                 _ => [1.; 3],
             };
             // Eaves and window boxes can extend past a house's wall collider.
@@ -224,11 +298,19 @@ impl Landscape {
             if a.kind == "mill" {
                 sails.push(inst.world * Mat4::from_translation(vec3(0., 6.38, 4.27)))
             }
-            buildings.push(Decoration {
+            let section = match a.kind.as_str() {
+                "floor" => Section::Floor,
+                "wall" => Section::Wall(Vec2::from_array(a.wall)),
+                "upper" => Section::Upper,
+                "furnishing" => Section::Furnishing,
+                _ => Section::Outside,
+            };
+            buildings.push(Structure {
                 pos: p,
                 inst,
-                near: id,
-                far: id,
+                mesh: id,
+                room: a.room,
+                section,
             });
         }
         let nodes = r
@@ -238,21 +320,25 @@ impl Landscape {
             .map(|(i, a)| {
                 let p = a.pos();
                 let id = lib.id(&format!("node/{}", a.kind));
-                let y = if a.kind == "fish" {
+                let y = if a.trade == "Fishing" {
                     r.water + 0.038
                 } else {
                     t.sample(p, false)
                 };
-                Decoration {
-                    pos: p,
-                    inst: model(p, y, i as f32, 1.),
-                    near: id,
-                    far: id,
-                }
+                (
+                    Decoration {
+                        pos: p,
+                        inst: model(p, y, i as f32, 1.),
+                        near: id,
+                        far: id,
+                    },
+                    a.trade == "Fishing",
+                )
             })
             .collect();
         Self {
             chunks,
+            rooms: r.rooms.clone(),
             buildings,
             sails,
             nodes,
@@ -269,6 +355,7 @@ impl Landscape {
         quality: usize,
         water: f32,
         depleted: &BTreeSet<usize>,
+        active_room: usize,
     ) {
         let eye = c.eye.xz();
         let dir = c.forward.xz();
@@ -316,8 +403,8 @@ impl Landscape {
             }
         }
         for a in &self.buildings {
-            if a.pos.distance(eye) < sight {
-                b.add(a.near, a.inst)
+            if a.visible(c.eye.truncate(), sight, active_room, &self.rooms) {
+                b.add(a.mesh, a.inst)
             }
         }
         for &mat in &self.sails {
@@ -328,9 +415,20 @@ impl Landscape {
                 );
             }
         }
-        for (i, a) in self.nodes.iter().enumerate() {
+        for (i, (a, pool)) in self.nodes.iter().enumerate() {
             if a.pos.distance_squared(eye) < 55. * 55. && !depleted.contains(&i) {
-                b.add(a.near, a.inst)
+                let inst = if *pool {
+                    let phase = c.params[0] * 0.904 + i as f32;
+                    model(
+                        a.pos,
+                        water + 0.017 + 0.011 * (phase * 2.7).sin(),
+                        phase,
+                        1.,
+                    )
+                } else {
+                    a.inst
+                };
+                b.add(a.near, inst)
             }
         }
         let p = vec3(eye.x, water, eye.y);

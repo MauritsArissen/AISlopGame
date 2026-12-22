@@ -5,7 +5,7 @@ import {attach,saveFields} from './character.mjs'
 import {train,bind,learn} from './loadout.mjs'
 import {claim} from './loot.mjs'
 import {economy} from './economy.mjs'
-import {gather,finishGather,craft} from './professions.mjs'
+import {gather,finishGather,craft,technique,hospitality} from './professions.mjs'
 import {questCommand} from './quests.mjs'
 import {startPost,tickPost,hail,nearbyPost} from './post.mjs'
 import {party,leave,social} from './social.mjs'
@@ -74,7 +74,7 @@ export class Realm{
     p.gather=null;p.mounted=!p.mounted;return
    case 'hearth':
     if(p.combat||p.home)return p.fail('Cannot return yet.')
-    home(p);p.home=p.gear.charm==='mariner'?45:90;this.fx('home',p,p);return
+    home(p);p.home=p.gear.charm==='mariner'?45:p.gear.charm==='hour'?30:90;this.fx('home',p,p);return
    case 'loot':return claim(this,p,m)
    case 'learn':return learn(p,m)
    case 'talent':case 'respec':return train(p,m)
@@ -86,7 +86,9 @@ export class Realm{
     }
     return questCommand(p,m)
    case 'visit':case 'accept':case 'turnin':case 'abandon':return questCommand(p,m)
-   case 'craft':return craft(p,m)
+   case 'craft':return craft(p,m,this)
+   case 'technique':return technique(p)
+   case 'stopWork':p.gather=null;return
    case 'gather':return gather(p,m,this)
    default:return economy(p,m,this)
   }
@@ -104,8 +106,10 @@ export class Realm{
    if(!p.guard)p.barrier=0
    if(!p.hp)continue
    simulate(p,dt)
-   p.energy=Math.min(100,p.energy+dt*(6+p.talents[2]*2+(p.buffs.honey?2:0)))
+   hospitality(p,this,dt)
+   p.energy=Math.min(100,p.energy+dt*(6+p.talents[2]*2+(p.buffs.honey?2:0)+(p.buffs.toffee?1:0)))
    if(!p.combat)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.055)
+   else if(p.buffs.verdant)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.01)
    if(p.gather&&(p.gather.left-=dt)<=0)finishGather(p,this)
    petTick(this,p,dt)
   }

@@ -2,7 +2,7 @@
 // A sheet index is never silently interpreted as a tile on another page.
 import {readFileSync} from 'node:fs'
 
-export const grids={items:6,outfit:4,supplies:4,passes:4,harvest:6,heirlooms:6}
+export const grids={items:6,outfit:4,supplies:4,passes:4,harvest:6,heirlooms:6,workbench:6,castoffs:6,provisions:6,armory:6,vestments:6,stories:6}
 export const effectGrids={...grids,arts:4,heroics:4}
 
 export function iconIndex(items){

@@ -1,6 +1,8 @@
 // Public world contract for simulation, fixtures and the offline art compiler.
 export * from './world/terrain.mjs'
 export * from './world/sites.mjs'
+export {rooms,roomAt,indoors} from './world/rooms.mjs'
+export {siege,monuments} from './world/capitals.mjs'
 export {couriers} from './world/post.mjs'
 export * from './world/ecology.mjs'
 export {trees,rocks} from './world/flora.mjs'
@@ -25,4 +27,3 @@ export function move(o,dx,dz,feet){
  }
 }
 export const speed=p=>(p.mounted?10.2:5.7)*(1+.05*p.talents[2]+(p.haste>0?.55:p.buffs?.tailwind?.15:0))*(p.buffs?.chill?.75:1)*(height(p.x,p.z)<water?.62:1)
-

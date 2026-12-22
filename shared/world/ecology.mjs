@@ -1,6 +1,9 @@
-import {zone,ground,foothold,bridgeAt,water,river,channel,shoreline,rng,limit,pathDistance,dist,settlements} from './terrain.mjs'
+import {resources} from './foraging.mjs'
+import {zone,ground,approachable,bridgeAt,limit,pathDistance,dist,settlements} from './terrain.mjs'
 import {npcs,waystones,landmarks} from './sites.mjs'
 import {encampments} from './encampments.mjs'
+import {wilds,namedHunts,huntingGrounds} from './wilds.mjs'
+import {indoors} from './rooms.mjs'
 import {occupied} from './footprints.mjs'
 
 export const beasts={
@@ -42,31 +45,37 @@ export const beasts={
  wickless:['The Wickless',14,7,965,31,376,'shard'],
  surf:['Keeper of the Shoal',13,7,1010,31,390,'hide'],
  thorn:['Star Eater',12,10,1790,43,650,'shard'],
- queen:['Ione, Queen of Salt',15,12,3260,56,1000,'core']
+ queen:['Ione, Queen of Salt',15,12,3260,56,1000,'core'],
+ ...wilds
 }
 export const skins={
  tusker:'boar',honey:'wolf',warden:'guard',fenwolf:'dire',rime:'dire',echo:'shade',slag:'boar',glass:'guard',
  raider:'guard',castaway:'shade',dune:'wolf',tide:'boar',dusk:'dire',weaver:'shade',ivory:'guard',choir:'cantor',
  orchard:'alpha',redmast:'king',index:'cantor',crucible:'king',wickless:'cantor',surf:'alpha',thorn:'dire',queen:'king'
 }
-export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen']
+export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0])]
 export const spawns=[],camps=[]
 const {sin,cos,hypot,abs,max}=Math
 const safe=[...waystones,...npcs]
-function encounter(type,x,z,n,r){
+function encounter(type,x,z,n,r,region){
  const boss=bosses.includes(type)
  let count=0
  for(let i=0;i<n*30&&count<n;i++){
   const a=i*2.39996,d=i<n?r*Math.sqrt(i/n):r*(.58+(i%13)*.067)+.78+(i/n)*.16
   const p={type,x:x+sin(a)*d,z:z+cos(a)*d}
-  if(!foothold(p.x,p.z)||settlements.some(q=>q.id!=='haven'&&dist(q,p)<q.r+2)||occupied(p.x,p.z,boss?2.45:1.55)||ground(p.x,p.z)<-.15||bridgeAt(p.x,p.z,2))continue
+  if(region!==undefined&&(zone(p.x,p.z)!==region||max(abs(p.x),abs(p.z))>=limit-7))continue
+  if(!approachable(p.x,p.z)||indoors(p.x,p.z)||settlements.some(q=>q.id!=='haven'&&dist(q,p)<q.r+2)||occupied(p.x,p.z,boss?2.45:1.55)||ground(p.x,p.z)<-.15||bridgeAt(p.x,p.z,2))continue
   if(safe.some(v=>dist(p,v)<11)||landmarks.some(v=>dist(p,v)<2.5))continue
   if(spawns.some(v=>dist(p,v)<(boss||bosses.includes(v.type)?5.45:3.72)))continue
   if(!boss&&beasts[type][2]>=3&&pathDistance(p.x,p.z)<3.05)continue
   spawns.push(p);count++
  }
- if(!count)throw Error('Empty camp at '+x+', '+z)
+ if(!count){
+  if(region!==undefined)return false
+  throw Error('Empty camp at '+x+', '+z)
+ }
  camps.push({type,x,z,count})
+ return true
 }
 const camp=encounter
 camp('wolf',-6,-30,6,10);camp('wolf',16,-35,5,11);camp('wolf',-25,-46,5,14)
@@ -107,29 +116,21 @@ camp('copperhorn',186,-126,6,12);camp('copperhorn',255,-198,5,12)
 camp('moth',-251,159,5,10);camp('moth',-297,178,5,11);camp('couture',-257,211,1,1)
 camp('lanternfly',198,-76,5,10);camp('lanternfly',-142,-132,5,10)
 
-export const nodes=[
- {kind:'bud',x:6,z:-20},{kind:'bud',x:-7,z:-21},{kind:'ore',x:16,z:-19},{kind:'ore',x:24,z:6},
- {kind:'bud',x:-8,z:28},{kind:'lily',x:-21,z:5},{kind:'fish',x:river(-5)+5.16,z:-5}
-]
-
-const rand=rng(7842)
-const gatheringClearance=[...safe,...landmarks]
-for(let i=0;i<1640;i++){
- const x=(rand()-.5)*(2*limit-40),z=(rand()-.5)*(2*limit-40)
- if(!foothold(x,z)||pathDistance(x,z)<3.15||ground(x,z)<-.04||occupied(x,z,2.4)||shoreline(x,z)<7.8)continue
- if(settlements.some(s=>hypot(s.x-x,s.z-z)<s.r+1))continue
- if(gatheringClearance.some(v=>hypot(x-v.x,z-v.z)<4)||nodes.some(v=>(v.x-x)**2+(v.z-z)**2<6.2**2))continue
- if(spawns.some(v=>(v.x-x)**2+(v.z-z)**2<3.6**2))continue
- const id=zone(x,z),rock=[2,4,8,9,13].includes(id)
- nodes.push({kind:rand()<(rock?.61:.18)?'ore':rand()<([7,12].includes(id)?.6:.28)?'lily':'bud',x,z})
+for(const [type,x,z] of namedHunts){
+ const first=spawns.length
+ if(!encounter(type,x,z,1,7,zone(x,z)))throw Error('No safe boss site for '+type)
+ camps.at(-1).x=spawns[first].x;camps.at(-1).z=spawns[first].z
 }
-// Both rivers support bank fishing. Leave a generous exclusion at every
-// bridge so the school, its rings and the angler all fit outside the deck.
-for(const course of [river,channel])for(let z=-313;z<312;z+=13)for(let side of [-1,1]){
- const x=course(z)+side*5.16,bank=x+side*4.05
- const n={kind:'fish',x,z}
- if(bridgeAt(x,z,4.2)||ground(x,z)>water-.22||ground(bank,z)<=water+.1||occupied(bank,z,1.3))continue
- if(!nodes.some(v=>dist(v,n)<3.9))nodes.push(n)
+for(const [type,spots] of Object.entries(huntingGrounds)){
+ const area=['doe','stag','vixen','plume','lancer'].includes(type)?14:
+  ['sunbird','dung','lapis','krait','mirage'].includes(type)?16:type==='fisher'?11:15
+ for(const [x,z] of spots){
+  const first=spawns.length
+  if(!encounter(type,x,z,6,15,area))continue
+  const closest=spawns.slice(first).sort((a,b)=>dist(a,{x,z})-dist(b,{x,z}))[0]
+  Object.assign(camps.at(-1),{x:closest.x,z:closest.z})
+ }
 }
 
+export const nodes=resources(spawns)
 export const scenery=encampments(camps,spawns,nodes)

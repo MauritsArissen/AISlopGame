@@ -39,7 +39,11 @@ impl Motion {
         let stride = if self.mounted {
             animal::RIDE_STRIDE + (animal::TROT_STRIDE - animal::RIDE_STRIDE) * self.slow
         } else if animal {
-            animal::HUNT_STRIDE * self.span.max(0.82)
+            if self.pace > 0. {
+                self.pace * self.span.max(0.65)
+            } else {
+                animal::HUNT_STRIDE * self.span.max(0.82)
+            }
         } else {
             (STRIDE + (WALK_STRIDE - STRIDE) * self.slow) * self.span.max(1.)
         };

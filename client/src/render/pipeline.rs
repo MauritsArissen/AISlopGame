@@ -294,7 +294,7 @@ impl Renderer {
         for (id, range) in &self.ranges {
             let mesh = &self.library.meshes[*id];
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-            pass.set_index_buffer(mesh.indices.slice(..), IndexFormat::Uint32);
+            pass.set_index_buffer(mesh.indices.slice(..), mesh.format);
             pass.draw_indexed(0..mesh.n, 0, range.clone());
         }
     }

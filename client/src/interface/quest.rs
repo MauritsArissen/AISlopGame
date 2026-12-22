@@ -23,7 +23,10 @@ impl Hud {
             let current = active.map_or(0, |v| v[i]);
             let total = q.objectives[i].2;
             let done = p.done.contains(&q.id) || current >= total;
-            let collect = q.objectives[i].0 == "collect";
+            let collect = matches!(
+                q.objectives[i].0.as_str(),
+                "collect" | "search" | "gather" | "craft"
+            );
             if collect {
                 let item = &ui.rules.items[&q.objectives[i].1];
                 let icon = center(start.x + 4., y, 23., 23.);

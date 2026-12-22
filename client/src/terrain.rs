@@ -1,6 +1,9 @@
 //! Triangle and analytic bridge height lookups for the camera, feet and client prediction.
 //! Collision still resolves on the realm. Both use the same exported footprints.
-use crate::{assets::Assets, content::Rules};
+use crate::{
+    assets::Assets,
+    content::{Room, Rules},
+};
 use anyhow::{Result, ensure};
 use glam::{Vec2, Vec3, vec2, vec3};
 use std::collections::HashMap;
@@ -32,6 +35,7 @@ struct Obstacle {
     roof: f32,
     low: bool,
     cutaway: bool,
+    room: usize,
 }
 pub struct Terrain {
     pub radius: i32,
@@ -39,6 +43,7 @@ pub struct Terrain {
     pub cells: Vec<Cell>,
     pub trails: trails::Chart,
     bridges: Vec<(f32, f32, bool)>,
+    rooms: Vec<Room>,
     grid: HashMap<(i32, i32), Vec<Obstacle>>,
 }
 impl Terrain {
@@ -56,6 +61,7 @@ impl Terrain {
                 roof: b.base + b.h,
                 low: b.h <= 1.55,
                 cutaway: b.cutaway,
+                room: b.room,
             };
             let a = ((o.center - o.half - Vec2::ONE) / 8.).floor().as_ivec2();
             let z = ((o.center + o.half + Vec2::ONE) / 8.).floor().as_ivec2();
@@ -69,6 +75,7 @@ impl Terrain {
             radius: r.radius,
             limit: r.limit,
             bridges: r.bridges.clone(),
+            rooms: r.rooms.clone(),
             trails: trails::Chart::load(a, r.limit as i32)?,
             grid,
             cells: bytes
@@ -170,20 +177,34 @@ impl Terrain {
     }
     // Nameplates and the interaction cursor should not reach through
     // hillside silhouettes or buildings. Use the same cutaways as the camera.
-    pub fn visible(&self, eye: Vec3, point: Vec3) -> bool {
+    pub fn room(&self, p: Vec2) -> usize {
+        self.rooms
+            .iter()
+            .find(|r| r.contains(p))
+            .map_or(0, |r| r.id)
+    }
+    pub fn visible(&self, eye: Vec3, point: Vec3, interior: usize) -> bool {
+        // Only look through a cut wall into the same building. A nameplate
+        // across the street can still be occluded by the far wall.
+        let interior = if interior != 0 && self.room(vec2(point.x, point.z)) == interior {
+            interior
+        } else {
+            0
+        };
         let n = (eye.distance(point) / 0.42).ceil() as u32;
         for i in 1..n {
             let at = eye.lerp(point, i as f32 / n as f32);
             let p = vec2(at.x, at.z);
-            if self.sample(p, true) > at.y || self.blocks_camera(p, at.y) {
+            if self.sample(p, true) > at.y || self.blocks_camera(p, at.y, interior) {
                 return false;
             }
         }
         true
     }
-    pub fn blocks_camera(&self, p: Vec2, at_y: f32) -> bool {
+    pub fn blocks_camera(&self, p: Vec2, at_y: f32, interior: usize) -> bool {
         self.bucket(p).iter().any(|o| {
             !o.cutaway
+                && (interior == 0 || o.room != interior)
                 && at_y < o.roof
                 && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.15)).all()
         })
@@ -231,6 +252,7 @@ impl Terrain {
             radius: 24,
             limit: 23.,
             bridges: Vec::new(),
+            rooms: Vec::new(),
             trails: Default::default(),
             cells: vec![bytemuck::Zeroable::zeroed(); 49 * 49],
             grid: HashMap::new(),
@@ -262,7 +284,7 @@ mod tests {
         let assets = Assets::bundled().unwrap();
         let rules = Rules::read(&assets).unwrap();
         let t = Terrain::load(&assets, &rules).unwrap();
-        assert_eq!(t.bridges.len(), 14);
+        assert_eq!(t.bridges.len(), 20);
         for &(x, z, along_z) in &t.bridges {
             let at = vec2(x, z);
             let across = if along_z { Vec2::Y } else { Vec2::X };

@@ -1,11 +1,19 @@
 import {teleport} from './movement.mjs'
 import {buffs} from '../../shared/classes.mjs'
 
+export const persistent=['sap','survey','honey','frost','brine','stew','rested',...Object.keys(buffs).filter(k=>buffs[k].group)]
+
 export function grant(r,p,id,duration){
  if(!p.hp||!buffs[id])return
+ if(id==='bleed'&&p.buffs.biteproof)return
+ if(id==='silence'&&p.buffs.icehorn)duration*=.5
+ if(buffs[id].group){
+  for(const key in p.buffs)if(key!==id&&buffs[key]?.group===buffs[id].group)delete p.buffs[key]
+ }
  if(p.buffs.frost&&(id==='chill'||id==='bleed'))duration*=.5
  if(!p.buffs[id])r.fx('aura',p,p,{buff:id})
  p.buffs[id]=Math.max(p.buffs[id]||0,duration)
+ if(buffs[id].group)p.refresh()
 }
 export function tickBuffs(r,p,dt){
  for(const [id,left] of Object.entries(p.buffs)){
@@ -17,6 +25,7 @@ export function tickBuffs(r,p,dt){
   }
   if(remaining>0){p.buffs[id]=remaining;continue}
   delete p.buffs[id]
+  if(buffs[id]?.group)p.refresh()
   if(id==='seed'&&p.hp){
    const n=Math.min(p.maxHp-p.hp,Math.ceil(p.maxHp*.18))
    p.hp+=n
@@ -45,6 +54,6 @@ export function rescue(r,p){
  return true
 }
 export function clearCombat(p){
- p.buffs=Object.fromEntries(Object.entries(p.buffs).filter(([id])=>['sap','survey','honey','frost','brine','stew'].includes(id)))
+ p.buffs=Object.fromEntries(Object.entries(p.buffs).filter(([id])=>persistent.includes(id)))
  p.anchor=null;p.echoes=p.charge=p.guard=p.barrier=p.haste=0
 }

@@ -1,4 +1,5 @@
 import {T,X,Y,Z,S,chain,TAU,PI} from '../../render/math.mjs'
+import {localGlove,localBoot,localMantle,localLeg} from './finery.mjs'
 import {hue,shade,lock,band,stud,ring,patch,stoneCut,skin,ink,fabric,metal,leather,cream,gold,boot,belt,sole,surface} from './sculpt.mjs'
 import {jewel,clasp,pocket,crest,plume} from './insignia.mjs'
 const {abs,cos,sin,max,min}=Math
@@ -35,6 +36,7 @@ function shoulderPlate(m,a,s){
 }
 
 export function mantle(m,a,s){
+ if(a.set)return localMantle(m,a,s)
  const [cloth,deep,trim,light,steel,accent]=a.palette
  if(a.plate)return shoulderPlate(m,a,s)
  if(a.civil||a.c===3&&s===1)return
@@ -61,6 +63,7 @@ export function mantle(m,a,s){
  }
 }
 export function bracer(m,a,s){
+ if(a.set)localGlove(m,a,s)
  const [cloth,deep,trim,light,steel,accent]=a.palette
  const plate=a.plate||a.gear.hands==='fists',sleeve=a.robes&&a.job!=='smith'
  const base=a.civil&&['smith','miller','vendor'].includes(a.job)
@@ -69,12 +72,12 @@ export function bracer(m,a,s){
  const w=a.fine?.897:1
  m.at(S(w,1,w),()=>{
   if(!base&&!sleeve)ring(m,[[-.038,.106,.114],[.002,.11,.11],[.034,.105,.109]],plate?shade(steel,.74):boot,plate?metal:leather)
-  if(sleeve){
+  if(sleeve&&!a.set){
    const fold=([x,y,z],t,j)=>[x,y+.42*min(0,z),z-.006*(3-j)]
    m.loft([[-.256,.102,.136],[-.186,.099,.128],[-.104,.118,.139],[-.022,.114,.117],[.036,.078,.078]],14,deep,fabric,{warp:fold})
    ring(m,[[-.27,.11,.14],[-.248,.118,.15],[-.226,.114,.143]],trim,metal,{warp:fold})
   }
-  if(!base)m.at(Y(s*.77),()=>{
+  if(!base&&!a.set)m.at(Y(s*.77),()=>{
    const outline=[[0,.017,.106],[-.092,-.041,.072],[-.075,-.204,.069],[0,-.303,.094],[.074,-.204,.068],[.092,-.041,.072]]
    patch(m,outline,trim,metal,.034)
    patch(m,outline.map(([x,y,z])=>[x*.81,y*.86-.02,z+.018]),plate?steel:deep,plate?metal:fabric)
@@ -88,7 +91,8 @@ export function bracer(m,a,s){
 export function hand(m,a,s){
  const [cloth,deep,trim,light,steel]=a.palette
  const plate=a.plate||a.gear.hands==='fists',bare=a.civil&&a.job!=='smith'&&!plate
- if(a.gear.hands)m.at(chain(T(s*.081,-.074,.039),Y(s*1.382)),()=>jewel(m,0,0,0,.026,a.gear.hands==='grips'?'abe5fa':'ff931a',1.31,gold))
+ if(a.gear.hands&&!a.set)m.at(chain(T(s*.081,-.074,.039),Y(s*1.382)),()=>jewel(m,0,0,0,.026,a.gear.hands==='grips'?'abe5fa':'ff931a',1.31,gold))
+ if(a.set==='cinder')for(let j=0;j<3;j++)m.tube([[.059*s,-.073,-.03+j*.038,.016],[.071*s,-.119,-.03+j*.038,.012],[.056*s,-.161,-.028+j*.038,.001]],cream,metal,6)
  if(plate)m.at(Y(s*1.39),()=>{
   patch(m,[[-.054,-.02,.067],[.052,-.02,.067],[.07,-.101,.061],[0,-.122,.069],[-.063,-.097,.068]],steel,metal)
   stud(m,0,-.063,.078,.012,trim)
@@ -96,6 +100,7 @@ export function hand(m,a,s){
 }
 
 export function thigh(m,a,s){
+ if(a.set&&!a.plate)return localLeg(m,a,s)
  const [cloth,deep,trim,light,steel]=a.palette
  const long=a.robes||a.civil&&a.job==='vendor'
  if(a.gear.pants)for(let y of [-.395,-.342])ring(m,[[y,.118,.139],[y+.021,.124,.144]],a.gear.pants==='breeches'?'be975f':'83b6cf',fabric)
@@ -121,6 +126,8 @@ export function thigh(m,a,s){
 }
 
 export function greave(m,a,s){
+ if(a.set)localBoot(m,a,s)
+ if(a.set==='silken')return
  const [cloth,deep,trim,light,steel]=a.palette
  const plate=a.plate||a.gear.feet==='wing'
  const fold=([x,y,z],t,j)=>[x,y+.035*cos(t)+s*x*.19,z]

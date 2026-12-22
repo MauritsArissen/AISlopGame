@@ -90,12 +90,82 @@ function pack(m,armored){
  })
 }
 
+function overland(m,type,armored){
+ const d=armored?-.438:-.286
+ straps(m,armored,d)
+ m.at(chain(T(0,.202,d),Y(PI),X(-.082)),()=>{
+  if(type==='postbag'){
+   m.loft([[-.146,.149,.063],[-.13,.185,.092],[.076,.201,.081],[.141,.163,.068]],16,'742222',leather,{power:.449})
+   const flap=[[-.188,.113,.067],[-.191,.046,.09],[-.052,-.057,.128],[.119,-.039,.111],[.184,.015,.083],[.176,.128,.077]]
+   patch(m,flap,'a5382d',leather,.022)
+   band(m,flap.slice(1).map(([x,y,z])=>[.97*x,y+.009,z+.004]),.004,flax,leather)
+   handle(m,[[-.19,-.085,.087],[-.117,.009,.121],[.134,.148,.073],[.159,.134,-.072]],.036)
+   m.at(chain(T(-.094,.018,.132),Z(.503)),()=>clasp(m,0,0,0,.113,.078,brass,belt))
+   for(const s of [-1,1])patch(m,[[.068,.022,.124],[.059+s*.044,-.124,.131],[.075+s*.034,-.107,.127],[.086+s*.027,-.121,.122]],flax,fabric,.009)
+   stud(m,.073,-.018,.126,.041,'c41e1d')
+   stud(m,.073,-.018,.147,.025,'f1442e')
+  }else if(type==='rollpack'){
+   m.loft([[-.174,.143,.082],[-.153,.179,.104],[.054,.182,.098],[.105,.161,.082]],14,'eac995',fabric,{power:.511})
+   patch(m,[[-.173,.095,.082],[-.174,-.013,.111],[-.123,-.034,.118],[.161,-.029,.11],[.176,.098,.077]],cream,fabric,.026)
+   m.at(chain(T(0,.164,.013),Z(PI*.5)),()=>{
+    m.loft([[-.238,.066],[-.227,.091],[-.094,.083],[.094,.079],[.209,.09],[.236,.071]],16,'839854',fabric)
+    for(const s of [-1,1])band(m,Array.from({length:34},(_,i)=>[Math.cos(i*.47)*i*.002,s*.237,Math.sin(i*.47)*i*.002]),.007,'c3c175',fabric)
+   })
+   for(const s of [-1,1]){
+    handle(m,[[s*.108,-.163,.101],[s*.109,-.041,.124],[s*.104,.175,.108],[s*.109,.23,.076],[s*.108,.252,.007],[s*.106,.199,-.069],[s*.108,-.013,-.089]],.026)
+    clasp(m,s*.108,-.061,.132,.069,.061,gold,boot)
+   }
+  }else if(type==='creel'){
+   const at=(i,t,r=1)=>{const a=i*TAU/18;return [Math.sin(a)*(.133+t*.054)*r,t*.324-.155,Math.cos(a)*(.098+t*.034)*r]}
+   m.loft([[-.16,.124,.091],[.144,.176,.124]],18,'82421d',leather)
+   for(let j=0;j<18;j++)band(m,[at(j,0),at(j,1)],.014,'bd762e',leather)
+   for(let i=0;i<11;i++)band(m,Array.from({length:37},(_,j)=>at(j*.5,i/10,1+.083*Math.cos((i+j*.5)*PI))),.015,i%3?flax:wax,leather)
+   m.loft([[.146,.198,.139],[.165,.192,.133],[.19,.137,.107],[.204,.12,.09]],16,'cf9142',leather)
+   handle(m,Array.from({length:11},(_,i)=>[.137*Math.cos(i*PI/10),.178+.095*Math.sin(i*PI/10),.033]),.021)
+   for(const s of [-1,1]){
+    const c='3375bb'
+    patch(m,[[.084,.111,.14],[.082+.058*s,.155,.137],[.082+.089*s,.124,.118],[.084+.071*s,.079,.13]],c,fabric,.024)
+    band(m,[[.081,.118,.15],[.079+.033*s,.042,.152],[.103+.028*s,-.053,.14]],.017,c,fabric)
+   }
+   stud(m,.082,.118,.152,.025,'60a3e6')
+  }else if(type==='brocade'||type==='leafbag'){
+   const leaf=type==='leafbag',c=leaf?'638732':'187994',l=leaf?'a3b344':'54bcbc'
+   m.loft([[-.177,.066,.059],[-.144,.158,.099],[-.052,.191,.132],[.039,.157,.119],[.143,.068,.054],[.176,.076,.064],[.222,.132,.079]],22,c,fabric,{warp:([x,y,z],a)=>[x,y+.015*Math.sin(a*4),z+.009*Math.sin(5*a)],shade:(_,j,i)=>shade(c,1+Math.cos(i*.995)*.154)})
+   for(let i=0;i<2;i++)m.at(chain(T(0,.146+.018*i,0),X(PI*.5)),()=>m.loop(0,0,0,.083,.012,gold,leather,18,.84))
+   for(let s of [-1,1]){
+    band(m,[[s*.042,.173,.066],[s*.108,.178,.068],[s*.151,.105,.099],[s*.161,.042,.124]],.01,brass,leather)
+    stud(m,s*.161,.036,.126,.019,gold)
+    for(let i=0;i<3;i++){
+     if(leaf)band(m,[[0,.079-i*.06,.146],[s*.066,.097-i*.06,.129],[s*(.116+i*.008),.094-i*.06,.106]],.007,l,fabric)
+     else band(m,Array.from({length:17},(_,j)=>[s*(.075-(.057-.002*j)*Math.cos(j*.409)),.081-.084*i+Math.sin(j*.409)*(.057-.003*j),.126-.012*Math.sin(j*.409)]),.006,l,fabric)
+    }
+   }
+   if(leaf){
+    band(m,[[0,.144,.069],[0,.068,.132],[0,-.071,.147],[0,-.157,.102]],.01,l,fabric)
+    for(let s of [-1,1])patch(m,[[0,.144,.065],[s*.113,.175,.053],[s*.144,.256,.024],[s*.043,.229,.052]],l,fabric,.02)
+   }else stud(m,0,.083,.137,.028,gold)
+  }else if(type==='vaultcase'){
+   const shell='525566'
+   m.loft([[-.165,.162,.09],[-.142,.192,.113],[.051,.193,.111],[.076,.19,.107],[.134,.179,.085],[.178,.167,.031]],20,shell,metal,{power:.336})
+   for(const h of [-.141,.067])m.loft([[h-.019,.198,.119],[h+.011,.199,.12]],16,'9798a9',metal,{power:.31})
+   for(const s of [-1,1]){
+    band(m,[[s*.141,-.161,.111],[s*.141,.061,.116],[s*.139,.157,.077],[s*.138,.179,.018],[s*.138,.159,-.071],[s*.141,.052,-.11]],.021,'bcc2c9',metal,7)
+    for(let j=0;j<4;j++)stud(m,s*.138,-.114+j*.071,.136,.011,cream)
+   }
+   patch(m,[[-.052,.094,.133],[-.055,-.017,.13],[0,-.064,.133],[.055,-.017,.132],[.052,.092,.131]],'bfc1c9',metal,.026)
+   stud(m,0,.04,.143,.026,'181923')
+   patch(m,[[0,.051,.157],[-.016,-.024,.157],[.016,-.024,.157]],'181923',metal,.008)
+   band(m,[[-.063,.168,0],[-.052,.225,0],[.055,.225,0],[.065,.169,0]],.018,'b9beca',metal)
+  }else throw Error('Missing bag model '+type)
+ })
+}
+
 export function luggage(type,armored){
  const m=new Mesh()
  if(type==='buckle')buckle(m,armored)
  else if(type==='satchel')m.part(1,()=>canvas(m,armored))
  else if(type==='pack')m.part(1,()=>pack(m,armored))
- else throw Error('Missing bag model '+type)
+ else m.part(1,()=>overland(m,type,armored))
  return m
 }
 

@@ -1,5 +1,5 @@
-import {npcs,landmarks,dist} from '../../shared/world.mjs'
-import {quests,available,ready,gift,items} from '../../shared/content.mjs'
+import {npcs,landmarks,dist,lineOfSight} from '../../shared/world.mjs'
+import {quests,available,ready,gift,items,canSearch,searches} from '../../shared/content.mjs'
 import {xp} from './character.mjs'
 import {add} from './inventory.mjs'
 
@@ -25,14 +25,30 @@ export function advance(p,what,id){
 
 export function questCommand(p,{t,id,npc:who}){
  const npc=npcs.find(n=>n.id===who)
- const close=(p,n)=>n&&dist(p,n)<4.8
+ const close=(p,n)=>n&&dist(p,n)<4.8&&lineOfSight(p,n)
  if(t==='talk'){
   if(close(p,npc))advance(p,'talk',npc.id)
   return
  }
  if(t==='visit'){
-  if(!close(p,landmarks.find(v=>v.id===id)))return p.fail('Move closer.')
-  advance(p,t,id);p.tell('You inspect the '+landmarks.find(v=>v.id===id).name+'.','quest')
+  const site=landmarks.find(v=>v.id===id)
+  if(!close(p,site))return p.fail('Move closer and keep the site in sight.')
+  advance(p,t,id)
+  let found=false
+  for(const [key,prog] of Object.entries(p.active)){
+   const q=quests[key]
+   for(const [i,[action,item,count]] of q.objectives.entries()){
+    if(action!=='search'||prog[i]>=count||searches[item].site!==id)continue
+    found=true
+    if(!canSearch(prog,q,item)){
+     p.tell('First recover '+items[searches[item].requires].name+'.','quest')
+     continue
+    }
+    advance(p,action,item)
+    p.tell('Found '+items[item].name+' at '+site.name+'.','quest','loot')
+   }
+  }
+  if(!found)p.tell('You inspect '+site.name+'.','quest')
   return
  }
  if(t==='abandon'){

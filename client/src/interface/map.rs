@@ -308,7 +308,7 @@ impl Hud {
             let relative = glam::vec2(delta.x, delta.y) * (span / map.width());
             let old = self.zoom;
             let wheel = ui.ui.input(|i| i.raw_scroll_delta.y);
-            self.zoom = (old * (wheel * 0.0038).exp()).clamp(1., 8.);
+            self.zoom = (old * (wheel * 0.0038).exp()).clamp(1., 13.);
             self.map_center += relative * (old.recip() - self.zoom.recip());
             if res.dragged() {
                 let d = res.drag_motion();
@@ -358,8 +358,8 @@ impl Hud {
         }
         // Broad plates on the valley chart, local names and places of
         // interest on the trail chart. Each level keeps the towns visible.
-        let valley = self.zoom < 1.88;
-        let plates = [
+        let valley = self.zoom < 1.99;
+        let plates: &[(f32, f32)] = &[
             (4., -47.),
             (-76., -23.),
             (67., 8.),
@@ -374,6 +374,9 @@ impl Hud {
             (24., 216.),
             (-205., 214.),
             (230., 224.),
+            (-116., -421.),
+            (-403., 114.),
+            (389., -147.),
         ];
         let caption = |ui: &Ink, p: Pos2, text: &str, size: f32, color: Color| {
             let glyphs = ui.p().layout_no_wrap(text.into(), serif(size), color);
@@ -388,16 +391,21 @@ impl Hud {
             ui.p().galley(off, glyphs, color)
         };
         if self.zoom < 3.36 {
-            for (i, (name, _, _, _)) in ui.rules.zones.iter().enumerate() {
+            for (i, (name, x, z, _)) in ui.rules.zones.iter().enumerate() {
                 if (1..=5).contains(&i) && valley || !valley && i == 0 {
                     continue;
                 }
-                let (x, z) = plates[i];
+                let (x, z) = plates.get(i).copied().unwrap_or((*x, *z));
                 let pos = transform(glam::vec2(x, z));
-                if !inside.shrink2(v(77., 28.)).contains(pos) {
+                let size = if valley { 16. } else { 16.5 };
+                let width = ui
+                    .p()
+                    .layout_no_wrap(name.into(), serif(size), PALE)
+                    .size()
+                    .x;
+                if !inside.shrink2(v(width * 0.5 + 2., 23.)).contains(pos) {
                     continue;
                 }
-                let size = if valley { 18. } else { 16. };
                 caption(ui, pos, name, size, PALE);
                 if i > 0 {
                     caption(
@@ -455,7 +463,8 @@ impl Hud {
                 }
             }
         }
-        if g.snapshot.me.buffs.contains_key("survey") {
+        if g.snapshot.me.buffs.contains_key("survey") || g.snapshot.me.buffs.contains_key("seedbag")
+        {
             for (i, s) in ui.rules.nodes.iter().enumerate() {
                 if s.pos().distance_squared(g.driver.pos) > 85. * 85.
                     || g.snapshot.depleted.contains(&i)
@@ -466,12 +475,12 @@ impl Hud {
                 if !inside.contains(pos) {
                     continue;
                 }
-                snap(s.pos());
+                snap(s.approach());
                 ui.p().circle(pos, 3., PALE, (1., SHADE));
                 ui.hint(
                     center(pos.x, pos.y, 11., 11.),
                     &ui.rules.items[&s.kind].name,
-                    "Gathering",
+                    &s.trade,
                     PALE,
                 );
             }

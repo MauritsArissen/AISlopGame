@@ -24,6 +24,9 @@ pub struct Class {
 pub struct Item {
     pub name: String,
     pub icon: usize,
+    pub material: bool,
+    pub junk: bool,
+    pub set: String,
     pub q: usize,
     pub price: u32,
     pub slot: String,
@@ -40,6 +43,11 @@ pub struct Item {
     pub mount: bool,
     pub sheet: String,
     pub buff: String,
+}
+#[derive(Deserialize, Debug)]
+pub struct Search {
+    pub site: String,
+    pub requires: Option<String>,
 }
 #[derive(Deserialize, Debug)]
 pub struct Quest {
@@ -73,6 +81,8 @@ pub struct Site {
     pub shop: Vec<String>,
     pub order: String,
     pub station: String,
+    pub trade: String,
+    pub bank: Option<[f32; 2]>,
     pub trainer: Option<usize>,
     pub outpost: String,
     pub region: usize,
@@ -82,12 +92,35 @@ pub struct Site {
     pub boss: bool,
 }
 impl Site {
+    pub fn approach(&self) -> glam::Vec2 {
+        self.bank
+            .map(glam::Vec2::from_array)
+            .unwrap_or_else(|| self.pos())
+    }
     pub fn pos(&self) -> glam::Vec2 {
         glam::vec2(self.x, self.z)
     }
 }
+#[derive(Deserialize, Clone, Copy)]
+pub struct Room {
+    pub id: usize,
+    pub x: f32,
+    pub z: f32,
+    pub w: f32,
+    pub d: f32,
+    pub ceiling: f32,
+}
+impl Room {
+    pub fn contains(self, point: glam::Vec2) -> bool {
+        (point.x - self.x).abs() * 2. < self.w && (point.y - self.z).abs() * 2. < self.d
+    }
+}
 #[derive(Deserialize)]
 pub struct Building {
+    #[serde(default)]
+    pub room: usize,
+    #[serde(default)]
+    pub wall: [f32; 2],
     pub name: String,
     pub kind: String,
     pub x: f32,
@@ -97,6 +130,8 @@ pub struct Building {
 }
 #[derive(Deserialize)]
 pub struct Block {
+    #[serde(default)]
+    pub room: usize,
     pub cutaway: bool,
     pub x: f32,
     pub z: f32,
@@ -191,6 +226,7 @@ pub struct Rules {
     pub recipes: BTreeMap<String, Recipe>,
     pub quests: BTreeMap<String, Quest>,
     pub quest_drops: HashMap<String, String>,
+    pub searches: HashMap<String, Search>,
     pub guaranteed_drops: HashMap<String, Vec<String>>,
     pub extent: f32,
     pub radius: i32,
@@ -200,6 +236,7 @@ pub struct Rules {
     pub grades: Vec<String>,
     pub zones: Vec<Zone>,
     pub buildings: Vec<Building>,
+    pub rooms: Vec<Room>,
     pub blocks: Vec<Block>,
     pub trees: Vec<Scatter>,
     pub rocks: Vec<Scatter>,
@@ -211,6 +248,7 @@ pub struct Rules {
     pub camps: Vec<Site>,
     pub beasts: HashMap<String, Beast>,
     pub rigs: HashMap<String, Rig>,
+    pub pivots: HashMap<String, Vec<[f32; 3]>>,
     pub skins: HashMap<String, String>,
     pub waystones: Vec<Site>,
     pub buffs: Value,

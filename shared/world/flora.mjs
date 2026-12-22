@@ -1,4 +1,6 @@
 import {rng,limit,pathDistance,ground,bridgeAt,shoreline,settlements,zone,crag,steep} from './terrain.mjs'
+import {isPool} from '../catalog/harvest.mjs'
+import {rooms} from './rooms.mjs'
 import {buildings,npcs,waystones,landmarks} from './sites.mjs'
 import {nodes,spawns,bosses,scenery} from './ecology.mjs'
 import {occupied,block} from './footprints.mjs'
@@ -16,8 +18,9 @@ function keep(x,z,r){
  }
 }
 for(const p of [...npcs,...waystones,...landmarks])keep(p.x,p.z,3.54)
+for(const p of rooms)keep(p.approach.x,p.approach.z,5.2)
 for(const p of scenery)keep(p.x,p.z,p.w*.5+4.16)
-for(const p of nodes)keep(p.x,p.z,p.kind==='fish'?6.63:2.79)
+for(const p of nodes)keep(p.x,p.z,isPool(p.kind)?7.28:2.79)
 for(const p of spawns)keep(p.x,p.z,bosses.includes(p.type)?10:2.74)
 for(const [kind,x,z,,w,d] of buildings)keep(x,z,Math.max(w,d)*.5+(kind==='ruin'||kind==='gate'?6:4.7))
 for(const p of settlements)keep(p.x,p.z,p.r)
@@ -49,15 +52,15 @@ for(const [x,z,s,v] of [
 ]){
  if(pathDistance(x,z)>2.78+crownRadius(s,false,v)&&!occupied(x,z,s*2.35)&&ground(x,z)>-.19&&!npcs.some(n=>hypot(n.x-x,n.z-z)<3.1))plant(x,z,s,false,v)
 }
-for(let i=0;i<29800;i++){
+for(let i=0;i<80300;i++){
  const x=(rand()-.5)*(limit*2+56),z=(rand()-.5)*(limit*2+56)
  if(reserve(x,z)||bridgeAt(x,z,4)||shoreline(x,z)<8.6)continue
  const id=zone(x,z),scar=crag(x,z)
  const rock=rand()<.052+scar*.329
- const forest=[1,7,8,12].includes(id)
+ const forest=[1,7,8,12,15].includes(id)
  const thicket=sin(x*.109)*cos(z*.083)+.52*cos(z*.14+x*.065)
  if(!rock&&thicket<-.14&&!forest&&rand()<.7)continue
- const pine=rand()<([7,8,9].includes(id)?.86:forest?.5:.23)
+ const pine=rand()<([7,8,9].includes(id)?.86:id===15||id===16?0:id===14?.13:forest?.5:.23)
  // Trees by a lane grow shorter. Keep a second margin for moving boughs.
  const path=pathDistance(x,z)
  const s=rock?.53+rand()*1.97:Math.min(.75+rand()*(forest?1.18:.86),(path-3.34)/(pine?4.21:4.68))

@@ -1,6 +1,10 @@
 import {items} from '../../shared/content.mjs'
 
-export const canAdd=(p,id)=>!!p.inventory[id]||Object.keys(p.inventory).length<p.capacity
+// The reagent roll holds one stack per material, including processed
+// components. Its set of pockets is bounded by the shipped item catalog.
+// A material never displaces quest rewards or equipment from the main bag.
+export const slotsUsed=bag=>Object.keys(bag).reduce((n,id)=>n+(!items[id]?.material?1:0),0)
+export const canAdd=(p,id)=>!!p.inventory[id]||items[id]?.material||slotsUsed(p.inventory)<p.capacity
 export function add(p,id,n=1,overflow=false){
  if(!canAdd(p,id)){
   if(overflow){
@@ -32,5 +36,5 @@ export function exchange(inventory,outgoing,incoming,capacity){
   result[id]=(result[id]||0)+n
   if(!Number.isSafeInteger(result[id]))return null
  }
- return Object.keys(result).length>capacity?null:result
+ return slotsUsed(result)>capacity?null:result
 }

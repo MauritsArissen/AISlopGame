@@ -10,6 +10,34 @@ pub enum Trade {
     Fishing,
     Mining,
     Herbalism,
+    Woodcutting,
+    Excavation,
+    Smithing,
+    Alchemy,
+    Cooking,
+    Woodworking,
+    Tailoring,
+    Leatherworking,
+    Jewelcrafting,
+}
+impl Trade {
+    pub fn tools(self) -> (&'static str, Option<&'static str>) {
+        use Trade::*;
+        match self {
+            Fishing => ("tool/rod", None),
+            Mining => ("tool/pick", None),
+            Herbalism => ("tool/sickle", None),
+            Woodcutting => ("tool/axe", None),
+            Excavation => ("tool/brush", Some("tool/spade")),
+            Smithing => ("tool/hammer", Some("tool/tongs")),
+            Alchemy => ("tool/cruet", Some("tool/alembic")),
+            Cooking => ("tool/turner", Some("tool/pan")),
+            Woodworking => ("tool/knife", Some("tool/stick")),
+            Tailoring => ("tool/needle", Some("tool/hoop")),
+            Leatherworking => ("tool/awl", Some("tool/hide")),
+            Jewelcrafting => ("tool/file", Some("tool/dop")),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -21,9 +49,22 @@ pub struct Activity {
 }
 impl Activity {
     pub fn new(node: &Site, duration: f32, elapsed: f32) -> Self {
-        let kind = match node.kind.as_str() {
-            "ore" => Trade::Mining,
-            "fish" => Trade::Fishing,
+        let kind = match if node.station.is_empty() {
+            node.trade.as_str()
+        } else {
+            node.station.as_str()
+        } {
+            "Mining" => Trade::Mining,
+            "Fishing" => Trade::Fishing,
+            "Woodcutting" => Trade::Woodcutting,
+            "Excavation" => Trade::Excavation,
+            "Smithing" => Trade::Smithing,
+            "Alchemy" => Trade::Alchemy,
+            "Cooking" => Trade::Cooking,
+            "Woodworking" => Trade::Woodworking,
+            "Leatherworking" => Trade::Leatherworking,
+            "Jewelcrafting" => Trade::Jewelcrafting,
+            "Tailoring" => Trade::Tailoring,
             _ => Trade::Herbalism,
         };
         Self {
@@ -36,18 +77,31 @@ impl Activity {
     pub fn progress(self) -> f32 {
         (self.elapsed / self.duration.max(0.01)).clamp(0., 1.)
     }
-    fn cycles(self) -> f32 {
+    pub(super) fn cycles(self) -> f32 {
         self.progress() * if self.duration > 1.17 { 2. } else { 1. }
     }
     fn cycle(self) -> f32 {
-        self.cycles().fract()
+        self.cycles().min(1.99999).fract()
     }
     // Monotonic contact count. The audio thread may miss a single frame
     // of a strike, especially with a fast pick or a delayed snapshot.
     pub fn contacts(self) -> u8 {
         match self.kind {
-            Trade::Mining => (self.cycles() + 0.336).floor() as u8,
+            Trade::Mining | Trade::Woodcutting | Trade::Smithing => {
+                (self.cycles() + 0.336).floor() as u8
+            }
             Trade::Fishing => (self.progress() >= 0.301) as u8,
+            Trade::Alchemy => (self.progress() >= 0.453) as u8,
+            Trade::Cooking => [0.24, 0.704]
+                .into_iter()
+                .filter(|t| self.progress() >= *t)
+                .count() as u8,
+            Trade::Tailoring | Trade::Leatherworking => {
+                (self.progress() * 3. + 0.327).floor() as u8
+            }
+            Trade::Woodworking | Trade::Jewelcrafting | Trade::Excavation => {
+                (self.progress() * 4. + 0.48).floor() as u8
+            }
             Trade::Herbalism => [0.272, 0.686]
                 .into_iter()
                 .filter(|t| self.progress() >= *t)
@@ -56,7 +110,7 @@ impl Activity {
     }
     // A pick rises slowly, accelerates and rebounds on impact. The angle
     // and weight shift are functions of one phase so the stroke connects.
-    fn pick(self) -> f32 {
+    pub(super) fn pick(self) -> f32 {
         let t = self.cycle();
         let lift = smooth(0., 0.38, t);
         let hit = smooth(0.4, 0.68, t);
@@ -65,9 +119,13 @@ impl Activity {
     }
     pub fn impact(self) -> Option<f32> {
         let k = self.cycle();
-        (self.kind == Trade::Mining && k >= 0.664).then_some((k - 0.664) / 0.336)
+        (matches!(
+            self.kind,
+            Trade::Mining | Trade::Woodcutting | Trade::Smithing
+        ) && k >= 0.664)
+            .then_some((k - 0.664) / 0.336)
     }
-    fn gather(self) -> f32 {
+    pub(super) fn gather(self) -> f32 {
         smooth(0., 0.26, self.progress()) * (1. - smooth(0.84, 1., self.progress()))
     }
     pub fn lean(self) -> f32 {
@@ -75,6 +133,13 @@ impl Activity {
             Trade::Fishing => 0.12 + 0.052 * (self.progress() * TAU).cos(),
             Trade::Mining => self.pick() - 0.15,
             Trade::Herbalism => self.gather() * 1.42,
+            Trade::Excavation => self.gather() * 1.61,
+            Trade::Woodcutting => self.pick() * 1.23 - 0.26,
+            Trade::Smithing => self.pick() * 0.495 - 0.085,
+            Trade::Alchemy => 0.09 + self.gather() * 0.128,
+            Trade::Cooking => 0.33 - self.flip() * 0.244,
+            Trade::Woodworking | Trade::Jewelcrafting => 0.408 - 0.081 * self.stroke(),
+            Trade::Tailoring | Trade::Leatherworking => 0.384 - 0.21 * self.stitch(),
         }
     }
     pub fn crouch(self) -> f32 {
@@ -82,10 +147,17 @@ impl Activity {
             Trade::Fishing => 0.,
             Trade::Mining => self.pick() * 0.06,
             Trade::Herbalism => self.gather() * 0.289,
+            Trade::Excavation => self.gather() * 0.336,
+            Trade::Woodcutting => self.pick() * 0.103,
+            Trade::Smithing => self.pick() * 0.038,
+            _ => 0.,
         }
     }
     pub fn wrist(self, i: usize) -> Vec3 {
         let t = self.progress();
+        if self.kind.tools().1.is_some() {
+            return self.bench_wrist(i);
+        }
         if self.kind == Trade::Herbalism {
             let lean = self.gather();
             let swing = (t * TAU * 2.35).cos();
@@ -115,6 +187,13 @@ impl Activity {
                     0.16 + 1.178 * cast - 0.492 * reel,
                 )
             }
+            Trade::Woodcutting => {
+                let d = self.pick();
+                (
+                    vec3(-0.174 + 0.29 * d, 0.449 - 0.418 * d, 0.334 - 0.043 * d),
+                    -0.204 + 2.036 * d,
+                )
+            }
             _ => {
                 let down = self.pick();
                 (
@@ -134,6 +213,9 @@ impl Activity {
         }
     }
     pub fn transform(self, pose: &Pose) -> Mat4 {
+        if self.kind.tools().1.is_some() {
+            return self.bench_tool(pose, 0);
+        }
         let grip = |k: usize| pose[k].transform_point3(vec3(0., -0.072, 0.021));
         if self.kind == Trade::Herbalism {
             return Mat4::from_translation(grip(5))
@@ -162,7 +244,12 @@ mod tests {
     #[test]
     fn harvest_cues_follow_the_actual_contacts() {
         for d in [0.65, 1.1, 1.2, 1.8, 2.7] {
-            for kind in [Trade::Mining, Trade::Fishing, Trade::Herbalism] {
+            for kind in [
+                Trade::Mining,
+                Trade::Fishing,
+                Trade::Woodcutting,
+                Trade::Herbalism,
+            ] {
                 let mut count = 0;
                 for i in 0..=200 {
                     let work = Activity {
@@ -180,7 +267,7 @@ mod tests {
                 }
                 let expected = match kind {
                     Trade::Herbalism => 2,
-                    Trade::Mining if d > 1.17 => 2,
+                    Trade::Mining | Trade::Woodcutting if d > 1.17 => 2,
                     _ => 1,
                 };
                 assert_eq!(count, expected);
@@ -196,7 +283,12 @@ mod tests {
                 fine: false,
                 job: String::new(),
             };
-            for kind in [Trade::Fishing, Trade::Mining, Trade::Herbalism] {
+            for kind in [
+                Trade::Fishing,
+                Trade::Mining,
+                Trade::Woodcutting,
+                Trade::Herbalism,
+            ] {
                 for i in 0..=120 {
                     let job = Activity {
                         kind,

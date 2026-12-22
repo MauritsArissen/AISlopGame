@@ -69,12 +69,14 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
             let zone = brush.t.at(cell).zone();
             let count = match zone {
                 8 => 17,
-                4 | 9 | 12 => 5,
+                4 | 9 | 12 | 15 => 5,
+                14 => 6,
+                16 => 4,
                 6 | 7 => 4,
                 _ if night > 0.4 => 2,
                 _ => continue,
             };
-            let tile = ((x + 64) * 137 + (z + 64)) as usize;
+            let tile = ((x + 128) * 257 + (z + 128)) as usize;
             for k in 0..count {
                 let id = (tile * 53 + k) * 11;
                 let origin = cell + (vec2(hash(id), hash(id + 1)) - 0.5) * 8.;
@@ -84,7 +86,7 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
                 }
                 let fade = ((29. - distance) * 0.142).min(1.) * ((distance - 1.6) * 0.46).min(1.);
                 let h = brush.t.sample(origin, false);
-                if h < water {
+                if h < water || brush.t.room(origin) != 0 {
                     continue;
                 }
                 let at = vec3(origin.x, h, origin.y);
@@ -107,14 +109,16 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
                             .solid
                             .quad([p - v, p + w, p + v, p - w], [0.83, 0.935, 1.], -21.);
                     }
-                    6 | 7 => {
+                    6 | 7 | 14 => {
                         let u = (phase + time * (0.116 + 0.032 * size)).fract();
                         let p =
                             at + vec3(u * 2.42 + angle.sin(), 6.48 * (1. - u), 0.76 * angle.cos());
                         let scale = 0.089 * (u * PI).sin() * fade;
                         let v = (radial(angle * 2.16) + Vec3::Y * (angle * 3.49).sin()) * scale;
                         let w = radial(angle * 2.16 + 1.57) * scale * 0.472;
-                        let tint = if zone == 6 {
+                        let tint = if zone == 14 {
+                            vec3(0.99, 0.23 + size * 0.23, 0.38 + size * 0.24)
+                        } else if zone == 6 {
                             vec3(0.97, 0.61, 0.09)
                         } else {
                             vec3(0.79, 0.26, 0.116)
@@ -147,6 +151,8 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
                         let tint = match zone {
                             4 => SILVER,
                             12 => vec3(0.39, 0.92, 0.89),
+                            15 => vec3(0.36, 0.96, 0.67),
+                            16 => vec3(0.94, 0.63, 0.26) * 0.45,
                             _ => vec3(0.93, 0.758, 0.126) * night,
                         };
                         let color = tint * fade * (0.55 + 0.41 * (angle * 2.16).sin());
@@ -160,6 +166,8 @@ pub(super) fn draw(brush: &mut Brush, cam: &Camera, g: &Game, water: f32) {
     // A small flock banks around a few regular roosts above the coast.
     for (n, (x, z)) in [
         (108., 55.),
+        (22., 463.),
+        (49., -446.),
         (237., -8.),
         (12., 162.),
         (221., 164.),

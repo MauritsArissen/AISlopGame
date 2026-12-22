@@ -1,12 +1,14 @@
 import {Mesh,stride} from '../render/mesh.mjs'
 import {S} from '../render/math.mjs'
+import {localSleeve} from './people/finery.mjs'
+import {wear} from '../../../shared/catalog/vestments.mjs'
 import {outfit} from './people/identity.mjs'
 import {head} from './head.mjs'
 import {torso,waist,skirt} from './people/tailoring.mjs'
 import {bracer,hand,thigh,greave,shoe,mantle} from './people/limbs.mjs'
 import {cloak} from './people/cloak.mjs'
 import {body} from './people/body.mjs'
-import {sash,trousers,slippers} from './people/travel.mjs'
+import {sash,trousers,slippers,foldedCuff} from './people/travel.mjs'
 import {mailbag,cap} from './people/post.mjs'
 import {arms,mask} from './people/equipment.mjs'
 
@@ -22,6 +24,7 @@ export const equipment={
  weapon:['starter','dawn','star']
 }
 
+for(const {slot,id} of Object.values(wear))equipment[slot].push(id)
 export function costume(actor,slot){
  const m=new Mesh(),a=outfit(actor),player=!a.civil&&!a.foe
  const plain=player&&!a.gear.chest,bare=player&&!a.gear.hands,simple=player&&(!a.gear.feet||a.gear.feet==='shoes')
@@ -46,6 +49,8 @@ export function costume(actor,slot){
  for(let i=0;i<2;i++){
   const side=i*2-1,upper=3+i*3,leg=9+i*3
 
+  if(slot==='shirt'&&(a.gear.shirt==='linen'||a.gear.shirt==='homespun'&&a.c===3))m.part(upper,()=>foldedCuff(m))
+  if(slot==='shirt'&&a.set)m.part(upper,()=>localSleeve(m,a,side))
   if(!plain&&(!slot||slot==='chest'))m.part(upper,()=>mantle(m,a,side))
   if(!slot||slot==='hands'){
    if(!bare)m.part(upper+1,()=>bracer(m,a,side))

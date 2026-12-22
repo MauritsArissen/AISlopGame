@@ -75,6 +75,10 @@ impl Hud {
         self.open(g, if self.panel == p { Panel::None } else { p })
     }
     pub fn open(&mut self, g: &mut Game, p: Panel) {
+        if self.panel == Panel::Trades && g.snapshot.me.skills.contains_key(&self.info) {
+            self.last_craft = (self.info.clone(), self.item.clone(), self.offset);
+        }
+        let resume = p == Panel::Trades && self.panel == Panel::None;
         self.unit_menu = None;
         self.panel = p;
         self.drag_binding = None;
@@ -88,6 +92,9 @@ impl Hud {
         self.page = 0;
         self.offset = 0;
         self.info.clear();
+        if resume {
+            (self.info, self.item, self.offset) = self.last_craft.clone();
+        }
         self.chatting = false;
         self.focus_chat = false;
         self.auto_run = false;
@@ -236,6 +243,8 @@ impl Hud {
                         g.cancel_cast()
                     } else if self.panel != Panel::None {
                         self.open(g, Panel::None)
+                    } else if g.snapshot.me.gather.is_some() {
+                        g.send(json!({"t":"stopWork"}))
                     } else if g.view.target.is_some() {
                         g.select(None)
                     } else {
@@ -251,6 +260,7 @@ impl Hud {
                     self.focus_chat = true;
                 }
                 Key::Tab => g.tab(ui.ui.input(|i| i.modifiers.shift)),
+                Key::F if g.snapshot.me.gather.is_some() => g.send(json!({"t":"technique"})),
                 Key::F => {
                     if self.panel.needs_npc() || self.panel == Panel::Paths {
                         self.open(g, Panel::None)

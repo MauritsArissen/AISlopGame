@@ -148,24 +148,3 @@ export function details(){
  }
  return m
 }
-export function resource(kind){
- let m=new Mesh()
- if(kind==='ore'){
-  m.loft([[-.269,.76,.696],[.138,.719,.65],[.414,.451,.529],[.517,.097,.171]],7,'96959b',10,{smooth:false})
-  for(let i=0;i<6;i++)m.at(chain(Y(i*2.396),T(0,.261,.23),X(.41+i*.079)),()=>{
-   let h=.442+.443*Math.abs(cos(i*3.812))
-   m.loft([[-.104,.213],[h*.76,.152],[h,.012]],5,i%2?'d65b2d':'f1984b',12,{smooth:false})
-  })
- }else if(kind==='fish'){
-  for(let i=0;i<3;i++)m.at(chain(T(i*.178,.085,-.227*i),X(PI/2)),()=>m.loop(0,0,0,.35+.055*i,.014,'8beaee',-2))
- }else{
-  for(let j=0;j<3;j++)m.card(0,.436,0,1.318,1.317,PI*j/3,0,0,kind==='lily'?19:18,'ffffff',.64)
-  for(let i=0;i<6;i++){
-   let x=.296*sin(i*2.471),z=.28*cos(i*2.471)
-   m.tube([[0,.084,0,.021],[x,.568,z,.014],[x,.64,z,.01]],'739331')
-   gem(m,x,.757,z,.095,kind==='lily'?'d682ff':'ffe451',1.39)
-  }
- }
- return m
-}
-

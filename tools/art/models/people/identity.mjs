@@ -1,5 +1,6 @@
 // Personal features are shared by character creation, portraits and world models.
 // Grouping by visual identity keeps the townsfolk independent of combat classes.
+import {locals} from './locals.mjs'
 import {orders} from './orders.mjs'
 import {homespun} from './travel.mjs'
 const gold=['264975','162b47','dfa650','ffcf54','8eacc0','b74335']
@@ -57,22 +58,44 @@ for(const [skin,hair,iris,cut,width,stature,details,scarf] of [
  ['a66048','352a2a','f5a450','short',1.01,1.025,{beard:'goatee',scar:true},'e35534'],
  ['df9661','ccc5bb','5f948f','elder',1.11,1.06,{beard:'full',age:1,smile:.84},'5caca5']
 ])profiles.push([skin,hair,iris,cut,width,stature,[...post.slice(0,5),scarf],{job:'courier',...details}])
+// The cloth on the outer settlements follows the local crest. The tailor
+// and tanner wear the same guild ochre even on opposite sides of the vale.
+profiles.push(
+ ['c07c56','8b3223','81aca0','braid',.99,1.08,['922438','342337','efb757','fbd3a3','718ea9','703340'],{job:'captain',fine:true,brow:-.2,scar:true,age:.31}],
+ ['81513d','27252c','5a8d89','coils',1.12,1.03,['3c6b56','253c42','d49c55','62e5af','587878','9c4a31'],{job:'herbalist',beard:'trim',smile:1,elf:true}],
+ ['a95a34','19213b','69c7ca','silk',.95,1.09,['236575','232449','f7b348','ffe293','449cba','e68d32'],{job:'scholar',fine:true,paint:'sun',smile:.5}],
+ ['d88653','cf4920','75a43b','windswept',.95,.96,['67412b','27213c','e69964','e8d78a','576870','864b42'],{job:'ferry',fine:true,elf:true,freckles:true,smile:1}],
+ ['ac6842','4a383b','70b895','crest',1.03,.92,['2c7d7a','352e42','fcaa48','f8cd51','5b7777','eb693a'],{job:'smith',beard:'moustache',glasses:true,smile:.83}],
+ ['dda06f','ede3c5','4a867e','curly',1.18,.94,['48728e','392a3a','e9b859','d6e8aa','436068','f0d4a3'],{job:'miller',age:.7,beard:'goatee',smile:.8,freckles:true}],
+ ['b56b4a','342137','a0c665','bun',.9,.97,['8c466f','391b3b','dda264','f6b579','967888','d58d54'],{job:'scholar',fine:true,glasses:true,smile:.67}],
+ ['c48453','6d3423','486671','swept',1.1,1.06,['735733','3e322b','f7b157','a0e9ce','87664b','d59a5b'],{job:'miller',beard:'full',brow:-.06}],
+ ['905234','242031','ba8347','short',1.01,1,['284f70','231d32','dca641','67ddca','8394a3','d58d54'],{job:'smith',beard:'moustache',glasses:true,elf:true}],
+ ['d99164','692c22','7b9d91','pony',.98,1.014,['a86531','422534','f7b459','ceba7a','806d62','8a4456'],{job:'ferry',fine:true,freckles:true,scar:true,smile:.7}]
+)
+profiles.push(...locals)
 const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
  id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
 }))
 export const identity=o=>o.c===4?orders[o.type]:actors[o.npc??(o.c+(o.style||0)*4)]||actors[0]
+import {dyed} from './finery.mjs'
+import {wear} from '../../../../shared/catalog/vestments.mjs'
+import {armory} from '../../../../shared/catalog/armory.mjs'
+import {armPalette} from './armory.mjs'
 export function outfit(o){
  const a=identity(o),gear=o.gear||{}
- const palette=[...a.palette]
+ const carved=Object.hasOwn(armory,gear.weapon)
+ const palette=carved?armPalette(gear.weapon):[...a.palette]
  const player=o.npc==null&&o.c!==4
  const casual=player&&!gear.chest
- if(casual){
-  palette[0]=!gear.shirt?'cbbd9f':gear.shirt==='homespun'?homespun(o.c):gear.shirt==='tide'?'2976a4':'efd6a4'
+ if(casual&&!carved){
+  palette[0]=!gear.shirt?'cbbd9f':gear.shirt==='homespun'?homespun(o.c):gear.shirt==='tide'?'16667f':'efd6a4'
   palette[1]=gear.shirt==='tide'?'18385a':'674637'
  }
  if(gear.chest==='robe'){palette[0]='674191';palette[1]='302054';palette[5]='b56854'}
  if(gear.chest==='mail'){palette[0]='194b42';palette[4]='678796';palette[2]='cce0d4';palette[5]='702a23'}
- return {...a,c:o.c,gear,low:!!o.low,palette,civil:o.npc!=null,foe:o.c===4,
-  hood:(!player&&a.hood)||gear.head==='hood',plate:['captain','king','sentinel'].includes(a.job)||gear.chest==='mail',
-  robes:['keeper','spectre','cantor','herbalist','scholar'].includes(a.job)||gear.chest==='robe'}
+ const piece=wear[gear.head||gear.chest||gear.hands||gear.feet||gear.pants||gear.shirt],set=piece?.set
+ if(set)palette.splice(0,6,...dyed(piece))
+ return {...a,c:o.c,gear,carved,set,low:!!o.low,palette,civil:o.npc!=null,foe:o.c===4,
+  hood:(!player&&a.hood)||gear.head==='hood'||gear.head==='briarhead',plate:set==='rosen'||set==='cinder'||['captain','king','sentinel'].includes(a.job)||gear.chest==='mail',
+  robes:set==='silken'||set==='night'||['keeper','spectre','cantor','herbalist','scholar'].includes(a.job)||gear.chest==='robe'}
 }

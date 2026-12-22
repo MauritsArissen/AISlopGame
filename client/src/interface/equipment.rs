@@ -34,7 +34,9 @@ fn info(r: &Rules, item: &Item, ordered: bool) -> String {
         "{}  ·  {}",
         r.qualities[item.q],
         if item.slot.is_empty() {
-            if usable(item) {
+            if item.junk {
+                "Vendor junk"
+            } else if usable(item) {
                 "Consumable"
             } else {
                 "Reagent"
@@ -156,20 +158,66 @@ impl Hud {
                 return;
             }
             if let Some(n) = npc {
-                ui.label(right.right_top() + v(-22., 93.), RIGHT, &n.name, 16., PALE);
+                let junk = p
+                    .inventory
+                    .iter()
+                    .filter(|(id, _)| r.items[*id].junk)
+                    .map(|(id, count)| {
+                        u64::from(*count) * u64::from(price(&r.items[id], n.order == *id))
+                    })
+                    .sum::<u64>();
+                if shop && junk > 0 {
+                    let sale = box_at(a.x + 371., a.y + 76., 189., 34.);
+                    if ui.button(sale, &format!("Sell junk  ·  {junk}c"), false, true) {
+                        g.send(json!({"t":"sellJunk","npc":self.npc}));
+                    }
+                    if ui.under(sale) {
+                        ui.hint(
+                            sale,
+                            "Sell all vendor junk",
+                            "Keeps every usable item, quest find and crafting material.",
+                            GOLD,
+                        );
+                    }
+                } else {
+                    ui.label(right.right_top() + v(-22., 93.), RIGHT, &n.name, 16., PALE);
+                }
             }
         } else {
-            ui.label(
-                a + v(24., 94.),
-                LEFT,
-                "Click to preview  ·  Right-click to use  ·  Drag to the bar",
-                16.,
-                MUTED,
-            );
+            for (i, (label, x, width)) in [
+                ("All", 23., 60.),
+                ("Pack", 90., 76.),
+                ("Materials", 173., 118.),
+                ("Junk", 298., 66.),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let field = box_at(a.x + x, a.y + 76., width, 34.);
+                if ui.button(field, label, self.page == i, true) {
+                    self.page = i;
+                    self.offset = 0;
+                    self.item.clear();
+                    self.preview.clear();
+                }
+                if i == 2 && ui.under(field) {
+                    ui.hint(
+                        field,
+                        "Reagent roll",
+                        "Materials stack in their own pockets and never take up bag slots.",
+                        AQUA,
+                    );
+                }
+            }
+            let used = p
+                .inventory
+                .keys()
+                .filter(|id| !r.items[*id].material)
+                .count();
             ui.label(
                 right.right_top() + v(-23., 94.),
                 RIGHT,
-                format!("{} / {} slots", p.inventory.len(), slots),
+                format!("{used} / {slots} bag slots"),
                 16.,
                 PALE,
             );
@@ -185,7 +233,20 @@ impl Hud {
             .unwrap_or_default()
         } else {
             let bag = if withdraw { &p.bank } else { &p.inventory };
-            let mut contents: Vec<_> = bag.iter().map(|(id, n)| (id.as_str(), *n)).collect();
+            let mut contents: Vec<_> = bag
+                .iter()
+                .filter(|(id, _)| {
+                    let item = &r.items[*id];
+                    vendor
+                        || match self.page {
+                            1 => !item.material,
+                            2 => item.material,
+                            3 => item.junk,
+                            _ => true,
+                        }
+                })
+                .map(|(id, n)| (id.as_str(), *n))
+                .collect();
             contents
                 .sort_by_key(|(id, _)| (!usable(&r.items[*id]), r.items[*id].slot.is_empty(), *id));
             contents
@@ -219,7 +280,11 @@ impl Hud {
                 size,
                 size,
             );
-            let free = buying || withdraw || index < slots;
+            let free = buying
+                || withdraw
+                || index < entries.len()
+                || index < slots
+                || !vendor && self.page == 2;
             ui.flat(rect, if free { rgb(0x0b111c) } else { rgb(0x161b22) });
             ui.border(rect, 1., if free { rgb(0x634b36) } else { rgb(0x272b35) });
             let Some(&(id, n)) = entries.get(index) else {
@@ -292,7 +357,9 @@ impl Hud {
                 "{}  ·  {}",
                 r.qualities[item.q],
                 if item.slot.is_empty() {
-                    if usable(item) {
+                    if item.junk {
+                        "Vendor junk"
+                    } else if usable(item) {
                         "Consumable"
                     } else {
                         "Reagent"
@@ -303,6 +370,14 @@ impl Hud {
             );
             if item.level > 1 {
                 meta.push_str(&format!("  ·  Level {}", item.level))
+            }
+            if !item.set.is_empty() {
+                let pieces = p
+                    .gear
+                    .values()
+                    .filter(|id| r.items[*id].set == item.set)
+                    .count();
+                meta.push_str(&format!("  ·  {pieces}/6 worn"));
             }
             ui.label(
                 pos + v(83., 35.),
@@ -316,7 +391,30 @@ impl Hud {
                 },
             );
             ui.label(pos + v(83., 57.), LEFT, bonus(item), 16., GREEN);
-            let text = if !item.note.is_empty() {
+            let text = if item.material && !vendor {
+                let recipes = r
+                    .recipes
+                    .iter()
+                    .filter_map(|(id, (_, _, cost, _))| {
+                        cost.contains_key(&self.item)
+                            .then_some(r.items[id].name.as_str())
+                    })
+                    .collect::<Vec<_>>();
+                if recipes.is_empty() {
+                    item.note.clone()
+                } else {
+                    let more = if recipes.len() > 3 {
+                        format!(" and {} more", recipes.len() - 3)
+                    } else {
+                        String::new()
+                    };
+                    format!(
+                        "Used in {}{}",
+                        recipes[..recipes.len().min(3)].join(", "),
+                        more
+                    )
+                }
+            } else if !item.note.is_empty() {
                 item.note.clone()
             } else if !item.slot.is_empty() {
                 if let Some(id) = p.gear.get(&item.slot) {
@@ -328,7 +426,9 @@ impl Hud {
                 format!("Sells for {} copper", price(item, ordered))
             };
             ui.wrap(pos + v(0., 81.), 514., text, body(16.), PALE);
-            let (cmd, title, allow) = if buying {
+            let (cmd, title, allow) = if item.material && !vendor {
+                ("crafting", "Find recipes".into(), true)
+            } else if buying {
                 (
                     "buy",
                     format!("Buy  ·  {} copper", item.price),
@@ -366,6 +466,12 @@ impl Hud {
                 true,
                 allow,
             ) {
+                if cmd == "crafting" {
+                    let key = self.item.clone();
+                    self.open(g, Panel::Trades);
+                    self.info = key;
+                    return;
+                }
                 g.send(json!({"t":cmd,"id":self.item,"npc":self.npc}));
                 if cmd == "use" {
                     self.preview.clear();

@@ -1,5 +1,16 @@
-import {passes,questDrops} from './passes.mjs'
-export {questDrops}
+import {vestments,setBonus} from './catalog/vestments.mjs'
+import {weapons} from './catalog/armory.mjs'
+import {provisions,sustenance} from './catalog/provisions.mjs'
+import {workbench} from './catalog/workbench.mjs'
+import {heirlooms} from './catalog/heirlooms.mjs'
+import {castoffs} from './catalog/castoffs.mjs'
+import {materials,trades} from './catalog/harvest.mjs'
+export {trades}
+import {passes,questDrops as passDrops} from './passes.mjs'
+import {finds,provinceDrops,searches} from './catalog/finds.mjs'
+import {provinceStories} from './province-stories.mjs'
+export const questDrops={...passDrops,...provinceDrops}
+export {searches}
 import {frontier} from './frontier.mjs'
 import {CLASSES} from './classes.mjs'
 import {npcs,landmarks,nodes,spawns,dist,beasts,bosses} from './world.mjs'
@@ -9,7 +20,8 @@ export const guaranteedPrize=type=>type==='king'?'core':type==='cantor'?'wing':t
  beasts[type][2]>=7&&bosses.includes(type)?'amethyst':null
 export const guaranteedDrops=Object.fromEntries(Object.entries(beasts).map(([type,stats])=>{
  const material=stats[6],bonus=guaranteedPrize(type)
- return [type,bonus&&bonus!==material?[material,bonus]:[material]]
+ const byproducts=stats[1]===18?['fleece']:[]
+ return [type,[...new Set([material,...byproducts,...(bonus?[bonus]:[])])]]
 }))
 export const items={}
 function item(id,name,icon,q,price,details={}){
@@ -58,7 +70,8 @@ item('ingot','Bell Bronze',20,2,21)
 item('shard','Echo Crystal',21,2,17)
 item('core','Bell Heart',6,4,280,{sheet:'heirlooms'})
 item('saddle','Chestnut Reins',30,3,160,{mount:true,note:'Learn to ride a chestnut horse. Use R outside combat.'})
-export const trades={bud:'Herbalism',lily:'Herbalism',ore:'Mining',fish:'Fishing'}
+materials(item)
+castoffs(item)
 export const recipes={
  sap:['Alchemy',2,{lily:2,bud:1},2],
  chausses:['Smithing',2,{ingot:2,hide:1},1],
@@ -69,6 +82,11 @@ export const recipes={
  feast:['Cooking',1,{fish:1,bud:1},2],
  voice:['Smithing',5,{ingot:3,shard:4,core:1},1]
 }
+workbench(item,recipes)
+heirlooms(item,recipes)
+provisions(item,recipes)
+weapons(item,recipes)
+vestments(item,recipes)
 export const quests={}
 // A suggestion is guidance, never a lock. Let the strongest opponent set
 // the floor and account separately for travel through dangerous districts.
@@ -77,8 +95,8 @@ const journey={
  grove:7,mandate:9,vote:2,expenses:5,wrongway:5,handle:9,forecast:9,nightshirt:8,
  semaphore:6,chorus:6
 }
-function quest(id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end){
- const suggested=Math.max(journey[id]||1,...objectives.map(([action,key])=>
+function quest(id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end,level=1){
+ const suggested=Math.max(level,journey[id]||1,...objectives.map(([action,key])=>
   action==='kill'?beasts[key][2]:action==='collect'?beasts[questDrops[key]][2]:1))
  quests[id]={id,title,chain,from,to,pre,story,objectives,suggested,xp,coin,gift,end}
 }
@@ -130,11 +148,15 @@ quest('jaw','A Saddle for Silver',west,'lark','lark','silver',
  [['kill','alpha',1]],250,54,'saddle','Take care of Chestnut. He likes apples and hates deep water.')
 frontier(item,recipes,quest)
 passes(item,recipes,quest)
+finds(item)
+provinceStories(quest)
+for(const id of ['bud','lily','ore','fish','hide','ingot','shard','core','amethyst','amber','scale','claw','horn','silk','heart'])items[id].material=true
 export const gift=(q,c)=>q.gift==='class'?'star'+c:q.gift
 export const ready=(p,q)=>!!p.active[q.id]&&q.objectives.every((o,i)=>p.active[q.id][i]>=o[2])
 export const available=(p,q)=>!p.done.includes(q.id)&&!p.active[q.id]&&(!q.pre||p.done.includes(q.pre))
 export function objective([type,key]){
  switch(type){
+  case 'search':return 'Find '+items[key].name+' at '+landmarks.find(n=>n.id===searches[key].site).name
   case 'collect':return 'Loot '+items[key].name+' from '+beasts[questDrops[key]][0]
   case 'kill':return 'Defeat '+beasts[key][0]
   case 'gather':return 'Gather '+items[key].name
@@ -143,14 +165,21 @@ export function objective([type,key]){
   case 'talk':return 'Speak to '+npcs.find(n=>n.id===key).name
  }
 }
+export function canSearch(progress,q,item){
+ const key=searches[item].requires
+ if(!key)return true
+ const i=q.objectives.findIndex(([kind,id])=>kind==='collect'&&id===key)
+ return i>=0&&progress[i]>=q.objectives[i][2]
+}
 export function destinations(p,q,monsters,resources){
  if(ready(p,q))return npcs.filter(n=>n.id===q.to)
  if(!p.active[q.id])return npcs.filter(n=>n.id===q.from)
  let goals=[]
  for(let [i,[t,k,n]] of q.objectives.entries()){
-  if(p.active[q.id][i]>=n)continue
+  if(p.active[q.id][i]>=n||t==='search'&&!canSearch(p.active[q.id],q,k))continue
   const prey=t==='collect'?questDrops[k]:k
   let choices=t==='talk'?npcs.filter(v=>v.id===k):t==='visit'?landmarks.filter(v=>v.id===k):
+   t==='search'?landmarks.filter(v=>v.id===searches[k].site):
    t==='craft'?npcs.filter(v=>v.station===recipes[k][0]):t==='gather'?nodes.filter((v,j)=>v.kind===k&&!resources?.includes(j)):
    monsters?.filter(v=>v.type===prey&&(v.hp>0||t==='collect'&&p.loot?.[v.id]?.finds.includes(k)))||[]
   if((t==='kill'||t==='collect')&&!choices.length){
@@ -171,5 +200,10 @@ export function stats(p){
   if(!item)continue
   hp+=item.hp||0;power+=item.power||0;armor+=item.armor||0;capacity+=item.slots||0
  }
- return {maxHp:hp,power,armor,capacity}
+ for(let effect of Object.keys(p.buffs||{})){
+  const bonus=sustenance[effect]
+  if(bonus){hp+=bonus.hp||0;power+=bonus.power||0;armor+=bonus.armor||0}
+ }
+ const bonus=setBonus(p.gear)
+ return {maxHp:hp+bonus.hp,power:power+bonus.power,armor:armor+bonus.armor,capacity}
 }

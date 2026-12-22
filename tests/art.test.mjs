@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {items} from '../shared/content.mjs'
+import {wilds} from '../shared/world/wilds.mjs'
+import {beast} from '../tools/art/models/wild/beast.mjs'
+import {peafowl} from '../tools/art/models/wild/peafowl.mjs'
+import {scarab} from '../tools/art/models/wild/scarab.mjs'
+import {cobra} from '../tools/art/models/wild/cobra.mjs'
 import {buffs} from '../shared/classes.mjs'
 import {checkArtwork,iconIndex} from '../tools/art/icons.mjs'
 import {encode,Cage} from '../tools/art/render/cage.mjs'
@@ -55,4 +60,47 @@ test('all player and horse bodies are continuous from the face to the toes',()=>
   closed(sculptBody(a),bodyBind(a),[1,2,3,7,10,14,24,25,26,27])
  }
  closed(sculptHorse(),horseBind(),[0,1,2,3,7,9,11,12,13,16,19])
+})
+
+
+test('province creatures have a closed weighted surface with a working skeleton',()=>{
+ const families={
+  20:[beast,[1,2,3,7,10,14,18,19]],
+  21:[beast,[1,2,3,7,10,14,15,16,19]],
+  22:[peafowl,[1,2,3,4,5,6,7]],
+  23:[scarab,[1,4,7,10,13,16,19]],
+  24:[cobra,[1,3,4,8,12,16,18,19]],
+  25:[beast,[1,2,3,7,10,14,15,16,19]]
+ }
+ for(const [id,[,family]] of Object.entries(wilds)){
+  const [build,required]=families[family]
+  const {mesh,bind,sculpture,joints}=build(id)
+  closed(sculpture,bind,required)
+  assert.equal(bind.length,joints.length)
+  assert(bind.length<=28)
+  assert(joints.flat().every(Number.isFinite))
+  assert(mesh.idx.length>500&&mesh.v.every(Number.isFinite))
+ }
+})
+
+
+test('packed mesh lanes keep every byte and select the narrowest safe index width',async()=>{
+ const {geometry}=await import('../tools/art/render/packing.mjs')
+ for(const count of [3,129,65536,65537]){
+  const width=count<=65536?2:4,size=count*56
+  const stream=Buffer.alloc(size)
+  for(let i=0;i<stream.length;i++)stream[i]=Math.floor(i/56)*17+i%56
+  const packed=geometry(stream,[0,count-1,1,1,count-1,0])
+  assert.equal(packed.readUInt32LE(0),size)
+  assert.equal(packed.length,4+size+6*width)
+  for(let lane=0;lane<56;lane++)for(let row=0;row<count;row++){
+   assert.equal(packed[4+lane*count+row],stream[row*56+lane])
+  }
+  for(let byte=0;byte<width;byte++){
+   const expect=[0,count-1,2-count,0,count-2,1-count].map(x=>(x>>>(byte*8))&255)
+   const start=4+size+6*byte
+   assert.deepEqual([...packed.subarray(start,start+6)],expect)
+  }
+ }
+ assert.throws(()=>geometry(Buffer.alloc(56*3),[2,3,1]),/Invalid triangle/)
 })

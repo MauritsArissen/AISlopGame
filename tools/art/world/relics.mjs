@@ -1,3 +1,4 @@
+import {tokens} from './tokens.mjs'
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {emblem,gem,gilt,edge,dark,leather,iron} from '../models/regalia.mjs'
@@ -121,7 +122,7 @@ function throne(m){
 }
 export function relic(kind){
  const m=new Mesh()
- const model={hive:beehive,wreck,book,glass:mirror,beacon,flower:bloom,bell:throne}[kind]
+ const model={...tokens,hive:beehive,wreck,book,glass:mirror,beacon,flower:bloom,bell:throne}[kind]
  if(!model)throw Error('Missing relic '+kind)
  model(m)
  return m

@@ -1,52 +1,8 @@
+export {buildings} from './buildings.mjs'
+import {residents} from './residents.mjs'
+import {frontiers} from './provinces.mjs'
 import {settlements} from './terrain.mjs'
 
-export const buildings=[
- // kind, centre, yaw in quarter turns, footprint width, depth, roof
- ['inn',-11.3,-5.7,1,10,7,8],['house',-12.5,11,1,8,7,9],['tower',11.8,-9.6,0,6,6,8],
- ['forge',12,11,-1,9,7,8],['house',-18,-13,0,7,6,9],['house',18,-3,-1,7,6,9],
- ['house',-19,13,2,6,6,8],['house',9.9,23,2,7,6,9],['house',-10,23.5,2,8,6,8],
- ['gate',0,-17,0,14,4,8],['stall',8.55,-1.7,-1,5,3,9],['well',-5,5.44,0,2,2,8],
- ['mill',11,47,-1,7,7,9],['house',-69,13,2,8,6,8],['ruin',14,-98,0,16,6,8],
- ['ruin',79,-28,1,10,5,8],['ruin',-86,-40,1,11,4,8],
- // The town spans a market, a cloister on the high street and two gates.
- ['house',-21,-5,1,6,6,9],['house',20,16,-1,7,6,9],
- ['house',-18,23,2,7,6,8],['house',17,25,2,6,6,9],
- ['tower',-23,-21,0,6,6,8],['gate',0,29,2,14,4,8],
- ['stall',-26.75,-1.7,0,5,3,9],['stall',22.6,8.7,-1,4,2,8],
- // Lantern Strand has an open quay. The north is walled against drifts.
- ['mill',-201,-1,1,7,7,9],['house',-181,0,-1,7,6,8],['inn',-203,24,1,9,7,9],
- ['house',-181,23,2,7,6,9],['stall',-201,6,0,5,3,8],
- ['tower',-218,-184,0,6,6,8],['forge',-205,-181,0,8,7,9],
- ['inn',-218,-160,2,8,7,9],['stall',-204,-159,-1,5,3,9],
- ['gate',20,-218,0,14,4,8],['house',8,-203,1,8,6,8],
- ['inn',31,-212,-1,9,7,8],['tower',8,-216,0,6,6,8],['forge',27,-190,2,8,7,9],
- ['forge',230,-196,-1,9,7,9],['tower',210,-194,0,6,6,8],
- ['house',214,-215,0,7,7,9],['house',206,-203,1,7,6,8],
- ['inn',215,0,1,9,7,8],['mill',242,18,-1,7,7,9],['tower',237,-8,0,6,6,8],
- ['house',219,24,2,7,7,9],['stall',216,-9,0,5,3,9],['stall',223,-9,0,5,3,8],
- ['inn',-12,166,1,10,7,9],['house',-9,189,1,7,6,9],['tower',12,162,0,6,6,8],
- ['mill',16,185,-1,7,7,9],['stall',4,165,0,5,3,8],
- ['inn',-211,163,1,9,7,8],['tower',-191,162,0,6,6,8],
- ['house',-189,187,2,8,7,8],['stall',-196,187,2,5,3,9],
- ['gate',246,175,1,14,4,8],['tower',221,164,0,6,6,8],['forge',237,165,0,8,6,9],
- ['house',217,185,1,7,7,9],
- // Pennywick carries the windmill above its toll road. The Rookery turns
- // toward the inlet. Kettletop and Mosswake have sheltered inner courts.
- ['mill',-166,-29,1,7,7,9],['house',-144,-39,3,7,6,9],['inn',-165,-39,1,8,6,8],['stall',-144,-29,3,5,3,8],
- ['house',89,44,0,7,6,8],['tower',108,55,3,6,6,8],['stall',103,61,2,5,3,8],['house',89,36,0,7,6,9],
- ['tower',69,-260,0,6,6,8],['forge',92,-253,3,9,7,8],['inn',68,-249,1,9,7,9],['house',74,-238,2,7,6,8],
- ['mill',-291,138,0,7,7,8],['house',-277,136,0,7,6,8],['inn',-294,149,2,8,7,9],['stall',-268,151,3,5,3,8],
- // Patrol outposts along the three exposed ridge roads.
- ['tower',-130,-129,0,5,5,9],['stall',-118,-144,2,5,3,8],
- ['tower',202,-105,3,6,6,9],['forge',188,-106,1,7,6,9],
- ['tower',28,257,2,6,6,8],['stall',19,272,2,5,3,9],
- ['house',-173,4,3,6,5,8],['house',-226,-164,1,7,6,9],['house',38,-204,3,7,6,8],
- ['stall',201,-194,1,5,3,9],['house',247,7,3,7,6,8],['stall',-13,181,1,5,3,8],
- ['house',-216,183,1,7,6,9],['house',239,187,2,7,6,8],
- ['ruin',-291,-241,1,12,4,8],['ruin',21,-301,0,17,5,9],['ruin',286,-268,1,14,4,9],
- ['ruin',281,-54,1,11,4,8],['ruin',92,253,0,11,4,8],['ruin',-255,258,1,14,4,9],
- ['ruin',262,289,2,17,6,8],['ruin',276,276,1,12,5,8],['ruin',-271,47,1,11,4,8]
-]
 export const npcs=[
  {id:'orrin',name:'Keeper Orrin',role:'Bell keeper',x:-2.3,z:7,face:8,c:0,say:'When the great bell split, every shadow in the valley heard it. Listen.'},
  {id:'ness',name:'Nesta Reed',role:'Provisioner',x:3.78,z:2.22,face:9,c:3,shop:['potion','focus','bread','linen','breeches','tide','satchel','saddle'],say:'Bread for the road, or a bigger bag to carry it in?'},
@@ -72,7 +28,7 @@ function keeper(id,name,role,x,z,face,c,say,shop=[],station='',angle=0){
 }
 keeper('mira','Mira Wren','Cartographer',-26.75,.53,20,1,
  'The roads are marked in gold. Walk up to a waystone and listen to its note. After that it can always call you back.', ['tide','pack','atlas','focus'])
-keeper('sol','Sol Merrin','Stable master',14,20,21,3,
+keeper('sol','Sol Merrin','Stable master',14.7,18.75,21,3,
  'A good horse can hear rain four valleys off. Mine can hear the lid come off the apple barrel.', ['saddle','bread','boots'],'',-1.6)
 keeper('wyn','Wyn Thistle','Apiarist',-186.7,16.3,22,2,
  'The golden hives sleep through winter. When the keepers sound the warning bell, the whole orchard wakes.', ['bud','lily','potion','sap','caravan'],'Alchemy',-2.5)
@@ -113,6 +69,27 @@ keeper('rush','Rush Fen','Night gardener',-284,144,38,2,
 keeper('dell','Corporal Dell','Watch post',-124,-140,23,3,'I can see the whole valley from here. I wish it could see me waving.', ['potion','focus'])
 keeper('tess','Tess Cindertin','Field smith',189,-99,25,0,'I charge double for cursed kettles.', ['ingot','potion'],'Smithing',1.4)
 keeper('gull','Gulliver Salt','Beach patrol',25,261,17,2,'If you hear a shell shouting for help, keep walking.', ['fish','bread','focus'])
+keeper('rosamund','Rosamund Vale','Rose marshal',45,-451,46,0,
+ 'The roses are blooming inside the armour. The last three pairs of greaves we sent out came back full of bees.', ['potion','feast','saddle'],'',.7)
+keeper('marlow','Marlow Stave','Master of timber',-440,-108,47,2,
+ 'A tree this old remembers every chair. Sit down politely.', ['silk','bread','focus'],'Woodworking',-2)
+keeper('zuri','Zuri Sunchaser','Keeper of wells',441,-11,48,1,
+ 'The sun is a poor accountant. Every evening it leaves us a little more gold.', ['caravan','potion','atlas'],'',.64)
+keeper('velvet','Velvet Paws','Ranger for hire',-404,339,49,3,
+ 'The foxes have appointed a solicitor. I would like to see his papers.', ['hide','lily'],'Leatherworking',-2.23)
+keeper('jax','Jax Copperpin','Jewel setter',419,331,50,0,
+ 'I set stones all day. They keep trying to get back into the dunes.', ['amber','shard','heart'],'Jewelcrafting',-.56)
+keeper('kit','Kit Kipper','Smokehouse cook',11,437,51,2,
+ 'The tides bring whole banquets. I just keep the gulls out of the soup.', ['fish','bread','feast'],'Cooking',.76)
+keeper('hester','Hester Hem','Guild tailor',-3,21,52,1,
+ 'A stitch at dawn saves a very cold afternoon.', ['linen','homespun','trousers'],'Tailoring',2.6)
+keeper('edwin','Edwin Elm','Joiner',-17,7,53,3,
+ 'Follow the grain when you cut. It knows the way home.', ['bread','shoes'],'Woodworking',.72)
+keeper('beauregard','Beau Brass','Jewel setter',15,1,54,0,
+ 'Bring me a stone and I can make the light stay in it.', ['jade','ingot'],'Jewelcrafting',-.85)
+keeper('laurel','Laurel Lace','Tanner',-10.6,-12.76,55,2,
+ 'Strong leather, soft leather. I can even make you shoes that agree which way to go.', ['hide','grips'],'Leatherworking',1.31)
+npcs.push(...residents)
 for(const n of npcs)if(['dell','tess','gull'].includes(n.id)){
  n.outpost={dell:'Westwatch',tess:'Cinder Post',gull:'Gull Point'}[n.id]
 }
@@ -130,10 +107,11 @@ landmarks.push(
  {id:'moth',name:'The midnight cup',x:-243,z:250,form:'flower'},
  {id:'crown',name:'The drowned throne',x:255,z:261,form:'bell'}
 )
+landmarks.push(...frontiers.map(([id,name,x,z,,form])=>({id,name,x,z,form})))
 const stoneNames=['Bellhaven','Honeycross','Redfen Watch','Greycliff','Glassworks','Lamplight','Tidecross','Veilgrove','Salt Keep','Pennywick','The Rookery','Kettletop','Mosswake']
 const offsets=[[4.64,-7.95],[-4,-3.9],[4,4],[4,-4],[-4,-4],[-4,4],[4,4],[-4,-4],[4,4],[-4,-3],[4,4],[4,-4],[-4,4]]
-export const waystones=settlements.map(({id,x,z},i)=>({
- id:'way_'+id,name:stoneNames[i],kind:id,x:x+offsets[i][0],z:z+offsets[i][1]
+export const waystones=settlements.map(({id,x,z,name,stone},i)=>({
+ id:'way_'+id,name:name||stoneNames[i],kind:id,x:x+(stone||offsets[i])[0],z:z+(stone||offsets[i])[1]
 }))
 // Static furniture footprints use the same positions as the art compiler.
 export const furniture=[
@@ -150,7 +128,7 @@ export const lamps=[[-3.63,10,1],[3.67,7,-1],[-3.43,-9,1],[3.7,-9,-1],[4.32,25,-
 // Each run starts at its first post, then steps along a cardinal axis.
 export const railSpacing=2.38
 export const fences=[
- [-5,-17,6,-1,0],[5,-17,5,1,0],[-29,6,2,-1,0],[24,-1.2,4,1,0],
+ [-5,-17,3,-1,0],[5,-17,5,1,0],[-29,6,2,-1,0],[24,-1.2,4,1,0],
  [-5,34,4,0,1],[3.4,40,3,0,1],[8,-26,4,0,1],[-13,-26,6,-1,0]
 ]
 export function barrelShape(x,z){

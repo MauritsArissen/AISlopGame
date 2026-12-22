@@ -229,7 +229,7 @@ export function think(r,a,dt){
  const pet=p.pet?.target===a.id&&dist(a,p.pet)<2.5&&!a.taunt?p.pet:null
  let target=pet||p,d=dist(a,target)
  a.angle=Math.atan2(target.x-a.x,target.z-a.z)
- if(!a.next&&a.level>=2&&dist(a,p)<(a.boss?24:a.face===19?11:5)&&lineOfSight(a,p)){
+ if(!a.next&&a.level>=2&&dist(a,p)<(a.boss?24:[19,22,24].includes(a.face)?11:5)&&lineOfSight(a,p)){
   a.cast=windup(r,a,p)
   a.next=a.boss&&a.hp<a.maxHp*.5?4.2:7
  }else if(d>(a.boss?2.75:1.85)||!lineOfSight(a,target)){

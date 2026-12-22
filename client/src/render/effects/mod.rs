@@ -199,6 +199,7 @@ pub(super) fn gathering(
     t: &Terrain,
     water: f32,
     tool: glam::Mat4,
+    other: Option<glam::Mat4>,
     task: crate::actors::trades::Activity,
 ) {
     use crate::actors::{pose::smooth, trades::Trade};
@@ -247,15 +248,111 @@ pub(super) fn gathering(
                 }
             }
         }
-        Trade::Mining => {
+        Trade::Mining | Trade::Woodcutting | Trade::Smithing => {
             if let Some(v) = task.impact() {
-                let at = tool.transform_point3(vec3(0., 0.819, 0.469));
+                let at = match task.kind {
+                    Trade::Woodcutting => tool.transform_point3(vec3(0., 0.868, 0.241)),
+                    Trade::Smithing => other.unwrap_or(tool).transform_point3(vec3(0., 0.315, 0.)),
+                    _ => tool.transform_point3(vec3(0., 0.819, 0.469)),
+                };
                 for i in 1..=10 {
                     let d = radial(2.4 * i as f32) * hash(7 * i)
                         + Vec3::Y * (1.13 + 0.492 * hash(11 * i));
                     let p = at + d * v - Vec3::Y * (1.62 * v * v);
-                    brush.strip(p, p + d * 0.119, 0.012, 0.001, SUN * (1. - v), true);
-                    brush.flare(p, 0.172, BLUSH * (1. - v));
+                    if task.kind == Trade::Woodcutting {
+                        brush.gem(
+                            p,
+                            d,
+                            0.087,
+                            0.025,
+                            vec3(0.82, 0.485, 0.19) * (1. - v * 0.62),
+                        )
+                    } else {
+                        brush.strip(p, p + d * 0.119, 0.012, 0.001, SUN * (1. - v), true);
+                        brush.flare(p, 0.172, BLUSH * (1. - v));
+                    }
+                }
+            }
+        }
+        Trade::Cooking => {
+            let pan = other.unwrap_or(tool);
+            let base = pan.transform_point3(vec3(0., 0.391, -0.063));
+            let flip = ((task.progress() - 0.564) / 0.31).clamp(0., 1.);
+            for k in 0..10 {
+                let phase = k as f32 * 2.399;
+                let jump = 4. * flip * (1. - flip) * (0.196 + 0.239 * hash(k));
+                let at = base + radial(phase) * 0.084 + Vec3::Y * jump;
+                brush.gem(
+                    at,
+                    radial(phase + jump * 9.),
+                    0.084,
+                    0.025,
+                    [SUN, LEAF, BLUSH][k % 3] * 0.904,
+                );
+                let a = (task.elapsed * 1.418 + phase).fract();
+                brush.flare(
+                    base + radial(phase) * 0.076 + Vec3::Y * (0.105 + a * 0.391),
+                    0.127,
+                    SILVER * 0.128 * (1. - a),
+                );
+            }
+        }
+        Trade::Alchemy => {
+            let a = tool.transform_point3(vec3(0., 0.27, 0.));
+            let b = other.unwrap_or(tool).transform_point3(vec3(0., 0.161, 0.));
+            let strength = smooth(0.811, 1., task.tip());
+            if strength > 0.001 {
+                brush.strip(a, b, 0.005 * strength, 0.01 * strength, SKY * 0.882, true);
+                for k in 0..6 {
+                    let v = (k as f32 * 0.319 + task.elapsed * 1.847).fract();
+                    let at = b + radial(k as f32 * 2.39 + v) * 0.097 * v + Vec3::Y * (0.274 * v);
+                    brush.flare(at, 0.096, MOON * (1. - v) * strength);
+                }
+            }
+        }
+        Trade::Tailoring | Trade::Leatherworking => {
+            let a = tool.transform_point3(vec3(0., 0.114, 0.));
+            let b = other
+                .unwrap_or(tool)
+                .transform_point3(vec3(0., 0.19, -0.028));
+            let sag = (0.24 - a.distance(b)).max(0.);
+            let mut last = a;
+            for k in 1..=7 {
+                let t = k as f32 / 7.;
+                let p = a.lerp(b, t) - Vec3::Y * (2.14 * t * (1. - t) * sag);
+                brush.strip(
+                    last,
+                    p,
+                    0.0032,
+                    0.0032,
+                    if task.kind == Trade::Tailoring {
+                        FOAM
+                    } else {
+                        SUN
+                    },
+                    false,
+                );
+                last = p;
+            }
+        }
+        Trade::Jewelcrafting | Trade::Excavation | Trade::Woodworking => {
+            let facet = task.kind == Trade::Jewelcrafting;
+            let at = if facet {
+                other.unwrap_or(tool).transform_point3(vec3(0., 0.153, 0.))
+            } else {
+                tool.transform_point3(vec3(0., 0.244, 0.))
+            };
+            if facet {
+                brush.flare(at, 0.223, SKY * (task.progress() * TAU * 4.).sin().max(0.));
+            }
+            for k in 0..5 {
+                let t = (task.elapsed * 2.53 + 0.772 * k as f32).fract();
+                let d = radial(k as f32 * 2.39);
+                let p = at + d * (0.22 * t) + Vec3::Y * ((0.47 - 0.64 * t) * t);
+                if facet {
+                    brush.flare(p, 0.067, FOAM * (1. - t));
+                } else {
+                    brush.gem(p, d, 0.05, 0.021, SUN * (0.773 - 0.619 * t));
                 }
             }
         }

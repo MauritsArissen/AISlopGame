@@ -1,3 +1,4 @@
+mod decode;
 use super::gpu::Gpu;
 use crate::assets::Assets;
 use anyhow::{Result, ensure};
@@ -48,18 +49,43 @@ impl Instance {
 pub struct Mesh {
     pub vertices: Buffer,
     pub indices: Buffer,
+    pub format: wgpu::IndexFormat,
     pub n: u32,
 }
 impl Mesh {
-    fn upload(g: &Gpu, name: &str, v: &[u8], i: &[u8]) -> Self {
+    fn upload(g: &Gpu, name: &str, v: &[u8], i: &[u8], n: u32, format: wgpu::IndexFormat) -> Self {
         Self {
             vertices: g.buffer(name, BufferUsages::VERTEX, v),
             indices: g.buffer(name, BufferUsages::INDEX, i),
-            n: (i.len() / 4) as u32,
+            n,
+            format,
         }
     }
     pub fn new(g: &Gpu, name: &str, v: &[[f32; 14]], i: &[u32]) -> Self {
-        Self::upload(g, name, bytemuck::cast_slice(v), bytemuck::cast_slice(i))
+        let count = i.len() as u32;
+        if v.len() <= 65536 {
+            let narrow: Vec<u16> = i
+                .iter()
+                .map(|&x| u16::try_from(x).expect("Invalid terrain index"))
+                .collect();
+            Self::upload(
+                g,
+                name,
+                bytemuck::cast_slice(v),
+                bytemuck::cast_slice(&narrow),
+                count,
+                wgpu::IndexFormat::Uint16,
+            )
+        } else {
+            Self::upload(
+                g,
+                name,
+                bytemuck::cast_slice(v),
+                bytemuck::cast_slice(i),
+                count,
+                wgpu::IndexFormat::Uint32,
+            )
+        }
     }
 }
 pub type MeshId = usize;
@@ -86,18 +112,23 @@ impl Library {
                 matrices.iter().map(Mat4::from_cols_array).collect(),
             );
         }
-        for file in assets.names().filter(|n| n.starts_with("mesh/")) {
+        // Stable batch order also makes terrain overlays and translucent
+        // details reproducible across restarts and reference captures.
+        let mut files: Vec<_> = assets.names().filter(|n| n.starts_with("mesh/")).collect();
+        files.sort_unstable();
+        for file in files {
             let bytes = assets.get(file)?;
-            let n = u32::from_le_bytes(bytes[..4].try_into()?) as usize;
-            ensure!(
-                n.is_multiple_of(56)
-                    && n + 4 < bytes.len()
-                    && (bytes.len() - 4 - n).is_multiple_of(12),
-                "Invalid mesh {file}"
-            );
+            let shape = decode::unpack(&bytes)?;
             models.insert(
                 &file[5..],
-                Mesh::upload(g, file, &bytes[4..4 + n], &bytes[4 + n..]),
+                Mesh::upload(
+                    g,
+                    file,
+                    &shape.vertices,
+                    &shape.indices,
+                    shape.count,
+                    shape.format,
+                ),
             );
         }
         Ok(models)

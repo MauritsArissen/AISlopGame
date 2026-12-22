@@ -1,6 +1,6 @@
 // Cartographic pass of the native art compiler. Coordinates come from the
 // collision heightfield. All marks use world space even on the close radar.
-import {buildings,bridges,trees,rocks,limit,settlements,rng,water} from '../../../shared/world.mjs'
+import {buildings,monuments,siege,roomAt,bridges,trees,rocks,limit,settlements,rng,water} from '../../../shared/world.mjs'
 const {abs,min,max,hypot,floor,ceil,round,sin,cos,sqrt}=Math
 const width=2048
 export const extent=limit+32
@@ -9,7 +9,7 @@ const at=x=>width*.5+x*scale
 const ink=hex=>[hex>>16,(hex>>8)&255,hex&255]
 const shade=(c,f)=>[c[0]*f,c[1]*f,c[2]*f]
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
-const colors=[0xbba35d,0x899450,0xaf7251,0x96a654,0x8b7b76,0xb7af61,0xd1a357,0x925941,0xc0caca,0x945445,0xaab76c,0x8fb163,0x746e8f,0xcdab83].map(ink)
+const colors=[0xbba35d,0x899450,0xaf7251,0x96a654,0x8b7b76,0xb7af61,0xd1a357,0x925941,0xc0caca,0x945445,0xaab76c,0x8fb163,0x746e8f,0xcdab83,0xb9975a,0x37856f,0xdd9759].map(ink)
 const path=ink(0xe8c789),rim=ink(0x926238),brine=ink(0x287b83),surf=ink(0x87c9b9)
 const rock=ink(0x8b7257),umber=ink(0x503320),parchment=ink(0xdeb675)
 const noise=(x,y)=>{
@@ -119,7 +119,7 @@ export function cartography(grid,radius){
  // Individual landmark ridges are inked like the faceted stone and small
  // painted trees. Leave both the path wash and settlements unobstructed.
  const summits=[]
- for(let z=-313;z<=313;z+=2)for(let x=-313;x<=313;x+=2){
+ for(let z=18-limit;z<=limit-18;z+=2)for(let x=18-limit;x<=limit-18;x+=2){
   const k=x+radius+(z+radius)*stride,h=height[k]
   if(h<15||height[k-2]>h||height[k+2]>h||height[k-2*stride]>h||height[k+2*stride]>h)continue
   if(settlements.some(s=>hypot(s.x-x,s.z-z)<s.r+6))continue
@@ -153,7 +153,7 @@ export function cartography(grid,radius){
  for(const t of trees.slice().sort((a,b)=>a.z-b.z)){
   const x=at(t.x),y=at(t.z),w=(t.pine?3.37:4.19)*t.s
   let color=shade(colors[which(t)],.61+rand()*.16)
-  if([0,1,3,5,6,10,11].includes(which(t)))color=mix(color,ink(0x417035),t.variant===1?.26:.74)
+  if([0,1,3,5,6,10,11,14,15].includes(which(t)))color=mix(color,ink(0x417035),t.variant===1?.26:.74)
   oval(x+w*.43,y+w*.16,w*1.09,w*.54,umber,.34)
   line(x,y,x,y-w*1.4,w*.19,umber)
   if(t.pine){
@@ -181,7 +181,9 @@ export function cartography(grid,radius){
  const center=ink(0x8c4931)
  for(const [kind,u,v,q,w,d,r] of buildings){
   const x=at(u),y=at(v),a=(q%2?d:w)*scale*.54,b=(q%2?w:d)*scale*.54
-  const roof=r===8?ink(0x466776):ink(0xae5133)
+  const town=roomAt(u,v)?.town
+  const paint={rose:0x9b2b42,arbor:0x34615b,fox:0xa65327,silk:0x1d7b8b,lion:0x695a8a,reed:0x4a8983}
+  const roof=ink(paint[town]??(r===8?0x466776:0xae5133))
   if(kind==='tower'||kind==='mill'||kind==='ruin'||kind==='gate'||kind==='well'){
    const twin=kind==='ruin'||kind==='gate'
    for(let i of twin?[-1,1]:[0]){
@@ -230,6 +232,23 @@ export function cartography(grid,radius){
   oval(...flue,2.1,2.4,center)
   oval(flue[0]-.7,flue[1]-1.2,1.65,1.04,parchment)
  }
+ // Trace the keep ramparts from the same stone courses the player walks
+ // past. Keep the three road gaps legible even at valley scale.
+ for(const {kind,x,z,q,w} of siege){
+  if(kind!=='curtain')continue
+  const a=at(x),b=at(z),u=q%2?0:w*.5*scale,v=q%2?w*.5*scale:0
+  for(const [r,c] of [[4,umber],[2.65,rim],[1.41,parchment]])line(a-u,b-v,a+u,b+v,r,c)
+ }
+ for(const {kind,x,z,w,d} of [...siege,...monuments]){
+  if(kind==='curtain'||kind==='portal')continue
+  const hue=kind==='mother'||kind==='canopy'?0x2b6854:
+    kind==='baths'||kind==='rosewell'?0x389295:kind==='obelisk'?0xdb942e:0x972d44
+  const a=at(x),b=at(z),r=w*scale*.67,s=d*scale*.67
+  oval(a+1.6,b+1.94,r+.47,s+.18,umber,.69)
+  oval(a,b,r,s,umber)
+  oval(a,b,r-1.11,s-1.08,ink(hue))
+  oval(a-r*.218,b-s*.22,r*.48,s*.42,shade(ink(hue),1.43))
+  oval(a-r*.216,b-s*.182,1.28,1.47,parchment)
+ }
  return output
 }
-

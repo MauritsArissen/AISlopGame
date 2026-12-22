@@ -63,6 +63,29 @@ impl Game {
             let mut choices = Vec::new();
             match kind.as_str() {
                 "talk" => choices.extend(r.npc(key).map(|n| n.pos())),
+                "search" => {
+                    let clue = &r.searches[key];
+                    if let Some(required) = &clue.requires {
+                        let found =
+                            q.objectives
+                                .iter()
+                                .enumerate()
+                                .any(|(i, (kind, item, amount))| {
+                                    kind == "collect"
+                                        && item == required
+                                        && p.active[&q.id][i] >= *amount
+                                });
+                        if !found {
+                            continue;
+                        }
+                    }
+                    choices.extend(
+                        r.landmarks
+                            .iter()
+                            .find(|n| n.id == clue.site)
+                            .map(|n| n.pos()),
+                    )
+                }
                 "visit" => {
                     choices.extend(r.landmarks.iter().find(|n| n.id == *key).map(|n| n.pos()))
                 }
@@ -77,7 +100,7 @@ impl Game {
                         .iter()
                         .enumerate()
                         .filter(|(i, n)| n.kind == *key && !self.snapshot.depleted.contains(i))
-                        .map(|(_, n)| n.pos()),
+                        .map(|(_, n)| n.approach()),
                 ),
                 "kill" | "collect" => {
                     let prey = r.quest_drops.get(key).unwrap_or(key);

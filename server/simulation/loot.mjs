@@ -1,5 +1,8 @@
 import {beasts,dist,lineOfSight} from '../../shared/world.mjs'
-import {items,questDrops,guaranteedPrize} from '../../shared/content.mjs'
+import {fieldWardrobe} from '../../shared/catalog/vestments.mjs'
+import {fieldArm} from '../../shared/catalog/armory.mjs'
+import {junkDrops} from '../../shared/catalog/castoffs.mjs'
+import {items,questDrops,guaranteedPrize,guaranteedDrops} from '../../shared/content.mjs'
 import {levelCap} from '../../shared/classes.mjs'
 import {xp} from './character.mjs'
 import {advance,needsFind} from './quests.mjs'
@@ -10,11 +13,15 @@ import {add} from './inventory.mjs'
 export function reward(p,a,now){
  const [, , , , ,base,drop]=beasts[a.type]
  const gap=p.level-a.level
- const exp=p.level===levelCap?0:Math.round(base*(gap<=1?1:gap===2?.7:gap===3?.4:gap===4?.15:.04))
+ const exp=p.level===levelCap?0:Math.round(base*(p.buffs.rested?1.25:1)*(p.buffs.solcake?1.1:1)*(p.gear.charm==='compass'?1.1:1)*(gap<=1?1:gap===2?.7:gap===3?.4:gap===4?.15:.04))
  p.kills++;xp(p,exp);advance(p,'kill',a.type)
  const rare=Math.random()
  const prize=guaranteedPrize(a.type)??(a.level>=7&&rare<.12?'amethyst':rare<.025?'signet':rare<.075?'jade':rare<.135?'potion':drop)
- const goods={[drop]:1,[prize]:1}
+ const goods=Object.fromEntries([...guaranteedDrops[a.type],prize].map(id=>[id,1]))
+ if(a.level>=3&&Math.random()<(a.boss?.248:.021))goods[fieldArm(p.c,a.level,a.boss)]=1
+ else if(a.level>=3&&Math.random()<(a.boss?.314:.039))goods[fieldWardrobe(a.level,a.boss)]=1
+ const salvage=junkDrops[a.type]
+ if(salvage&&Math.random()<.32)goods[salvage[Math.floor(Math.random()*salvage.length)]]=1
  const finds=Object.keys(questDrops).filter(id=>questDrops[id]===a.type&&needsFind(p,id))
  p.loot[a.id]={serial:a.death,expires:now+a.recover,coins:3+a.level*2,items:goods,finds}
  if(p.kills===1)p.tell('Right-click a sparkling body or press F nearby to loot.','quest')

@@ -257,7 +257,7 @@ impl Game {
                         for (((kind, item, _), &now), &then) in
                             q.objectives.iter().zip(progress).zip(old)
                         {
-                            if kind == "collect" && now > then {
+                            if matches!(kind.as_str(), "collect" | "search") && now > then {
                                 self.pickups
                                     .push((item.clone(), now - then, self.time + delay));
                                 delay += 0.12;

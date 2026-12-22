@@ -3,8 +3,8 @@
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fixture} from '../tests/fixture.mjs'
-import {npcs,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
-import {items} from '../shared/content.mjs'
+import {nodes,solid,lineOfSight,npcs,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
+import {items,recipes} from '../shared/content.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 
 const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
@@ -82,6 +82,9 @@ add('outfitter',{panel:'Shop',npc:'tor',item:'mail',gear:{shirt:'tide',pants:'br
 add('armor',{panel:'Bags',gear:kit,item:'hood'})
 for(let c=0;c<4;c++){
  add('novice'+c,{c,gear:{weapon:'starter'+c},point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
+ for(const [tier,weapon] of [['dawn',['lance','wand','bough','bow'][c]],['star','star'+c]]){
+  add('old-'+tier+c,{c,style:c%2,gear:{weapon},point:[0,-28],world:false,yaw:3.58,pitch:.115,distance:4.331})
+ }
  add('book'+c,{c,panel:'Book'})
 }
 add('starter',{point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
@@ -92,7 +95,7 @@ add('keeper',{c:2,point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
 add('gear',{gear:kit,point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
 for(let c=0;c<4;c++){
  for(const [suffix,yaw] of [['',.236],['side',1.51],['front',2.76]])for(const [kind,setup] of [
-  ['stow',{weapon:'starter'+c}],['road',{...kit,weapon:'star'+c}],['cape',{weapon:'star'+c,chest:'robe'}],['light',{bag:'satchel',weapon:'dawn'+c}]
+  ['stow',{weapon:'starter'+c}],['road',{...kit,weapon:'star'+c}],['cape',{weapon:'star'+c,chest:'robe'}],['light',{bag:'satchel',weapon:['lance','wand','bough','bow'][c]}]
  ])add(kind+c+suffix,{c,style:c%2,gear:setup,point:[0,-28],yaw,distance:4.29,pitch:.176,world:false,heroState:{mounted:true}})
 }
 add('ride',{gear:{...kit,weapon:'star0'},point:[0,4],yaw:-2.15,pitch:.17,distance:5.4,heroState:{mounted:true}})
@@ -179,6 +182,51 @@ for(const [name,index,point,yaw,distance,stages] of [
  ['herb',0,[6,-20.82],.95,4.64,[.103,.492,.816,1.636]]
 ]){
  for(const [i,age] of stages.entries())add(name+i,{c:i%2,world:false,point,yaw,distance,pitch:.208,age,gear:{weapon:'star'+i%2},setup:({send},p)=>send(p,'gather',{index})})
+}
+for(const [i,id] of ['ingot','sap','feast','board','leather','wire','thread'].entries()){
+ const [skill,rank,cost]=recipes[id],n=npcs.find(n=>n.station===skill)
+ for(const [j,age] of [.122,.64,1.138,1.431].entries()){
+  add('bench-'+id+j,{c:i%4,world:false,pitch:.16,distance:3.584,age,gear:{bag:'postbag',weapon:'starter'+i%4},setup:({send,place},p)=>{
+   for(let j=0;j<20;j++){
+    const a=2.4*j
+    const origin={x:n.x+Math.sin(a)*3.4,z:n.z+Math.cos(a)*3.4}
+    if(!solid(origin.x,origin.z)&&lineOfSight(origin,n)){place(p,origin);break}
+   }
+   for(const [key,q] of Object.entries(cost))p.inventory[key]=q*5
+   p.skills[skill]=rank
+   send(p,'craft',{npc:n.id,id,count:3})
+   if(!p.gather)throw Error('Missing bench '+id)
+   p.angle=Math.PI*.156
+  }})
+ }
+}
+for(const [i,id] of ['oaklog','tablet','rose','sapphire','puffer','heartwood','glowcap','palm','venom','shell','turquoise','craw'].entries()){
+ const index=nodes.findIndex(n=>n.kind===id)
+ if(index<0)continue
+ const n=nodes[index]
+ const point=n.bank||[n.x,n.z+1.293]
+ add('field-'+id,{c:i%4,world:false,point,yaw:n.bank?Math.atan2(point[0]-n.x,point[1]-n.z)+.49:-.897,distance:n.bank?7.46:3.83,pitch:n.bank?.33:.319,age:.729,setup:({send},p)=>send(p,'gather',{index})})
+}
+for(const [id,it] of Object.entries(items))if(it.sheet==='armory'){
+ add('arm-'+id,{c:it.c,gear:{weapon:id},world:false,point:[0,-28],distance:4.331,yaw:3.58,pitch:.115})
+ add('haul-'+id,{c:it.c,gear:{weapon:id,bag:'creel'},world:false,heroState:{mounted:true},point:[0,-28],distance:4.73,yaw:-.52,pitch:.144})
+}
+for(const [i,set] of ['vale','briar','rosen','silken','night','cinder'].entries()){
+ const gear=Object.fromEntries(['head','shirt','chest','pants','hands','feet'].map(slot=>[slot,set+slot]))
+ const base={c:i%4,style:i%2,world:false,point:[0,-28],distance:4.331,yaw:3.58,pitch:.115,heroState:{level:18}}
+ const {head,chest,...light}=gear
+ add('set-'+set,{...base,gear})
+ add('shirt-'+set,{...base,gear:light})
+ add('back-'+set,{...base,gear,yaw:.61})
+ add('rider-'+set,{...base,gear,distance:5.72,yaw:2.24,heroState:{level:18,mounted:true}})
+ add('dress-'+set,{...base,gear,panel:'Bags',item:chest})
+}
+add('gathering',{panel:'Trades',info:'Herbalism'})
+add('workshop',{panel:'Trades',info:'Jewelcrafting',offset:1})
+add('crossref',{panel:'Trades',info:'wire'})
+add('materials',{panel:'Bags',page:2,item:'wax',heroState:{inventory:Object.fromEntries(Object.keys(items).filter(id=>items[id].material).map((id,i)=>[id,i+1]))}})
+for(const [i,id] of ['postbag','rollpack','leafbag','creel','brocade','vaultcase'].entries()){
+ add('porter'+i,{c:i%4,world:false,point:[0,-28],distance:3.861,yaw:.29,pitch:.19,gear:{bag:id}})
 }
 add('fishers',{c:3,world:false,point:[-29,-5],pitch:.266,age:1.074,distance:7.43,yaw:1.24,setup:({add,place,join,send},p)=>{
  const ally=add('Ysra',2);place(ally,{x:-29.3,z:-7.68});join(p,ally)
@@ -303,6 +351,36 @@ for(let i=0;i<8;i++){
  add('horse'+i,{...settings,yaw:Math.PI*i/4,distance:5.72,heroState:{mounted:true}})
  add('canter'+i,{...settings,yaw:1.55,distance:6.11,heroState:{mounted:true},run:1,phase:Math.PI*i/4})
 }
+for(const n of npcs.filter(n=>n.room)){
+ const yaw=n.angle
+ const point=[n.x+1.93*Math.sin(yaw),n.z+1.93*Math.cos(yaw)]
+ add('home-'+n.id,{c:2,point,world:false,yaw:yaw-.42,pitch:.257,distance:4.08,setup:(_,p)=>{p.angle=yaw+Math.PI}})
+}
+for(const [name,npc,id,done,active,level,panel] of [
+ ['jury','velvet','verdict',['witness'],{},14,'Talk'],
+ ['tin','min','tablecloth',[],{},1,'Talk'],
+ ['cup','min','hungryman',['placemat'],{hungryman:[1,1]},3,'Talk'],
+ ['life','fin','downbeat',['lifering'],{},7,'Talk'],
+ ['clues','bram','ransom',['footwork'],{ransom:[1,0]},14,'Journal'],
+ ['lullaby','marlow','oaksleep',['echoes'],{oaksleep:[1,1]},16,'Talk'],
+ ['laststar','jax','starfall',['sleepdrop'],{starfall:[0,0]},18,'Journal']
+]){
+ add(name,{panel,npc,info:id,c:1,world:false,heroState:{active,done,level},gear:level>10?{head:'nighthead',shirt:'nightshirt',chest:'nightchest'}:{}})
+}
+// Walk through a gate, over a hearthstone and into the great hall. Cover
+// multiple view directions while the same rooms remain in world space.
+for(const [name,x,z,yaw,pitch=.24,distance=7.6] of [
+ ['crownfast',49,-380,.12,.099,9.3],['court',49,-442,0,.112,8.35],['rosemarket',54,-432,.443,.136,8.6],
+ ['wallwalk',9,-446,1.56,.126,9],['gardens',70,-476,-1.58,.121,7.8],
+ ['arbor',-447,-90,-.391,.1,8.2],['treetown',-446,-112,-1.31,.068,8.85],
+ ['leafmarket',-458,-119,1.146,.146,6.5],
+ ['sunspun',445,48,.025,.146,8.76],['silk',446,1,-.604,.099,7.7],['bazaar',436,-4,1.191,.191,7.97],
+ ['lionglass',416,340,.71],['foxrun',-410,339,-.267],['reedwake',15,434,2.597],
+ ['inside',-11.3,-5.7,1.98,.318,6.41],['loom',10.8,22.9,1.16,.428,5.78],
+ ['tavern',23,-462,1.07,.229,5.69],['library',-15.94,-16.23,-.771,.541,6.6],['hall',49,-471,.26,.259,7.08],
+ ['baths',436,-12,1.214,.238,7.1],['cottage',-10,15,-.422,.194,7.6],
+ ['roomout',-6.1,-5.7,1.418,.113,6.8],['streetgate',0,44,.12,.187,8.3]
+])add(name,{world:false,c:2,point:[x,z],yaw,pitch,distance})
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))
 if(!list.length||missing.length)throw Error('Unknown gallery views: '+missing.join(' '))

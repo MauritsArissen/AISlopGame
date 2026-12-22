@@ -407,9 +407,12 @@ impl Ink<'_> {
         self.tile(image.id(), index, *side, *side, r, c)
     }
     pub fn item(&self, it: &Item, r: Rect) {
+        self.item_for(it, r, self.class)
+    }
+    pub fn item_for(&self, it: &Item, r: Rect, class: usize) {
         let c = hex(&self.rules.colors[it.q]);
         let icon = if it.sheet == "supplies" && it.icon == 12 {
-            it.icon + self.class
+            it.icon + class
         } else {
             it.icon
         };

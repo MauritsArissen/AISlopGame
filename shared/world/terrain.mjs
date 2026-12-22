@@ -1,3 +1,4 @@
+import {provinces,newTowns,newRoads,newRidges,lakes,frontiers} from './provinces.mjs'
 export const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 export const mix=(a,b,t)=>a+(b-a)*t
 export const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
@@ -8,7 +9,7 @@ export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
 // The landscape and its roads are compiled once for the Rust client. The
 // server evaluates the same functions directly wherever an action needs them.
-export const limit=336, start={x:0,z:13}, water=-.48
+export const limit=552, start={x:0,z:13}, water=-.48
 const {abs,min,max,sin,cos,hypot,round,floor}=Math
 // The floodplain meanders between the stone piers. Each bend has a flat
 // tangent at both ends, keeping the channel centred under the crossing.
@@ -27,12 +28,16 @@ export const zones=[
  ['Amberfields',-205,19,'#ebc354'],['Redfen March',-217,-153,'#f99364'],
  ['Rimewatch',8,-229,'#b3d6fd'],['Cinder Scar',221,-183,'#f29577'],
  ['Lantern Strand',235,14,'#f9d27f'],['Tidecross Coast',18,178,'#5de3cf'],
- ['Veilgrove',-215,221,'#a9acfa'],['Crown of Salt',229,222,'#f7b19c']
+ ['Veilgrove',-215,221,'#a9acfa'],['Crown of Salt',229,222,'#f7b19c'],
+ ...provinces
 ]
-export const grades=['Sanctuary','3–4','4–6','1–2','5–8','1–2','3–5','6–8','8–10','8–11','5–7','5–7','7–10','10–12']
+export const grades=['Sanctuary','3–4','4–6','1–2','5–8','1–2','3–5','6–8','8–10','8–11','5–7','5–7','7–10','10–12','11–14','12–16','14–18']
 // Follow the estuary, watersheds and saddles. A warped contour separates
 // the orchard from the fen and the snow line from the dry volcanic slopes.
 export function zone(x,z){
+ if(z< -323+12*sin(x*.034)+9*cos(x*.068)-.34*max(0,abs(x)-274))return 14
+ if(x< -318+15*sin(z*.039)+8*cos(z*.083)||z>328+18*cos(x*.046)&&x<river(z))return 15
+ if(x>316+14*cos(z*.043)+9*sin(z*.093)||z>316-14*sin(x*.035)&&x>channel(z))return 16
  const north=-111+17*sin(x*.034)+8*cos(x*.073)-11*sin((x+z)*.017)
  const west=-116+19*sin(z*.039)+8*cos(z*.083)
  const divide=113+19*cos(z*.043)+8*cos(z*.091)
@@ -54,7 +59,9 @@ const northSouth=x=>({x,z:round(inlet(x)),alongZ:true})
 export const bridges=[
  ...[3,-78,-173,-270,176,265].map(z=>eastWest(river,z)),
  ...[12,-92,-236,175,268].map(z=>eastWest(channel,z)),
- ...[0,-198,230].map(northSouth)
+ ...[0,-198,230].map(northSouth),
+ ...[-446,447].flatMap(z=>[eastWest(river,z),eastWest(channel,z)]),
+ ...[-444,444].map(northSouth)
 ]
 function localIndex(entries,extent){
  const map=new Map()
@@ -90,33 +97,35 @@ export function height(x,z){
 // Places with a shared grade. A broad apron around each village blends it
 // into the adjoining hills. Road junctions meet the edge of the square.
 export const settlements=[
- {id:'haven',x:0,z:3,r:31,h:0},
- {id:'cross',x:-190,z:12,r:25,h:1.55},
- {id:'marsh',x:-210,z:-170,r:26,h:3.2},
- {id:'frost',x:20,z:-202,r:26,h:11.5},
- {id:'kiln',x:219,z:-203,r:26,h:9.6},
- {id:'lantern',x:229,z:12,r:26,h:1.55},
- {id:'tide',x:0,z:175,r:26,h:1.42},
- {id:'veil',x:-198,z:176,r:26,h:2.9},
- {id:'crown',x:230,z:175,r:26,h:3.7},
- {id:'penny',x:-154,z:-35,r:18,h:3.1},
- {id:'rookery',x:98,z:50,r:18,h:2.5},
- {id:'kettle',x:80,z:-252,r:18,h:13},
- {id:'moss',x:-280,z:147,r:18,h:3.8}
+ {id:'haven',x:0,z:3,r:34,h:0},
+ {id:'cross',x:-190,z:12,r:30,h:1.55},
+ {id:'marsh',x:-210,z:-170,r:32,h:3.2},
+ {id:'frost',x:20,z:-202,r:32,h:11.5},
+ {id:'kiln',x:219,z:-203,r:32,h:9.6},
+ {id:'lantern',x:229,z:12,r:32,h:1.55},
+ {id:'tide',x:0,z:175,r:32,h:1.42},
+ {id:'veil',x:-198,z:176,r:32,h:2.9},
+ {id:'crown',x:230,z:175,r:32,h:3.7},
+ {id:'penny',x:-154,z:-35,r:21,h:3.1},
+ {id:'rookery',x:98,z:50,r:21,h:2.5},
+ {id:'kettle',x:80,z:-252,r:21,h:13},
+ {id:'moss',x:-280,z:147,r:23,h:3.8},
+ ...newTowns
 ]
 export const landmarksGrades=[
- {x:-23,z:-21,r:5,h:0},{x:11,z:47,r:6,h:1.39},{x:-69,z:13,r:6,h:1},
+ ...frontiers.filter(([id])=>!['garden','thimble','urn'].includes(id)).map(([,name,x,z,h])=>({x,z,r:10,h})),
+ {x:-23,z:-21,r:5,h:0},{x:11,z:47,r:6,h:1.39},{x:0,z:29.9,r:8,h:0,apron:6},{x:-69,z:13,r:6,h:1},
  {x:14,z:-94,r:13,h:5.72},{x:79,z:-28,r:7,h:4.79},{x:-86,z:-40,r:6,h:2.4},
  {x:-285,z:-235,r:13,h:5},{x:21,z:-291,r:15,h:13},
  {x:278,z:-263,r:13,h:12},{x:274,z:-49,r:11,h:3},
  {x:92,z:260,r:13,h:2},{x:-249,z:265,r:14,h:5.7},
- {x:262,z:276,r:26,h:6.5},{x:-266,z:53,r:12,h:2}
+ {x:262,z:276,r:32,h:6.5},{x:-266,z:53,r:12,h:2}
 ]
 // Outposts and hunting grounds use a level apron without town paving.
-landmarksGrades.push({x:-126,z:-136,r:16,h:6},{x:193,z:-99,r:16,h:7},
- {x:23,z:265,r:12,h:3.2},{x:51,z:31,r:9,h:2.6},{x:-226,z:-30,r:11,h:2.6},
+landmarksGrades.push({x:-126,z:-136,r:16,h:6},{x:193,z:-99,r:20,h:7},
+ {x:23,z:265,r:14,h:3.2},{x:51,z:31,r:9,h:2.6},{x:-226,z:-30,r:11,h:2.6},
  {x:95,z:-155,r:12,h:9.6},{x:-260,z:214,r:10,h:5})
-const apron=a=>a.id==='frost'?25:16
+const apron=a=>a.apron??(a.id==='frost'||a.r>34?26:16)
 const pads=localIndex([...settlements,...landmarksGrades],a=>a.r+apron(a))
 export function paving(x,z){
  let p=0
@@ -127,19 +136,32 @@ export function crag(x,z){
  const lava=smooth(35,68,x)*(1-smooth(88,135,x))*(1-smooth(11,60,z))
  const frost=smooth(-55,-95,z)*(1-smooth(65,153,abs(x)))
  const scar=smooth(100,205,x)*smooth(-56,-128,z)
- return max(lava*.73,frost*.9,scar*.88,smooth(148,264,x)*smooth(153,260,z)*.56,smooth(301,350,max(abs(x),abs(z))))
+ const border=smooth(limit-39,limit+14,max(abs(x),abs(z)))
+ if(max(abs(x),abs(z))>300){
+  const cell=zone(x,z)
+  if(cell>=14)return max(border,cell===16?.235:.035)
+ }
+ return max(lava*.73,frost*.9,scar*.88,smooth(148,264,x)*smooth(153,260,z)*.56,border)
 }
+const pools=localIndex(lakes.map(([x,z,w,d])=>({x,z,w,d})),a=>max(a.w,a.d)+24)
 export function shoreline(x,z){
- const mouth=abs(z-inlet(x))-smooth(260,331,abs(x))*14
+ const mouth=abs(z-inlet(x))-smooth(260,331,abs(x))*(1-smooth(350,411,abs(x)))*14
  const wrinkle=sin(x*.25+z*.176)+.69*cos(z*.3-x*.232)
  const loch=min(hypot((x+247)*.71,(z+87)*1.17)-22,hypot(x+221,(z+79)*1.42)-10)+wrinkle
  const lagoon=min(hypot((x-76)*.8,z-220)-17,hypot((x-43)*.74,z-214)-7)+wrinkle*1.52
  const tarn=min(hypot(x+146,(z-248)*.64)-14,hypot((x+163)*.71,z-257)-7)+wrinkle
  const tidalPool=hypot(x-309,(z-132)*.841)-12+wrinkle*1.55
- const estuary=mouth-min(9,abs(wrinkle*2.39))*smooth(13,49,min(abs(x+198),abs(x),abs(x-230)))
+ const estuary=mouth-min(9,abs(wrinkle*2.39))*smooth(13,49,min(abs(x+198),abs(x),abs(x-230),abs(abs(x)-444)))
  const west=abs(x-river(z))-bend(z,12,104,4.14)-bend(z,-262,-193,3.54)
  const east=abs(x-channel(z))-bend(z,-219,-114,7.11)-bend(z,22,148,5.56)
- return min(west,east,estuary,loch,lagoon,tarn,tidalPool)
+ let bank=min(west,east,estuary,loch,lagoon,tarn,tidalPool)
+ for(const a of pools(x,z)){
+  const s=min(a.w,a.d)
+  bank=min(bank,(hypot((a.x-x)/a.w,(a.z-z)/a.d)-1)*s+5+wrinkle*1.41)
+ }
+ // Break the southern edge into a string of coves.
+ if(z>460)bank=min(bank,508+9*sin(x*.047)+6*cos(x*.117)+5*cos(x*.022)-z+wrinkle)
+ return bank
 }
 // Interlocking mountain spines leave gaps at named passes and river fords.
 // Different widths and shoulder peaks keep the silhouettes asymmetric.
@@ -153,7 +175,8 @@ const spines=[
  [[-316,207],[-282,198],[-217,218],[-172,237],[-122,209],[-89,238]],
  [[-41,314],[-36,262],[-5,228],[-16,198]],
  [[132,327],[119,282],[141,219],[119,171],[91,145]],
- [[311,207],[285,220],[249,208],[221,242],[187,213]]
+ [[311,207],[285,220],[249,208],[221,242],[187,213]],
+ ...newRidges
 ]
 const ridges=[]
 for(const [i,points] of spines.entries())for(let j=1;j<points.length;j++){
@@ -183,10 +206,27 @@ export function foothold(x,z){
  for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(abs(ground(x+a,z+b)-h)>.74)return false
  return true
 }
-const span=769,cache=new Float32Array(span*span).fill(NaN)
+// A level triangle alone could be the top of an isolated rock. Require
+// two paths several metres away on different headings before placing a
+// resource or a creature. The route tests also check the entire graph.
+export function approachable(x,z){
+ if(!foothold(x,z))return false
+ let routes=0
+ for(let i=0;i<8;i++){
+  const u=cos(i*Math.PI/4),v=sin(i*Math.PI/4)
+  let k=1
+  for(;k<=14;k++){
+   const a=x+k*u,b=z+k*v
+   if(steep(a,b)||ground(a,b)<=water||abs(ground(a,b)-ground(a-u,b-v))>.83)break
+  }
+  if(k===15&&++routes===2)return true
+ }
+ return false
+}
+const margin=limit+60,span=margin*2+1,cache=new Float32Array(span*span).fill(NaN)
 function vertex(x,z){
- const k=(z+384)*span+x+384
- if(abs(x)>384||abs(z)>384)return rawHeight(x,z)
+ const k=(z+margin)*span+x+margin
+ if(abs(x)>margin||abs(z)>margin)return rawHeight(x,z)
  if(Number.isNaN(cache[k]))cache[k]=rawHeight(x,z)
  return cache[k]
 }
@@ -208,17 +248,35 @@ export function steep(x,z){
 function rawHeight(x,z){
  const r=hypot(x,z),edge=max(abs(x),abs(z))
  const hills=smooth(18,50,r)*(.7+.9*cos(x*.115)+1.2*sin(z*.127)+.65*sin(z*.17+x*.096))
- const border=12*smooth(305,344,edge)+21*smooth(337,377,edge)
+ const border=12*smooth(limit-36,limit+12,edge)+21*smooth(limit+2,limit+39,edge)
  const ridge=4*smooth(25,65,x)*(1-smooth(90,145,x))+4*smooth(-47,-86,z)
  const highland=smooth(-96,-196,z)*(2+(1-smooth(87,160,abs(x)))*5+smooth(148,222,x)*3)
  const wild=smooth(86,144,r)*(1.2+1.6*cos(x*.046+z*.018)+1.73*sin(z*.048-x*.026)+.51*sin(x*.19+z*.15))
  const bluffs=3*smooth(188,241,z)+4*smooth(204,292,-z)*(1+sin(x*.037))
  const bank=shoreline(x,z)
- let dry=min(max(-.15,hills+ridge+border+highland+wild+bluffs+relief(x,z)),.22+max(0,bank-7)*.64)
+ let base=hills+ridge+border+highland+wild+bluffs
+ if(edge>296){
+  const belt=smooth(296,372,edge)
+  const folded=1.94*sin(x*.042+z*.014)+2.23*cos(z*.059-x*.022)+.58*sin(x*.13+z*.119)
+  const north=5.1*smooth(294,401,-z)
+  const desert=smooth(304,392,x)
+  const wave=2.34*sin(x*.094+z*.053+sin(z*.054))*desert
+  const mesa=smooth(.52,.92,sin(z*.035)*cos(x*.039))*smooth(6,23,pathDistance(x,z))*desert
+  base=mix(base,4.7+border+folded+north+wave+mesa*14+hills*.47,belt)
+ }
+ let levels=0,total=1
+ let dry=min(max(-.15,base+relief(x,z)),.22+max(0,bank-7)*.64)
  for(const a of pads(x,z)){
   const d=hypot(x-a.x,z-a.z)
-  if(d<a.r+apron(a))dry=mix(a.h,dry,smooth(a.r,a.r+apron(a),d))
+  if(d<a.r+apron(a)){
+   if(d<=a.r){dry=a.h;total=1;break}
+   const strength=smooth(a.r,a.r+apron(a),d)
+   const weight=(1-strength)/strength
+   levels+=weight*a.h
+   total+=weight
+  }
  }
+ if(total>1)dry=(dry+levels)/total
  for(const b of spans(x,z)){
   const d=hypot(x-b.x,z-b.z)
   if(d<45){
@@ -264,10 +322,11 @@ export const roads=[
  // Village byways branch off the high roads, pass the square and rejoin.
  [[-121,12],[-143,-9],[-154,-35],[-172,-67]],
  [[82,61],[98,50],[106,28],[98,12]],
- [[67,-298],[80,-277],[80,-252],[90,-214]],
+ [[67,-298],[84,-289],[85,-277],[80,-252],[90,-214]],
  [[-294,169],[-280,147],[-246,139],[-203,143],[-198,150]],
  [[51,8],[54,25],[51,31],[54,59]],
- [[-215,15],[-224,-9],[-226,-30],[-204,-41],[-195,-29]]
+ [[-215,15],[-224,-9],[-226,-30],[-204,-41],[-195,-29]],
+ ...newRoads
 ]
 const segments=[]
 for(const line of roads)for(let i=1;i<line.length;i++){

@@ -44,11 +44,16 @@ impl World {
         let (s, c) = view.yaw.sin_cos();
         let (up, fwd) = view.pitch.sin_cos();
         let dir = vec3(s * fwd, up, c * fwd);
-        let mut dist = view.distance;
+        let interior = t.room(g.driver.pos);
+        let mut dist = if interior == 0 {
+            view.distance
+        } else {
+            view.distance.min(7.6)
+        };
         for i in 1..=(dist / 0.125).ceil() as usize {
             let d = (i as f32 * 0.125).min(dist);
             let p = focus + d * dir;
-            if p.y < t.sample(p.xz(), true) + 0.19 || t.blocks_camera(p.xz(), p.y) {
+            if p.y < t.sample(p.xz(), true) + 0.19 || t.blocks_camera(p.xz(), p.y, interior) {
                 dist = (d - 0.18).max(0.11);
                 break;
             }
@@ -92,6 +97,7 @@ impl World {
             g.options.quality,
             rules.water,
             &g.snapshot.depleted,
+            t.room(g.driver.pos),
         );
         for a in g.actors.all.values() {
             let Some(look) = &a.look else { continue };
@@ -142,13 +148,14 @@ impl World {
             }
             if let Some(activity) = a.motion.work {
                 let tool = root * activity.transform(&pose);
-                let name = match activity.kind {
-                    crate::actors::trades::Trade::Fishing => "tool/rod",
-                    crate::actors::trades::Trade::Mining => "tool/pick",
-                    crate::actors::trades::Trade::Herbalism => "tool/sickle",
-                };
+                let (name, partner) = activity.kind.tools();
                 b.add(r.library.id(name), super::mesh::Instance::at(tool));
-                super::effects::gathering(b, &cam, t, rules.water, tool, activity);
+                let other = partner.map(|key| {
+                    let at = root * activity.bench_tool(&pose, 1);
+                    b.add(r.library.id(key), super::mesh::Instance::at(at));
+                    at
+                });
+                super::effects::gathering(b, &cam, t, rules.water, tool, other, activity);
             }
             let display = if (a.motion.mounted || a.motion.work.is_some()) && look.stow(&mut pose) {
                 Display::Stowed

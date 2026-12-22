@@ -11,12 +11,14 @@ impl Look {
         let starter = weapon.starts_with("starter");
         let cloak = self.gear.contains_key("chest");
         let bag = self.gear.get("bag").map(String::as_str);
-        let packed = matches!(bag, Some("satchel" | "pack"));
+        let packed = bag.is_some_and(|id| id != "buckle");
         let mut depth = match (bag, cloak) {
             (Some("pack"), true) => 0.627,
             (Some("pack"), false) => 0.481,
             (Some("satchel"), true) => 0.578,
             (Some("satchel"), false) => 0.445,
+            (_, true) if packed => 0.642,
+            (_, false) if packed => 0.49,
             (_, true) => 0.475,
             (_, false) => 0.236,
         };

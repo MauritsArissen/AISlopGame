@@ -82,7 +82,7 @@ struct Movement {
     alive: bool,
     left: bool,
     phase: f32,
-    harvest: Option<(usize, u8)>,
+    harvest: Option<(f64, u8)>,
     gear: Gear,
 }
 pub struct Audio {
@@ -212,7 +212,7 @@ impl Audio {
         let world = g.mode == Mode::World;
         let pos = if world { g.driver.pos } else { vec2(0., 13.) };
         let zone = t.at(pos).zone();
-        let forest = matches!(zone, 1 | 6 | 11);
+        let forest = matches!(zone, 1 | 6 | 11 | 14 | 15);
         let dark = matches!(zone, 4 | 8 | 12);
         let night =
             ((g.snapshot.time * std::f32::consts::TAU / 1200.).cos() * -1.6 - 0.39).clamp(0., 1.);
@@ -235,7 +235,7 @@ impl Audio {
         let battle = self.battle > self.now && world;
         self.theme = if battle {
             3
-        } else if dark || zone == 2 {
+        } else if dark || matches!(zone, 2 | 16) {
             2
         } else if zone == 0 {
             0
@@ -348,18 +348,42 @@ impl Audio {
             let last = self
                 .movement
                 .harvest
-                .filter(|(i, _)| *i == task.index)
+                .filter(|(i, _)| *i == task.start)
                 .map_or(0, |(_, n)| n);
-            self.movement.harvest = Some((task.index, last.max(contacts)));
+            self.movement.harvest = Some((task.start, last.max(contacts)));
             if contacts > last {
-                let key = match task.trade.as_str() {
-                    "Mining" => "foley/anvil-",
-                    "Fishing" => "foley/puddle-",
-                    _ => "foley/leaves-",
-                };
-                self.take(key, 1, 4, 0.83, 0.12);
-                if task.trade == "Mining" {
-                    self.take("effects/impactMining_00", 0, 3, 0.39, -0.05)
+                match task.trade.as_str() {
+                    "Mining" | "Smithing" => {
+                        self.take("foley/anvil-", 1, 4, 0.735, 0.11);
+                        if task.trade == "Mining" {
+                            self.take("effects/impactMining_00", 0, 3, 0.395, -0.05)
+                        }
+                    }
+                    "Fishing" => self.take("foley/puddle-", 1, 4, 0.734, 0.096),
+                    "Herbalism" => self.take("foley/leaves-", 1, 4, 0.628, 0.138),
+                    "Woodcutting" => {
+                        self.take("effects/impactWood_heavy_00", 0, 2, 0.77, -0.114);
+                        self.take("foley/leaves-", 1, 4, 0.293, 0.149)
+                    }
+                    "Excavation" => self.take("foley/grass-", 1, 4, 0.47, -0.03),
+                    "Leatherworking" => self.take("foley/leather-", 1, 4, 0.623, 0.043),
+                    "Tailoring" => self.take("effects/cloth", 1, 3, 0.432, 0.072),
+                    "Alchemy" => {
+                        self.take("effects/impactGlass_light_00", 0, 2, 0.345, -0.1);
+                        self.take("foley/drop-", 1, 4, 0.64, 0.04);
+                    }
+                    "Jewelcrafting" => {
+                        self.take("effects/impactGlass_light_00", 0, 2, 0.22, -0.129)
+                    }
+                    "Woodworking" => self.take("effects/impactWood_light_00", 0, 2, 0.382, 0.074),
+                    "Cooking" => {
+                        if contacts == 1 {
+                            self.one("effects/metalPot1", 0.38, 0.)
+                        } else {
+                            self.one("effects/knifeSlice2", 0.321, 0.076)
+                        }
+                    }
+                    _ => {}
                 }
             }
         } else {

@@ -243,7 +243,17 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
         let u=pos.x-15.*sin(pos.z*.039)-7.*cos(pos.z*.083);
         let v=pos.z-15.*sin(pos.x*.034)-8.*cos(pos.x*.073)+10.*sin((pos.x+pos.z)*.017);
         let estuary=pos.z-7.*cos(pos.x*.08);
-        let frost=smoothstep(102.,149.,-v)*(1.-smoothstep(92.,141.,abs(u)));
+        // Blend over the actual watersheds at the edge of the old map.
+        // On the south coast, the rivers separate the dunes from the fen.
+        let rose=smoothstep(-21.,21.,-323.+12.*sin(pos.x*.034)+9.*cos(pos.x*.068)-.34*max(0.,abs(pos.x)-274.)-pos.z);
+        let west=smoothstep(-25.,26.,-318.+15.*sin(pos.z*.039)+8.*cos(pos.z*.083)-pos.x);
+        let east=smoothstep(-29.,27.,pos.x-316.-14.*cos(pos.z*.043)-9.*sin(pos.z*.093));
+        let westBank=-84.-6.*sin((pos.z-3.)*.06)-2.*sin(pos.z*.12);
+        let eastBank=153.+9.*sin(pos.z*.046)-6.*cos(pos.z*.021);
+        let morrow=max(west,smoothstep(295.,357.,pos.z-18.*cos(pos.x*.046))*smoothstep(-16.,12.,westBank-pos.x))*(1.-rose);
+        let silk=max(east,smoothstep(293.,338.,pos.z+14.*sin(pos.x*.035))*smoothstep(-14.,14.,pos.x-eastBank))*(1.-rose);
+        let frontier=max(rose,max(morrow,silk));
+        let frost=smoothstep(102.,149.,-v)*(1.-smoothstep(92.,141.,abs(u)))*(1.-frontier);
         let ash=smoothstep(98.,148.,u)*smoothstep(83.,142.,-v);
         let amber=smoothstep(91.,156.,-u)*(1.-smoothstep(51.,109.,abs(v)));
         let fen=smoothstep(94.,164.,-u)*smoothstep(39.,102.,-v);
@@ -254,12 +264,23 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
         grass=mix(grass,grass*vec3f(.96,.85,1.51)+vec3f(.074,.006,.136),veil);
         grass=mix(grass,(grass*.31+rock*.69)*vec3f(1.12,.64,.59),ash);
         grass=mix(grass,mix(dirt,rock,.38)*vec3f(1.13,1.17,1.21),salt*.77);
+        let orchard=mix(meadow*vec3f(1.09,.79,.78)+vec3f(.12,.06,.02),moss*vec3f(1.13,1.03,.82),noise);
+        let grove=mix(meadow*vec3f(.41,.70,1.36),moss*vec3f(.56,.93,1.31),noise)+vec3f(.014,.045,.112);
+        grass=mix(grass,mix(orchard,face*vec3f(1.21,.97,1.06),steep),rose);
+        grass=mix(grass,mix(grove,face*vec3f(.69,1.06,1.09),steep),morrow);
+        let wave=sin(pos.x*1.18+pos.z*2.41+4.*sin(pos.x*.107+pos.z*.483)+noise*3.1);
+        let sand=dirt*vec3f(1.12,.91,.7)+vec3f(.108,.077,.034)+vec3f(.027*wave+.103*noise);
+        let sandstone=mix(vec3f(.99,.48,.34),vec3f(1.32,.93,.49),smoothstep(-.6,.79,stratum*.61+sin(pos.y*.52)))*rock;
+        let oasis=1.-smoothstep(.19,.85,pos.y+noise*.269);
+        grass=mix(grass,mix(mix(sand,grove,oasis),sandstone,steep),silk);
         let snow=rock*vec3f(.39,.43,.48)+vec3f(.54,.56,.59);
         let elevation=pos.y+noise*5.7+rock.r*3.1;
-        let peak=smoothstep(27.,36.,elevation)*(1.-ash);
+        let peak=smoothstep(27.,36.,elevation)*(1.-ash)*(1.-frontier);
         grass=mix(grass,snow,max(frost,peak)*smoothstep(.39,.8,n.y+noise*.09));
         grass=mix(grass,dirt*vec3f(1.16,1.13,1.18),.96*(1.-smoothstep(-.49,.045,pos.y))*(1.-f.col.y));
-        let track=mix(dirt*vec3f(.9,.89,.94),pave,f.col.y);
+        let road=mix(dirt*vec3f(.9,.89,.94),dirt*vec3f(.89,.68,.44),silk);
+        let court=mix(pave,pave*vec3f(1.14,.955,.826),silk);
+        let track=mix(road,court,f.col.y);
         c=mix(grass,mix(track,snow,frost*.37),mask*(1.-steep*.79));
         c*=.93+.055*cos(pos.z*.57+pos.x*.23)+.05*sin(pos.x*.35-pos.z*.24);
     }else if(layer == -4){
@@ -274,15 +295,24 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
         if(layer>=16){
             if(brush.a<.42){discard;}
             n=normalize(n*.35+vec3f(.15,.83,0.));
+            let bloom=layer==16 && f.col.r>1.02 && f.col.g<.5 && pos.z < -284.;
             c*=brush.rgb*vec3f(.96,.915,1.);
-            let hoarfrost=smoothstep(114.,178.,-pos.z)*(1.-smoothstep(89.,126.,abs(pos.x)));
+            if(bloom){
+                c=mix(vec3f(.52,.095,.15),vec3f(1.24,.827,.907),clamp(brush.g*1.1-.08,0.,1.));
+                c*=.93+.18*cos(pos.x*3.+pos.y*3.1+pos.z*2.7);
+            }
+            let hoarfrost=smoothstep(114.,178.,-pos.z)*(1.-smoothstep(89.,126.,abs(pos.x)))*(1.-smoothstep(289.,329.,-pos.z));
             c=mix(c,vec3f(.811,.898,1.)*(.6+.59*brush.g),hoarfrost*smoothstep(.16,.66,brush.g));
-            let indigo=smoothstep(119.,158.,pos.z)*smoothstep(61.,141.,-pos.x);
+            let indigo=smoothstep(119.,158.,pos.z)*smoothstep(61.,141.,-pos.x)*(1.-smoothstep(298.,343.,max(-pos.x,pos.z)));
             c=mix(c,c.zxy*vec3f(1.05,.82,1.12)+vec3f(.12,.06,.12),indigo*.74);
         }else if(layer>=12){
             let l=dot(brush.rgb,vec3f(.3,.5,.2));
             c*=mix(vec3f(.75+l*.55),brush.rgb*1.65,.32);
             metal=layer<14;
+        }else if(layer==4){
+            // Preserve the builders' local stone under the mortar texture.
+            let value=dot(brush.rgb,vec3f(.26,.56,.18));
+            c*=mix(brush.rgb,vec3f(.21+value*.93),.55);
         }else{c*=brush.rgb;}
     }
     let lambert=max(0.,dot(n,sun));

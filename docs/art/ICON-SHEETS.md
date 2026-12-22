@@ -37,3 +37,123 @@ Row 4 - amulet shaped like a red rose in gold | carved wooden owl pendant | gold
 Row 5 - red courier satchel with wax seal | pale canvas backpack with bedroll | green leaf-shaped drawstring purse | wicker fishing creel with blue ribbon | teal silken pouch tied with gold ribbon | gray iron-studded trunk with top handle
 
 Row 6 - bone ring shaped like a skull | winged gold finger ring | green lizard biting its tail as a ring | silver compass on a chain | big polished amber droplet on leather cord | brooch shaped like a pink shell
+
+## `client/assets/icons/workbench.png`
+
+Row 1 - two honey oak planks with nail | roll of pale birch paper | carved cedar bow stave unstrung | square blue wooden shield blank | tight spool of palm rope | twisting purple wand core
+
+Row 2 - horseshoe of dark iron | spool of silver wire | curl of golden leaf | faceted ruby-pink teardrop gem | smooth turquoise oval cabochon | cut blue star-shaped gemstone
+
+Row 3 - flask of red rose oil with petal stopper | crushed fern in a stone mortar | ball of white cotton thread | jar of amber cactus wax | tall vial of blue dust | pot of purple ink with a tiny quill
+
+Row 4 - folded cream woolen cloth | stack of brown leather with buckled strap | green woven felt roll | teal peacock feather fletching on three short shafts | pair of long bone needles | curved golden tanning knife with spiral handle
+
+Row 5 - iron gear cog | delicate silver chain with hook | gold clasp in shape of lion head | dark folded steel billet with wavy edge | spool tied in pink ribbon | quiver full of black arrows
+
+Row 6 - white ceramic bottle with red stripe | opal pearl in open pink oyster | silver-blue chisel | bone-handled brush | sand-colored brick stamped with sun | round bronze lens with a green glass center
+
+## `client/assets/icons/castoffs.png`
+
+Row 1 - bent metal fork | single muddy lace-up boot with a hole at the toe | cracked green teacup | half-eaten apple core | short stump of a melted white candle | red sock with a hole at the heel
+
+Row 2 - limp blue fish skeleton | soggy purple felt hat | twisted rusty nail | brown pine cone | cracked blue eggshell | seaweed-covered old anchor
+
+Row 3 - yellow broken comb with missing teeth | chunk of dirty soot | pair of snapped round eyeglasses | pie crust with bite missing | orange rubbery pig ear | empty wooden spoon with bite marks
+
+Row 4 - broken rusty scissors | ragged green leaf with holes | flattened gold trumpet | moldy wedge of cheese | rotten purple onion | cracked wooden wheel with one missing spoke
+
+Row 5 - dented iron bucket | torn red pennant | discarded black beetle shell | broken hourglass with spilled yellow sand | pair of frayed shoelaces | purple feather duster with wooden handle
+
+Row 6 - snake shed skin curled | sun-bleached fish jaw with teeth | old brass padlock | broken pink parasol | empty beige bird nest | squeaky yellow toy duck
+
+## `client/assets/icons/provisions.png`
+
+Row 1 - roast trout on a wooden skewer with a slice of lemon | two stuffed round orange fish dumplings | thick white catfish fillet with two diagonal grill marks | coiled smoked eel with a red string around it | purple jelly pudding on a white saucer | red crayfish claw steamed in butter
+
+Row 2 - juicy roast leg of venison on the bone | a green folded leaf parcel tied with straw | pink jam tart with a crimped edge | pale blue frosted pastry horn | golden honeycomb wedge dripping honey | hearty dark meat pie with three vents in its lid
+
+Row 3 - bright yellow baked sun bread shaped like a sunflower | little pink rose-shaped candy with one green leaf | cooked rice ball wrapped in dark seaweed | pair of plump grilled sausages linked by string | tall orange squash with the top cut off filled with soup | copper pot of steaming seafood broth with a red claw
+
+Row 4 - tall narrow red elixir with a gold spiral band | fat lavender glass pear-shaped bottle with a cork stopper | lime green liquid in a pointed diamond bottle | squat square bottle of dark blue oil with a chain around it | silvery liquid in a crescent-shaped glass flask | triangular bottle of yellow nectar with a red wax stopper
+
+Row 5 - purple potion in a tiny vial on a neck cord | dark green gourd flask with two bulges and a cork | milk white flask shaped like a fat little ghost | blue wave-shaped curving glass bottle | honey brown potion in a long-necked angular paper-wrapped bottle | crimson liquid in a glass bottle shaped like a heart
+
+Row 6 - round orange sharpening stone with a hole in the middle | diagonally folded square of violet polishing cloth with a gold edge | bundle of three red fishing floats tied together | scoop of indigo glitter dust on a small bone spatula | tiny green paper sachet with a painted leaf emblem | three gold beeswax sticks bound with teal twine
+
+## `client/assets/icons/armory.png`
+
+Row 1 - short iron spear with a broad leaf-shaped head and red twine | silver hooked fishing harpoon on a striped blue shaft | amber bronze three-tine trident | long dark steel halberd with one big axe blade and a tiny spike | lance with an open pink rose beneath a thin gold point | jagged white lance carved from an elk antler
+
+Row 2 - long jade lance with a pair of flaring green wings | midnight blue polearm with a curved silver crescent blade | golden spearhead with a glowing red sun disk through its center | crooked little brass wand tipped by a square blue tile | black wand tipped with a bright orange hourglass | short silver sceptre with a purple spiral top
+
+Row 3 - silver magic rod crowned with three icicles | garnet heart-shaped red jewel in a gold wand | large turquoise eye in the palm of a dark hand-shaped sceptre | forked blue lightning rod with bronze grip | mace-shaped wand topped with a navy planet in a tilted golden ring | gold sceptre with a white eight-pointed star and a red ribbon
+
+Row 4 - knobbly oak branch sprouting green leaves | forked cedar staff with yellow honeycomb between its tips | shepherd's crook made of white birch with a blue bell | mahogany staff with a little green frog sitting on the tip | staff topped with a purple mushroom cap | wooden staff ending in a pair of curved ivory horns
+
+Row 5 - one tall staff crowned with pink cherry blossoms | dark twisting staff holding a large silvery teardrop | wild green living branch grown around a gold bird egg | simple curved ash longbow with a white leather handle | compact green recurve bow with an oak leaf on one tip | ruby red bow with curled dark tips like ram horns
+
+Row 6 - bow carved from white bones with a skull grip | bent brass longbow with a big cog at its center | pale blue bow with two fins like a fish tail | deep purple recurved bow with a violet crystal at each end | orange fox-tail bow with white tips | royal golden bow with teal peacock feathers on both limbs
+
+## `client/assets/icons/vestments.png`
+
+Row 1 - flat russet felt cap with a long white feather | rolled-sleeve ivory shirt with red laces and blue neckerchief | weathered brown leather vest with a cross strap | cropped tan trousers held with a rope belt | a pair of brown fingerless gloves with buckles | rugged calf-high brown boots with broad folded cuffs
+
+Row 2 - forest green hood with long pointed tip | apple green peasant blouse with puffy sleeves | layered moss green leaf-scale brigandine | fitted dark green leggings with tan knee patches | pair of green forearm guards with leaf plates | soft green pointed shoes with ankle wraps
+
+Row 3 - silver knight helm with red horsehair crest | red sleeveless tunic with a pale stripe and gold piping | silver plate cuirass over a crimson tabard with a small rose emblem | dark red britches protected by silver thigh plates | pair of bright silver gauntlets with red cuffs | pair of iron sabatons with gold stripes and armored knees
+
+Row 4 - layered white turban with a turquoise jewel | yellow wraparound shirt with flowing sleeves | long teal desert robe with gold hem and orange sash | baggy turquoise silk pants with a gold sash | two engraved golden wrist cuffs with blue stones | woven leather sandals with tall crisscross laces
+
+Row 5 - tall crooked purple wizard hat with a small silver moon | violet high neck shirt with black tie | long midnight purple coat with silver star brooch and split tails | lavender split skirt over black tights | pair of long purple gloves with pale runes | pair of violet boots with moon buckles
+
+Row 6 - black antlered crown with amber stone | dark quilted black long sleeve gambeson with orange laces | dark charcoal breastplate with bold orange dragon wing shoulder guards | black and orange armored leg plates | pair of heavy black clawed gauntlets with glowing orange seams | pair of black boots with gold wing fins and orange trim
+
+## `client/assets/icons/stories.png`
+
+Row 1 - brass ship lantern with green glass | dark pink rubber swim ring with four cream stripes | red and ochre concertina accordion | big bright silver spoon bent crooked | blue ship in a glass bottle | gilded conch trumpet with a loop
+
+Row 2 - red rose heraldry swallowtail pennant on stick | brass hunting horn with a red tassel | little cream chess knight horse | two crossed twig arrows with red fletching | single dark red glass slipper | open blue velvet box with one shining pearl
+
+Row 3 - wooden judge gavel with gold trim | white curled powdered barrister wig | blue tin of sardines with rolled-back lid | red leather dog collar with round gold tag | round stone stamp with a single fox paw print | violet felt mouse stuffed toy with string tail
+
+Row 4 - carved wooden cuckoo bird | thin blue flute with finger holes | amber maple seed with twin wings | deep green leaf folded as a paper boat | ivory ribbed bone harp with gold strings | amber topaz containing a black moth silhouette
+
+Row 5 - turquoise ceramic pitcher with curved handle | bronze balance scales | single sand colored sandal with a curled toe | heavy yellow gold coin with a square hole and red knotted string | pale green glass eye with brown iris | half a broken sun disk of copper
+
+Row 6 - little painter palette with colorful paint dabs | rolled orange and turquoise magic carpet | red and gold opera mask with black eye holes | golden scepter with a coiled green serpent | crescent-shaped white snake fang dripping green venom | deep blue night sky captured inside a simple glass dome with a yellow star
+
+## `client/assets/icons/arts.png`
+
+Create a SQUARE 1:1 original game icon sheet of precisely SIXTEEN SQUARE ICONS in FOUR EQUAL COLUMNS and FOUR EQUAL ROWS (4 by 4, entire canvas, no margins). Use the attached harvest.png for its approved hand-painted STYLE only. Change the layout to 4x4. Preserve that very chunky classic fantasy matte gouache look, dark ink contours, painterly brush planes, convincingly simple bold shapes, readable very clearly at 32 pixels. Center one strong symbol or object inside the dark navy blue background in each square with a small safe inset from all four edges. Even scale, barely visible dark hairline seams between cells, no borders or labels. Each picture is a unique silhouette filling its tile. Use only a few broad graphic planes of paint, no photoreal finish, no small details, no text, no tiny sparkles or particles. NO GLOSS, NO HDR, NO GLOW, NO 3D RENDER, NO BEVELS. Change subjects to precisely the following, in order, left to right with | separators. The ability symbols are painted over sweeping brush strokes, dark red for the top row only, dark purple in row 2 only, deep forest green in row 3 only, deep ink blue in row 4 only.
+
+Row 1 - golden pillar of sunfire rising from an orange ring | orange spear breaking a heavy dark gray iron chain | round bronze shield bearing a volcano motif | descending orange ball of fire with three big yellow trails
+
+Row 2 - violet spiral galaxy with white central star | single long lavender splinter piercing a glass shard | two mirrored purple crescent moons facing outward | falling purple comet with thick lavender trail
+
+Row 3 - hollow circular green bramble wreath with white flower | large pale yellow luna moth spreading wings | kite shield of oak bark with gold leaves | crimson rose with hooked black thorns
+
+Row 4 - round blue metal spiked mine with white lightning bolt | pale blue feather dart with sharp spearhead | single broad translucent cyan wing unfurled | jagged white arrow flying diagonally up through dark blue winds
+
+## `client/assets/icons/supplies.png`
+
+Create a SQUARE 1:1 original game icon sheet of precisely SIXTEEN SQUARE ICONS in FOUR EQUAL COLUMNS and FOUR EQUAL ROWS (4 by 4, entire canvas, no margins). Use the attached harvest.png for its approved hand-painted STYLE only. Change the layout to 4x4. Preserve that very chunky classic fantasy matte gouache look, dark ink contours, painterly brush planes, convincingly simple bold shapes, readable very clearly at 32 pixels. Center one strong symbol or object inside the dark navy blue background in each square with a small safe inset from all four edges. Even scale, barely visible dark hairline seams between cells, no borders or labels. Each picture is a unique silhouette filling its tile. Use only a few broad graphic planes of paint, no photoreal finish, no small details, no text, no tiny sparkles or particles. NO GLOSS, NO HDR, NO GLOW, NO 3D RENDER, NO BEVELS. Change subjects to precisely the following, in order, left to right with | separators.
+
+Row 1 - a heart made of curled warm bark holding a green sprout | orange fiery clenched fist | brown winged boot with white wings | green campfire on logs
+
+Row 2 - bright orange planet with a wide gold orbit ring | open blue book with single cyan feather | tan homespun trousers with tied waist | pair of simple brown leather shoes with cream laces
+
+Row 3 - plain steel broad-tipped short pike with blue ribbon | short dark wooden wand with a violet crystal | unadorned knotty oak staff with three green leaves | slim unadorned plain warm yellow yew longbow
+
+Row 4 - simple blue tunic with cream laces | dark plum tunic with thin rose sash | moss green tunic with leafy split collar | teal tunic with short rolled sleeves and small gold buttons
+
+## `client/assets/icons/outfit.png`
+
+Create a SQUARE 1:1 original game icon sheet of precisely SIXTEEN SQUARE ICONS in FOUR EQUAL COLUMNS and FOUR EQUAL ROWS (4 by 4, entire canvas, no margins). Use the attached harvest.png for its approved hand-painted STYLE only. Change the layout to 4x4. Preserve that very chunky classic fantasy matte gouache look, dark ink contours, painterly brush planes, convincingly simple bold shapes, readable very clearly at 32 pixels. Center one strong symbol or object inside the dark navy blue background in each square with a small safe inset from all four edges. Even scale, barely visible dark hairline seams between cells, no borders or labels. Each picture is a unique silhouette filling its tile. Use only a few broad graphic planes of paint, no photoreal finish, no small details, no text, no tiny sparkles or particles. NO GLOSS, NO HDR, NO GLOW, NO 3D RENDER, NO BEVELS. Change subjects to precisely the following, in order, left to right with | separators.
+
+Row 1 - ivory linen shirt with black tie | teal sailor shirt with big gold collar | brown leather travelers pants with belt | gray chainmail leggings with golden waistband
+
+Row 2 - silver halberd with red blade inset | purple stone caught in a spiraling silver wand | wooden crook with mint leaves and a white blossom | curving steel blue recurve bow pointing up and right
+
+Row 3 - ornate sun spear bearing a golden sun and rays | dark violet scepter with a pink star at its tip | forked living branch staff with large pink flowers | violet zigzag thunder bow with jagged light blue blades
+
+Row 4 - a single swimming silver bream fish | black round resin pot brimming with fresh green sap | rough purple amethyst stone in jagged gray matrix | large turquoise double-pointed crystal with golden leaves either side

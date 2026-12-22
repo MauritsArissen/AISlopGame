@@ -248,12 +248,12 @@ export function body(m,model,slot){
  const {gear}=a
  const townsfolk=a.foe||a.civil
  const exposed=!townsfolk||['smith','miller','vendor','courier','herbalist'].includes(a.job)
- const pants=townsfolk?deep:({trousers:'584031',breeches:'915132',chausses:'3c627f'})[gear.pants]||'827563'
+ const pants=a.set?cloth:townsfolk?deep:({trousers:'584031',breeches:'915132',chausses:'3c627f'})[gear.pants]||'827563'
  const gloves=gear.hands||a.foe||a.job==='smith'||a.plate
  const plate=gear.hands==='fists'||a.plate
  const shod=gear.feet||townsfolk,iron=gear.feet==='wing'||a.plate
- const toe=iron?steel:gear.feet==='boots'?'8e502d':shod?'76412d':'997e66'
- const calf=iron?steel:gear.feet==='boots'||townsfolk?'512b23':shod?'644932':'96846d'
+ const toe=a.set?cloth:iron?steel:gear.feet==='boots'?'8e502d':shod?'76412d':'997e66'
+ const calf=a.set?deep:iron?steel:gear.feet==='boots'||townsfolk?'512b23':shod?'644932':'96846d'
  const part=slot?slot+':':null
  bodies.get(key).draw(m,(group,{pos:[x,y,z],normal,light:lum})=>{
   const [cut,name]=group.split(':')
@@ -275,9 +275,9 @@ export function body(m,model,slot){
     break
    case 'hands':
     if(!gloves&&(exposed||!['arm','elbow','wrist'].includes(name))){bare();break}
-    base=gloves?plate?shade(steel,.76):'854123':deep
+    base=a.set?cloth:gloves?plate?shade(steel,.76):'854123':deep
     mat=gloves?plate?metal:leather:fabric
-    if(name==='finger'&&gloves){base='47272b';mat=leather}
+    if(name==='finger'&&gloves){base=a.set?shade(cloth,.919):'47272b';mat=leather;if(a.set==='vale')bare()}
     break
    case 'pants':
     base=pants

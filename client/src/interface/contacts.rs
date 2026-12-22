@@ -189,7 +189,7 @@ impl Hud {
             let icon = Rect::from_center_size(row.left_center() + v(24., 0.), v(39., 39.));
             ui.label(row.min + v(56., 12.), LEFT, slot_name(slot), 13., MUTED);
             if let Some(item) = peer.gear.get(slot).and_then(|id| rules.items.get(id)) {
-                ui.item(item, icon);
+                ui.item_for(item, icon, peer.c);
                 ui.title(
                     row.min + v(56., 31.),
                     LEFT,

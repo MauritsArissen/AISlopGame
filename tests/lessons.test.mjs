@@ -61,11 +61,13 @@ test('personal loot enforces distance, ownership, death generation and expiry. Q
  place(p,{x:22,z:23});claim();assert.equal(p.coins,24)
  place(p,a);claim(p,first+1);assert.equal(p.coins,24)
  p.inventory=Object.fromEntries(Object.keys(items).slice(0,p.capacity).map(k=>[k,1]))
+ p.loot[a.id].items.wing=1
  claim();claim()
  assert.equal(p.coins,33);assert.deepEqual(p.active.petition,[1])
- assert(!p.inventory.quill);assert(!p.bank.hide);assert.equal(p.loot[a.id].items.hide,1)
- p.inventory={};claim();claim()
- assert.equal(p.inventory.hide,1);assert(!p.loot[a.id])
+ assert(!p.inventory.quill);assert(!p.bank.hide);assert.equal(p.inventory.hide,1)
+ assert.equal(p.loot[a.id].items.wing,1)
+ p.inventory={hide:1};claim();claim()
+ assert.equal(p.inventory.wing,1);assert.equal(p.inventory.hide,1);assert(!p.loot[a.id])
  tick(22.1);kill();claim(p,first);assert.equal(p.coins,33)
  send(p,'abandon',{id:'petition'});assert.deepEqual(p.loot[a.id].finds,[]);claim()
  assert(!p.active.petition);assert.equal(p.inventory.hide,2)
@@ -83,8 +85,8 @@ test('a tree between the player and a body prevents looting through it',()=>{
 test('profession synergy, gathering cycle, cooking and protection potions survive reconnects',()=>{
  const {add,place,realm,tick,send}=fixture(),p=add()
  p.inventory={bud:3,claw:2,scale:1}
- place(p,'pim');send(p,'craft',{npc:'pim',id:'cake'});send(p,'use',{id:'cake'})
- place(p,'ama');p.skills.Alchemy=2;send(p,'craft',{npc:'ama',id:'frost'});send(p,'use',{id:'frost'})
+ place(p,'pim');send(p,'craft',{npc:'pim',id:'cake'});tick(3);send(p,'use',{id:'cake'})
+ place(p,'ama');p.skills.Alchemy=2;send(p,'craft',{npc:'ama',id:'frost'});tick(3);send(p,'use',{id:'frost'})
  assert(p.buffs.brine&&p.buffs.frost)
  grant(realm,p,'bleed',4);assert.equal(p.buffs.bleed,2)
  for(let i=0;i<3;i++){

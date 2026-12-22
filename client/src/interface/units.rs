@@ -537,7 +537,11 @@ impl Hud {
             if !hover && !selected && (dist > 20. || a.lootable) {
                 continue;
             }
-            if !terrain.visible(cam.eye.truncate(), pos + Vec3::Y * (height * 0.78)) {
+            if !terrain.visible(
+                cam.eye.truncate(),
+                pos + Vec3::Y * (height * 0.78),
+                terrain.room(g.driver.pos),
+            ) {
                 continue;
             }
             if hover && d < priority {

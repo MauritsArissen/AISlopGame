@@ -1,10 +1,12 @@
 mod animal;
+mod bench;
 mod scabbard;
 pub use animal::{HORSE_SCALE, reins};
 pub mod pose;
 pub mod stride;
 pub mod trades;
 mod wildlife;
+mod wilds;
 
 use crate::{
     content::{Gear, Rules, Site},
@@ -66,6 +68,24 @@ impl Look {
             return 1.075;
         }
         match rules.skin(&self.kind) {
+            "doe" => 0.946,
+            "roe" => 1.32,
+            "memoria" => 1.446,
+            "vixen" => 1.052,
+            "marten" => 0.934,
+            "silverfox" => 1.142,
+            "mayor" => 1.633,
+            "fisher" => 1.193,
+            "lutra" => 1.712,
+            "plume" => 0.929,
+            "lancer" => 1.023,
+            "pretender" => 1.347,
+            "bailiff" => 1.734,
+            "silkback" => 0.912,
+            "vine" => 1.096,
+            "krait" => 1.008,
+            "mirage" => 1.273,
+            "ouro" => 1.771,
             "reeve" => 1.35,
             "gander" => 0.92,
             "crab" => 0.88,
@@ -93,6 +113,9 @@ impl Look {
     }
     pub fn animate(&self, rules: &Rules, m: Motion) -> Pose {
         if self.beast(rules) {
+            if let Some(pivots) = rules.pivots.get(&self.kind) {
+                return wilds::pose(rules.beasts[&self.kind].1, pivots, m);
+            }
             return animal::gait(rules.skin(&self.kind), m);
         }
         let id = self.identity().to_string();
@@ -184,7 +207,7 @@ impl Look {
                 ("weapon", None) => continue,
                 ("weapon", Some(v)) if v.starts_with("starter") => "starter",
                 ("weapon", Some(v)) if v.starts_with("star") => "star",
-                ("weapon", Some(_)) => "dawn",
+                ("weapon", Some("lance" | "wand" | "bough" | "bow")) => "dawn",
                 (_, Some(v)) => v,
                 (_, None) => "base",
             };

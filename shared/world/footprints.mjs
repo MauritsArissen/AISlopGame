@@ -1,10 +1,12 @@
+import {siege,monuments} from './capitals.mjs'
+import {roomAt} from './rooms.mjs'
 import {height,bridges} from './terrain.mjs'
 import {buildings,furniture,barrels,barrelShape,lamps,fences,railSpacing} from './sites.mjs'
 
 export const blocks=[]
 const grid=new Map()
-export function block(x,z,w,d=w,h=8,cutaway=false){
- const b={x,z,w,d,h,base:height(x,z),cutaway}
+export function block(x,z,w,d=w,h=8,cutaway=false,room=0){
+ const b={x,z,w,d,h,base:height(x,z),cutaway,...(room?{room}:{})}
  blocks.push(b)
  // Shape insertion with a safety margin keeps walking, camera checks and
  // line-of-sight queries constant time for a local neighborhood.
@@ -25,9 +27,21 @@ for(const [type,x,z,q,w,d] of buildings){
   }
   continue
  }
- const h={well:3.34,stall:2.85,house:6,inn:9,tower:17,mill:11,forge:6}
+ const room=roomAt(x,z)
+ if(room){
+  const high=type==='hall'?14:type==='inn'?10:7.8
+  for(const a of room.walls)block(a.x,a.z,a.w,a.d,high,false,room.id)
+  for(const a of room.furnishings)block(a.x,a.z,a.w,a.d,a.h,true)
+  continue
+ }
+ const h={well:3.34,stall:2.85,tower:17,mill:11}
  block(x,z,side?d:w,side?w:d,h[type])
 }
+for(const a of siege){
+ if(a.kind==='portal')continue
+ block(a.x,a.z,a.q%2?a.d:a.w,a.q%2?a.w:a.d,a.height)
+}
+for(const a of monuments)block(a.x,a.z,a.w,a.d,a.height)
 for(const [kind,x,z,w,d,h] of furniture){
  if(kind==='table'){
   block(x,z,.92,2.302,.935,true)
@@ -135,4 +149,3 @@ export function lineOfSight(a,b){
  }
  return true
 }
-

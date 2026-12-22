@@ -9,7 +9,10 @@ const families={
  12:['Raking rush','bleed',true],13:['Raking rush','bleed',true],
  14:['Silent verse','silence'],15:['Winter toll','chill'],
  16:['Noise complaint','silence'],17:['Pincer sweep','bleed',true],
- 18:['Horn avalanche','chill',true],19:['Sleep dust','silence']
+ 18:['Horn avalanche','chill',true],19:['Sleep dust','silence'],
+ 20:['Bramble stamp','bleed',true],21:['Heel snare','chill',true],
+ 22:['Warning fan','silence'],23:['Carapace quake','chill',true],
+ 24:['Fang rain','bleed'],25:['Undertow','chill',true]
 }
 // The radius of a line is its half-width. Rings leave a safe inner circle.
 const signatures={
@@ -27,7 +30,14 @@ const signatures={
  wickless:['Snuff out','ring','silence',9.7,2.32],
  surf:['Rip current','line','chill',2.28,1.94,true],
  thorn:['Falling stars','volley','chill',2.98,1.83],
- queen:['King tide','ring','chill',12.1,2.15,true]
+ queen:['King tide','ring','chill',12.1,2.15,true],
+ roe:['Hedge of thorns','line','bleed',2.93,1.81,true],
+ pretender:['Royal audience','volley','silence',3.24,2.11],
+ mayor:['An arresting argument','line','chill',2.45,1.97],
+ memoria:['Leaves of the fallen','ring','silence',12.67,2.37],
+ bailiff:['Tax collection','volley','bleed',3.74,2.01,true],
+ ouro:['Circle of noon','ring','bleed',14.28,2.39],
+ lutra:['Ripples in the reeds','line','chill',2.38,1.87,true]
 }
 const pair=p=>[p.x,p.z]
 export function windup(realm,a,target){
@@ -65,7 +75,7 @@ export function windup(realm,a,target){
  }
  a.followUp=false
  const [title,debuff,jumpable=false]=families[a.face]
- const center=a.boss||[14,18,19].includes(a.face)?target:a
+ const center=a.boss||[14,18,19,20,22,23,24,25].includes(a.face)?target:a
  const duration=a.face===18?1.95:1.65
  return {...location(center),left:duration,duration,radius:a.boss?4.7:a.face===16?4:3.2,title,debuff,jumpable}
 }

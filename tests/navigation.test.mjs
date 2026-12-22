@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
-import {solid,steep,height,dist,spawns,bridges,lineOfSight,walkable} from '../shared/world.mjs'
+import {buildings,solid,steep,height,dist,spawns,bridges,lineOfSight,walkable} from '../shared/world.mjs'
 import {blockedPath} from '../shared/world/footprints.mjs'
 import {approach,chase,homeward} from '../server/simulation/navigation.mjs'
 
@@ -55,11 +55,28 @@ test('a moving quarry invalidates old corners and an enclosed foe drops pursuit'
  for(let i=0;i<12&&!a.route;i++)approach(a,goal,.2,i*.05)
  assert(a.route?.points.length)
  assert(approach(a,{x:-7,z:4},.2,.65));assert(!a.route)
- const {mob,add,tick,place}=fixture(),p=add(),c=mob('wolf',0,12)
- place(p,{x:-11.3,z:-5.7})
+ // The old inn now has a door. Use the actual solid centre of a tower.
+ const [,x,z]=buildings.find(([kind])=>kind==='tower')
+ const {mob,add,tick,place}=fixture(),p=add(),c=mob('wolf',0,z)
+ place(p,{x,z})
  assert(solid(p.x,p.z))
  c.threat.set(p.id,1);tick(9)
  assert(!c.threat.size)
+})
+
+test('an open inn can be entered through its doorway during pursuit',()=>{
+ const [,x,z]=buildings.find(([kind])=>kind==='inn')
+ const {mob,add,tick,place}=fixture(),p=add(),a=mob('wolf',x+8,z)
+ place(p,{x,z})
+ assert(!solid(x,z))
+ a.threat.set(p.id,1)
+ const hp=p.hp
+ for(let j=0;j<90&&p.hp===hp;j++){
+  const prev={x:a.x,z:a.z}
+  tick(.05)
+  assert(!blockedPath(prev,a.x,a.z,.36))
+ }
+ assert(p.hp<hp)
 })
 
 test('every spawn can retrace its steps, including after an unreachable destination',()=>{

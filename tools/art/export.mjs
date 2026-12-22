@@ -9,14 +9,25 @@ import {necklace,signet} from './models/people/jewelry.mjs'
 import {luggage,arrows,carrier} from './models/people/luggage.mjs'
 import {bodyBind} from './models/people/body.mjs'
 import {costume,equipment} from './models/hero.mjs'
+import {wilds} from '../../shared/world/wilds.mjs'
+import {beast} from './models/wild/beast.mjs'
+import {peafowl} from './models/wild/peafowl.mjs'
+import {cobra} from './models/wild/cobra.mjs'
+import {scarab} from './models/wild/scarab.mjs'
 import {passKinds,wildlife} from './models/wildlife.mjs'
 import {huntKinds,hunted} from './models/hunt.mjs'
 import {horseBind} from './models/destrier.mjs'
 import {charger} from './models/stable.mjs'
+import {workshop} from './models/workshop.mjs'
 import {pick,fishingRod,sickle} from './models/trades.mjs'
 import {orders} from './models/people/orders.mjs'
 import {identity} from './models/people/identity.mjs'
+import {localTree} from './world/biomes.mjs'
 import {oak,spruce,rockModel,grass,mountains} from './world/landscape.mjs'
+import {stronghold} from './world/citadels.mjs'
+import {monument} from './world/monuments.mjs'
+import {floor,upper,wall} from './world/homes.mjs'
+import {furnishing} from './world/woodwork.mjs'
 import {structure,sails} from './world/structures.mjs'
 import {district,localTower,trim} from './world/skyline.mjs'
 import {trails} from './world/trails.mjs'
@@ -25,7 +36,9 @@ import {campsite} from './world/camps.mjs'
 import {market} from './world/market.mjs'
 import {relic,waystone} from './world/relics.mjs'
 import {Mesh} from './render/mesh.mjs'
-import {details,resource,crossing,stand} from './world/props.mjs'
+import {geometry} from './render/packing.mjs'
+import {resource} from './world/resources.mjs'
+import {details,crossing,stand} from './world/props.mjs'
 import * as world from '../../shared/world.mjs'
 import * as rules from '../../shared/classes.mjs'
 import * as content from '../../shared/content.mjs'
@@ -45,13 +58,10 @@ function put(id,data,zip=false){
 put('item-art',Buffer.from(JSON.stringify(checkArtwork(content.items,rules.buffs))))
 let triangles=0
 function mesh(name,m){
- if(!m.idx.length||m.v.length%14||!m.v.every(Number.isFinite)||m.idx.some(i=>i<0||i>=m.v.length/14))throw Error('Bad mesh '+name)
+ if(!m.idx.length||m.v.length%14||!m.v.every(Number.isFinite))throw Error('Bad mesh '+name)
  const v=Buffer.from(Float32Array.from(m.v).buffer)
- const idx=Buffer.from(Uint32Array.from(m.idx).buffer)
  triangles+=m.idx.length/3
- const header=Buffer.alloc(4)
- header.writeUInt32LE(v.length)
- put('mesh/'+name,Buffer.concat([header,v,idx]),true)
+ put('mesh/'+name,geometry(v,m.idx),true)
 }
 const rigs={}
 for(let i=0;i<8;i++){
@@ -66,6 +76,7 @@ for(let i=0;i<8;i++){
  }
 }
 for(const [id,item] of Object.entries(content.items)){
+ if(item.sheet==='armory')mesh(item.c+'/weapon/'+id,costume({c:item.c,gear:{weapon:id}},'weapon'))
  if(item.slot==='ring')mesh('ring/'+id,signet(id))
  if(item.slot==='charm')for(const fit of equipment.chest)mesh('charm/'+fit+'/'+id,necklace(id,fit))
 }
@@ -85,6 +96,13 @@ for(const {face,c} of [...world.npcs,...world.couriers]){
  rigs[face]=identity(a)
  mesh('npc/'+face,costume(a))
 }
+const pivots={}
+for(const [id,[,family]] of Object.entries(wilds)){
+ const body=({20:beast,21:beast,22:peafowl,23:scarab,24:cobra,25:beast})[family](id)
+ mesh(id,body.mesh)
+ pivots[id]=body.joints
+ put('bind/'+id,Buffer.from(JSON.stringify(body.bind)),true)
+}
 for(const type of passKinds)mesh(type,wildlife(type))
 mesh('horse',charger())
 put('bind/horse',Buffer.from(JSON.stringify(horseBind())),true)
@@ -100,6 +118,7 @@ for(const [id,rig] of Object.entries(rigs)){
 for(const type of Object.keys(world.beasts))if(!index['mesh/'+type])throw Error('Missing enemy '+type)
 for(let i=0;i<4;i++)for(let lod=0;lod<2;lod++){
  mesh('oak/'+i+'/'+lod,oak(i,!!lod))
+ for(const region of [14,15,16])mesh('regional/'+region+'/'+i+'/'+lod,localTree(region,i,!!lod))
  mesh('pine/'+i+'/'+lod,spruce(i,!!lod))
 }
 for(let lod=0;lod<2;lod++)mesh('oak/4/'+lod,oak(4,!!lod))
@@ -109,6 +128,7 @@ for(let i=0;i<2;i++){
 mesh('tool/pick',pick())
 mesh('tool/rod',fishingRod())
 mesh('tool/sickle',sickle())
+for(const [tool,m] of Object.entries(workshop()))mesh('tool/'+tool,m)
 mesh('mountains',mountains())
 mesh('town',details())
 mesh('market',market())
@@ -118,7 +138,7 @@ const merchant=new Mesh()
 stand(merchant)
 mesh('stall',merchant)
 mesh('sails',sails())
-for(const k of Object.keys(content.trades))mesh('node/'+k,resource(k))
+for(const [kind,trade] of Object.entries(content.trades))mesh('node/'+kind,resource(kind,trade))
 const buildings=[{kind:'market',name:'market',x:0,z:0,y:0,yaw:0}]
 for(const {x,z,alongZ} of world.bridges)buildings.push({name:'crossing',kind:'bridge',x,z,y:0,yaw:alongZ?-Math.PI*.5:0})
 for(const {x,z} of world.waystones)buildings.push({name:'waystone',kind:'waystone',x,z,y:world.ground(x,z),yaw:Math.atan2(-x,-z)})
@@ -133,9 +153,38 @@ for(const {x,z,form} of world.landmarks){
  if(!index['mesh/relic/'+form])mesh('relic/'+form,local?campsite(form,world.zone(x,z)):relic(form))
  buildings.push({kind:'relic',name:'relic/'+form,x,z,y:world.ground(x,z),yaw:Math.atan2(-x,-z)})
 }
+function instance(name,kind,x,z,y,yaw,build,extra={}){
+ if(!index['mesh/'+name])mesh(name,build())
+ buildings.push({name,kind,x,z,y,yaw,...extra})
+}
+for(const spec of world.siege){
+ const {kind,x,z,q,w,d,height}=spec
+ instance(['stronghold',kind,w,d,height].join('/'),kind,x,z,world.ground(x,z),q*Math.PI/2,()=>stronghold(spec))
+}
+for(const spec of world.monuments){
+ const {kind,x,z,yaw,w,height}=spec
+ instance(['monument',kind,w,height].join('/'),kind,x,z,world.ground(x,z),yaw,()=>monument(spec))
+}
+function interior(room){
+ const {x,z,w,d,q,id,town,kind,roof,use}=room
+ const y=world.ground(x,z),yaw=q*Math.PI/2
+ const name=[town,kind,w,d].join('/')
+ instance('floor/'+name,'floor',x,z,y,yaw,()=>floor(room),{room:id})
+ instance('upper/'+name+'/'+roof+'/'+(use==='kitchen'?'hearth':'plain'),'upper',x,z,y,yaw,()=>upper(room),{room:id})
+ for(let i=0;i<4;i++){
+  const angle=(q+i)*Math.PI/2,nx=Math.round(Math.sin(angle)),nz=Math.round(Math.cos(angle))
+  const depth=i%2?w:d,width=i%2?d:w
+  const side=[town,kind,width,i===0?use:'rear'].join('/')
+  instance('wall/'+side,'wall',x+nx*depth/2,z+nz*depth/2,y,angle,
+   ()=>wall({...room,w:width},!i),{room:id,wall:[nx,nz]})
+ }
+ for(const a of room.furnishings)instance('furnishing/'+a.name,'furnishing',a.x,a.z,y+.022,(q+a.turn)*Math.PI/2,()=>furnishing(a.name),{room:id})
+}
 for(const spec of world.buildings){
  const [kind,x,z,q,w,d,roof]=spec
  if(kind==='well')continue
+ const room=world.roomAt(x,z)
+ if(room){interior(room);continue}
  if(kind==='stall'){
   buildings.push({name:'stall',kind,x,z,y:world.ground(x,z),yaw:q*Math.PI/2});continue
  }
@@ -198,8 +247,8 @@ const camps=world.camps.map(({type,x,z,count})=>{
 const data={
  version:VERSION,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
- slots,colors,qualities,actor_fields:actorFields,items,trades,recipes,quests,quest_drops:content.questDrops,guaranteed_drops:content.guaranteedDrops,
- extent,bridges:world.bridges.map(b=>[b.x,b.z,b.alongZ]),radius:terrainGrid(),grades:world.grades,water,limit,buildings,blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,
+ slots,colors,qualities,actor_fields:actorFields,items,trades,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,
+ extent,bridges:world.bridges.map(b=>[b.x,b.z,b.alongZ]),radius:terrainGrid(),grades:world.grades,water,limit,buildings,rooms:world.rooms.map(({id,x,z,q,w,d,ceiling})=>({id,x,z,w:q%2?d:w,d:q%2?w:d,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
  camps,couriers:world.couriers.map(({stops,...n})=>n),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}
 }
@@ -211,7 +260,7 @@ for(const f of readdirSync(assets,{recursive:true}).sort()){
 }
 const directory=Buffer.from(JSON.stringify(index))
 const header=Buffer.alloc(8)
-header.write('EC02')
+header.write('EC03')
 header.writeUInt32LE(directory.length,4)
 mkdirSync(dirname(output),{recursive:true})
 writeFileSync(output,Buffer.concat([header,directory,...chunks]))

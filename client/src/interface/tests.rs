@@ -338,9 +338,9 @@ fn first_session_through_native_interface() {
     assert_eq!(p.game.view.target, me);
     p.press(Key::P);
     assert_eq!(p.ui.hud.panel, Panel::Trades);
-    // Chausses include bronze. Its ingredient points back to the first
+    // The pin consumes bronze. Its ingredient points back to the first
     // smithing recipe, which in turn points to a real seam on the map.
-    p.click(841., 456.);
+    p.click(756., 456.);
     assert_eq!(p.ui.hud.item, "ingot");
     p.click(756., 355.);
     assert_eq!(p.ui.hud.panel, Panel::Map);

@@ -49,10 +49,14 @@ test('returning players keep valid positions and escape new water, walls and ste
   const hero=restore(at)
   assert.equal(dist(hero,at),0);assert(!hero.relocated)
  }
- const [,x,z]=buildings.find(([kind])=>kind==='inn')
+ const [,x,z,q,w,d]=buildings.find(([kind])=>kind==='inn')
+ // The centre is a valid floor in the current layout. A returning
+ // account caught inside a newly placed wall still has to be relocated.
+ assert.equal(dist(restore({x,z}),{x,z}),0)
+ const wall={x:x-(q%2?d:w)*.5+.13,z}
  const ridge=Array.from({length:320},(_,i)=>({x:-i,z:-52})).find(o=>steep(o.x,o.z)&&!solid(o.x,o.z))
  assert(ridge)
- for(const at of [{x:river(47),z:47},{x,z},ridge]){
+ for(const at of [{x:river(47),z:47},wall,ridge]){
   const hero=restore(at)
   assert(hero.relocated&&dist(hero,at)>0&&dist(hero,at)<33)
   assert(!solid(hero.x,hero.z)&&height(hero.x,hero.z)>water&&foothold(hero.x,hero.z))
@@ -119,7 +123,8 @@ test('equip validation, stat refresh, bag swaps and full inventories',()=>{
  assert.equal(p.capacity,16);assert.equal(p.inventory.pack,2)
  assert.equal(Object.keys(p.inventory).length,16)
  assert.deepEqual(exchange({ore:2},{ore:2},{ingot:1},1),{ingot:1})
- assert.equal(exchange({ore:3},{ore:2},{ingot:1},1),null)
+ assert.deepEqual(exchange({ore:3},{ore:2},{ingot:1},1),{ore:1,ingot:1})
+ assert.equal(exchange({bread:3},{bread:2},{potion:1},1),null)
  assert.equal(exchange({ore:1},{ore:2},{ingot:1},3),null)
  assert.equal(exchange({}, {},{ore:-1},4),null)
 })

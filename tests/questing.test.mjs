@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
-import {items,quests,questDrops,trades,recipes,available,ready,objective,gift,destinations} from '../shared/content.mjs'
+import {items,quests,questDrops,searches,trades,recipes,available,ready,objective,gift,destinations} from '../shared/content.mjs'
 import {levelCap} from '../shared/classes.mjs'
 import {dist,solid,npcs,nodes,spawns,landmarks,start,limit,beasts} from '../shared/world.mjs'
 
@@ -20,6 +20,7 @@ test('all quest chains resolve, vendors and crafting stations carry valid data',
    const [action,key,count]=entry
    assert(objective(entry));assert(Number.isInteger(count)&&count>0)
    if(action==='kill'||action==='collect')assert(q.suggested>=beasts[action==='kill'?key:questDrops[key]][2])
+   if(action==='search')assert(items[key].quest&&landmarks.some(n=>n.id===searches[key].site))
    if(action==='collect')assert(items[key].quest&&spawns.some(o=>o.type===questDrops[key]))
    if(action==='kill')assert(spawns.some(o=>o.type===key))
    if(action==='gather')assert(nodes.some(o=>o.kind===key))
@@ -73,11 +74,12 @@ test('all professions progress and legendary crafting gates rank, materials and 
  const {add,place,send,tick}=fixture(),p=add()
  for(const kind of Object.keys(trades)){
   const index=nodes.findIndex(n=>n.kind===kind)
+  const yieldCount=p.skills[trades[kind]]>=5?2:1
   place(p,nodes[index]);send(p,'gather',{index});tick(3)
-  assert.equal(p.inventory[kind],1)
+  assert.equal(p.inventory[kind],yieldCount,kind)
  }
  p.inventory.ore=8;p.inventory.bud=3;p.inventory.shard=4;p.inventory.core=1
- const make=(npc,id)=>{place(p,npc);send(p,'craft',{npc,id})}
+ const make=(npc,id)=>{place(p,npc);send(p,'craft',{npc,id});tick(3)}
  make('ama','potion');make('pim','feast')
  assert.equal(p.skills.Alchemy,2);assert.equal(p.skills.Cooking,2)
  make('ama','ingot');assert.equal(p.inventory.ore,8)
@@ -123,9 +125,13 @@ test('entire story and all side chains through real command handlers',()=>{
   send(p,'accept',{id:q.id,npc:q.from})
   assert(p.active[q.id],q.title)
   for(const [action,key,count] of q.objectives)for(let i=0;i<count;i++){
-   if(action==='visit'){place(p,landmarks.find(v=>v.id===key));send(p,'visit',{id:key})}
+   if(action==='visit'||action==='search'){
+    const id=action==='visit'?key:searches[key].site
+    place(p,landmarks.find(v=>v.id===id));send(p,'visit',{id})
+   }
    if(action==='talk'){place(p,key);send(p,'talk',{npc:key})}
    if(action==='kill'||action==='collect'){
+    place(p,{x:0,z:13})
     // Fixtures accelerate combat and travel. Credit, loot, objectives and
     // quest dependencies all use the same commands as a connected player.
     const enemy=mob(questDrops[key]||key,p.x,p.z+1);enemy.hp=1
@@ -135,17 +141,19 @@ test('entire story and all side chains through real command handlers',()=>{
    if(action==='gather'){
     tick(6.1)
     const index=nodes.findIndex((v,j)=>v.kind===key&&!realm.depleted.has(j))
-    place(p,nodes[index]);send(p,'gather',{index});tick(3)
+    const [x,z]=nodes[index].bank||[nodes[index].x,nodes[index].z]
+    place(p,{x,z});send(p,'gather',{index});tick(3)
    }
    if(action==='craft'){
+    tick(6.1)
     const [trade,rank,cost]=recipes[key]
     p.skills[trade]=Math.max(p.skills[trade],rank)
     for(const [id,n] of Object.entries(cost))p.inventory[id]=n
     const station=npcs.find(n=>n.station===trade)
-    place(p,station);send(p,'craft',{npc:station.id,id:key})
+    place(p,station);send(p,'craft',{npc:station.id,id:key});tick(3)
    }
   }
-  assert(ready(p,q),q.title)
+  assert(ready(p,q),q.title+' '+p.active[q.id].join('/'))
   place(p,q.to);send(p,'turnin',{id:q.id,npc:q.to})
   assert(p.done.includes(q.id));assert(!available(p,q))
   p.inventory={};tick(6.1)
@@ -153,3 +161,47 @@ test('entire story and all side chains through real command handlers',()=>{
  assert.equal(p.done.length,Object.keys(quests).length)
 })
 
+
+test('a keyed search needs its own active quest, personal loot and the correct landmark',()=>{
+ const {add,place,mob,send,tick}=fixture()
+ const p=add('River'),bystander=add('Estuary')
+ const q=quests.ransom,site=landmarks.find(v=>v.id===searches.pearldowry.site)
+ for(const hero of [p,bystander]){
+  hero.done.push(q.pre)
+  place(hero,q.from);send(hero,'accept',{id:q.id,npc:q.from})
+  place(hero,site);send(hero,'visit',{id:site.id})
+  assert.deepEqual(hero.active.ransom,[0,0])
+  assert(!destinations(hero,q).includes(site))
+  place(hero,{x:0,z:13})
+ }
+ const boss=mob('pretender',0,14)
+ boss.hp=1;send(p,'cast',{slot:0,target:boss.id});tick(1.5)
+ assert.deepEqual(p.active.ransom,[0,0])
+ const loot={id:boss.id,serial:boss.death}
+ send(bystander,'loot',loot);send(p,'loot',loot)
+ assert.deepEqual(bystander.active.ransom,[0,0])
+ assert.deepEqual(p.active.ransom,[1,0])
+ assert.deepEqual(destinations(p,q),[site])
+ send(p,'visit',{id:site.id});assert(!ready(p,q))
+ place(p,site);send(p,'visit',{id:site.id});send(p,'visit',{id:site.id})
+ assert.deepEqual(p.active.ransom,[1,1])
+ assert(!p.inventory.pearldowry&&!p.inventory.rosekey)
+ send(p,'abandon',{id:q.id})
+ place(p,q.from);send(p,'accept',{id:q.id,npc:q.from})
+ place(p,site);send(p,'visit',{id:site.id})
+ assert.deepEqual(p.active.ransom,[0,0])
+})
+
+test('interior residents cannot trade or offer quests through the wall',()=>{
+ const {add,send,place}=fixture(),p=add()
+ const n=npcs.find(n=>n.id==='min')
+ const outside={x:-10.9,z:-.23}
+ assert(!solid(outside.x,outside.z))
+ assert(dist(n,outside)<4.8)
+ place(p,outside)
+ const coins=p.coins
+ send(p,'buy',{npc:n.id,id:'bread'});send(p,'accept',{npc:n.id,id:'tablecloth'})
+ assert(!p.active.tablecloth);assert.equal(p.coins,coins)
+ place(p,n);send(p,'buy',{npc:n.id,id:'bread'});send(p,'accept',{npc:n.id,id:'tablecloth'})
+ assert(p.active.tablecloth);assert(p.coins<coins)
+})

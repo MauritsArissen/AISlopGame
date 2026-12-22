@@ -43,7 +43,7 @@ export const TALENTS=[
  ['Firebrand','+4 power per point.'],
  ['Wayfarer','+5% movement speed and +2 focus per second per point.']
 ]
-export const levelCap=12
+export const levelCap=18
 export const xpFor=l=>400+118*(l-1)+13*(l-1)**2
 export const heroicLevel=7
 export const heroics=[
@@ -53,7 +53,10 @@ export const heroics=[
  ['Thunderhawk',39,28,25,'Send a hawk after your prey. Three dives follow its movement and spread static to a nearby foe each time.']
 ]
 // Icons refer to the dedicated 4 × 4 painted heroic and status atlas.
+import {sustenance} from './catalog/provisions.mjs'
 export const buffs={
+ ...sustenance,
+ rested:{icon:7,sheet:'heirlooms',name:'Well rested',note:'You earn 25% more experience from defeated enemies. Rest in a tavern for eight seconds.'},
  molten:{icon:2,sheet:'arts',name:'Molten Aegis',note:'35% less damage. Each incoming hit lights a charge.'},
  parallax:{icon:6,sheet:'arts',name:'Parallax',note:'Your next two Starfall Threads echo once.'},
  bark:{icon:10,sheet:'arts',name:'Elderbark',note:'30% less damage. Receive 25% more healing.'},

@@ -78,6 +78,14 @@ impl Actor {
                     3.05
                 } else if a.beast(r) {
                     (match a.kind.as_str() {
+                        "doe" => 2.17,
+                        "roe" | "memoria" | "stag" | "hart" => 2.514,
+                        "fisher" | "lutra" => 1.262,
+                        "marten" => 1.358,
+                        "vixen" | "silverfox" | "mayor" => 1.551,
+                        "dung" | "lapis" | "bailiff" | "silkback" => 1.397,
+                        "lancer" | "plume" | "sunbird" | "pretender" => 2.354,
+                        "krait" | "vine" | "mirage" | "ouro" => 1.864,
                         "moth" | "couture" | "lanternfly" => 2.26,
                         "reeve" | "gander" => 2.03,
                         "crab" | "hermit" | "fiddler" => 1.19,
@@ -195,7 +203,10 @@ impl Actors {
             a.motion.mounted = v.mounted;
             a.motion.fighting = v.combat;
             a.motion.work = v.work.and_then(|(i, duration, start)| {
-                let node = r.nodes.get(i)?;
+                let node = r
+                    .nodes
+                    .get(i)
+                    .or_else(|| r.npcs.get(i.checked_sub(r.nodes.len())?))?;
                 Some(crate::actors::trades::Activity::new(
                     node,
                     duration,
@@ -239,6 +250,15 @@ impl Actors {
             a.max_hp = info.3 as f32;
             a.level = info.2;
             a.motion.fighting = !e.victim.is_empty();
+            a.motion.pace = match info.1 {
+                20 => 1.83,
+                21 => 1.391,
+                22 => 1.447,
+                23 => 1.132,
+                24 => 2.79,
+                25 => 1.114,
+                _ => 0.,
+            };
             a.motion.span = a.look.as_ref().map_or(1., |a| a.size(r));
         }
         for (id, x, z, angle, walking) in &s.post {

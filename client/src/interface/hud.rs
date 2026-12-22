@@ -12,6 +12,7 @@ pub struct Hud {
     pub drag_binding: Option<super::bindings::Drag>,
     pub refund: bool,
     pub info: String,
+    pub last_craft: (String, String, usize),
     pub npc: String,
     pub item: String,
     pub selected_slot: String,
@@ -94,18 +95,8 @@ impl Hud {
                     15.,
                     WHITE,
                 );
-            } else if let Some(task) = &g.snapshot.me.gather {
-                let bar = center(x, y - 179., 241., 26.);
-                meter(
-                    ui,
-                    bar,
-                    task.duration - task.left + g.elapsed,
-                    task.duration,
-                    GOLD,
-                    BRASS,
-                    &task.trade,
-                );
-                ui.border(bar.expand(2.), 1., RIM)
+            } else if g.snapshot.me.gather.is_some() {
+                self.work_meter(ui, g, center(x, y - 179., 406., 62.));
             } else if let Some(a) = self.interaction(g) {
                 let text = if a.lootable {
                     format!("[F]   Loot {}", a.name)

@@ -15,7 +15,7 @@ impl Assets {
         #[cfg(debug_assertions)]
         let pak: &'static [u8] = std::fs::read(concat!(env!("OUT_DIR"), "/everchime.pak"))?.leak();
         ensure!(
-            pak.len() >= 8 && &pak[..4] == b"EC02",
+            pak.len() >= 8 && &pak[..4] == b"EC03",
             "Unsupported asset file"
         );
         let len = u32::from_le_bytes(pak[4..8].try_into()?) as usize;
@@ -59,6 +59,67 @@ impl Assets {
 mod art_checks {
     use super::*;
     use crate::content::Rules;
+
+    #[test]
+    fn native_models_cover_every_wearable_and_resident() -> Result<()> {
+        let assets = Assets::bundled()?;
+        let rules = Rules::read(&assets)?;
+        let check = |file: &str| -> Result<()> {
+            let item = assets.get(&format!("mesh/{file}"))?;
+            ensure!(item.len() > 56 * 3, "Missing geometry {file}");
+            Ok(())
+        };
+        let mut weapons = Vec::new();
+        for (id, it) in &rules.items {
+            match it.slot.as_str() {
+                "" => (),
+                "bag" => {
+                    for fit in ["light", "cloak"] {
+                        check(&format!("bag/{fit}/{id}"))?;
+                    }
+                }
+                "ring" => check(&format!("ring/{id}"))?,
+                "charm" => {
+                    check(&format!("charm/base/{id}"))?;
+                    for (chest, item) in &rules.items {
+                        if item.slot == "chest" {
+                            check(&format!("charm/{chest}/{id}"))?;
+                        }
+                    }
+                }
+                "weapon" => {
+                    let class = it.c.unwrap();
+                    let model = match id.as_str() {
+                        "lance" | "wand" | "bough" | "bow" => "dawn",
+                        k if k.starts_with("starter") => "starter",
+                        k if k.starts_with("star") => "star",
+                        _ => id.as_str(),
+                    };
+                    let mesh = assets.get(&format!("mesh/{class}/weapon/{model}"))?;
+                    for (other, other_mesh) in &weapons {
+                        assert!(
+                            &mesh != other_mesh,
+                            "Repeated weapon model for {id} and {other}"
+                        );
+                    }
+                    weapons.push((id, mesh));
+                }
+                slot => {
+                    for style in 0..rules.classes.len() * 2 {
+                        check(&format!("{style}/{slot}/{id}"))?;
+                        if slot == "shirt" {
+                            check(&format!("{style}/chest/{id}"))?;
+                        }
+                    }
+                }
+            }
+        }
+        for npc in &rules.npcs {
+            check(&format!("npc/{}", npc.face))?;
+            assets.get(&format!("bind/{}", npc.face))?;
+        }
+        Ok(())
+    }
 
     #[test]
     fn every_item_owns_distinct_painted_pixels() -> Result<()> {

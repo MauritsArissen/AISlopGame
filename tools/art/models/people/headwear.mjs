@@ -1,4 +1,5 @@
 import {PI,TAU,T,X,Y,Z,S,chain} from '../../render/math.mjs'
+import {localHead} from './finery.mjs'
 import {mix,smooth} from '../../../../shared/world.mjs'
 import {surface,fabric,metal,ink,hue,shade,lock,band,stud,cream,gold,ring,stoneCut,patch,leather,signed} from './sculpt.mjs'
 
@@ -124,7 +125,12 @@ function diadem(m){
  stud(m,.019,.423,.327,.013,pearl)
 }
 export function headwear(m,a){
- if(a.gear.head==='regent'){diadem(m);return}
+ if(a.set){
+  if(a.hood)hood(m,a)
+  return localHead(m,a)
+ }
+ if(a.turban)return localHead(m,{...a,set:'silken'})
+ if(a.crown||a.gear.head==='regent'){diadem(m);return}
  if(a.gear.head==='visor'){helm(m,a);return}
  if(a.hood){hood(m,a);return}
  if(a.civil){hat(m,a);return}

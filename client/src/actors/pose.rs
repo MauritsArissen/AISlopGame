@@ -58,6 +58,7 @@ pub struct Motion {
     pub ground: [f32; 2],
     pub hooves: [f32; 4],
     pub span: f32,
+    pub pace: f32,
     pub windup: f32,
     pub attention: f32,
     pub gaze: f32,
@@ -375,6 +376,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         speed * (1. - 0.84 * air)
     };
     let work = m.work.map(|task| task.lean()).unwrap_or_default();
+    let job_turn = m.work.map(|task| task.turn()).unwrap_or_default();
     let gaze = m.gaze;
     let notice = m.attention;
     let look = if portrait {
@@ -414,10 +416,10 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         _ => 0.283 * thrust,
     };
     b[0] = hips
-        * ry(-0.122 * wave - 0.083 * idle + yaw * 0.61 + turn * 0.35)
+        * ry(-0.122 * wave - 0.083 * idle + yaw * 0.61 + turn * 0.35 + job_turn * 0.44)
         * rz(0.048 * wave + 0.026 * weight);
     b[1] = hips
-        * ry(0.152 * wave + 0.049 * idle + yaw + turn + 0.27 * gaze)
+        * ry(0.152 * wave + 0.049 * idle + yaw + turn + 0.27 * gaze + job_turn)
         * rx(0.204 * travel * (1. - 0.68 * m.slow)
             + 0.016 * breath
             + 0.044 * ready
@@ -436,6 +438,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             } else {
                 0.21 * ((t * 0.42).sin() * 3.).tanh() * (1. - notice) + 0.73 * gaze
             }
+            - job_turn * 0.627
             - turn * 0.87
             - yaw * 0.84)
         * rx(-0.142 * travel * (1. - 0.68 * m.slow)

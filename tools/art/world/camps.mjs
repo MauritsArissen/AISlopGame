@@ -6,7 +6,7 @@ import {emblem,gem,gilt,edge,dark,leather,iron} from '../models/regalia.mjs'
 import {bell,flag,lamp,wood,oak,stone,steel} from './structures.mjs'
 const {cos,sin,abs}=Math
 const sides=[-1,1]
-const palette=['22418a','4c7142','b74528','587331','62429c','347292','cd8421','a5373d','3b76a7','ba482a','237570','216895','7138a6','4a7b94']
+const palette=['22418a','4c7142','b74528','587331','62429c','347292','cd8421','a5373d','3b76a7','ba482a','237570','216895','7138a6','4a7b94','a51f36','0e8075','da692a']
 
 function crate(m,x,y,z,k=1){
  m.at(chain(T(x,y,z),S(k)),()=>{

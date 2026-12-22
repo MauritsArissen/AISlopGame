@@ -32,6 +32,14 @@ impl HeroSummary {
 #[derive(Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct Gathering {
+    pub start: f64,
+    pub verb: String,
+    pub low: f32,
+    pub high: f32,
+    pub attempted: bool,
+    pub perfect: bool,
+    pub product: String,
+    pub remaining: u32,
     pub trade: String,
     pub left: f32,
     pub duration: f32,

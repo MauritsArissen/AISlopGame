@@ -1,3 +1,4 @@
+import {armament} from './armory.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../../render/math.mjs'
 import {shade,lock,band,stud,ring,patch,stoneCut,stone,ink,fabric,metal,leather,cream,gold,boot,belt,sole,surface} from './sculpt.mjs'
 import {jewel,clasp,pocket,crest,plume} from './insignia.mjs'
@@ -27,8 +28,25 @@ function haft(m,a,quality){
 
 function spear(m,a,tier){
  const [cloth,deep,trim,light,steel,accent]=a.palette
- const c=tier===2?'fbf7d8':tier===1?'78c6da':'a2bfce'
- const h=tier===2?1.371:1.291
+ if(tier===1){
+  const blade=[[0,1.269,.011],[.073,.957,.027],[.045,.839,.047],[-.046,.839,.047],[-.079,.962,.027]]
+  patch(m,blade,'e9ecf1',metal,.059)
+  patch(m,[[0,1.269,.013],[.073,.957,.031],[.045,.839,.052],[0,.881,.063]],'889bb4',metal,.061)
+  for(const s of [-1,1]){
+   const h=s>0?.31:.204,back=s<0
+   const axe=[[.016*s,.722,.041],[.151*s,.764,.046],[h*s,back?.684:.554,.011],[s*(h+.045),.796,.002],[h*s,back?.961:1.074,.005],[.159*s,.907,.028],[s*.011,.882,.042]]
+   patch(m,axe,'e5e8ec',metal,.051)
+   const inner=axe.map(([x,y,z])=>[x*.85,.814+(y-.814)*.757,z+.016])
+   patch(m,inner,back?'3e5a84':'a5202b',metal,.071)
+   band(m,[axe[1],axe[0],axe[6],axe[5]],.018,steel,metal)
+  }
+  m.loft([[.573,.044],[.649,.073],[.821,.052],[.893,.071],[.942,.054]],10,steel,metal)
+  for(const h of [.607,.668,.88])ring(m,[[h-.01,.076],[h+.008,.075]],trim,metal)
+  jewel(m,0,.802,.071,.061,'ae2426',1.293,trim)
+  return
+ }
+ const c='fbf7d8'
+ const h=1.371
  const blade=[[0,h,.009],[.074,.96,.024],[.137,.789,.019],[.06,.676,.038],[-.06,.676,.038],[-.137,.789,.019],[-.074,.96,.024]]
  patch(m,blade,cream,metal,.052)
  for(let s of [-1,1]){
@@ -45,7 +63,20 @@ function spear(m,a,tier){
 
 function astrolabe(m,a,tier){
  const [cloth,deep,trim,light,steel]=a.palette
- const color=tier===2?'ffae6a':light
+ if(tier===1){
+  // The dawn setting twists up around a shard of raw nightglass.
+  for(let i=0;i<3;i++){
+   const path=Array.from({length:26},(_,j)=>{
+    const u=j/25,k=u*8+i*TAU/3,r=.033+.153*u*u
+    return [r*sin(k),.405+.693*u,r*cos(k),.82+.31*sin(u*PI)-.801*u**9]
+   })
+   band(m,path,.044,i===0?'88829d':'dcd6e2',metal,7)
+   band(m,path.map(([x,y,z,k])=>[1.16*x,y-.016,1.16*z,k]),.011,'f4debd',metal,6)
+  }
+  stoneCut(m,0,.992,0,.118,'aa6ad6',1.621)
+  return
+ }
+ const color='f4b0d7'
  for(let s of [-1,1]){
   const curve=[[0,.601,0,.067],[s*.144,.703,0,.052],[s*.228,.869,0,.041],[s*.198,1.021,0,.032],[s*.143,1.154,0,.001]]
   lock(m,curve,trim,[0,0,1],metal)
@@ -55,8 +86,14 @@ function astrolabe(m,a,tier){
  m.loop(0,.901,.007,.172,.013,cream,metal,26,1.12)
  m.at(chain(T(0,.913,0),Z(.62),X(.92)),()=>m.loop(0,0,0,.204,.009,steel,metal,20))
  m.at(chain(T(0,.907,0),Z(-.35),X(-1.07)),()=>m.loop(0,0,0,.194,.008,trim,metal,20))
- stoneCut(m,0,.917,0,.105,color,1.49)
- stoneCut(m,-.019,.946,.066,.029,'ffe5fe',2.24)
+ m.at(chain(T(0,.92,0),Z(-.215)),()=>{
+  const edge=Array.from({length:10},(_,i)=>{
+   const r=i%2?.074:.166
+   return [sin(TAU*i/10)*r,cos(TAU*i/10)*r,i%2?.051:.008]
+  })
+  patch(m,edge,'9c3e99',stone,.061)
+  for(let i=0;i<10;i++)m.face(edge[i],edge[(i+1)%10],[0,0,.126],null,i%2?color:'dc68ae',stone,1,1,[0,0,1])
+ })
  for(let i=0;i<5+tier*2;i++){
   const t=i*TAU/(5+tier*2)
   stoneCut(m,.27*sin(t),.924+.296*cos(t),-.04,.019+.003*tier,light,1.43)
@@ -65,13 +102,33 @@ function astrolabe(m,a,tier){
 
 function bough(m,a,tier){
  const [cloth,deep,trim,light,steel]=a.palette
+ if(tier===1){
+  const crook=Array.from({length:24},(_,j)=>{
+   const u=j/23,t=u*TAU*1.164,r=.268-.192*u
+   return [-.054+r*cos(t),.864+r*sin(t),0,.054-.029*u]
+  })
+  m.tube([[0,.592,0,.049],[.116,.681,0,.054],...crook],'a66630',leather,8)
+  for(let i=0;i<5;i++){
+   const s=i%2?1:-1
+   m.at(chain(T(s*.117,.664+i*.044,.022),Z(-s*(1.46-i*.206)),S(.227)),()=>plume(m,'6da743',cream))
+  }
+  for(let j=0;j<5;j++)m.at(chain(T(.091,.809,.074),Z(TAU*j/5)),()=>{
+   lock(m,[[0,0,0,.014],[.014,.09,.024,.056],[.012,.151,.013,.046],[0,.178,.018,.006]],cream,[0,0,1],fabric)
+  })
+  stud(m,.091,.807,.132,.055,gold)
+  return
+ }
  for(let s of [-1,1]){
   lock(m,[[0,.561,0,.042],[s*.095,.676,0,.069],[s*.194,.814,0,.041],[s*.177,.967,0,.042],[s*.056,1.107,-.02,.005]],s>0?'955928':'aa743b',[0,0,1],leather)
   for(let j=0;j<4;j++)m.at(chain(T(s*(.116+.018*j),.694+.083*j,0),Z(-s*(1.312-.231*j)),S(.177+.02*tier)),()=>plume(m,j%2?'489653':'9aba4a',cream))
  }
  for(let i=0;i<6;i++)m.at(chain(T(0,.761,.047),Y(i*TAU/6),X(.82)),()=>{
-  lock(m,[[0,0,0,.024],[0,.113,.031,.061],[0,.18,.059,.004]],i%2?'e6e5ad':cream,[0,0,1],fabric)
+  lock(m,[[0,0,0,.024],[0,.113,.031,.061],[0,.18,.059,.004]],i%2?'d05473':'f68d9c',[0,0,1],fabric)
  })
+ for(let j=0;j<5;j++)m.at(chain(T(.081,.986,.091),Z(j*TAU/5)),()=>{
+  lock(m,[[0,0,0,.026],[0,.112,.033,.073],[.017,.17,.018,.043],[.031,.19,.021,.006]],j%2?'fb8197':'e85781',[0,0,1],fabric)
+ })
+ stud(m,.082,.986,.148,.06,gold)
  stoneCut(m,0,.896,.034,.103,light,1.45)
  stoneCut(m,-.018,.923,.097,.03,'ffffbd',1.72)
  band(m,[[-.193,.87,0],[-.258,.714,0],[-.28,.562,0]],.006,trim)
@@ -124,17 +181,34 @@ function buckler(m){
 }
 
 function bow(m,a,tier){
- const [cloth,deep,trim,light,steel,accent]=a.palette
+ const [cloth,deep,trim,light]=tier===2?['6268cc','1f294d','a2b8ea','6cfafe']:tier?['687893','28314a','bcc6c9','b5e3fc']:a.palette
   for(let s of [-1,1]){
    const limb=[[0,0,0,.032],[.052,s*.211,0,.049],[.026,s*.387,0,.044],[-.083,s*.564,0,.051],[-.208,s*.771,0,.028],[-.17,s*.897,0,.006]]
    lock(m,limb,deep,[0,0,1],leather)
    band(m,limb.map(([x,y,z,r])=>[x+.026,y,z,r*18]),.02,trim,metal)
    band(m,limb.map(([x,y,z,r])=>[x-.014,y,z+.029,r*16]),.013,cloth,metal)
-   if(tier)for(let j=0;j<3;j++){
-    const x=.036-j*.023,y=s*(.247+j*.078)
-    patch(m,[[x,y,.027],[x+.123,y+.031*s,.017],[x+.187,y+.182*s,-.013],[x+.031,y+.083*s,.017]],j%2?light:trim,metal,.042)
+   if(tier===2){
+    // Hooked storm vanes frame a bolt carved into each limb. The two
+    // faces remain visible both at full draw and strapped to the saddle.
+    for(let j=0;j<3;j++){
+     const x=.036-j*.04,y=s*(.217+j*.114)
+     const blade=[[x,y,.027],[x+.131,y+.055*s,.017],[x+.194,y+.246*s,-.013],[x+.038,y+.109*s,.017]]
+     patch(m,blade,j===1?'4356a3':trim,metal,.042)
+     band(m,blade.slice(0,3),.007,'d9ddfd',metal)
+    }
+    for(let side of [-1,1]){
+     const z=.047*side
+     band(m,[[.036,s*.193,z],[.063,s*.343,z],[-.03,s*.306,z],[.084,s*.427,z],[-.133,s*.495,z],[-.066,s*.631,z],[-.204,s*.731,z]],.014,light,stone)
+     jewel(m,.013,s*.354,z,.047,light,1.4,trim)
+    }
+    m.tube([[-.209,s*.776,0,.033],[-.266,s*.813,0,.023],[-.23,s*.909,0,.009],[-.193,s*.912,0,.001]],trim,metal,6)
+   }else if(tier){
+    for(let i=0;i<5;i++){
+     const x=i*.045,y=s*(.443+x)
+     band(m,[[-.024-x*.707,y,.039],[-.015-x*.72,y+s*.017,.046],[.033-x*.794,y+.055*s,.017]],.013,trim)
+    }
+    jewel(m,.024,s*.29,.039,.037,light,1.254,trim)
    }
-   if(tier)jewel(m,.013,s*.354,.054,.047,light,1.4,trim)
    const string=tier?light:'eadcb0'
    const n=[0,0,1],p=m.vertex([-.211,s*.787,-.003],n,[0,0],string,ink)
    m.vertex([-.211,s*.787,.003],n,[1,0],string,ink)
@@ -148,6 +222,10 @@ function bow(m,a,tier){
 }
 
 export function mainHand(m,a){
+ if(a.carved){
+  if(a.c!==3)haft(m,a,2)
+  return armament(m,a)
+ }
  const tier=a.gear.weapon==='star'?2:a.gear.weapon==='dawn'?1:0
  if(tier===0)return apprentice(m,a)
  if(a.c===3)return bow(m,a,tier)

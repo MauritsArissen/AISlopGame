@@ -59,99 +59,7 @@ function windowGlass(m,x,y,z,r,h,shutters=false){
   })
  })
 }
-function door(m){
- arch(m,0,.01,.124,.91,1.72,.17,beam,6)
- frame(m,0,.01,.15,.967,1.706,'ded5c7',.158)
- for(let i=-4;i<=4;i++){
-  let h=1.7+Math.sqrt(.83-i*i*.04)
-  m.timber(i*.197,h*.5,.169,.189,h,.079,oak)
- }
- for(let y of [.236,1.615])m.timber(0,y,.222,1.79,.138,.07,steel,13)
- m.loop(.471,1.062,.288,.089,.023,gilt,12,13)
- for(let i=-4;i<=4;i++)gem(m,i*.19,1.615,.264,.039,gilt)
- m.timber(0,.081,.423,2.52,.184,.782,stone,4)
- m.timber(0,.176,.288,2.234,.137,.531,stone,4)
-}
-function roof(m,w,d,y,rise,material){
- const outer=w*.5+.79,half=d*.5+.73
- function p(s,t,z){
-  const u=z/half
-  return [s*outer*t,y+rise*(1-t*1.36+.36*t*t)+.196*u*u+.184*t*t*t*t,z]
- }
- for(let s of [-1,1]){
-  for(let i=0;i<7;i++)for(let j=0;j<6;j++){
-   let a=i/7,b=(i+1)/7,z1=-half+j*half/3,z2=z1+half/3
-   const positions=[p(s,b,z1),p(s,b,z2),p(s,a,z2),p(s,a,z1)]
-   let ids=positions.map(([x,y,z],i)=>m.vertex([x,y,z],[s*.74,.82,-z*.01],[(z+half)*.408,Math.abs(x)*.487],'e8e5e9',material))
-   m.tri(ids[0],ids[1],ids[2]);m.tri(ids[0],ids[2],ids[3])
-  }
-  for(let z of [-half,half]){
-   let pts=Array.from({length:10},(_,i)=>[...p(s,i/9,z),.182])
-   m.tube(pts,beam,6,8)
-   m.tube(pts.map(([x,y,z])=>[x,y-.091,z+Math.sign(z)*.132,.049]),oak,6,6)
-  }
-  m.tube([-1,-.5,0,.5,1].map(t=>[...p(s,1,t*half),.174]),beam,6,8)
- }
- m.tube([-1,-.75,-.5,-.25,0,.25,.5,.75,1].map(t=>[...p(1,0,t*half),.23]),'977358',6,10)
- for(let s of [-1,1]){
-  m.at(chain(T(0,0,s*d*.5),Y(s===1?0:PI)),()=>{
-   m.face([-w*.5,y,0],[w*.5,y,0],[0,y+rise-.013,0],null,'fff6d8',5,2,1,[0,0,1])
-   for(let f of [-1,1]){
-    m.beam([0,y+.142,.082],[w*.207*f,y+rise*.504,.082],.164,.144,beam)
-    m.beam([w*.42*f,y,.076],[0,y+rise-.076,.076],.213,.147,beam)
-   }
-   m.timber(0,y+rise*.5,.091,.211,rise,.174,beam)
-   windowGlass(m,0,y+.3,.194,.49,.684)
-  })
- }
-}
-export function cottage(m,w,d,mat,kind){
- const levels=kind==='inn'?2:1,baseH=3.18
- m.timber(0,.308,0,w+.12,1.376,d+.12,stone,4)
- for(let j=0;j<levels;j++){
-  const h=j*baseH,ww=w+j*.532,dd=d+j*.532
-  m.timber(0,h+1.62,0,ww,3.226,dd,'fff6dd',5)
-  for(let i=0;i<4;i++)m.at(Y(PI*.5*i),()=>{
-   const width=i%2?dd:ww,length=i%2?ww:dd
-   m.at(T(0,h,length*.5),()=>{
-    for(let s of [-1,1]){
-     for(let v of [.472,.168]){
-      const x=s*width*v
-      m.timber(x,1.67,.041,.242,3.367,.211,beam)
-      m.beam([x,2.22,.065],[x-s*.739,3.092,.065],.127,.138,beam)
-     }
-     if(j)m.beam([s*width*.451,-.589,-.237],[s*width*.451,.052,.245],.252,.183,beam)
-     windowGlass(m,s*width*.312,1.023,.041,.483,1.115,width>7)
-    }
-    for(let u of [.261,3.143])m.timber(0,u,.084,width+.29,.249,.263,beam)
-    if(i===0&&!j){
-     door(m)
-     lamp(m,-1.37,2.233,.34)
-    }else if(j||i%2===0)windowGlass(m,0,.914,.018,.54,1.27)
-   })
-  })
- }
- const h=levels*baseH+.08
- roof(m,w+(levels-1)*.52,d+(levels-1)*.52,h,w*.437,mat)
- m.timber(-w*.283,h+1.428,-d*.257,1.04,4.96,1.09,'ddd0ba',4)
- for(let y of [3.65,4.03])m.timber(-w*.283,h+y,-d*.257,1.28,.236,1.316,stone,4)
- if(kind==='inn'){
-  m.timber(0,3.178,d/2+.63,w*.87,.3,1.42,wood)
-  for(let i=-7;i<=7;i++)m.timber(i*w*.052,3.738,d/2+1.24,.104,1.03,.099,beam)
-  m.timber(0,4.21,d/2+1.24,w*.82,.115,.132,oak)
-  flag(m,-2.61,4.162,d/2+1.361,1.14,2.41,'952234')
-  flag(m,2.61,4.162,d/2+1.361,1.14,2.41)
- }
- if(kind==='forge'){
-  m.timber(0,1.146,d*.5+.371,3.02,2.28,1.21,'a29b96',4)
-  m.at(T(0,.17,d*.5+1.024),()=>{
-   arch(m,0,0,.061,.942,.843,.107,'512830',13)
-   frame(m,0,0,.126,.98,.834,'b9b1ae',.154)
-   for(let i=-4;i<=4;i++)m.tube([[i*.17,.187,.18,.164],[i*.168,.46+.1*cos(i*12),.171,.116],[i*.131,.621+.226*sin(i*8),.112,.001]],i%2?'ff6914':'ffbc22',-2)
-  })
- }
-}
-function spire(m,y,r,h,mat){
+export function spire(m,y,r,h,mat){
  m.loft([[y-.2,r*.901],[y,r*1.09],[y+h*.085,r],[y+h*.3,r*.61],[y+h*.52,r*.37],[y+h*.89,r*.119],[y+h,r*.04]],12,'dce1ea',mat,{u:r*2.7,v:h*.46})
  for(let i=0;i<12;i++){
   m.at(Y(i*PI/6),()=>m.tube([[0,y,r*1.11,.079],[0,y+h*.085,r,.079],[0,y+h*.3,r*.62,.057],[0,y+h*.53,r*.38,.046],[0,y+h*.9,r*.112,.029],[0,y+h,.01,.013]],'b4925b',12,5))
@@ -209,7 +117,7 @@ export function structure([kind,x,z,q,w,d,roof]){
    spire(m,6.846,1.719,5.127,8)
   })
   frame(m,0,-.62,0,w*.397,3.031,'56425c',.612)
- }else cottage(m,w,d,roof,kind)
+ }else throw Error('Unsupported structure '+kind)
  return m
 }
 export function sails(){
@@ -221,4 +129,3 @@ export function sails(){
  })
  return m
 }
-

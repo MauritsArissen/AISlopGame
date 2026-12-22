@@ -1,6 +1,8 @@
 // Author an activity for each community and habitat. Search a small ring
 // around that site for solid, level, dry ground beside the trails.
 import {settlements,ground,foothold,pathDistance,bridgeAt,shoreline,dist,limit,zone} from './terrain.mjs'
+import {isPool} from '../catalog/harvest.mjs'
+import {rooms,indoors} from './rooms.mjs'
 import {npcs,waystones,landmarks} from './sites.mjs'
 import {occupied,block} from './footprints.mjs'
 
@@ -11,6 +13,8 @@ const footprints={
  banner:[.42,5.64], hutch:[2.38,1.68], orchard:[2.68,1.54], cairn:[2.05,2.15]
 }
 const villages={
+ rose:['banner','pavise','memorial'],arbor:['starcap','orchard','hiveyard'],
+ silk:['mailbox','cookpot','drums'],fox:['hutch','orchard'],lion:['glass','banner'],reed:['net','net','mailbox'],
  cross:['hiveyard','orchard','hiveyard'],marsh:['drums','tent','pavise'],
  frost:['cairn','banner','memorial'],kiln:['glass','cookpot','drums'],
  lantern:['net','mailbox','banner'],tide:['net','cookpot','net'],
@@ -35,7 +39,7 @@ const habitats={
 const {sin,cos,abs}=Math
 export function encampments(camps,spawns,nodes){
  const props=[]
- const safe=[...waystones,...npcs,...landmarks]
+ const safe=[...waystones,...npcs,...landmarks,...rooms.map(r=>r.approach)]
  function build(origin,kinds,range,settled=false){
   for(const [j,kind] of kinds.entries()){
    const [w,h]=footprints[kind]
@@ -46,8 +50,8 @@ export function encampments(camps,spawns,nodes){
     const p={x,z}
     if(Math.max(abs(x),abs(z))>limit-9||Math.hypot(x,z)<32)continue
     if(!foothold(x,z)||ground(x,z)<.06||pathDistance(x,z)<radius+2.99||shoreline(x,z)<radius+8.8||bridgeAt(x,z,4.5))continue
-    if(occupied(x,z,radius+1.28)||safe.some(v=>dist(v,p)<radius+3.1))continue
-    if(nodes.some(v=>dist(v,p)<radius+(v.kind==='fish'?6.62:2.68)))continue
+    if(indoors(x,z)||occupied(x,z,radius+1.28)||safe.some(v=>dist(v,p)<radius+3.1))continue
+    if(nodes.some(v=>dist(v,p)<radius+(isPool(v.kind)?7.31:2.68)))continue
     if(spawns.some(v=>dist(v,p)<radius+3.02)||props.some(v=>dist(v,p)<5.4+radius))continue
     if(!settled&&settlements.some(v=>dist(v,p)<v.r+2.1))continue
     if([[1,1],[-1,-1],[-1,1],[1,-1]].some(([u,v])=>abs(ground(x+u*w*.44,z+v*w*.44)-ground(x,z))>.43))continue
