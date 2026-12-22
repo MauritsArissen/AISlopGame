@@ -38,7 +38,7 @@ resident('silk','lapidary',-1.97,-.21,'adil','Adil Suncoin','Guild assayer',69,3
  'My scales are very sensitive. The shadow of a rumour will tip them.','Jewelcrafting',['gold','silver','wire','polish'])
 resident('silk','tailor',-1.87,.27,'sola','Sola Spindle','Carpet weaver',70,2,
  'The first thing I teach a flying carpet is how to land. Most of them learn.','Tailoring',['thread','silk','wool','hawser'])
-resident('fox','tavern',-1.94,.39,'writ','Justice Writ','Circuit judge',71,1,
+resident('fox','tavern',-1.94,.39,'writ','Justice Writ','The Hung Jury',71,1,
  'Court is in session until the first tray of pies comes out. The jury can smell them already.','Cooking',['hotpie','bread','focus'])
 resident('fox','woodshop',-1.35,-.28,'tap','Tap McGill','Cabinet maker',72,3,
  'The biggest cupboard I ever made held a whole council. Had to put a long handle on the inside.','Woodworking',['board','stave','oaklog'])
@@ -46,7 +46,7 @@ resident('lion','library',-1.4,.4,'nila','Nila Lacquer','Scene painter',73,1,
  'Set a painted sky beside a real one. You can always tell mine. I remember to put in the stars.','Alchemy',['bud','lily','ink','polish'])
 resident('lion','tavern',-1.37,-.28,'orrie','Orrie Overtone','The Open Stage',74,3,
  'Stories go on after supper. All parts open. That includes the dragon.','Cooking',['potion','focus','hotclaw','bread'])
-resident('reed','tavern',-2.47,.45,'fin','Finn Flotsam','Retired shipwright',75,0,
+resident('reed','tavern',-2.47,.45,'fin','Finn Flotsam','The Brass Buoy',75,0,
  'I built a boat for every member of this band. Should have built one for the instruments as well.','Woodworking',['oaklog','board','hawser','fish','potion'])
 resident('reed','kitchen',-1.28,-.38,'brine','Briny May','Soup adjudicator',76,2,
  'Stir clockwise for soup, widdershins for chowder. Never change directions mid-stew.','Cooking',['fish','bread','whiskercut','feast'])

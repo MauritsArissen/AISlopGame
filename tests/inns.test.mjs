@@ -9,6 +9,7 @@ test('all taverns have a reachable host, saved lodging, safe arrivals, revival a
  const inns=rooms.filter(n=>n.use==='tavern')
  const hosts=npcs.filter(n=>n.mirror)
  assert.equal(hosts.length,inns.length)
+ assert.equal(new Set(hosts.map(n=>n.role)).size,hosts.length,'Each inn needs a distinct destination name')
  for(const inn of inns){
   const host=hosts.find(n=>n.room===inn.id)
   assert(host,inn.town)

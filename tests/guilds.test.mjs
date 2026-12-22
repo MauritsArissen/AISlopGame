@@ -140,3 +140,48 @@ test('observers receive cosmetic deltas and never see crafting progress, unlocks
  send(p,'companion',{id:''});send(p,'barding',{id:''})
  assert.deepEqual(packet().users,[[p.id,mask,'','']])
 })
+
+
+test('a fresh hero can follow the play guide and earn Thimble on ordinary work',()=>{
+ // The fixture only moves us between locations. No money, items, ranks,
+ // perfect timing inputs or quest flags are granted by the test.
+ const {tick,add,place,send,realm}=fixture(),p=add()
+ function work(npc,id,count=1){
+  place(p,npc)
+  send(p,'craft',{npc,id,count})
+  assert.equal(p.gather?.product,id)
+  tick(3*count)
+  assert(p.inventory[id])
+ }
+ for(const [item,count] of [['oaklog',4],['ore',2]]){
+  const sites=nodes.filter(n=>n.kind===item).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))
+  for(const node of sites.slice(0,count)){
+   place(p,node)
+   const index=nodes.indexOf(node)
+   send(p,'gather',{index})
+   tick(3)
+   assert(realm.depleted.has(index))
+  }
+  assert(p.inventory[item]>=count)
+ }
+ work('edwin','board')
+ work('tor','ingot')
+ work('edwin','plane')
+ send(p,'use',{id:'plane'})
+ work('edwin','board',3)
+ assert.equal(p.inventory.curl,1)
+ place(p,'wren')
+ send(p,'buy',{npc:'wren',id:'hide'})
+ send(p,'buy',{npc:'wren',id:'polish'})
+ assert.equal(p.inventory.hide,1)
+ assert.equal(p.inventory.polish,1)
+ assert.equal(p.coins,9)
+ work('edwin','rocker')
+ const money=p.coins
+ place(p,'wren')
+ send(p,'deliver',{id:'rocker',npc:'wren'})
+ send(p,'companion',{id:'thimble'})
+ assert.equal(p.coins-money,136)
+ assert.equal(p.companion,'thimble')
+ assert(!p.inventory.rocker)
+})

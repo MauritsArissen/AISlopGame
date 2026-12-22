@@ -1,10 +1,10 @@
-# Everchime v0.4.0
+# Everchime v0.5.0
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
 ## Choose a realm
 
-**Play online with friends** by saving [Everchime.exe](https://mmorpg.mauritsa.nl/) to a writable personal folder and opening it. The game connects to `server.mauritsa.nl` over QUIC on UDP 8788. If UDP is blocked, it can use secure WebSockets on port 443. Look for **QUIC** or **WSS** on the login screen and below the minimap. You can also use `client/Everchime.exe` from the ZIP. Online play requires a live realm. If it says the realm is offline, use the local option while the host finishes deployment.
+**Play online with friends** by saving [Everchime.exe](https://mmorpg.mauritsa.nl/) to a writable personal folder and opening it. The game connects to `server.mauritsa.nl` over QUIC on UDP 8788. If UDP is blocked, it can use secure WebSockets on port 443. Look for **QUIC** or **WSS** on the login screen and below the minimap. You can also use `client/Everchime.exe` from the ZIP. If your friends are playing online, launch the EXE directly so you all enter the same realm.
 
 **Play on this PC** by fully extracting the ZIP and double-clicking **Play Everchime.bat**. It starts the native game and a separate loopback realm with the included Node runtime. No installation is needed. Press Enter in the console or close the game to stop both. Closing the console also stops both processes. For a second client on the same PC, open a terminal in this folder and run `.\client\Everchime.exe --local PORT` with the port shown by the launcher. Create a different account for each player.
 
@@ -13,7 +13,7 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 ## Getting started
 
 1. Choose **Create an account**. Use 3–24 letters, numbers or underscores starting with a letter, and a unique password of 10–128 characters. Keep it safe. The game has no password reset or email recovery.
-2. Select your class and appearance. Pick a hero name of 3–16 letters or digits starting with a letter. Press **Enter world**. Each account holds up to eight heroes.
+2. Select your class and appearance. Pick a preset and adjust the hair, beard, face markings and colours. Pick a hero name of 3–16 letters or digits starting with a letter. Press **Enter world**. Each account holds up to eight heroes.
 3. Your tunic, trousers and shoes give no stats. Press **B** and right-click the Initiate’s weapon to equip it. Your portrait, preview and in-world model use the gear you wear. Open **K** and click **Locate trainer** on a spell you haven't learned. Talk to your trainer with **F** to learn two more spells for free.
 4. Approach Keeper Orrin in the market. Press **F**, accept his quest and take the north road to Hunt Captain Ida. Finish the conversation and accept her wolf hunt. Hold **1** after selecting a wolf with **Tab**. Move around trunks and buildings if they block your spell. Approach a sparkling body and right-click or press **F** to collect loot.
 5. Equip the gloves from your first quest reward with **B**. Talk to Nesta for provisions, bags and vault access. Talk to Tor for equipment or smithing. You can try on gear without buying it. Hover an item to see it on your character, then select and equip it. Drag the model to rotate it.
@@ -26,18 +26,23 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 | WASD, Q / E, Space, Z, V | Move, rotate, jump, toggle autorun, toggle walk or run |
 | Drag either mouse button, wheel | Orbit the camera with the pointer hidden. Release to return it to its original position. Scroll to zoom. |
 | F or right-click | Interact with a nearby NPC, waystone, landmark, resource or lootable body |
+| F while working | Try for a bonus as the marker crosses the green section |
 | Tab / Shift + Tab | Cycle enemies |
 | Left-click, F1 through F5 | Select a target, yourself or a party member |
 | Right-click an enemy, T | Start or toggle repeated basic attacks |
 | 1 through 9 | Your saved action bar. Hold a direct attack to repeat it. |
 | Ground spell shortcut | Aim after learning and binding the spell. Left-click to place it. Right-click or Escape cancels. |
 | G | Heroic ability once trained at level 7, even if you moved its shortcut |
-| R, H | Ride or dismount, recall to Bellhaven |
+| R, H | Ride or dismount, recall to your chosen inn or Bellhaven |
 | C, B, J | Character, bags, quests |
 | K, N | Spellbook, talents |
-| P, O, M | Professions, party, map |
+| I, P, U | Item guide, professions, guild orders and collection |
+| O, M | Party, map |
 | Enter | Chat. Use /p for party, /s for local, /world for everyone and /w Name message or /r message for whispers |
-| Escape, F11 | Close panel, clear target, open settings or toggle fullscreen |
+| Escape | Cancel, close a panel, clear a target or open settings |
+| F10, F11, F12 | Hide or restore the interface, toggle fullscreen, save a photo |
+
+**Taking a photo** works with the interface visible or hidden. F12 saves the 3D view as a PNG in the `Pictures/Everchime` folder under your home directory. It leaves out names, chat and the HUD. Choose High in the graphics menu for the full window resolution. You can still move, jump, zoom and orbit with the HUD hidden. Press Escape to bring it back. The world keeps running.
 
 ## Set up your bar
 
@@ -68,6 +73,12 @@ Right-click a player frame to invite, whisper or inspect equipment. Click a name
 
 Drag windows by the title bar. Right-click a unit frame and choose **Move frames**, or choose **Edit frames** in the Escape menu. Moving any highlighted frame moves the whole group. Choose **Unlink frames** to place player, target and party separately. The party list stays together. Choose **Lock frames** when done. The menu also has **Reset positions** and **HUD size** for high-resolution and ultrawide displays.
 
+## Find a place to stay
+
+Walk through the doors of houses, workshops, inns and the two great halls. In Bellhaven, look for **Min Nutmeg** at the Tin Cup, northwest of the square. Take **Eight Seats for One** to learn trades while preparing breakfast for a giant. Stand still in an inn for eight seconds to earn **Well rested**. It grants 25% more experience from enemies for 15 minutes.
+
+Choose **Set home** at any innkeeper for free. **H** brings you back there outside combat and you revive there after death. Right-click the Hearthstone on your bar to mark home. Choose **Unbind** at your current inn to restore Bellhaven. **Inn mirror** lets you preview a change of appearance. Confirming a new look costs eight copper. You can hide your helmet for free in **C** and keep its stats.
+
 ## Beyond Bellhaven
 
 Track a story in **J**. The gold trail follows your objective. On the map, scroll to zoom, drag to pan, click to mark a destination and right-click to clear it. A pin takes priority and paints an aqua trail. Use **Hide trail** for a clear map. Discover a waystone with **F** before traveling to it from another. Learn Chestnut Reins from the bags after buying them or helping Lark. Use **Space** to jump fences or land on a barrel or bench. Time a jump to clear a Raking Rush as it lands.
@@ -81,8 +92,34 @@ Loot before the enemy respawns. Hover a body to see how much time remains. Coins
 | Westwatch | Corporal Dell | Decode a very expensive request for furniture. |
 | Kettletop | Brass Tallow | Track down a kettle that affects the weather. |
 | Mosswake | Rush Fen | Catch the moths that keep tailoring the laundry. |
+| Reedwake · 7 | Kit Kipper | Put a shipwrecked orchestra back together. |
+| Crownfast · 11 | Rosamund Vale | Find out who led the royal hunt through the orchard. |
+| Crownfast · 11 | Clovis Parch | Climb both sides of the south gate to investigate the watch payroll. |
+| Foxrun · 12 | Velvet Paws | Represent the foxes in a naming dispute. |
+| Thornweald · 12 | Marlow Stave | Find a lost cuckoo and coax an old tree to sleep. |
+| Thornweald · 12 | Pip Whittle | Visit the shrike nests above the town. |
+| Sunsilk · 14 | Zuri Sunchaser | Follow the trail of an impossible water bill. |
+| Sunsilk · 14 | Rima Saffron | Turn the tea garden telescope on a very small moon. |
+| Lionglass · 15 | Jax Copperpin | Bring night back to the outdoor theatre. |
 
-Open **P** to browse recipes. Click an ingredient to find its source or open a recipe for it. Gather herbs, fish from ripples and mine copper. Every third seam from Mining 3 yields bonus Sun Amber if you have room. Craft beside a merchant with the matching trade. Try making Piper’s Crab Cakes for extra materials on alternating harvests. Watch for envelope markers on the minimap. Traveling merchants pause when you talk to them and pay extra for one requested material.
+Numbers in the first column are suggested levels for the new stories. The current level cap is 18.
+
+## From raw materials to a finished order
+
+**I** opens the item guide. Search for a name, choose a result and use **Sources** to locate a merchant, camp or gathering spot. **Uses** shows what an ingredient can become. **Try on** previews gear, including complete sets. Wearing two, four or six pieces of one set activates its bonuses. Your actual equipment stays unchanged until you equip it in your bags.
+
+The reagent roll holds raw materials and crafted parts separately from your backpack. Use **Sell junk** at a shop to sell the vendor scraps while keeping usable materials. The journal tracks quest finds separately. One meal, one elixir and one treatment can be active together.
+
+Open **P** to browse recipes. Click an ingredient to see its source or open a recipe for it. Collect herbs, mine ore, catch fish, cut wood and excavate relics. Craft beside someone with the matching trade. Shift-click the craft button to make up to five batches. Press **F** once in the green section of each job for a bonus. A normal job still succeeds if you miss. Move or press Escape with the panel closed to stop work.
+
+Try your first guild order in Bellhaven.
+
+1. Open **U**, select **Woodworking** and find the **Little Bench Plane**. Cut four Honeyleaf Oaks. Use **P** to turn the first log into boards at Edwin Elm’s bench. At Woodworking rank 2, combine two boards and one Bell Bronze to make the plane. Smelt two Sun Copper at Tor’s forge, or buy the bronze from Beau Brass if you have spare copper.
+2. Use the plane from your bag to keep it permanently. Turn the remaining logs into boards. A perfect result or three regular jobs will earn a **Silken Shaving**.
+3. At Woodworking rank 3, combine the shaving with two boards and a Thick Pelt and a tin of Fiddlehead Polish to make **Galloping Gert**. Wren Little sells both ingredients for 15 copper in total. Mark her in **U**. Bring the finished order to Wren Little for 136 copper and a guild seal.
+4. Open **U → Collection** to summon Thimble. Each new order unlocks a companion. Repeat orders pay copper and experience. At 3, 6, 9 and 12 different seals, equip new riding looks, ending with Nightbloom. Learn Chestnut Reins before riding.
+
+Traveling merchants have envelope markers on the minimap. They pause when you talk to them and pay extra for a requested material.
 
 ## Saving your character
 
