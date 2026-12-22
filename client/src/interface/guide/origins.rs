@@ -78,6 +78,44 @@ fn quest_links(list: &mut Vec<Link>, r: &Rules, p: &Hero, q: &Quest, target: &st
         ));
     }
 }
+// Outside the live snapshot only direct players to places where the
+// courier actually pauses. Prefer an in-sight carrier to a distant stop.
+fn post<'a>(
+    sites: impl Iterator<Item = &'a Site>,
+    s: &Snapshot,
+    origin: Vec2,
+    order: bool,
+    coin: u32,
+) -> Option<Link> {
+    let (n, at, waiting) = sites
+        .flat_map(|n| {
+            let live = s.post.iter().find(|(k, ..)| k == &n.id);
+            let stops = n.stops.iter().map(move |&v| (n, Vec2::from(v), true));
+            live.into_iter()
+                .map(move |(_, x, z, ..)| (n, Vec2::new(*x, *z), false))
+                .chain(stops)
+        })
+        .min_by(|(_, x, a), (_, y, b)| {
+            a.cmp(b).then_with(|| {
+                x.distance_squared(origin)
+                    .total_cmp(&y.distance_squared(origin))
+            })
+        })?;
+    let label = if order { "Post order" } else { "Buy from" };
+    let status = if waiting {
+        "Meet at stop"
+    } else {
+        "On this road"
+    };
+    Some(Link::new(
+        format!("{label}  ·  {}", n.name),
+        format!(
+            "{coin} copper  ·  {status}  ·  {:.0} m",
+            at.distance(origin)
+        ),
+        Destination::Pin(at),
+    ))
+}
 pub(super) fn sources(r: &Rules, s: &Snapshot, origin: Vec2, id: &str) -> Vec<Link> {
     use Destination::*;
     let p = &s.me;
@@ -178,6 +216,15 @@ pub(super) fn sources(r: &Rules, s: &Snapshot, origin: Vec2, id: &str) -> Vec<Li
             Pin(n.pos()),
         ));
     }
+    if let Some(shop) = post(
+        r.couriers.iter().filter(|n| n.shop.iter().any(|k| k == id)),
+        s,
+        origin,
+        false,
+        item.price,
+    ) {
+        list.push(shop)
+    }
     for (stock, label) in [
         (&r.guaranteed_drops, "Always carried"),
         (&r.chance_drops, "Chance to drop"),
@@ -243,7 +290,8 @@ pub(super) fn sources(r: &Rules, s: &Snapshot, origin: Vec2, id: &str) -> Vec<Li
     list
 }
 
-pub(super) fn uses(r: &Rules, p: &Hero, origin: Vec2, id: &str) -> Vec<Link> {
+pub(super) fn uses(r: &Rules, s: &Snapshot, origin: Vec2, id: &str) -> Vec<Link> {
+    let p = &s.me;
     use Destination::*;
     let item = &r.items[id];
     let mut list = vec![];
@@ -280,13 +328,14 @@ pub(super) fn uses(r: &Rules, p: &Hero, origin: Vec2, id: &str) -> Vec<Link> {
             Collection,
         ));
     }
-    if let Some(n) = r.couriers.iter().find(|n| n.order == id) {
-        let coin = super::price(item, true);
-        list.push(Link::new(
-            format!("Post order  ·  {}", n.name),
-            format!("{coin} copper  ·  Wait here for the courier"),
-            Pin(n.pos()),
-        ));
+    if let Some(order) = post(
+        r.couriers.iter().filter(|n| n.order == id),
+        s,
+        origin,
+        true,
+        super::price(item, true),
+    ) {
+        list.push(order)
     }
     for q in r.quests.values() {
         if q.objectives.iter().any(|(o, key, _)| {

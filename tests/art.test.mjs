@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {items} from '../shared/content.mjs'
-import {beasts} from '../shared/world.mjs'
+import {beasts,npcs,couriers} from '../shared/world.mjs'
 import {orders} from '../tools/art/models/people/orders.mjs'
 import {wildlife} from '../tools/art/models/wild/index.mjs'
 import {projector} from '../tools/art/render/drape.mjs'
@@ -19,6 +19,17 @@ test('every item, including all dyed starter appearances, owns its icon',()=>{
  assert.throws(()=>iconIndex({...items,copy:{icon:15,sheet:'supplies'}}),/Shared icon/)
  assert.throws(()=>iconIndex({copy:{icon:36}}),/invalid icon/)
  assert.throws(()=>iconIndex({copy:{icon:0,sheet:'unknown'}}),/unknown sheet/)
+})
+
+test('every resident and courier uses an authored model and the postal uniform is distinct',()=>{
+ const cast=[...npcs,...couriers]
+ assert.equal(new Set(cast.map(n=>n.id)).size,cast.length)
+ assert.equal(new Set(cast.map(n=>n.name)).size,cast.length)
+ for(const n of cast){
+  const character=outfit({c:n.c,npc:n.face})
+  assert.equal(character.id,n.face,n.name)
+  assert.equal(character.job==='courier',couriers.includes(n),n.name)
+ }
 })
 
 test('clothes inherit the point of contact and barycentric skin weights from either side',()=>{

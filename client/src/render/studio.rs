@@ -4,7 +4,7 @@ use super::{
     camera::Camera,
     gpu::{Gpu, Target},
     gui::Painter,
-    mesh::Batch,
+    mesh::{Batch, Instance},
     pipeline::Renderer,
 };
 use crate::{
@@ -116,7 +116,7 @@ impl Studio {
             look.add(
                 &renderer.library,
                 &mut self.batch,
-                rotation,
+                Instance::at(rotation),
                 &pose,
                 0.,
                 if req.full && !req.close {

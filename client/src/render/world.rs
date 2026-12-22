@@ -19,6 +19,32 @@ pub struct World {
     arm: f32,
     last_time: f32,
 }
+// Fade only actors between the orbit camera and its subject. Sampling the
+// sight line at the actor's chest keeps both boots and head in one silhouette.
+// A combatant at the player's depth stays opaque, even from a steep angle.
+fn foreground(eye: Vec3, forward: glam::Vec4, base: Vec3, size: f32, wide: bool) -> Option<f32> {
+    let ray = forward.truncate();
+    let delta = base - eye;
+    if delta.length_squared() > (forward.w + size * 5.).powi(2) {
+        return None;
+    }
+    let chest = delta + Vec3::Y * size * 1.04;
+    let depth = chest.dot(ray);
+    let margin = forward.w - depth;
+    let lateral = chest.dot(ray.cross(Vec3::Y).normalize_or_zero()).abs();
+    let height = (ray.y * depth - delta.y) / size;
+    let radius = size * if wide { 1.38 } else { 0.64 };
+    // The orbit can put an NPC a metre to the side yet closer to the
+    // eye. Compare its body with the player's projected width there.
+    let width = if wide { 0.72 } else { 0.33 };
+    let overlap = width * size + 0.38 * (depth / forward.w).clamp(0., 1.);
+    let across = 1. - smooth(0.37 * overlap, overlap, lateral);
+    let vertical = smooth(-0.74, 0.19, height) * (1. - smooth(2.07, 3.10, height));
+    let intervene = smooth(0.51, 1.81, margin) * across * vertical;
+    let close = 1. - smooth(radius + 0.88, radius + 2.17, chest.length());
+    Some((intervene * 0.91).max(close * smooth(0.06, 0.83, margin)))
+}
+
 impl World {
     pub fn new(g: &Gpu, r: &mut Renderer, t: &Terrain, rules: &Rules) -> Self {
         Self {
@@ -123,7 +149,15 @@ impl World {
                 let slot = r.library.skeleton(b, &f.look.kind, &pose);
                 b.add(
                     r.library.id(&f.mesh),
-                    Instance::at(transform).skin(slot, 0.),
+                    Instance::at(transform)
+                        .foreground(foreground(
+                            cam.eye.truncate(),
+                            cam.forward,
+                            ground,
+                            f.scale,
+                            true,
+                        ))
+                        .skin(slot, 0.),
                 );
                 let base = vec3(ground.x, f.floor + 0.026, ground.z);
                 let d = f.scale * 0.86;
@@ -140,6 +174,17 @@ impl World {
             }
             let yaw = ry(a.angle);
             let size = look.size(rules);
+            let fade = if a.id == g.snapshot.me.id {
+                None
+            } else {
+                foreground(
+                    cam.eye.truncate(),
+                    cam.forward,
+                    p,
+                    if a.motion.mounted { 1.46 } else { size },
+                    a.motion.mounted || look.beast(rules),
+                )
+            };
             let root = Mat4::from_translation(p) * yaw * scale(size);
             // Settle creatures onto their flanks about their centre of mass,
             // keeping both the body and its loot marker at the kill position.
@@ -177,16 +222,18 @@ impl World {
                 let palette = r.library.skeleton(b, "horse", &mount);
                 b.add(
                     mesh,
-                    Instance::at(root * scale(horse.size(rules))).skin(palette, 0.),
+                    Instance::at(root * scale(horse.size(rules)))
+                        .foreground(fade)
+                        .skin(palette, 0.),
                 );
             }
             if let Some(activity) = a.motion.work {
                 let tool = root * activity.transform(&pose);
                 let (name, partner) = activity.kind.tools();
-                b.add(r.library.id(name), super::mesh::Instance::at(tool));
+                b.add(r.library.id(name), Instance::at(tool).foreground(fade));
                 let other = partner.map(|key| {
                     let at = root * activity.bench_tool(&pose, 1);
-                    b.add(r.library.id(key), super::mesh::Instance::at(at));
+                    b.add(r.library.id(key), Instance::at(at).foreground(fade));
                     at
                 });
                 super::effects::gathering(b, &cam, t, rules.water, tool, other, activity);
@@ -196,7 +243,14 @@ impl World {
             } else {
                 Display::Armed
             };
-            look.add(&r.library, b, root, &pose, a.flash, display);
+            look.add(
+                &r.library,
+                b,
+                Instance::at(root).foreground(fade),
+                &pose,
+                a.flash,
+                display,
+            );
             let support = if a.lift > 0. {
                 t.support(a.pos, a.y)
             } else {
@@ -221,5 +275,31 @@ impl World {
         super::effects::draw(b, &cam, g, t, rules.water);
         r.render(gpu, b, target, cam);
         cam
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_a_foreground_silhouette_is_dimmed() {
+        let eye = vec3(0., 1.53, 6.);
+        let facing = Vec3::NEG_Z.extend(6.);
+        let fade = |x, z| foreground(eye, facing, vec3(x, 0., z), 1., true).unwrap_or_default();
+        assert_eq!(fade(0., 5.), 1.);
+        assert!(fade(0., 3.2) > 0.88);
+        assert!(fade(1.3, 3.2) < fade(0., 3.2));
+        // A shopkeeper is closer to the eye but beside the hero.
+        assert_eq!(
+            foreground(eye, facing, vec3(0.8, 0., 1.78), 1.075, false),
+            Some(0.)
+        );
+        for (x, z) in [(0., 0.), (0., -4.), (2.5, 2.), (-13., -11.)] {
+            assert_eq!(fade(x, z), 0.);
+        }
+        assert_eq!(
+            foreground(eye, facing, vec3(0., -4., 3.), 1., true),
+            Some(0.)
+        );
     }
 }

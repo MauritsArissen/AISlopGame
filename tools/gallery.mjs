@@ -41,8 +41,8 @@ const add=(name,settings={})=>{
 const kit={head:'visor',hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',bag:'pack',weapon:'star0'}
 add('postorder',{panel:'Talk',npc:'wax',c:3,world:false,heroState:{inventory:{fang:6,claw:3,potion:4}},setup:({send,tick},p)=>{send(p,'talk',{npc:'wax'});tick(.8)}})
 add('offer',{panel:'Shop',npc:'wax',c:3,world:false,sell:true,item:'fang',heroState:{inventory:{fang:6,claw:3,potion:4}}})
-for(const [i,name] of ['wax','lash','oak','snowcap','leaf','slagmail','saltmail'].entries()){
- add('contract'+i,{npc:name,panel:'Talk',world:false,c:2,heroState:{inventory:{claw:3,fang:4,hide:1,amber:7,silk:2,horn:1,fish:2}}})
+for(const [i,name] of ['wax','lash','oak','snowcap','leaf','slagmail','saltmail','rosette','bogletter','sundrop','sockbag','playbill','seapost'].entries()){
+ add('contract'+i,{npc:name,panel:'Talk',world:false,c:2,heroState:{inventory:{claw:3,fang:4,hide:1,amber:7,silk:2,horn:1,fish:2,plume:2,glowcap:3,sunpetal:4,brush:2,carapace:2,craw:3}}})
  add('courier'+i,{world:false,c:2,yaw:i%3===0?-.92:i%3===1?.37:1.75,pitch:.106,distance:5.7,setup:({realm,place},p)=>{
   const t=realm.post.get(name)
   p.angle=Math.PI

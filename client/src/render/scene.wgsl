@@ -202,7 +202,12 @@ fn character(f:Fragment,n:vec3f,dir:vec3f,shade:f32)->vec3f{
     let layer=f.kind;
     // Objects between the camera and hero recede smoothly near the centre
     // of the frame. The shadow pass and authoritative collision stay intact.
-    if(f.cutaway>.5 || layer==16 || layer==17){
+    if(f.cutaway < -0.5){
+        // Share the screen-space threshold between all layers, so stacked
+        // clothing and armour don't get more opaque with every overdraw.
+        let grain=fract(52.982*fract(dot(f.clip.xy,vec2f(.06711,.00583))));
+        if(grain<max(-1.-f.cutaway,1.-smoothstep(.76,1.62,d))){discard;}
+    }else if(f.cutaway>.5 || layer==16 || layer==17){
         let near=dot(pos-scene.eye.xyz,scene.forward.xyz);
         let centre=length(cross(pos-scene.eye.xyz,scene.forward.xyz));
         let end=scene.forward.w;

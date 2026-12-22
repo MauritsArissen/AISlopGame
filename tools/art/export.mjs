@@ -32,6 +32,7 @@ import {structure,sails} from './world/structures.mjs'
 import {district,localTower,trim} from './world/skyline.mjs'
 import {trails} from './world/trails.mjs'
 import {cartography,extent} from './world/cartography.mjs'
+import {habitats} from './world/habitats.mjs'
 import {campsite} from './world/camps.mjs'
 import {market} from './world/market.mjs'
 import {relic,waystone} from './world/relics.mjs'
@@ -149,7 +150,7 @@ const buildings=[{kind:'market',name:'market',x:0,z:0,y:0,yaw:0}]
 for(const {x,z,alongZ} of world.bridges)buildings.push({name:'crossing',kind:'bridge',x,z,y:0,yaw:alongZ?-Math.PI*.5:0})
 for(const {x,z} of world.waystones)buildings.push({name:'waystone',kind:'waystone',x,z,y:world.ground(x,z),yaw:Math.atan2(-x,-z)})
 for(const {x,z,kind,region,yaw} of world.scenery){
- const name='camp/'+kind+(['glass','jaws','hiveyard','orchard','starcap'].includes(kind)?'':'/'+region)
+ const name='camp/'+kind+(Object.hasOwn(habitats,kind)||['glass','jaws','hiveyard','orchard','starcap'].includes(kind)?'':'/'+region)
  if(!index['mesh/'+name])mesh(name,campsite(kind,region))
  buildings.push({name,kind:'camp',x,z,y:world.ground(x,z),yaw})
 }
@@ -274,7 +275,7 @@ const data={
   return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}
  }),
  extent,bridges:world.bridges.map(b=>[b.x,b.z,b.alongZ]),radius:terrainGrid(),grades:world.grades,water,limit,buildings,rooms:world.rooms.map(({id,x,z,q,w,d,ceiling})=>({id,x,z,w:q%2?d:w,d:q%2?w:d,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
- camps,couriers:world.couriers.map(({stops,...n})=>n),
+ camps,couriers:world.couriers.map(({stops,...n})=>({...n,stops:stops.filter(([, ,wait])=>wait>=7).map(([x,z])=>[x,z])})),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}
 }
 put('rules',Buffer.from(JSON.stringify(data)),true)

@@ -43,6 +43,14 @@ impl Instance {
         self.info[3] = 1.;
         self
     }
+    // Positive values cut scenery away locally. Negative values apply a
+    // single screen door pattern to the whole intervening actor and gear.
+    pub fn foreground(mut self, fade: Option<f32>) -> Self {
+        if let Some(amount) = fade {
+            self.info[2] = -1. - amount;
+        }
+        self
+    }
     pub fn cutaway(mut self) -> Self {
         self.info[2] = 1.;
         self

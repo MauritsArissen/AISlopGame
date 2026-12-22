@@ -83,6 +83,7 @@ pub struct Site {
     pub angle: Option<f32>,
     pub shop: Vec<String>,
     pub order: String,
+    pub stops: Vec<[f32; 2]>,
     pub station: String,
     pub town: String,
     pub guild: String,

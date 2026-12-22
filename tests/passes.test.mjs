@@ -81,6 +81,7 @@ test('encampments belong to their habitat and stand clear of trails and other ac
   assert(represented.has(site.id),site.id)
  }
  for(const {type} of camps)assert(represented.has(type),type)
+ for(const kind of ['rub','earth','bower','hatch','molt','holt'])assert(scenery.some(s=>s.kind===kind),kind)
  for(const prop of scenery){
   const {kind,x,z,w}=prop,r=w*.59
   assert(!steep(x,z)&&ground(x,z)>.05,kind)

@@ -1,6 +1,6 @@
 // Personal features are shared by character creation, portraits and world models.
 // Grouping by visual identity keeps the townsfolk independent of combat classes.
-import {locals,patrons} from './locals.mjs'
+import {locals,patrons,provincialPost} from './locals.mjs'
 import {orders} from './orders.mjs'
 import {homespun} from './travel.mjs'
 const gold=['264975','162b47','dfa650','ffcf54','8eacc0','b74335']
@@ -72,7 +72,7 @@ profiles.push(
  ['905234','242031','ba8347','short',1.01,1,['284f70','231d32','dca641','67ddca','8394a3','d58d54'],{job:'smith',beard:'moustache',glasses:true,elf:true}],
  ['d99164','692c22','7b9d91','pony',.98,1.014,['a86531','422534','f7b459','ceba7a','806d62','8a4456'],{job:'ferry',fine:true,freckles:true,scar:true,smile:.7}]
 )
-profiles.push(...locals,...patrons)
+profiles.push(...locals,...patrons,...provincialPost)
 const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
  id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
 }))

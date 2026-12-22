@@ -10,6 +10,7 @@ const footprints={
  hiveyard:[2.78,1.9], washing:[3.8,2.38], cookpot:[1.65,2.06], mailbox:[1.33,2.3],
  net:[3.04,2.32], tent:[3.93,3.8], pavise:[2.33,2.65], memorial:[1.79,4.78],
  jaws:[2.56,2.7], glass:[2.91,4.4], drums:[1.87,1.53], starcap:[2.44,2.47],
+ rub:[2.56,3.71],earth:[3.46,1.8],bower:[3.06,3.74],hatch:[2.65,2.13],molt:[2.6,3.1],holt:[3.55,2.34],
  banner:[.42,5.64], hutch:[2.38,1.68], orchard:[2.68,1.54], cairn:[2.05,2.15]
 }
 const villages={
@@ -34,6 +35,12 @@ const habitats={
  ivory:['pavise','tent'],choir:['memorial'],queen:['banner','pavise'],
  gander:['hutch'],reeve:['hutch','banner'],crab:['net'],hermit:['mailbox','net'],
  fiddler:['net'],ram:['cairn'],flue:['cookpot'],copperhorn:['glass'],
+ doe:['rub'],stag:['rub'],vixen:['earth'],plume:['bower'],lancer:['bower','banner'],
+ roe:['rub','orchard'],pretender:['bower','memorial'],
+ marten:['earth'],silverfox:['earth'],hart:['rub'],silkback:['hatch'],vine:['molt'],
+ mayor:['earth','mailbox'],memoria:['rub','starcap'],
+ sunbird:['bower'],dung:['hatch'],lapis:['hatch'],krait:['molt'],mirage:['molt'],
+ bailiff:['hatch','glass'],ouro:['molt','memorial'],fisher:['holt'],lutra:['holt','net'],
  moth:['starcap'],couture:['washing'],lanternfly:['memorial']
 }
 const {sin,cos,abs}=Math
@@ -63,6 +70,9 @@ export function encampments(camps,spawns,nodes){
  }
  for(const s of settlements)if(villages[s.id])build(s,villages[s.id],s.r*.56,true)
  for(const id of ['dell','tess','gull'])build(npcs.find(n=>n.id===id),['banner','tent','cookpot'],7.42)
- for(const camp of camps)build(camp,habitats[camp.type]||['tent'],camp.count===1?8:9.58)
+ for(const camp of camps){
+  if(!habitats[camp.type])throw Error('Missing habitat for '+camp.type)
+  build(camp,habitats[camp.type],camp.count===1?8:9.58)
+ }
  return props
 }

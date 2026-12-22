@@ -508,7 +508,7 @@ impl Hud {
         let links = if state.tab == 0 {
             origins::sources(r, &g.snapshot, g.driver.pos, id)
         } else {
-            origins::uses(r, p, g.driver.pos, id)
+            origins::uses(r, &g.snapshot, g.driver.pos, id)
         };
         let pages = links.len().div_ceil(ROWS);
         if pages > 1 {
@@ -654,6 +654,30 @@ mod tests {
     }
 
     #[test]
+    fn guide_pins_the_courier_when_nearby_or_the_closest_scheduled_stop() {
+        let r = Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
+        for n in &r.couriers {
+            let mut s = crate::net::replication::Snapshot::default();
+            let at = glam::Vec2::from(*n.stops.last().expect("needs a waiting stop"));
+            let trace = |s: &crate::net::replication::Snapshot| {
+                let options = origins::uses(&r, s, at, &n.order);
+                let found = options.iter().find(|l| l.title.contains(&n.name)).unwrap();
+                let Destination::Pin(v) = found.destination else {
+                    panic!("Not a map destination")
+                };
+                v
+            };
+            assert_eq!(trace(&s), at);
+            let live = at + glam::vec2(8., 3.);
+            s.post.push((n.id.clone(), live.x, live.y, 0., true));
+            assert_eq!(trace(&s), live);
+            let links = origins::sources(&r, &s, at, &n.shop[0]);
+            assert!(links.iter().any(|l| l.title.contains(&n.name)
+                && matches!(l.destination,Destination::Pin(v) if v==live)));
+        }
+    }
+
+    #[test]
     fn every_item_can_be_found_and_has_a_use() {
         let r = Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
         let mut guide = Guide::default();
@@ -669,7 +693,7 @@ mod tests {
             let links = origins::sources(&r, &state, glam::Vec2::ZERO, id);
             assert!(!links.is_empty(), "No way to obtain {id}");
             assert!(
-                !origins::uses(&r, &state.me, glam::Vec2::ZERO, id).is_empty(),
+                !origins::uses(&r, &state, glam::Vec2::ZERO, id).is_empty(),
                 "No use for {id}"
             );
         }

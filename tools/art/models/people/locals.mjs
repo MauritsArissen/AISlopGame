@@ -56,3 +56,14 @@ export const patrons=[
  ['d58250','f0a134','508571','bun',.976,.949,spice,{job:'vendor',freckles:true,fine:true,smile:1,glasses:true}],
  ['b86b48','bfb3bf','d37c32','braid',1.1,1.01,sun,{job:'keeper',fine:true,paint:'sun',smile:.43,age:.75,elf:true}]
 ]
+
+
+// Crownfast, Thornweald, Sunsilk, Foxrun, Lionglass and Reedwake.
+export const provincialPost=[
+ ['ab5939','ad3820','edbb4b','coils',.95,.978,['314c86','2d1d39','ffd67c','ffda9d','7e9799','b12340'],{job:'courier',fine:true,freckles:true,smile:1}],
+ ['87689d','35234c','54cab5','braid',1.033,1.055,['254567','163b3e','e0b566','85ecae','5b7766','80ae4c'],{job:'courier',elf:true,beard:'trim',glasses:true,smile:.36}],
+ ['9e5430','251e2f','64c2cd','silk',.974,1.026,['245680','1c203c','faac33','ffda85','80a4a8','eb7b21'],{job:'courier',fine:true,paint:'sun',smile:.71}],
+ ['c1733d','6f3821','a0c768','swept',1.086,.92,['303f7f','3c2032','d9b560','ffda93','9e9397','e38251'],{job:'courier',elf:true,beard:'goatee',smile:.71,freckles:true}],
+ ['f1ac80','7c151f','57ac96','pony',.93,1.03,['3c4475','361b48','f4bb63','ffe7a7','85849c','ca4381'],{job:'courier',fine:true,brow:.01,smile:.87,glasses:true}],
+ ['985634','e6d9c6','4aa5bb','elder',1.12,1.052,['295585','212c4c','dda456','ffe777','7e9c92','5bc2c3'],{job:'courier',age:.95,beard:'full',scar:true,smile:.56}]
+]

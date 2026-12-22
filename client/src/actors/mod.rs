@@ -15,7 +15,7 @@ use crate::{
     content::{Appearance, Gear, Rules, Site},
     render::mesh::{Batch, Instance, Library},
 };
-use glam::{Mat4, Vec3, vec3};
+use glam::{Vec3, vec3};
 use pose::{Motion, Pose};
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -145,7 +145,7 @@ impl Look {
         &self,
         lib: &Library,
         b: &mut Batch,
-        world: Mat4,
+        instance: Instance,
         pose: &Pose,
         flash: f32,
         display: Display,
@@ -156,7 +156,7 @@ impl Look {
         } else {
             self.kind.clone()
         };
-        let instance = Instance::at(world).skin(lib.skeleton(b, &rig, pose), flash);
+        let instance = instance.skin(lib.skeleton(b, &rig, pose), flash);
         if let Some(id) = self.npc {
             b.add(lib.id(&format!("npc/{id}")), instance);
             return;

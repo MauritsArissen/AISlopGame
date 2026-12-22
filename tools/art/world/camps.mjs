@@ -1,5 +1,6 @@
 // Small stories for the roadside. Meshes share materials with the houses
 // and props in Bellhaven and occupy the same space as the server footprints.
+import {habitats} from './habitats.mjs'
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {emblem,gem,gilt,edge,dark,leather,iron} from '../models/regalia.mjs'
@@ -340,7 +341,7 @@ function cairn(m,cloth){
   gem(m,x,y+.071,z,.072,'ff8819',1.72)
  }
 }
-const builders={hiveyard,washing,cookpot:brazier,mailbox,net,tent,pavise,memorial,jaws,glass,drums,starcap,banner,hutch,orchard,cairn,ballot,satchel,spring}
+const builders={...habitats,hiveyard,washing,cookpot:brazier,mailbox,net,tent,pavise,memorial,jaws,glass,drums,starcap,banner,hutch,orchard,cairn,ballot,satchel,spring}
 export function campsite(kind,region=0){
  const m=new Mesh()
  builders[kind](m,palette[region]??palette[0])
