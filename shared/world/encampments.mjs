@@ -6,6 +6,7 @@ import {rooms,indoors} from './rooms.mjs'
 import {npcs,waystones,landmarks} from './sites.mjs'
 import {occupied,block,streetEdge} from './footprints.mjs'
 
+import {inArena} from './highroads.mjs'
 const footprints={
  hiveyard:[2.78,1.9], washing:[3.8,2.38], cookpot:[1.65,2.06], mailbox:[1.33,2.3],
  net:[3.04,2.32], tent:[3.93,3.8], pavise:[2.33,2.65], memorial:[1.79,4.78],
@@ -14,6 +15,7 @@ const footprints={
  banner:[.42,5.64], hutch:[2.38,1.68], orchard:[2.68,1.54], cairn:[2.05,2.15]
 }
 const villages={
+ chord:['memorial','pavise','banner'],wren:['starcap','washing','hutch'],brass:['glass','banner','cookpot'],
  rose:['banner','pavise','memorial'],arbor:['starcap','orchard','hiveyard'],
  silk:['mailbox','cookpot','drums'],fox:['hutch','orchard'],lion:['glass','banner'],reed:['net','net','mailbox'],
  cross:['hiveyard','orchard','hiveyard'],marsh:['drums','tent','pavise'],
@@ -23,6 +25,9 @@ const villages={
  penny:['hutch','orchard'],rookery:['mailbox','net'],kettle:['cookpot','cairn'],moss:['washing','starcap']
 }
 const habitats={
+ chough:['bower'],lanternhart:['rub','banner'],vespers:['memorial','bower','banner'],
+ whisk:['earth'],widow:['hatch','starcap'],rootsong:['rub','starcap','memorial'],
+ emberasp:['molt'],bronzeax:['hatch','glass'],hourglass:['glass','molt','pavise'],
  wolf:['jaws'],boar:['drums'],dire:['jaws'],alpha:['jaws','cairn'],
  guard:['tent','pavise'],king:['memorial','banner'],shade:['memorial'],cantor:['banner'],
  warden:['pavise','drums'],fenwolf:['jaws'],redmast:['tent','banner'],
@@ -54,6 +59,7 @@ export function encampments(camps,spawns,nodes){
    for(let i=0;i<80;i++){
     const angle=(origin.x+3*origin.z)*.17+j*1.98+i*2.399963
     const d=range*(.85+.049*(i%9)),x=origin.x+d*sin(angle),z=origin.z+d*cos(angle)
+    if(inArena(x,z,12+radius))continue
     const p={x,z}
     if(Math.max(abs(x),abs(z))>limit-9||Math.hypot(x,z)<32)continue
     if(!foothold(x,z)||ground(x,z)<.06||pathDistance(x,z)<radius+2.99||shoreline(x,z)<radius+8.8||bridgeAt(x,z,4.5))continue
@@ -72,7 +78,7 @@ export function encampments(camps,spawns,nodes){
  for(const id of ['dell','tess','gull'])build(npcs.find(n=>n.id===id),['banner','tent','cookpot'],7.42)
  for(const camp of camps){
   if(!habitats[camp.type])throw Error('Missing habitat for '+camp.type)
-  build(camp,habitats[camp.type],camp.count===1?8:9.58)
+  build(camp,habitats[camp.type],inArena(camp.x,camp.z)?16:camp.count===1?8:9.58)
  }
  return props
 }

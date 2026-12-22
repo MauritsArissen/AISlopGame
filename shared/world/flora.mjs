@@ -1,4 +1,5 @@
 import {rng,limit,pathDistance,ground,bridgeAt,shoreline,settlements,zone,crag,steep} from './terrain.mjs'
+import {highlandHunts} from './highroads.mjs'
 import {isPool} from '../catalog/harvest.mjs'
 import {garden} from './streets.mjs'
 import {rooms} from './rooms.mjs'
@@ -18,6 +19,7 @@ function keep(x,z,r){
   }
  }
 }
+for(const [,x,z] of highlandHunts)keep(x,z,17)
 for(const p of [...npcs,...waystones,...landmarks])keep(p.x,p.z,3.54)
 for(const p of rooms)keep(p.approach.x,p.approach.z,5.2)
 for(const p of scenery)keep(p.x,p.z,p.w*.5+4.16)
@@ -49,8 +51,10 @@ function plant(x,z,s,pine,variant=Math.floor(rand()*4)){
 for(const [x,z,s,v] of garden){
  if(streetEdge(x,z)>crownRadius(s,false,v)&&pathDistance(x,z)>2.78+crownRadius(s,false,v)&&!occupied(x,z,s*2.35)&&ground(x,z)>-.19&&!npcs.some(n=>hypot(n.x-x,n.z-z)<3.1))plant(x,z,s,false,v)
 }
-for(let i=0;i<80300;i++){
- const x=(rand()-.5)*(limit*2+56),z=(rand()-.5)*(limit*2+56)
+for(let i=0;i<222000;i++){
+ const span=i<80300?1160:limit*2+56
+ const x=(rand()-.5)*span,z=(rand()-.5)*span
+ if(i>=80300&&max(abs(x),abs(z))<=580||z>530)continue
  if(reserve(x,z)||bridgeAt(x,z,4)||shoreline(x,z)<8.6)continue
  const id=zone(x,z),scar=crag(x,z)
  const rock=rand()<.052+scar*.329
@@ -60,7 +64,9 @@ for(let i=0;i<80300;i++){
  const pine=rand()<([7,8,9].includes(id)?.86:id===15||id===16?0:id===14?.13:forest?.5:.23)
  // Trees by a lane grow shorter. Keep a second margin for moving boughs.
  const path=pathDistance(x,z)
- const s=rock?.53+rand()*1.97:Math.min(.75+rand()*(forest?1.18:.86),(path-3.34)/(pine?4.21:4.68))
+ const grove=!rock&&id>=14&&path>14&&thicket>.12&&sin(x*.048+z*.016)+cos(z*.057)>1.05
+ const growth=grove?(id===15?2.19:1.66):1
+ const s=rock?.53+rand()*1.97:Math.min((.75+rand()*(forest?1.18:.86))*growth,(path-3.34)/(pine?4.21:4.68))
  if(!rock&&s<.667)continue
  const crown=rock?1.1*s:crownRadius(s,pine)
  const room=rock?crown:(pine?1.69:2.54)*s

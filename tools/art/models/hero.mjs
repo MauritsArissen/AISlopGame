@@ -7,6 +7,7 @@ import {head,pigment} from './head.mjs'
 import {torso,waist,skirt} from './people/tailoring.mjs'
 import {bracer,hand,thigh,greave,shoe,mantle} from './people/limbs.mjs'
 import {cloak} from './people/cloak.mjs'
+import {fit} from './people/fitting.mjs'
 import {body} from './people/body.mjs'
 import {sash,trousers,slippers,foldedCuff} from './people/travel.mjs'
 import {mailbag,cap} from './people/post.mjs'
@@ -30,8 +31,9 @@ export function costume(actor,slot){
  const plain=player&&!a.gear.chest,bare=player&&!a.gear.hands,simple=player&&(!a.gear.feet||a.gear.feet==='shoes')
  if(slot!=='weapon')body(m,a,slot)
  if(!slot||slot==='chest'){
-  m.part(0,()=>m.at(S(a.width,1,1),()=>(plain?sash:waist)(m,a)))
-  m.part(1,()=>m.at(S(a.width,1,1),()=>torso(m,a)))
+  if(plain)m.part(0,()=>m.at(S(a.width,1,1),()=>sash(m,a)))
+  else fit(m,a,0,()=>m.at(S(a.width,1,1),()=>waist(m,a)))
+  fit(m,a,1,()=>m.at(S(a.width,1,1),()=>torso(m,a)))
   if(!plain)m.part(15,()=>{
    // Pin the fabric beneath the shoulder straps. Joined vertices on the
    // same cross-section share a bone, including the braid and gold trim.
@@ -49,17 +51,17 @@ export function costume(actor,slot){
  for(let i=0;i<2;i++){
   const side=i*2-1,upper=3+i*3,leg=9+i*3
 
-  if(slot==='shirt'&&(a.gear.shirt==='linen'||a.gear.shirt==='homespun'&&a.c===3))m.part(upper,()=>foldedCuff(m))
-  if(slot==='shirt'&&a.set)m.part(upper,()=>localSleeve(m,a,side))
-  if(!plain&&(!slot||slot==='chest'))m.part(upper,()=>mantle(m,a,side))
+  if(slot==='shirt'&&(a.gear.shirt==='linen'||a.gear.shirt==='homespun'&&a.c===3))fit(m,a,upper,()=>foldedCuff(m))
+  if(slot==='shirt'&&a.set)fit(m,a,upper,()=>localSleeve(m,a,side))
+  if(!plain&&(!slot||slot==='chest'))fit(m,a,upper,()=>mantle(m,a,side))
   if(!slot||slot==='hands'){
-   if(!bare)m.part(upper+1,()=>bracer(m,a,side))
+   if(!bare)fit(m,a,upper+1,()=>bracer(m,a,side))
    m.part(upper+2,()=>hand(m,bare?{...a,civil:true}:a,side))
   }
   if(!slot||slot==='weapon')m.part(20+i,()=>arms(m,a,side))
-  if(!slot||slot==='pants')m.part(leg,()=>(player&&(!a.gear.pants||a.gear.pants==='trousers')?trousers:thigh)(m,a,side))
+  if(!slot||slot==='pants')fit(m,a,leg,()=>(player&&(!a.gear.pants||a.gear.pants==='trousers')?trousers:thigh)(m,a,side))
   if(!slot||slot==='feet'){
-   if(!simple)m.part(leg+1,()=>greave(m,a,side))
+   if(!simple)fit(m,a,leg+1,()=>greave(m,a,side))
    m.part(leg+2,()=>(simple?slippers:shoe)(m,a,side))
   }
  }

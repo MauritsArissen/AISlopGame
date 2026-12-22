@@ -29,6 +29,9 @@ const towns={
  silk:['dome','f2d1a1','9f5134','087c7c','ffd865','278588'],
  fox:['bower','f1c384','693825','7e3425','ffa34a','cd5425'],
  lion:['dome','d89961','773242','245f8e','ffb14f','4454a3'],
+ chord:['fort','e5cdab','432738','652448','ffb259','7e344c'],
+ wren:['bower','b5c890','3e3236','286154','aef5ac','247267'],
+ brass:['dome','f2c184','6c3630','a83824','ffb541','b25626'],
  reed:['harbour','f3cf96','855338','1f6789','ffd572','75ac9b']
 }
 export function localStyle(id){

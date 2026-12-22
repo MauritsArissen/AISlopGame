@@ -62,6 +62,13 @@ impl Look {
             ..Self::default()
         }
     }
+    pub fn preset(&self) -> usize {
+        if self.class < 4 {
+            self.class + 4 * self.style
+        } else {
+            8 + (self.class - 4) * 2 + self.style
+        }
+    }
     pub fn identity(&self) -> usize {
         // Body shapes are shared across classes. NPCs retain their
         // authored identity numbers, which start at 8.
@@ -81,6 +88,13 @@ impl Look {
             return 1.075;
         }
         match rules.skin(&self.kind) {
+            "vespers" => 1.43,
+            "hourglass" => 1.77,
+            "rootsong" => 1.52,
+            "whisk" => 0.94,
+            "bronzeax" => 1.19,
+            "widow" => 0.97,
+            "emberasp" => 1.18,
             "doe" => 0.946,
             "roe" => 1.32,
             "memoria" => 1.446,
@@ -218,7 +232,7 @@ impl Look {
         let prefs = self
             .appearance
             .filter(|p| p.valid(colors))
-            .unwrap_or(colors.presets[id]);
+            .unwrap_or(colors.presets[self.preset()]);
         let painted = instance.pigments(
             colors.skin[prefs.skin].1,
             colors.hair[prefs.hair].1,

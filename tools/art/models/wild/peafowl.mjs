@@ -4,6 +4,8 @@ import {hue,hair,shade,surface,cream,leather,stud,patch,band,metal,gold} from '.
 import {jewel} from '../people/insignia.mjs'
 const {cos,sin,abs}=Math
 const paint={
+ chough:['4d2947','231d32','825273','ce6f41','ffa848','2c1832'],
+ vespers:['eee1b8','442341','912847','a01636','ffc25c','453344'],
  plume:['10549f','18316a','18877c','3cbe86','77d8d1','122851'],
  lancer:['4142ac','221950','5d3b88','3e7ebb','56c7e9','281742'],
  pretender:['b52b38','5f182c','992339','e96939','fff0c4','722036'],
@@ -38,7 +40,7 @@ const profiles=[
 // follows the central shaft so the pattern survives a half-open fan.
 function train(a,i){
  const [p,d,w,c,e,eye]=paint[a.kind],s=(i-6)/6
- const len=(1.68-.366*s*s)*(a.kind==='lancer'&&i%2?.873:1)
+ const len=((a.kind==='chough'?1.21:a.kind==='vespers'?1.9:1.68)-.366*s*s)*(a.kind==='lancer'&&i%2?.873:1)
  const span=.162-.039*s*s
  const shape=(k,l,z=0)=>{
   const width=span*(.114+.251*k+.665*fall(k-.846,.126))*sat((1-k)*26)
@@ -56,7 +58,7 @@ function train(a,i){
    for(const [w0,h,r,col,z] of [[.72,.071,.849,d,.019],[.681,.064,.853,gold,.024],[.523,.057,.857,e,.029],[.366,.042,.847,eye,.034],[.166,.021,.847,p,.039]]){
     surface(m,12,3,(u,v)=>shape(r+h*v*cos(u*TAU),w0*v*sin(u*TAU),z),()=>col,hair)
    }
-   if(a.kind==='pretender'||a.kind==='lancer'){
+   if(['pretender','lancer','vespers'].includes(a.kind)){
     tuft(m,[[...shape(.919,0),.035],[...shape(.968,0,.018),.053],[.121*s,len+.133-.044*(i%2),-.146,.001]],i%2?gold:e)
    }
   })
@@ -120,7 +122,7 @@ export function peafowl(kind){
    stud(m,x,y,z+.016,.026,kind==='pretender'?gold:e)
   }
  })
- if(kind==='pretender')a.attach(2,m=>{
+ if(kind==='pretender'||kind==='vespers')a.attach(2,m=>{
   m.at(chain(T(0,1.21,.354),X(.037)),()=>{
    m.loft([[-.055,.141],[-.043,.161],[.013,.138],[.047,.134]],16,gold,metal)
    jewel(m,0,-.041,.146,.069,'bb1931')

@@ -363,7 +363,9 @@ impl Hud {
             .min_by(|a, b| a.left.total_cmp(&b.left));
         let Some(cast) = danger else { return };
         let left = (cast.left - g.elapsed).max(0.);
-        let dodge = if cast.axis.is_some() {
+        let dodge = if cast.fan.is_some() {
+            "Get behind"
+        } else if cast.axis.is_some() {
             "Sidestep"
         } else if cast.inner > 0. {
             "In or out"

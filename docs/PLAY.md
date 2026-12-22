@@ -1,4 +1,4 @@
-# Everchime v0.5.4
+# Everchime v0.6.0
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -19,7 +19,7 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 ## Getting started
 
 1. Choose **Create an account**. Use 3–24 letters, numbers or underscores starting with a letter, and a unique password of 10–128 characters. Keep it safe. The game has no password reset or email recovery.
-2. Select your class and appearance. Pick a preset and adjust the hair, beard, face markings and colours. Pick a hero name of 3–16 letters or digits starting with a letter. Press **Enter world**. Each account holds up to eight heroes.
+2. Select your class and appearance. Pick a preset and adjust it with 24 hairstyles, 11 facial hair choices, 12 face details and separate colour palettes. Drag the preview to see the back. Pick a hero name of 3–16 letters or digits starting with a letter. Press **Enter world**. Each account holds up to eight heroes.
 3. Your tunic, trousers and shoes give no stats. Press **B** and right-click the Initiate’s weapon to equip it. Your portrait, preview and in-world model use the gear you wear. Open **K** and click **Locate trainer** on a spell you haven't learned. Talk to your trainer with **F** to learn two more spells for free.
 4. Approach Keeper Orrin in the market. Press **F**, accept his quest and take the north road to Hunt Captain Ida. Finish the conversation and accept her wolf hunt. Hold **1** after selecting a wolf with **Tab**. Move around trunks and buildings if they block your spell. Approach a sparkling body and right-click or press **F** to collect loot.
 5. Equip the gloves from your first quest reward with **B**. Talk to Nesta for provisions, bags and vault access. Talk to Tor for equipment or smithing. You can try on gear without buying it. Hover an item to see it on your character, then select and equip it. Drag the model to rotate it.
@@ -90,6 +90,18 @@ Drag windows by the title bar. Right-click a unit frame and choose **Move frames
 Walk through the doors of houses, workshops, inns and the two great halls. In Bellhaven, look for **Min Nutmeg** at the Tin Cup, northwest of the square. Take **Eight Seats for One** to learn trades while preparing breakfast for a giant. Stand still in an inn for eight seconds to earn **Well rested**. It grants 25% more experience from enemies for 15 minutes.
 
 Choose **Set home** at any innkeeper for free. **H** brings you back there outside combat and you revive there after death. Right-click the Hearthstone on your bar to mark home. Choose **Unbind** at your current inn to restore Bellhaven. **Inn mirror** lets you preview a change of appearance. Confirming a new look costs eight copper. You can hide your helmet for free in **C** and keep its stats.
+
+## The High Roads
+
+Each story starts in a capital. Look for its first quest, track it in **J** and follow the trail. Activate the new waystone as you enter town. The three routes have overlapping levels, so you can switch between stories while training for the final hunts.
+
+| Levels | Where to start | First quest | Destination |
+| --- | --- | --- | --- |
+| 11–14 | Clovis Parch in the Crownfast library | A Borrowed Minute | Sister Alto at Highchord Abbey |
+| 12–16 | Fern Half-light in the Thornweald apothecary | A Very Large Patient | Nella Mossbell in Wrenwood |
+| 14–18 | Nadim Noon in the Sunsilk observatory | Rain on Credit | Attar Brass at the Brass Well |
+
+When a red fan opens, step behind the caster. A red ring leaves the centre open. Below half health the three new bosses can cast again straight away. **The Unringing** and **The Thirst of Kings** can turn before the second fan. **Harrow** strikes the centre after the ring, so step out or interrupt the second cast.
 
 ## Beyond Bellhaven
 

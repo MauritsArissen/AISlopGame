@@ -4,13 +4,15 @@ import {hue,hair,shade,stone,cream,leather,ink,patch,band,metal,gold} from '../p
 import {jewel} from '../people/insignia.mjs'
 const {cos,sin,abs}=Math
 const paint={
+ emberasp:['392736','241a28','d65326','ff8a30','994132'],
+ hourglass:['146071','1b2038','efbd58','fff69a','65cfbf'],
  vine:['548038','1f3a2a','f6e766','b5e85b','c63244'],
  krait:['af411e','2c1822','ffbd58','f0bb26','bf2756'],
  mirage:['408599','2d2850','bbfeec','51cdee','d160bd'],
  ouro:['a15c21','372044','ffda62','6df4bb','d8506a']
 }
 export function cobra(kind){
- const a=new Creature(kind),[p,d,w,e,q]=paint[kind],king=kind==='ouro',spread=king?1.14:kind==='krait'?.671:1
+ const a=new Creature(kind),[p,d,w,e,q]=paint[kind],king=['ouro','hourglass'].includes(kind),spread=kind==='hourglass'?1.27:kind==='emberasp'?.812:king?1.14:kind==='krait'?.671:1
  // Fifteen linked trunk origins carry the undulation from the base of
  // the hood to a pointed tail. Adjacent loops share each frame.
  const paths=[]

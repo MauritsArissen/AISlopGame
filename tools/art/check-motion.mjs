@@ -16,15 +16,16 @@ const run=(cmd,args,env={})=>{
 }
 function model(id){
  if(id==='horse')return {sculpture:sculptHorse(),bind:horseBind()}
- if(/^(?:hero|armed|work)[0-7]$/.test(id)){
-  const i=+id.at(-1),a=outfit({c:i%4,style:i>>2})
+ if(/^(?:(?:hero|work)[0-7]|armed(?:[0-9]|1[0-3]))$/.test(id)){
+  const n=Number(id.match(/\d+$/)[0])
+  const i=n<8?n:[3,7,2,6,0,4][n-8],a=outfit({c:i%4,style:i>>2})
   return {sculpture:sculptBody(a),bind:bodyBind(a)}
  }
  return wildlife(id,id==='spirit'?12:beasts[id]?.[1])
 }
 const requested=process.argv.slice(2).filter(s=>s!=='--strict')
-const players=['hero','armed','work'].flatMap(group=>Array.from({length:8},(_,i)=>group+i))
-const ids=requested.length?requested:[...players,'horse','crab','hermit','fiddler','moth','couture','lanternfly','gander','wolf','boar','ram','stag','fisher','vixen','plume','lapis','vine']
+const players=['hero','armed','work'].flatMap(group=>Array.from({length:group==='armed'?14:8},(_,i)=>group+i))
+const ids=requested.length?requested:[...players,'horse','crab','hermit','fiddler','moth','couture','lanternfly','gander','wolf','boar','ram','stag','fisher','vixen','plume','lapis','vine','vespers','rootsong','hourglass','chough','whisk','widow','lanternhart','emberasp','bronzeax']
 mkdirSync('tmp',{recursive:true})
 const work=mkdtempSync(resolve('tmp/rig-check-'))
 try{

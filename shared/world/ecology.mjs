@@ -6,7 +6,9 @@ import {wilds,namedHunts,huntingGrounds} from './wilds.mjs'
 import {indoors} from './rooms.mjs'
 import {occupied} from './footprints.mjs'
 
+import {highlandBeasts,highlandHunts,deepCamps} from './highroads.mjs'
 export const beasts={
+ ...highlandBeasts,
  gander:['Tollgatherer goose',16,3,155,15,62,'hide'],
  reeve:['His Worship, Honk III',16,4,451,21,188,'hide'],
  crab:['Postbag snipper',17,2,91,11,45,'claw'],
@@ -53,7 +55,7 @@ export const skins={
  raider:'guard',castaway:'shade',dune:'wolf',tide:'boar',dusk:'dire',weaver:'shade',ivory:'guard',choir:'cantor',
  orchard:'alpha',redmast:'king',index:'cantor',crucible:'king',wickless:'cantor',surf:'alpha',thorn:'dire',queen:'king'
 }
-export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0])]
+export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0]),...highlandHunts.map(a=>a[0])]
 export const spawns=[],camps=[]
 const {sin,cos,hypot,abs,max}=Math
 const safe=[...waystones,...npcs]
@@ -116,7 +118,7 @@ camp('copperhorn',186,-126,6,12);camp('copperhorn',255,-198,5,12)
 camp('moth',-251,159,5,10);camp('moth',-297,178,5,11);camp('couture',-257,211,1,1)
 camp('lanternfly',198,-76,5,10);camp('lanternfly',-142,-132,5,10)
 
-for(const [type,x,z] of namedHunts){
+for(const [type,x,z] of [...namedHunts,...highlandHunts]){
  const first=spawns.length
  if(!encounter(type,x,z,1,7,zone(x,z)))throw Error('No safe boss site for '+type)
  camps.at(-1).x=spawns[first].x;camps.at(-1).z=spawns[first].z
@@ -132,5 +134,8 @@ for(const [type,spots] of Object.entries(huntingGrounds)){
  }
 }
 
+for(const [type,spots] of Object.entries(deepCamps)){
+ for(const [x,z] of spots)encounter(type,x,z,5,16,zone(x,z))
+}
 export const nodes=resources(spawns)
 export const scenery=encampments(camps,spawns,nodes)

@@ -16,6 +16,48 @@ export function provinceStories(quest){
  const talk=id=>['talk',id,1]
  const hunt=(id,n)=>['kill',id,n]
 
+ const rest=line('One Minute of Silence','clovis',11)
+ rest('vesperloan','A Borrowed Minute','alto',
+  'Every evening the abbey bell swallows one minute. Yesterday my tea went from too hot to cold without ever being tea. Take the east gate of Crownfast and follow the north pass to Highchord.',
+  [talk('alto')],421,82,'feast','We are missing sixty seconds. The courser chicks have learned to sing them.')
+ rest('vesperchoir','Six O’Clock, Again','sopra',
+  'Drive the vesper coursers away from the abbey. When their throats glow, step behind them. They cannot see past the ends of their beaks.',
+  [hunt('chough',4)],681,141,'rubytart','I heard the kettle whistle for the first time in a year. Where did the second half of the note go?')
+ rest('vesperwax','A Candle With Legs','alto',
+  'A stag came in here with a lit candle between its antlers and ordered a room. Worse, it paid with the missing half of my whistle. Track its herd west across the bridge.',
+  [hunt('lanternhart',4)],827,177,'knuckle','Each antler is an organ pipe. The choir has taken refuge in the old chapel.')
+ rest('vesperend','The Last Rest','clovis',
+  'Beyond the western lake lies a bell without a tower. Listen there and put an end to the Unringing. Then tell Clovis that for one minute he may do precisely as he pleases.',
+  [['visit','choirglass',1],hunt('vespers',1)],1632,363,'roseheart','I spent it drinking tea with my sister. I had forgotten how long a minute could be.')
+
+ const grove=line('The Forest Has Teeth','fern',12)
+ grove('ache','A Very Large Patient','mossbell',
+  'A tree walked through the garden last night, moaning. Follow the road west of Thornweald into Wrenwood and ask Nella how to check a tree for cavities.',
+  [talk('mossbell')],457,113,'stew','First, get it to open its mouth. Then find a ladder.')
+ grove('brushes','The Brush Thieves','beech',
+  'Thimbletails stole my last four brushes. They hide in the cutbanks outside town. When one kicks up a circle of frost, stay close to its nose.',
+  [hunt('whisk',4)],760,148,'focus','A tree just sneezed outside. Three families of squirrels would like an apology.')
+ grove('rootcanal','Root Canal','mossbell',
+  'It is the velvet widows. They laid their eggs under the bark by the south crossing. Clear out a clutch before another brood hatches.',
+  [hunt('widow',5)],976,218,'amethyst','That explains the pain. The largest tree has already torn up its roots and fled to the southern headland.')
+ grove('rootcrown','Open Wide','fern',
+  'Find the old heart on the far south shore and free Harrow from the infestation. Jump over the shock when his roots burst from the ground.',
+  [['visit','weft',1],hunt('rootsong',1)],1967,436,'eves','Harrow is standing still again. I have sent the bill to his woodpecker.')
+
+ const well=line('The Price of Rain','nadim',14)
+ well('dryday','Rain on Credit','attar',
+  'The Brass Well has been sending rain up into the clouds. Head east out of Sunsilk to the well and ask Attar to check the plumbing.',
+  [talk('attar')],541,124,'feast','The plumbing is fine. It appears the clouds have a better credit rating than we do.')
+ well('hotheads','The Smoking Sand','jarra',
+  'Coalglass asps warm their eggs on the pipes. Clear them away. When they spread their hoods, slip behind the fan of sparks.',
+  [hunt('emberasp',5)],931,241,'hotclaw','You can hear the water now, under the sand. It is running north.')
+ well('bronzetax','With Interest','attar',
+  'The porters carry each drop north on their backs. Stop a few on the road to the heights. Mind the rivets when their shells split open.',
+  [hunt('bronzeax',5)],1289,314,'aureole','The king has been gone a thousand years. His debt collector is still thirsty.')
+ well('hourhand','The Last Drop','nadim',
+  'Follow the toll road north to the footprint in the high desert. Defeat the Thirst of Kings. Its last breath comes twice. Wait for the second before coming back.',
+  [['visit','diadem',1],hunt('hourglass',1)],2470,527,'ouroband','It rained for twelve minutes. Small children stood outside with their mouths open. No one sent an invoice.')
+
  const inn=line('Breakfast for a Giant','min',1)
  inn('tablecloth','Eight Seats for One','hester',
   'A giant has booked breakfast. I put eight tables together. Could you pick some cotton and spin thread with Hester? We need a tablecloth.',

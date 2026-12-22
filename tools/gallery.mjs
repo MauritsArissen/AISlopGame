@@ -615,6 +615,31 @@ for(let c=4;c<=6;c++){
  add('calling'+c,{c,style:+(c===5),creation:c,world:false})
  add('lessons'+c,{c,world:false,panel:'Book',gear:{weapon:'star'+c}})
 }
+for(const [name,x,z,yaw] of [
+ ['highchord',33,-624,.07],['wrenwood',-625,-158,1.52],['brasswell',633,-50,.03],
+ ['crossroads',654,134,.06],['abbeyroad',32,-607,.11],['wrenmill',-638,-158,.88],
+ ['forgewell',633,-68,-.54],['heights',-194,-594,1.77],['mantle',-645,-117,.62]
+]){
+ add(name,{c:4,gear:{weapon:'star4'},point:[x,z],yaw,pitch:.18,distance:8.33,hidden:true})
+}
+for(let i=0;i<8;i++){
+ const c=[6,6,5,4,0,2,5,4][i],style=Number(i%2===0)
+ const design={cut:16+i,beard:i===1?10:i===5?9:0,marks:9+i%3,skin:[5,4,6,3,1,1,1,8][i],hair:[3,4,7,9,5,6,10,7][i],iris:i,hide:false}
+ add('hair'+i,{c,style,world:false,creation:c,customizing:true,design})
+ add('stridefit'+i,{c,style,point:[0,-28],gear:{weapon:'star'+c,chest:i%3===0?'robe':'mail',feet:'wing',hands:'fists',pants:'chausses'},world:false,
+  hidden:true,phase:i*Math.PI/4,run:1,yaw:i%3===0?1.27:2.63,distance:3.71,pitch:.116,heroState:{appearance:design}})
+}
+add('continent',{panel:'Map'})
+add('abbeychart',{panel:'Map',point:[32,-642],zoom:3.1,mapx:-122,mapz:-586})
+for(const [kind,c,x,z,yaw] of [['hourglass',6,646,-509,.36],['vespers',4,-384,-659,.23],['rootsong',5,-673,404,.29]]){
+ add('danger-'+kind,{c,point:[x,z+6],gear:{weapon:'star'+c,feet:'wing',pants:'chausses',chest:'mail'},world:false,yaw,pitch:.467,distance:10.4,
+   heroState:{level:18},setup:({mob,tick},p)=>{
+    const target=mob(kind,x,z)
+    target.next=0;target.threat.set(p.id,1)
+    tick(.96)
+    return {target}
+   }})
+}
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))
 if(!list.length||missing.length)throw Error('Unknown gallery views: '+missing.join(' '))

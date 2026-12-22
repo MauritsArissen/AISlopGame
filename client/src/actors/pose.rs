@@ -331,7 +331,9 @@ impl Action {
             x = side * (0.432 * width - 0.09 * drive);
             y = 0.052 + ready * 0.117 + 0.211 * drive + 0.047 * pull;
             z = 0.253 + 0.339 * drive + side * 0.052 * stride * travel;
-            pitch = 0.612 + 0.897 * drive;
+            // The elbow follows the point forward. Keep an oblique cutting
+            // angle so the hilt cannot fold the hand back into the forearm.
+            pitch = 0.612 + 0.338 * drive;
             tilt = -side * (0.30 + 0.54 * pull);
             yaw = -side * 0.21;
         } else if class == 7 {
@@ -596,7 +598,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         // more bent elbow for a sprint and hold the weapon upright.
         if !mounted && m.work.is_none() && m.slow > 0. {
             let ease = m.slow * travel * (1. - aim);
-            if unarmed || i == 1 && job.is_empty() && class > 1 {
+            if unarmed || i == 1 && job.is_empty() && class > 1 && class != 5 {
                 hand.p = hand.p.lerp(
                     vec3(
                         side * (0.061 * model.width + 0.333),

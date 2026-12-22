@@ -78,30 +78,14 @@ impl Mesh {
             format,
         }
     }
-    pub fn new(g: &Gpu, name: &str, v: &[[f32; 14]], i: &[u32]) -> Self {
-        let count = i.len() as u32;
-        if v.len() <= 65536 {
-            let narrow: Vec<u16> = i
-                .iter()
-                .map(|&x| u16::try_from(x).expect("Invalid terrain index"))
-                .collect();
-            Self::upload(
-                g,
-                name,
-                bytemuck::cast_slice(v),
-                bytemuck::cast_slice(&narrow),
-                count,
-                wgpu::IndexFormat::Uint16,
-            )
-        } else {
-            Self::upload(
-                g,
-                name,
-                bytemuck::cast_slice(v),
-                bytemuck::cast_slice(i),
-                count,
-                wgpu::IndexFormat::Uint32,
-            )
+    pub(super) fn ground(g: &Gpu, v: &[[f32; 14]], indices: &Buffer) -> Self {
+        let bytes = bytemuck::cast_slice(v);
+        Self {
+            bounds: super::visibility::Bounds::from_vertices(bytes),
+            vertices: g.buffer("Ground", BufferUsages::VERTEX, bytes),
+            n: (indices.size() / 2) as u32,
+            indices: indices.clone(),
+            format: wgpu::IndexFormat::Uint16,
         }
     }
 }

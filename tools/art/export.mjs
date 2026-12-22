@@ -287,8 +287,9 @@ for(const {name,x,y,z,yaw,kind,room} of [...buildings,{name:'town',x:0,y:0,z:0,y
   lights.push({...lamp,pos:[x+c*u+s*v,y+h,z+c*v-s*u],room:interior?room:0})
  }
 }
+import {districts} from '../../shared/world/highroads.mjs'
 const data={
- lights,roofs:world.roofs,
+ districts,lights,roofs:world.roofs,
  version:VERSION,styles,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
  slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,bonuses,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,chance_drops:content.chanceDrops,

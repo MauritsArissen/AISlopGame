@@ -86,6 +86,9 @@ stone('curtain',0,-41,2,92,2.52,11.5)
 
 // Purpose-built landmarks. The parent shape reserves its full footprint.
 export const monuments=[
+ {kind:'belfry',x:32,z:-658,w:7.4,d:7.4,height:21,yaw:0},
+ {kind:'canopy',x:-658,z:-164,w:7,d:7,height:28,yaw:1.55},
+ {kind:'springhouse',x:646,z:-46,w:6.4,d:6.4,height:9,yaw:-.77},
  {kind:'mother',x:-433,z:-118,w:9.1,d:8.6,height:27,yaw:-1.6},
  {kind:'canopy',x:-473,z:-86,w:7,d:6.7,height:21,yaw:.9},
  {kind:'canopy',x:-418,z:-78,w:6.7,d:6.7,height:23,yaw:.26},

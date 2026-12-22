@@ -281,7 +281,7 @@ pub struct Styles {
     pub hair: Vec<(String, u32)>,
     pub iris: Vec<(String, u32)>,
     pub fee: u32,
-    pub presets: [Appearance; 8],
+    pub presets: [Appearance; 14],
     pub shaved: usize,
 }
 #[derive(Deserialize)]
@@ -325,6 +325,7 @@ pub struct Rules {
     pub water: f32,
     pub grades: Vec<String>,
     pub zones: Vec<Zone>,
+    pub districts: Vec<(String, f32, f32, f32, usize)>,
     pub buildings: Vec<Building>,
     pub rooms: Vec<Room>,
     pub roofs: Vec<crate::terrain::roofs::Roof>,

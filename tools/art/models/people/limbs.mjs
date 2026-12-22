@@ -36,6 +36,12 @@ function shoulderPlate(m,a,s){
 }
 
 export function mantle(m,a,s){
+ // A quilted sleeve fills the lip of the pauldron. A raised arm pulls
+ // the inner edge into the chest while the outer plates follow the arm.
+ if(a.set||a.plate||!a.civil&&!(a.c===3&&s===1)){
+  ring(m,[[-.156,.098,.105],[-.127,.128,.131],[-.061,.144,.146],[.031,.137,.139],[.092,.078,.099]],a.palette[1],fabric,
+   {warp:([x,y,z],t)=>[x-.014*s,y-.021*Math.abs(cos(t)),z]})
+ }
  if(a.set)return localMantle(m,a,s)
  const [cloth,deep,trim,light,steel,accent]=a.palette
  if(a.plate)return shoulderPlate(m,a,s)
@@ -91,7 +97,10 @@ export function bracer(m,a,s){
 export function hand(m,a,s){
  const [cloth,deep,trim,light,steel]=a.palette
  const plate=a.plate||a.gear.hands==='fists',bare=a.civil&&a.job!=='smith'&&!plate
- if(a.gear.hands&&!a.set)m.at(chain(T(s*.081,-.074,.039),Y(s*1.382)),()=>jewel(m,0,0,0,.026,a.gear.hands==='grips'?'abe5fa':'ff931a',1.31,gold))
+ if(a.gear.hands&&!a.set)m.at(chain(T(s*.046,-.074,.018),Y(s*1.382)),()=>{
+  patch(m,[[-.051,.039,.004],[0,.055,.006],[.058,.031,.003],[.044,-.035,.004],[0,-.051,.005],[-.052,-.026,.004]],plate?steel:boot,plate?metal:leather,.023)
+  jewel(m,0,0,.022,.026,a.gear.hands==='grips'?'abe5fa':'ff931a',1.31,gold)
+ })
  if(a.set==='cinder')for(let j=0;j<3;j++)m.tube([[.059*s,-.073,-.03+j*.038,.016],[.071*s,-.119,-.03+j*.038,.012],[.056*s,-.161,-.028+j*.038,.001]],cream,metal,6)
  if(plate)m.at(Y(s*1.39),()=>{
   patch(m,[[-.054,-.02,.067],[.052,-.02,.067],[.07,-.101,.061],[0,-.122,.069],[-.063,-.097,.068]],steel,metal)
@@ -106,7 +115,7 @@ export function thigh(m,a,s){
  if(a.gear.pants)for(let y of [-.395,-.342])ring(m,[[y,.118,.139],[y+.021,.124,.144]],a.gear.pants==='breeches'?'be975f':'83b6cf',fabric)
  ring(m,[[-.301,.115,.137,0,.01],[-.25,.126,.144,0,.009]],boot,leather,{warp:([x,y,z])=>[x,y-.19*x*s,z]})
  m.at(Y(s*1.17),()=>{
-  if(a.plate){
+  if(a.plate||a.gear.pants==='chausses'){
    for(let j=0;j<3;j++){
     const y=-.312+j*.08
     const points=[[-.125,y+.046,.113],[0,y-.027,.178],[.127,y+.042,.109],[.106,y+.143,.113],[-.111,y+.136,.132]]
@@ -132,6 +141,9 @@ export function greave(m,a,s){
  const plate=a.plate||a.gear.feet==='wing'
  const fold=([x,y,z],t,j)=>[x,y+.035*cos(t)+s*x*.19,z]
  if(plate){
+  // Leather lining meets the shin on both sides of the raised knee boss.
+  ring(m,[[-.402,.078,.083],[-.306,.092,.106],[-.144,.115,.134],[-.043,.121,.137],[.016,.103,.119]],shade(steel,.62),leather)
+  for(const y of [-.32,-.13])ring(m,[[y,.114,.128],[y+.028,.117,.133]],boot,leather)
   const k=[[0,-.416,.102],[.073,-.346,.065],[.118,-.124,.077],[.112,-.022,.11],[0,.051,.157],[-.106,-.021,.117],[-.113,-.128,.074],[-.071,-.352,.068]]
   patch(m,k,trim,metal,.026)
   patch(m,k.map(([x,y,z])=>[x*.826,.85*y-.018,z+.013]),steel,metal)

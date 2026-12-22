@@ -225,6 +225,7 @@ pub struct Danger {
     pub duration: f32,
     pub jumpable: bool,
     pub axis: Option<[f32; 2]>,
+    pub fan: Option<[f32; 2]>,
     pub inner: f32,
     pub extra: Vec<[f32; 2]>,
 }
@@ -249,6 +250,12 @@ impl Danger {
                 && along <= axis.length_squared()
                 && d.perp_dot(axis).powi(2) < self.radius.powi(2) * axis.length_squared()
                 && visible(self.origin());
+        }
+        if let Some(fan) = self.fan {
+            let d = pos - self.origin();
+            if d.dot(Vec2::from(fan)) < d.length() * 0.5 {
+                return false;
+            }
         }
         self.centers().any(|at| {
             let d2 = pos.distance_squared(at);
@@ -385,6 +392,19 @@ impl Snapshot {
 #[cfg(test)]
 mod danger_tests {
     use super::*;
+    #[test]
+    fn fan_warns_only_inside_the_visible_locked_sector() {
+        let c = Danger {
+            fan: Some([0., 1.]),
+            radius: 10.,
+            ..Default::default()
+        };
+        assert!(c.threatened(vec2(5., 4.), |_| true));
+        assert!(!c.threatened(vec2(5., 2.), |_| true));
+        assert!(!c.threatened(vec2(0., -1.), |_| true));
+        assert!(!c.threatened(vec2(0., 4.), |_| false));
+        assert!(!c.threatened(vec2(0., 10.), |_| true));
+    }
     #[test]
     fn warnings_match_lane_ring_volley_and_cover() {
         let c: Danger = serde_json::from_str(

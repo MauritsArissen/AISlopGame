@@ -110,6 +110,16 @@ function tattoo(m,s,face,style){
    return [a,b,face(a,b)+.004]
   },color,ink,{flip:s})
  }
+ if(style==='flame')for(let i=0;i<3;i++){
+  dab(.061+i*.026,.167+i*.008,.009,.018+.003*i,-.44,i===1?'ffaf42':'bd4024')
+  dab(.061+i*.026,.151+i*.008,.003,.006,-.4,'ffce72')
+ }
+ if(style==='quill')for(let i=0;i<4;i++)dab(.064+.018*i,.156+i*.01,.006,.026-.002*i,.62,i%2?'473e77':'21233d')
+ if(style==='rain'){
+  dab(.079,.162,.01,.024,0,'267297',1.22)
+  dab(.073,.159,.003,.006,.16,'b0fff7',1.86)
+  dab(.108,.177,.006,.014,.1,'69cacc',1.4)
+ }
  if(style==='tide'){
   for(let i=0;i<2;i++)surface(m,2,14,(u,v)=>{
    const x=s*(.038+v*.112)

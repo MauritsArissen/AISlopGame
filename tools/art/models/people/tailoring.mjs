@@ -156,7 +156,7 @@ export function waist(m,a){
  })
  for(let s of [-1,1]){
   const pouch=s===-1||a.civil||a.c===3
-  m.at(chain(T(s*(w+.012),-.09,.079),Y(s*1.096),Z(s*.117)),()=>{
+  m.at(chain(T(s*(w-.018),-.067,.062),Y(s*1.096),Z(s*.117)),()=>{
    if(pouch)pocket(m,.178,.182,'8d4b28',trim)
    else{
     m.loft([[-.126,.018],[-.107,.061],[-.027,.067],[.023,.033],[.078,.028]],9,light,stone)

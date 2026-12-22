@@ -1,3 +1,4 @@
+import {lodges,highlandHunts} from './highroads.mjs'
 import {platforms} from './terraces.mjs'
 import {provinces,newTowns,newRoads,newRidges,lakes,frontiers} from './provinces.mjs'
 export const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
@@ -10,7 +11,7 @@ export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
 // The landscape and its roads are compiled once for the Rust client. The
 // server evaluates the same functions directly wherever an action needs them.
-export const limit=552, start={x:0,z:13}, water=-.48
+export const limit=744, start={x:0,z:13}, water=-.48
 const {abs,min,max,sin,cos,hypot,round,floor}=Math
 // The floodplain meanders between the stone piers. Each bend has a flat
 // tangent at both ends, keeping the channel centred under the crossing.
@@ -36,7 +37,7 @@ export const grades=['Sanctuary','3–4','4–6','1–2','5–8','1–2','3–5'
 // Follow the estuary, watersheds and saddles. A warped contour separates
 // the orchard from the fen and the snow line from the dry volcanic slopes.
 export function zone(x,z){
- if(z< -323+12*sin(x*.034)+9*cos(x*.068)-.34*max(0,abs(x)-274))return 14
+ if(z< -323+12*sin(x*.034)+9*cos(x*.068)-.34*max(0,abs(x)-274)-126*smooth(530,636,abs(x)))return 14
  if(x< -318+15*sin(z*.039)+8*cos(z*.083)||z>328+18*cos(x*.046)&&x<river(z))return 15
  if(x>316+14*cos(z*.043)+9*sin(z*.093)||z>316-14*sin(x*.035)&&x>channel(z))return 16
  const north=-111+17*sin(x*.034)+8*cos(x*.073)-11*sin((x+z)*.017)
@@ -62,7 +63,7 @@ export const bridges=[
  ...[12,-92,-236,175,268].map(z=>eastWest(channel,z)),
  ...[0,-198,230].map(northSouth),
  ...[-446,447].flatMap(z=>[eastWest(river,z),eastWest(channel,z)]),
- ...[-444,444].map(northSouth)
+ ...[-444,444,-628,649].map(northSouth),eastWest(river,-642),eastWest(channel,-642)
 ]
 function localIndex(entries,extent){
  const map=new Map()
@@ -122,9 +123,10 @@ export const settlements=[
  {id:'rookery',x:98,z:50,r:21,h:2.5},
  {id:'kettle',x:80,z:-252,r:21,h:13},
  {id:'moss',x:-280,z:147,r:23,h:3.8},
- ...newTowns
+ ...newTowns,...lodges
 ]
 export const landmarksGrades=[
+ ...highlandHunts.map(([,x,z,h])=>({x,z,r:14,h,apron:24})),
  ...frontiers.filter(([id])=>!['garden','thimble','urn'].includes(id)).map(([,name,x,z,h])=>({x,z,r:10,h})),
  {x:-23,z:-21,r:5,h:0},{x:11,z:47,r:6,h:1.39},{x:0,z:29.9,r:8,h:0,apron:6},{x:-69,z:13,r:6,h:1},
  {x:14,z:-94,r:13,h:5.72},{x:79,z:-28,r:7,h:4.79},{x:-86,z:-40,r:6,h:2.4},
@@ -163,7 +165,7 @@ export function shoreline(x,z){
  const lagoon=min(hypot((x-76)*.8,z-220)-17,hypot((x-43)*.74,z-214)-7)+wrinkle*1.52
  const tarn=min(hypot(x+146,(z-248)*.64)-14,hypot((x+163)*.71,z-257)-7)+wrinkle
  const tidalPool=hypot(x-309,(z-132)*.841)-12+wrinkle*1.55
- const estuary=mouth-min(9,abs(wrinkle*2.39))*smooth(13,49,min(abs(x+198),abs(x),abs(x-230),abs(abs(x)-444)))
+ const estuary=mouth+1.6*(1-smooth(4,17,min(abs(x+628),abs(x-649))))-min(9,abs(wrinkle*2.39))*smooth(13,49,min(abs(x+198),abs(x),abs(x-230),abs(abs(x)-444),abs(x+628),abs(x-649)))
  const west=abs(x-river(z))-bend(z,12,104,4.14)-bend(z,-262,-193,3.54)
  const east=abs(x-channel(z))-bend(z,-219,-114,7.11)-bend(z,22,148,5.56)
  let bank=min(west,east,estuary,loch,lagoon,tarn,tidalPool)

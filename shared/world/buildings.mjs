@@ -48,3 +48,5 @@ export const buildings=[
  ['ruin',262,289,2,17,6,8],['ruin',276,276,1,12,5,8],['ruin',-271,47,1,11,4,8]
 ]
 expandStreets(buildings)
+import {frontierHomes} from './highroads.mjs'
+buildings.push(...frontierHomes)

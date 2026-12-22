@@ -404,7 +404,7 @@ impl Entrance {
         let editing = create && self.customizing;
         if editing {
             let id = chosen.class + chosen.style * 7;
-            let original = ui.rules.styles.presets[chosen.identity()];
+            let original = ui.rules.styles.presets[chosen.preset()];
             let colors = self.looks[id].get_or_insert(original);
             ui.title(pt(right, y + 235.), LEFT, "Appearance", 29., GOLD);
             ui.rule(right, y + 261., 331.);

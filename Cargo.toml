@@ -4,7 +4,7 @@ members = ["client", "crates/update", "crates/wire", "crates/gateway"]
 default-members = ["client", "crates/gateway"]
 
 [workspace.package]
-version = "0.5.4"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.90"
 publish = false

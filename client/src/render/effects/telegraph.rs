@@ -18,11 +18,62 @@ impl Brush<'_> {
         } else {
             vec3(1., 0.381, 0.25)
         };
-        if let Some(axis) = c.axis {
+        if let Some(fan) = c.fan {
+            self.sweep(c.origin(), fan.into(), c.radius, edge, progress, true);
+        } else if let Some(axis) = c.axis {
             self.lane(c.origin(), axis.into(), c.radius, edge, progress);
         } else {
             for center in c.centers() {
                 self.circle_warning(center, c.inner, c.radius, edge, progress)
+            }
+        }
+    }
+
+    // A frozen 120 degree sector. Both the warning and impact hug slopes.
+    pub(super) fn sweep(
+        &mut self,
+        center: Vec2,
+        dir: Vec2,
+        r: f32,
+        color: Vec3,
+        k: f32,
+        warning: bool,
+    ) {
+        let at =
+            |i: usize| Vec2::from_angle(dir.y.atan2(dir.x) + (i as f32 / 24. - 0.5) * TAU / 3.);
+        let steps = r.ceil() as usize;
+        if warning {
+            for i in [0, 24] {
+                self.stripe(center, at(i) * r, 0.076, DANGER);
+            }
+        }
+        for i in 0..24 {
+            let a = at(i);
+            let b = at(i + 1);
+            if warning {
+                for j in 0..steps {
+                    let p = |v: Vec2, n| {
+                        ground(self.t, center + v * (n as f32 * r / steps as f32), 0.053)
+                    };
+                    self.solid.quad(
+                        [p(a, j), p(a, j + 1), p(b, j + 1), p(b, j)],
+                        DANGER.to_array(),
+                        -22.,
+                    );
+                }
+                self.stripe(center + a * r, (b - a) * r, 0.084, DANGER);
+            }
+            self.stripe(center + a * r * k, (b - a) * r * k, 0.079, color);
+            if i % 3 == 0 {
+                let p = ground(self.t, center + a * r * k, 0.146);
+                self.gem(
+                    p,
+                    Vec3::Y,
+                    if warning { 0.16 } else { 0.69 * (1. - k) },
+                    0.068,
+                    color,
+                );
+                self.flare(p, 0.37, color * 0.49);
             }
         }
     }

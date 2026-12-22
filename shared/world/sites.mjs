@@ -95,6 +95,11 @@ keeper('beauregard','Beau Brass','Jewel setter',15,1,54,0,
 keeper('laurel','Laurel Lace','Tanner',-10.6,-12.76,55,2,
  'Strong leather, soft leather. I can even make you shoes that agree which way to go.', ['hide','grips'],'Leatherworking',1.31)
 npcs.push(...residents,...merchants)
+for(const [id,name,role,c,x,z,face,say] of [
+ ['alto','Sister Alto','Keeper of the rests',1,27,-647,108,'Please keep the noise down. The bells are nesting.'],
+ ['mossbell','Nella Mossbell','Root doctor',2,-633,-153,109,'When the forest has a toothache it sends for me.'],
+ ['attar','Attar Brass','Well inspector',3,629,-73,110,'If it casts a shadow, it owes us water. Those are the rules.']
+])npcs.push({id,name,role,c,x,z,face,say,shop:[],station:'',angle:2.66})
 for(const n of npcs)if(['dell','tess','gull'].includes(n.id)){
  n.outpost={dell:'Westwatch',tess:'Cinder Post',gull:'Gull Point'}[n.id]
 }

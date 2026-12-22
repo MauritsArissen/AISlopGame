@@ -8,6 +8,12 @@ function resident(town,use,u,v,id,name,role,face,c,say,station='',shop=[]){
  const angle=room.q*Math.PI/2+Math.atan2(-u,room.d/2-v)
  residents.push({id,name,role,...localPoint(room,u,v),angle,face,c,say,station,shop,town,room:room.id,mirror:use==='tavern'})
 }
+resident('chord','tavern',-1.42,.4,'sopra','Sopra Crane','The Quiet Hour',111,1,
+ 'The bells here are on a strict diet. No iron after midnight.','Cooking',['bread','feast','potion','rubytart'])
+resident('wren','tavern',-1.42,.4,'beech','Beech Rye','The Upright Log',112,2,
+ 'The tables are still growing. Change seats if a branch comes through.','Cooking',['stew','potion','lily','packet'])
+resident('brass','tavern',-1.42,.4,'jarra','Jarra Plum','The Gilded Flask',113,3,
+ 'Tomorrow’s rain is on the house. Today’s is eight coppers a cup.','Cooking',['feast','potion','hotclaw','bread'])
 resident('haven','tavern',-1.42,.4,'min','Min Nutmeg','The Tin Cup',56,0,
  'If you need to put your feet up, stay a spell. Eight seconds indoors will get your second wind back.','Cooking',['bread','feast','potion','bud','fish'])
 resident('haven','library',.42,-.8,'hollis','Hollis Finch','Keeper of small print',57,1,

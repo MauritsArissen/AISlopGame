@@ -197,6 +197,62 @@ function fringe(m,a){
  }
 }
 
+// Each silhouette grows out of the fitted scalp. Keep top knots on the
+// skull and weight the free ends of the longer braids to the hair joint.
+function highroadStyle(m,a){
+ const {cut,hair:c,low}=a
+ if(cut==='buns'||cut==='trails'){
+  swept(m,{...a,cut:'pony'})
+  for(const s of [-1,1]){
+   const twin=cut==='buns',x=s*(twin?.166:.149),y=twin?.432:.298,z=twin?-.051:-.132
+   bun(m,x,y,z,twin?.123:.081,shade(c,.91),low)
+   if(twin){
+    for(let i=0;i<3;i++){
+     const d=i*.019
+     tress(m,[[s*.113,.433,z+d,.019],[s*.202,.503,z+d,.029],[s*.263,.441,z+d,.024],[s*.213,.361,z+d,.002]],shade(c,1+i*.086),[s,0,.4],low)
+    }
+   }else m.part(19,()=>plait(m,a,[x,y,z-.053],c,6,.94,s,true))
+  }
+ }else if(cut==='wreath'){
+  curtain(m,{...a,cut:'bob'})
+  crownBraid(m,c,low)
+  for(let i=-3;i<=3;i++){
+   const yaw=i*.424,x=.193*sin(yaw),z=.194*cos(yaw),y=.37+.018*cos(3*yaw)
+   for(let j=0;j<5;j++){
+    const u=j*TAU/5,h=.028*sin(u),v=.028*cos(u)
+    tress(m,[[x,y,z,.005],[x+h,y+v,z+.015,.016],[x+h*1.21,y+v*1.24,z+.019,.001]],i%2?'f5ab82':'f45264',[0,0,1],low)
+   }
+  }
+ }else if(cut==='mane'||cut==='brush'){
+  const long=cut==='mane'
+  if(long)curtain(m,{...a,cut:'cascade'})
+  for(let j=0;j<(long?4:6);j++)for(let i=-4;i<=4;i++){
+   const u=i*.31,v=j*.22,r=.148+.057*v
+   const x=r*sin(u),z=(.16-.24*v)*cos(u),y=.353+.076*cos(u)+.032*v
+   const h=long?.127-.057*abs(i/4):.046
+   tress(m,[[x*.71,y-.052,z,.018],[x,y,z,.044],[x*1.12,y+h*.68,z-.041,.049],[x*1.33,y+h,z-(long?.172:.057),.001]],shade(c,.91+.102*sin(i+j*3)),[0,.62,1],low)
+  }
+ }else if(cut==='siren'){
+  swept(m,{...a,cut:'braid'})
+  for(let i=0;i<7;i++){
+   const path=Array.from({length:13},(_,j)=>{
+    const u=j/12,t=u*TAU*1.18-.6,r=.17-.129*u
+    return [.054+cos(t)*r,.326+sin(t)*r,-.15-.018*i+.026*u,j===12?.002:.046]
+   })
+   tress(m,path,shade(c,.92+.035*i),[0,0,-1],low)
+  }
+ }else if(cut==='crestfall'||cut==='rook'){
+  const s=cut==='rook'?1:-1
+  for(let i=0;i<8;i++){
+   const u=i/7,z=.135-u*.294,y=.418-.061*u*u
+   tress(m,[[s*.106,.339,z*.66,.031],[s*.079,y,z,.064],[-s*.038,y+.052,z+.053,.061],
+    [-s*.169,y-.026,z+.086,.052],[-s*(.194+.041*u),.254-.122*u,z+.026,.001]],shade(c,1.16-u*.37),[0,.71,1],low)
+  }
+  if(s>0)for(let j=0;j<3;j++)plait(m,a,[.144,.375-j*.037,-.07],shade(c,.91),3,.62,1,true)
+ }else return false
+ return true
+}
+
 export function haircut(m,a){
  const {cut,hair:c,hood,job,low}=a
  if(cut==='bare')return
@@ -218,6 +274,7 @@ export function haircut(m,a){
   return
  }
  drape(m,a)
+ if(highroadStyle(m,a))return
  if(cut==='elder'){
   for(let s of [-1,1])for(let i=0;i<3;i++)tress(m,[
    [s*.066,.413,.111,.039],[s*(.154+i*.013),.389-i*.026,.126-i*.039,.049],

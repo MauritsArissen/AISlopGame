@@ -119,9 +119,45 @@ function beacon(m,h){
  m.loft([[h*.735,.248],[h*.754,1.18],[h*.823,1.174],[h*.861,.212]],12,'ff9232',-2)
  m.loft([[h*.867,2.574],[h*.89,2.27],[h,.03]],12,teal,8,{u:5})
 }
+function belfry(m){
+ const stone='dbb99b',tile='74334e'
+ // Six buttresses carry a pierced bell chamber above the archivists' stairs.
+ m.loft([[-.62,3.54],[.28,3.56],[.53,3.33],[1.16,3.27],[1.54,2.85],[8.95,2.63],[9.36,3.03],[9.74,2.96]],12,stone,4,{u:8,v:5,smooth:false})
+ for(let i=0;i<6;i++)m.at(Y(i*TAU/6),()=>{
+  m.at(T(0,0,2.72),()=>{
+   casement(m,0,3.45,.14,.622,2.94,'fort','ffc463')
+   rose(m,0,7.53,.014,.67,tile,gilt,6)
+  })
+  m.at(chain(Y(PI/6),T(0,0,2.51)),()=>{
+   m.loft([[.1,.94],[1.25,.78],[2,.54],[8.77,.35],[9.72,.59],[10.23,.42],[13.84,.29],[14.12,.52],[14.51,.44],[17,.022]],8,chalk,4,{u:2,v:8.2,smooth:false})
+   flag(m,0,8.52,.46,.625,2.2,tile)
+  })
+  for(const s of sides)m.beam([s*1.23,12.33,2.19],[s*.17,14.18,2.19],.19,.25,walnut,6)
+ })
+ bell(m,0,12.32,0,2.42)
+ m.loft([[13.88,2.6],[14.16,3.16],[14.46,3.19],[14.63,2.93]],12,stone,4,{u:7})
+ m.loft([[14.41,3.18],[14.71,2.91],[16.39,1.53],[18.14,.91],[20.56,.039]],12,tile,8,{u:8,v:3})
+ for(const [y,r] of [[1.37,3.22],[9.44,3.08],[14.47,3.25],[18.16,.94]])m.loft([[y-.091,r],[y+.117,r]],12,gilt,12)
+ gem(m,0,20.54,0,.27,'e6ae51',1.72)
+}
+function springhouse(m){
+ const rock='d69758'
+ m.loft([[-.49,3.12],[.19,3.18],[.32,2.9],[1.02,2.74],[1.21,2.93],[1.31,2.91],[1.33,2.48],[.64,2.42]],16,rock,4,{u:8,v:1})
+ m.loft([[.76,2.39],[.84,2.46]],24,'50bfc6',13)
+ for(let i=0;i<8;i++)m.at(Y(i*PI*.25),()=>{
+  m.loft([[.98,.37],[1.58,.33],[1.82,.21],[4.63,.163],[4.97,.31],[5.41,.4]].map(([h,r])=>[h,r,r,0,2.48]),8,gilt,12)
+  m.tube([[0,1.71,2.39,.14],[0,2.06,2.19,.12],[0,2.12,1.93,.11],[0,1.97,1.76,.083],[0,1.49,1.48,.065],[0,.8,1.395,.046]],'7de5df',13,7)
+  m.beam([0,4.27,2.49],[.87,5.27,2.16],.14,.23,walnut,6)
+ })
+ m.loft([[5.12,3.16],[5.47,2.98],[5.64,2.68],[6.71,2.38],[7.53,1.39],[8.61,.08]],16,teal,8,{u:7,v:2})
+ for(const [y,r] of [[1.22,2.99],[5.31,3.2],[7.52,1.44]])m.loft([[y-.086,r],[y+.074,r]],16,gilt,12)
+ gem(m,0,8.64,0,.27,'ffca57',1.43)
+}
 export function monument({kind,w,height}){
  const m=new Mesh()
  if(kind==='mother'||kind==='canopy')bole(m,w*.5,height,kind==='canopy')
+ else if(kind==='belfry')belfry(m)
+ else if(kind==='springhouse')springhouse(m)
  else if(kind==='obelisk')obelisk(m,height)
  else if(kind==='baths'||kind==='rosewell')basin(m,kind==='rosewell')
  else if(kind==='beacon')beacon(m,height)

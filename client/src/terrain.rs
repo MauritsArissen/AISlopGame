@@ -367,7 +367,7 @@ mod tests {
         let assets = Assets::bundled().unwrap();
         let rules = Rules::read(&assets).unwrap();
         let t = Terrain::load(&assets, &rules).unwrap();
-        assert_eq!(t.bridges.len(), 20);
+        assert_eq!(t.bridges.len(), 24);
         for &(x, z, along_z) in &t.bridges {
             let at = vec2(x, z);
             let across = if along_z { Vec2::Y } else { Vec2::X };

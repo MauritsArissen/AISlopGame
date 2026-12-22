@@ -41,6 +41,13 @@ fn animated_bones_stay_finite() {
         actors.insert(format!("armed{i}"), a.clone());
         actors.insert(format!("work{i}"), a);
     }
+    for c in 4..rules.classes.len() {
+        for style in 0..2 {
+            let mut a = Look::hero(c, style);
+            a.gear.insert("weapon".into(), format!("starter{c}"));
+            actors.insert(format!("armed{}", 2 * c + style), a);
+        }
+    }
     let mut map = BTreeMap::new();
     let path = std::env::var_os("EVERCHIME_RIG_CAPTURE");
     for (id, look) in actors {
@@ -60,6 +67,17 @@ fn animated_bones_stay_finite() {
                     }
                 }
                 if id.starts_with("armed") && !m.mounted {
+                    if look.class == 4 {
+                        let offhand = pose[8].transform_point3(palm_center(1));
+                        assert!(offhand.distance(pose[21].w_axis.truncate()) < 0.0001);
+                        for forearm in [4, 7] {
+                            let down = |i: usize| pose[i].y_axis.truncate().normalize();
+                            assert!(
+                                down(forearm).dot(down(forearm + 1)) > 0.15,
+                                "{id} {clip} {i} knife wrist folded"
+                            );
+                        }
+                    }
                     let grip = pose[5].transform_point3(palm_center(0));
                     assert!(grip.distance(pose[20].w_axis.truncate()) < 0.0001);
                     let axis = pose[5].z_axis.truncate().normalize();

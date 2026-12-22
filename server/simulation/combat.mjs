@@ -232,6 +232,19 @@ export function think(r,a,dt){
   if((c.left-=dt)<=0){
    resolveAttack(r,a,c)
    a.cast=null;a.cd=1.2
+   // Below half health the named hunts answer a signature with a second
+   // readable, interruptible strike. Snapshot the new direction only once.
+   if(a.hp<a.maxHp*.5&&!c.echo&&a.followUp&&['hourglass','rootsong','vespers'].includes(a.type)){
+    const delay=a.type==='hourglass'?1.41:1.55
+    const next={...c,title:'Echo · '+c.title,echo:true,left:delay,duration:delay}
+    if(c.fan){
+     const d=dist(a,p)
+     if(d>.001)next.fan=[(p.x-a.x)/d,(p.z-a.z)/d]
+    }else{
+     next.radius=c.inner+1;next.inner=0;next.jumpable=false
+    }
+    a.cast=next
+   }
   }
   return
  }

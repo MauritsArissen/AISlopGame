@@ -1,5 +1,6 @@
 // Outer provinces. Forty metres on the road is about seven seconds on
 // foot. The central axes of the three capitals are deliberately different.
+import {passes,crests,highLakes,relicSites} from './highroads.mjs'
 export const provinces=[
  ['Rosemarch',-175,-420,'#f3a694'],
  ['Morrowwood',-442,202,'#53e1b4'],
@@ -14,6 +15,7 @@ export const newTowns=[
  {id:'reed',name:'Reedwake',x:16,z:441,r:33,h:1.75,stone:[-5,4]}
 ]
 export const newRoads=[
+ ...passes,
  // A road from the observatory to the south gate, flanked by two
  // sloping trade approaches. The east and west gates face the fords.
  [[67,-298],[46,-315],[34,-346],[55,-369],[49,-388],[49,-446],[49,-458]],
@@ -60,15 +62,16 @@ export const newRidges=[
  [[206,319],[252,333],[275,366],[338,311],[303,245],[342,185]],
  [[429,195],[459,247],[403,266],[454,314],[472,386],[427,449],[484,472]],
  [[327,-308],[371,-263],[319,-202],[350,-117],[327,-78],[366,-17],[328,51]],
- [[500,-306],[437,-261],[473,-176],[429,-149],[492,-80],[501,32]]
+ [[500,-306],[437,-261],[473,-176],[429,-149],[492,-80],[501,32]],...crests
 ]
 export const lakes=[
  // Horizontal and vertical radii, shoreline irregularity and water depth.
  [-437,-363,38,31],[-180,-467,30,18],[274,-368,25,24],[-366,-219,25,29],
  [-503,34,21,28],[-359,243,22,32],[-409,392,17,28],[-191,394,23,26],
- [72,357,25,24],[243,374,19,24],[391,220,23,35],[484,-185,27,19],[408,-318,19,22]
+ [72,357,25,24],[243,374,19,24],[391,220,23,35],[484,-185,27,19],[408,-318,19,22],...highLakes
 ]
 export const frontiers=[
+ ...relicSites,
  // Sites are level, but their surrounding approaches retain the local relief.
  ['chapel','The Briar Chapel',-257,-401,9.3,'chapel'],
  ['garrison','The Broken Lance',232,-388,11.1,'garrison'],

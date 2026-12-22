@@ -4,15 +4,18 @@ export const haircuts={
  crest:'Copper crest',silk:'Silk falls',coils:'Twin ropes',windswept:'Windswept',
  braid:'Crown braid',swept:'Falcon sweep',pony:'High tail',short:'Side part',
  curly:'Cloud curls',bun:'Lantern bun',elder:'Temple wings',bob:'Bell bob',
- cascade:'River waves',ridge:'Briar hawk',cropped:'Cropped',bare:'Shaved'
+ cascade:'River waves',ridge:'Briar hawk',cropped:'Cropped',bare:'Shaved',
+ buns:'Moon knots',mane:'Lionheart',trails:'Sailor braids',crestfall:'Foxfire',wreath:'Rose wreath',
+ brush:'Brush cut',siren:'Seashell roll',rook:'Rook feathers'
 }
 export const beards={
  none:'Clean',trim:'Trimmed',scruff:'Stubble',goatee:'Anchor',full:'Full beard',
- moustache:'Handlebar',forge:'Brass twin',sage:'Long sage',sideburns:'Sideburns'
+ moustache:'Handlebar',forge:'Brass twin',sage:'Long sage',sideburns:'Sideburns',fork:'Forked chin',walrus:'Walrus'
 }
 export const markings={
  clear:'Clear',scar:'Duel scar',violet:'Violet streaks',sun:'Amber rays',freckles:'Freckles',
- tide:'Tide lines',stars:'Star chart',laurel:'Ivy leaves',specs:'Spectacles'
+ tide:'Tide lines',stars:'Star chart',laurel:'Ivy leaves',specs:'Spectacles',
+ flame:'Embers',quill:'Raven feathers',rain:'Raindrops'
 }
 const colors=rows=>rows.map(([name,color])=>[name,parseInt(color,16)])
 export const styles={
@@ -36,11 +39,13 @@ export const styles={
  presets:[
   // cut, beard, markings, complexion, hair, eyes
   [0,1,1,2,3,0],[1,0,2,0,0,4],[2,0,3,5,6,6],[3,2,1,3,7,1],
-  [4,0,4,1,4,0],[5,3,2,8,1,5],[2,4,3,4,7,7],[6,0,4,2,7,0]
+  [4,0,4,1,4,0],[5,3,2,8,1,5],[2,4,3,4,7,7],[6,0,4,2,7,0],
+  [19,0,10,5,7,9],[23,0,10,3,9,10],[18,1,11,6,10,1],[22,0,11,1,8,2],
+  [17,9,9,3,4,8],[16,0,9,5,3,8]
  ].map(([cut,beard,marks,skin,hair,iris])=>({cut,beard,marks,skin,hair,iris,hide:false}))
 }
 export function appearance(c,style){
- return {...styles.presets[([0,1,2,3,3,2,0][c]??0)+style*4]}
+ return {...styles.presets[c<4?c+4*style:8+(c-4)*2+style]}
 }
 const limits={cut:styles.cuts,beard:styles.beards,marks:styles.marks,skin:styles.skin,hair:styles.hair,iris:styles.iris}
 // Never save arbitrary data sent by a client or use an untrusted mesh path.

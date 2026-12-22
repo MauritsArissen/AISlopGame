@@ -8,6 +8,19 @@ use glam::{Mat4, Vec2, Vec3, Vec4Swizzles, vec2, vec3};
 use std::collections::BTreeSet;
 
 const TILE: i32 = 24;
+const SIGHT: [f32; 3] = [96., 127., 165.];
+
+// Submit opaque geometry near to far, so the depth buffer rejects
+// covered samples before expensive ground and shadow shading. The
+// order is independent of the camera's position inside the tile.
+fn view_offsets(sight: f32) -> Vec<glam::IVec2> {
+    let reach = ((sight + 28.) / TILE as f32).ceil() as i32;
+    let mut offsets = (-reach..=reach)
+        .flat_map(|z| (-reach..=reach).map(move |x| glam::ivec2(x, z)))
+        .collect::<Vec<_>>();
+    offsets.sort_by_key(|offset| offset.length_squared());
+    offsets
+}
 struct Decoration {
     pos: Vec2,
     inst: Instance,
@@ -74,27 +87,66 @@ impl Structure {
         }
     }
 }
+// Grass needs a yaw and uniform scale, never a full skinning instance.
+// Keep the two rotated axes compact and expand visible tufts only.
+struct Tuft {
+    pos: Vec2,
+    y: f32,
+    scale: f32,
+    cos: f32,
+    sin: f32,
+    tint: [f32; 3],
+    mesh: MeshId,
+}
+impl Tuft {
+    fn instance(&self) -> Instance {
+        Instance::at(Mat4::from_cols(
+            glam::vec4(self.cos, 0., -self.sin, 0.),
+            glam::vec4(0., self.scale, 0., 0.),
+            glam::vec4(self.sin, 0., self.cos, 0.),
+            glam::vec4(self.pos.x, self.y, self.pos.y, 1.),
+        ))
+        .shade(self.tint)
+    }
+}
 struct Chunk {
     center: Vec2,
     ground: MeshId,
     flora: Vec<Decoration>,
-    cover: Vec<Decoration>,
+    cover: Vec<Tuft>,
+    buildings: Vec<Structure>,
+    // IDs stay in server order even when spatially grouped.
+    nodes: Vec<(usize, Decoration, bool)>,
 }
 pub struct Landscape {
     chunks: Vec<Chunk>,
+    views: [Vec<glam::IVec2>; 3],
     side: i32,
-    buildings: Vec<Structure>,
     rooms: Vec<crate::content::Room>,
     sails: Vec<Mat4>,
-    nodes: Vec<(Decoration, bool)>,
     town: MeshId,
     mountains: MeshId,
     wheel: MeshId,
 }
-fn terrain(g: &Gpu, t: &Terrain, x: i32, z: i32) -> Mesh {
+// Every ground tile uses the same winding and diagonal. Allocate that
+// index buffer once for the entire landscape.
+fn grid_indices(g: &Gpu) -> wgpu::Buffer {
+    let n = (TILE + 1) as u16;
+    let mut idx = Vec::with_capacity((TILE * TILE * 6) as usize);
+    for row in 1..n {
+        for col in 1..n {
+            let k = row * n + col;
+            idx.extend([k - n - 1, k - 1, k, k - n - 1, k, k - n]);
+        }
+    }
+    g.buffer(
+        "Ground triangles",
+        wgpu::BufferUsages::INDEX,
+        bytemuck::cast_slice(&idx),
+    )
+}
+fn terrain(g: &Gpu, t: &Terrain, x: i32, z: i32, indices: &wgpu::Buffer) -> Mesh {
     let mut v = Vec::with_capacity(625);
-    let mut idx = Vec::with_capacity(3456);
-    let n = (TILE + 1) as u32;
     for b in z..=z + TILE {
         for a in x..=x + TILE {
             let h = t.cell(a, b);
@@ -104,7 +156,6 @@ fn terrain(g: &Gpu, t: &Terrain, x: i32, z: i32) -> Mesh {
                 t.cell(a, b - 1).floor - t.cell(a, b + 1).floor,
             )
             .normalize();
-            let k = v.len() as u32;
             let rock = (h.crag as f32 / 255.).max(((0.79 - normal.y) * 3.).clamp(0., 1.));
             v.push([
                 a as f32,
@@ -122,12 +173,9 @@ fn terrain(g: &Gpu, t: &Terrain, x: i32, z: i32) -> Mesh {
                 0.,
                 0.,
             ]);
-            if a > x && b > z {
-                idx.extend([k - n - 1, k - 1, k, k - n - 1, k, k - n])
-            }
         }
     }
-    Mesh::new(g, "Ground", &v, &idx)
+    Mesh::ground(g, &v, indices)
 }
 fn model(p: Vec2, y: f32, yaw: f32, s: f32) -> Instance {
     Instance::at(Mat4::from_scale_rotation_translation(
@@ -139,6 +187,7 @@ fn model(p: Vec2, y: f32, yaw: f32, s: f32) -> Instance {
 impl Landscape {
     pub fn new(g: &Gpu, lib: &mut Library, t: &Terrain, r: &Rules) -> Self {
         let mut chunks = Vec::new();
+        let indices = grid_indices(g);
         let n = t.radius;
         let mut seed = 590u32;
         let mut random = || {
@@ -149,8 +198,14 @@ impl Landscape {
         for z in (-n..n).step_by(TILE as usize) {
             for x in (-n..n).step_by(TILE as usize) {
                 let center = vec2((x + 12) as f32, (z + 12) as f32);
-                let ground = lib.insert(&format!("tile/{x}/{z}"), terrain(g, t, x, z));
+                let ground = lib.insert(&format!("tile/{x}/{z}"), terrain(g, t, x, z, &indices));
                 let mut cover = Vec::new();
+                let near_rooms = r.rooms.iter().any(|room| {
+                    (center - vec2(room.x, room.z))
+                        .abs()
+                        .cmple(vec2(room.w, room.d) * 0.5 + Vec2::splat(12.))
+                        .all()
+                });
                 for _ in 0..214 {
                     let p = vec2(x as f32 + random() * 24., z as f32 + random() * 24.);
                     let cell = t.at(p);
@@ -158,7 +213,7 @@ impl Landscape {
                         || cell.floor < r.water + 0.12
                         || cell.near_platform()
                         || t.blocked(p, 0.28, cell.floor)
-                        || t.room(p) != 0
+                        || near_rooms && t.room(p) != 0
                         || cell.zone() == 16 && random() < 0.87
                         || p.distance(vec2(0., 3.)) < 7.
                     {
@@ -193,25 +248,25 @@ impl Landscape {
                         16 => [1.33, 0.82, 0.45],
                         _ => [0.86, 0.93, 0.93],
                     };
-                    let inst = model(
-                        p,
-                        h - 0.055,
-                        random() * std::f32::consts::PI,
-                        0.35 + random() * if flower { 0.56 } else { 0.78 },
-                    )
-                    .shade(tint);
-                    cover.push(Decoration {
+                    let (sin, cos) = (random() * std::f32::consts::PI).sin_cos();
+                    let scale = 0.35 + random() * if flower { 0.56 } else { 0.78 };
+                    cover.push(Tuft {
                         pos: p,
-                        near: id,
-                        far: id,
-                        inst,
-                    })
+                        y: h - 0.055,
+                        scale,
+                        cos: cos * scale,
+                        sin: sin * scale,
+                        tint,
+                        mesh: id,
+                    });
                 }
                 chunks.push(Chunk {
                     center,
                     ground,
                     cover,
                     flora: Vec::new(),
+                    buildings: Vec::new(),
+                    nodes: Vec::new(),
                 });
             }
         }
@@ -287,7 +342,6 @@ impl Landscape {
                     .cutaway(),
             });
         }
-        let mut buildings = vec![];
         let mut sails = vec![];
         let mut fronts = vec![Vec2::ZERO; r.rooms.len() + 1];
         for a in &r.buildings {
@@ -328,7 +382,15 @@ impl Landscape {
                 "furnishing" => Section::Furnishing(fronts[a.room]),
                 _ => Section::Outside,
             };
-            buildings.push(Structure {
+            // Use one cell for the entire house, including desks near
+            // the back wall and floor sections across a tile boundary.
+            let origin = if a.room == 0 {
+                p
+            } else {
+                let room = r.rooms[a.room - 1];
+                vec2(room.x, room.z)
+            };
+            chunks[index(origin)].buildings.push(Structure {
                 pos: p,
                 inst,
                 mesh: id,
@@ -336,36 +398,32 @@ impl Landscape {
                 section,
             });
         }
-        let nodes = r
-            .nodes
-            .iter()
-            .enumerate()
-            .map(|(i, a)| {
-                let p = a.pos();
-                let id = lib.id(&format!("node/{}", a.kind));
-                let y = if a.trade == "Fishing" {
-                    r.water + 0.038
-                } else {
-                    t.sample(p, false)
-                };
-                (
-                    Decoration {
-                        pos: p,
-                        inst: model(p, y, i as f32, 1.),
-                        near: id,
-                        far: id,
-                    },
-                    a.trade == "Fishing",
-                )
-            })
-            .collect();
+        for (i, a) in r.nodes.iter().enumerate() {
+            let p = a.pos();
+            let id = lib.id(&format!("node/{}", a.kind));
+            let pool = a.trade == "Fishing";
+            let y = if pool {
+                r.water + 0.038
+            } else {
+                t.sample(p, false)
+            };
+            chunks[index(p)].nodes.push((
+                i,
+                Decoration {
+                    pos: p,
+                    inst: model(p, y, i as f32, 1.),
+                    near: id,
+                    far: id,
+                },
+                pool,
+            ));
+        }
         Self {
             chunks,
             side: n * 2 / TILE,
+            views: SIGHT.map(view_offsets),
             rooms: r.rooms.clone(),
-            buildings,
             sails,
-            nodes,
             town: lib.id("town"),
             mountains: lib.id("mountains"),
             wheel: lib.id("sails"),
@@ -383,7 +441,7 @@ impl Landscape {
     ) {
         let eye = c.eye.xz();
         let dir = c.forward.xz();
-        let sight = [96_f32, 127., 165.][quality];
+        let sight = SIGHT[quality];
         let grass = [18., 32., 43.][quality];
         let identity = Instance::at(Mat4::IDENTITY);
         if eye.length_squared() < (sight + 70.).powi(2) {
@@ -395,46 +453,72 @@ impl Landscape {
         );
         // Visit a camera-sized window, even on a continent-sized grid.
         let center = (eye / TILE as f32).floor().as_ivec2() + glam::IVec2::splat(self.side / 2);
-        let reach = ((sight + 28.) / TILE as f32).ceil() as i32;
-        for row in (center.y - reach).max(0)..(center.y + reach + 1).min(self.side) {
-            for col in (center.x - reach).max(0)..(center.x + reach + 1).min(self.side) {
-                let patch = &self.chunks[(row * self.side + col) as usize];
-                let delta = patch.center - eye;
-                let d = delta.length();
-                if d > sight + 28. || d > 45. && delta.dot(dir) < -22. {
-                    continue;
-                }
-                b.add(patch.ground, identity);
-                if d <= sight + 14. {
-                    for a in &patch.flora {
-                        let delta = a.pos - eye;
-                        let range = delta.length();
-                        if range > sight || (range > 39. && delta.dot(dir) < -6.) {
-                            continue;
-                        }
-                        b.add(
-                            if range < if quality == 0 { 27. } else { 46. } {
-                                a.near
-                            } else {
-                                a.far
-                            },
-                            a.inst,
-                        );
-                    }
-                }
-                if d < grass + 18. {
-                    for a in &patch.cover {
-                        let delta = a.pos - eye;
-                        if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
-                            b.add(a.near, a.inst)
-                        }
+        for offset in &self.views[quality] {
+            let at = center + *offset;
+            if at.min_element() < 0 || at.max_element() >= self.side {
+                continue;
+            }
+            let patch = &self.chunks[(at.y * self.side + at.x) as usize];
+            let delta = patch.center - eye;
+            let d = delta.length();
+            // The diagonal of half a tile is just under 17m.
+            // Keep off-axis houses for cutaways and shadow casting.
+            if d > sight + 28. {
+                continue;
+            }
+            if d <= sight + 17. {
+                for a in &patch.buildings {
+                    if a.visible(c.eye.truncate(), sight, active_room, &self.rooms) {
+                        b.add(a.mesh, a.inst)
                     }
                 }
             }
-        }
-        for a in &self.buildings {
-            if a.visible(c.eye.truncate(), sight, active_room, &self.rooms) {
-                b.add(a.mesh, a.inst)
+            if d <= 55. + 17. {
+                for (i, a, pool) in &patch.nodes {
+                    if a.pos.distance_squared(eye) < 55. * 55. && !depleted.contains(i) {
+                        let inst = if *pool {
+                            let phase = c.params[0] * 0.904 + *i as f32;
+                            model(
+                                a.pos,
+                                water + 0.017 + 0.011 * (phase * 2.7).sin(),
+                                phase,
+                                1.,
+                            )
+                        } else {
+                            a.inst
+                        };
+                        b.add(a.near, inst)
+                    }
+                }
+            }
+            if d > 45. && delta.dot(dir) < -22. {
+                continue;
+            }
+            b.add(patch.ground, identity);
+            if d <= sight + 17. {
+                for a in &patch.flora {
+                    let delta = a.pos - eye;
+                    let range = delta.length();
+                    if range > sight || (range > 39. && delta.dot(dir) < -6.) {
+                        continue;
+                    }
+                    b.add(
+                        if range < if quality == 0 { 27. } else { 46. } {
+                            a.near
+                        } else {
+                            a.far
+                        },
+                        a.inst,
+                    );
+                }
+            }
+            if d < grass + 18. {
+                for a in &patch.cover {
+                    let delta = a.pos - eye;
+                    if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
+                        b.add(a.mesh, a.instance())
+                    }
+                }
             }
         }
         for &mat in &self.sails {
@@ -443,22 +527,6 @@ impl Landscape {
                     self.wheel,
                     Instance::at(mat * Mat4::from_rotation_z(c.params[0] * 0.33)),
                 );
-            }
-        }
-        for (i, (a, pool)) in self.nodes.iter().enumerate() {
-            if a.pos.distance_squared(eye) < 55. * 55. && !depleted.contains(&i) {
-                let inst = if *pool {
-                    let phase = c.params[0] * 0.904 + i as f32;
-                    model(
-                        a.pos,
-                        water + 0.017 + 0.011 * (phase * 2.7).sin(),
-                        phase,
-                        1.,
-                    )
-                } else {
-                    a.inst
-                };
-                b.add(a.near, inst)
             }
         }
         let p = vec3(eye.x, water, eye.y);
@@ -472,6 +540,22 @@ impl Landscape {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tile_order_keeps_all_edges_and_draws_the_nearest_first() {
+        for sight in SIGHT {
+            let cells = view_offsets(sight);
+            let reach = ((sight + 28.) / TILE as f32).ceil() as i32;
+            assert_eq!(cells[0], glam::IVec2::ZERO);
+            assert!(
+                cells
+                    .windows(2)
+                    .all(|a| a[0].length_squared() <= a[1].length_squared())
+            );
+            let unique = cells.iter().map(|p| (p.x, p.y)).collect::<BTreeSet<_>>();
+            assert_eq!(unique.len(), (2 * reach + 1).pow(2) as usize);
+            assert!(cells.iter().all(|p| p.abs().max_element() <= reach));
+        }
+    }
     #[test]
     fn interiors_reach_the_same_distance_as_the_doorway() {
         let rooms = [crate::content::Room {

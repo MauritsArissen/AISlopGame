@@ -4,6 +4,8 @@ import {hue,shade,surface,leather,band,metal,gold} from '../people/sculpt.mjs'
 import {jewel} from '../people/insignia.mjs'
 const {cos,sin,abs}=Math
 const paint={
+ widow:['6a2864','241731','c24975','95ceb3','fdb15f'],
+ bronzeax:['a84723','3e2f42','db7438','f8cd5c','a1ffd6'],
  silkback:['448455','24324a','8ebe49','efac65','fdcd53'],
  dung:['b16a22','3b1a3e','f4aa35','f8d458','76feaa'],
  lapis:['205f93','1e1d49','48bfd4','f9be51','e95c97'],
@@ -71,7 +73,7 @@ function wing(a,s){
  })
 }
 export function scarab(kind){
- const a=new Creature(kind),[p,d,w,c,e]=paint[kind],boss=kind==='bailiff'
+ const a=new Creature(kind),[p,d,w,c,e]=paint[kind],boss=kind==='bailiff'||kind==='bronzeax'
  const slots=[]
  for(const k of [3,7,11])for(const i of [1,16])slots.push([k,k+2,i,3])
  const profiles=back.map(([w,y,h,z],i)=>[i>=16?'skull':i===11||i===15?'edge':i>10?'shield':'thorax',w,y,z,h,z,i>=15?1:0])

@@ -340,7 +340,7 @@ fn lamplight(pos:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
         let estuary=pos.z-7.*cos(pos.x*.08);
         // Blend over the actual watersheds at the edge of the old map.
         // On the south coast, the rivers separate the dunes from the fen.
-        let rose=smoothstep(-21.,21.,-323.+12.*sin(pos.x*.034)+9.*cos(pos.x*.068)-.34*max(0.,abs(pos.x)-274.)-pos.z);
+        let rose=smoothstep(-21.,21.,-323.+12.*sin(pos.x*.034)+9.*cos(pos.x*.068)-.34*max(0.,abs(pos.x)-274.)-126.*smoothstep(530.,636.,abs(pos.x))-pos.z);
         let west=smoothstep(-25.,26.,-318.+15.*sin(pos.z*.039)+8.*cos(pos.z*.083)-pos.x);
         let east=smoothstep(-29.,27.,pos.x-316.-14.*cos(pos.z*.043)-9.*sin(pos.z*.093));
         let westBank=-84.-6.*sin((pos.z-3.)*.06)-2.*sin(pos.z*.12);

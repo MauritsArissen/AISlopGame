@@ -434,7 +434,16 @@ impl Brush<'_> {
             "fang" if t < 0.3 => self.sparks(b, LEAF, 0.79, t * 3.3, 6),
             "slam" if t < 0.62 => {
                 let radius = n(&m["radius"]);
-                if let Some(axis) = m["axis"].as_array().filter(|v| v.len() == 2) {
+                if let Some(v) = m["fan"].as_array().filter(|v| v.len() == 2) {
+                    self.sweep(
+                        vec2(q.x, q.z),
+                        vec2(n(&v[0]), n(&v[1])),
+                        radius,
+                        BLUSH * elapsed,
+                        (t * 1.6).sqrt(),
+                        false,
+                    );
+                } else if let Some(axis) = m["axis"].as_array().filter(|v| v.len() == 2) {
                     self.rupture(
                         vec2(q.x, q.z),
                         vec2(n(&axis[0]), n(&axis[1])),

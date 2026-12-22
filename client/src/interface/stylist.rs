@@ -237,9 +237,7 @@ impl Hud {
     pub fn mirror(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
         let me = &g.snapshot.me;
         let styles = &ui.rules.styles;
-        let old = me
-            .appearance
-            .unwrap_or(styles.presets[me.look().identity()]);
+        let old = me.appearance.unwrap_or(styles.presets[me.look().preset()]);
         let next = self.reflection.get_or_insert(old);
         let p = r.min;
         let right = p + v(425., 91.);

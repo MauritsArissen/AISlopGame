@@ -76,7 +76,13 @@ impl Hud {
             false,
         );
         let z = &ui.rules.zones[t.at(g.driver.pos).zone()];
-        ui.title(title.center(), CENTER, &z.0, 20., GOLD);
+        let district = ui
+            .rules
+            .districts
+            .iter()
+            .find(|(_, x, z, r, _)| g.driver.pos.distance_squared(glam::vec2(*x, *z)) < r * r);
+        let location = district.map_or(&z.0, |d| &d.0);
+        ui.title(title.center(), CENTER, location, 20., GOLD);
         for (r, c) in [(9., SHADE), (7., BRASS), (5., RIM), (3., SHADE)] {
             ui.p().circle_filled(p, radius + r, c);
         }
@@ -374,9 +380,9 @@ impl Hud {
             (24., 216.),
             (-205., 214.),
             (230., 224.),
-            (-116., -421.),
-            (-403., 114.),
-            (389., -147.),
+            (-119., -558.),
+            (-536., 84.),
+            (494., -195.),
         ];
         let caption = |ui: &Ink, p: Pos2, text: &str, size: f32, color: Color| {
             let glyphs = ui.p().layout_no_wrap(text.into(), serif(size), color);
@@ -419,6 +425,18 @@ impl Hud {
             }
         }
         if !valley {
+            if self.zoom >= 2.2 {
+                for (name, x, z, r, level) in &ui.rules.districts {
+                    if *r < 50. {
+                        continue;
+                    }
+                    let pos = transform(glam::vec2(*x, *z));
+                    if inside.shrink2(v(82., 24.)).contains(pos) {
+                        caption(ui, pos, name, 16., PALE);
+                        caption(ui, pos + v(0., 17.), &format!("Lv. {level}"), 13., GOLD);
+                    }
+                }
+            }
             for site in &ui.rules.camps {
                 let pos = transform(site.pos());
                 if !inside.contains(pos) || (!site.boss && self.zoom < 2.61) {

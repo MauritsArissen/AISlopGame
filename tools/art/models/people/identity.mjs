@@ -77,6 +77,13 @@ profiles.push(
  ['bd795b','242038','dfb556','cropped',.91,.944,['88426f','352341','ec9e5a','ffca85','756777','672455'],{job:'ferry',scar:true,smile:.72}],
  ['82543f','254559','80e5d6','cascade',.94,1.038,['167582','18456b','d6b65c','7ecbce','6ea1c1','e59483'],{job:'scholar',fine:true,paint:'violet',elf:true}],
  ['a4593c','ad4025','ffad3e','ridge',1.18,.93,['97492c','392438','d99b42','ffe095','676575','e34528'],{job:'smith',beard:'forge',smile:.46}])
+profiles.push(
+ ['c79582','565067','8daabd','wreath',.9,.988,['9d3252','423450','fff0b8','fea75a','8a7192','f38067'],{job:'scholar',fine:true,freckles:true}],
+ ['955539','291e2c','aee5bf','trails',.98,1.04,['446e51','372e3e','ecb551','afeac3','688565','895242'],{job:'scholar',elf:true,scar:true}],
+ ['b56b43','292132','dfa855','crestfall',1.14,1.07,['bf5728','253856','e7a942','e7daa5','66718b','324264'],{job:'smith',beard:'fork',smile:.6}],
+ ['cc9265','edc99f','809ea9','siren',1.03,1.02,['902d45','432638','efc884','aadcdf','756d73','d08e4e'],{job:'vendor',glasses:true,fine:true}],
+ ['693a2d','341c29','bc953e','buns',.98,.959,['617a32','3f382b','d5a840','94c98d','67735a','a81d4a'],{job:'vendor',smile:.74,fine:true}],
+ ['b57253','713a2a','668259','mane',1.11,1.04,['2f6272','453650','ffb264','ff7f5a','754950','9d3f25'],{job:'vendor',beard:'walrus',smile:.54}])
 const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
  id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
 }))

@@ -1,16 +1,20 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 99 quests, practice 12 professions and explore 17 regions connecting 19 settlements. The current level cap is 18.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have ten abilities, a branching talent tree and a saved action bar. Form a party of up to five, follow 111 quests, practice 12 professions and explore 17 regions connecting 22 settlements. The current level cap is 18.
 
-[![Four travelers in Crownfast](snapshots/0.5.0/guard.png)](snapshots/0.5.0/guard.png)
+[![Arriving at Wrenwood](snapshots/0.6.0/wrenwood.png)](docs/0.6.0.md)
 
-[Watch the 35-second game preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.0/Everchime-0.5.0.mp4) · MP4 · 9.5 MB
+[Watch the 16-second High Roads preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.6.0/Everchime-0.6.0.mp4) · [Watch the 35-second game preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.0/Everchime-0.5.0.mp4)
 
 ## Play
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [Screenshots](snapshots/0.5.1/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [Screenshots](snapshots/0.6.0/) · [Releasing](docs/RELEASING.md)
+
+## The High Roads in 0.6.0
+
+A stag checked into the abbey with a candle between its antlers. A forest needs a dentist. Someone is charging interest on rain. Follow [three new stories](docs/0.6.0.md) from Crownfast, Thornweald and Sunsilk through 14 named districts on the [expanded map](snapshots/0.6.0/continent.png). Learn the enemy attacks along the way and watch for a second strike when each boss falls below half health.
 
 ## Rendering in 0.5.4
 
@@ -34,7 +38,7 @@ Climb to the West signal bell in Crownfast. Face the red cottage roof inside the
 
 New heroes know two spells. Find your class trainer with **K** for two free lessons, including your first ground spell. Loot sparkling enemies with **F**. Each nearby party member has a personal share.
 
-Walk into Bellhaven’s Tin Cup and ask Min Nutmeg about a breakfast reservation for a giant. Set your Hearthstone at any of 16 inns. Explore the battlements of Crownfast, the canopy walks at Thornweald and the open-air markets of Sunsilk. The three new provinces also have seven new boss hunts.
+Walk into Bellhaven’s Tin Cup and ask Min Nutmeg about a breakfast reservation for a giant. Set your Hearthstone at any of 19 inns. Explore the battlements of Crownfast, the canopy walks at Thornweald and the open-air markets of Sunsilk. The three new provinces also have seven new boss hunts.
 
 Open **I** to search 426 items, see where to find them and preview whole outfits. Use **P** to practice a trade and **U** to follow a guild order from your first tool to your first traveling companion. Each of the 12 orders unlocks a companion. Earning all 12 seals also unlocks Nightbloom.
 
@@ -64,7 +68,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.5.4
+node tools/check-version.mjs v0.6.0
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

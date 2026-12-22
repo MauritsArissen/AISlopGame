@@ -83,6 +83,16 @@ export function beard(m,a){
  const kind=a.whiskers||a.beard
  if(!kind||kind==='none')return
  const {face,shape}=contour(a),c=a.hair
+ if(kind==='walrus'||kind==='fork'){
+  if(kind==='fork')mantle(m,a,'trim',face,shape)
+  for(const s of [-1,1])for(let i=0;i<4;i++){
+   let x=s*(.008+i*.011)
+   const line=kind==='fork'?[[x,.064,.165,.011],[x,.028,.181,.024],[x+s*.021,-.054,.191,.02],[x+s*.046,-.108+.007*i,.176,.001]]:
+    [[x,.128,.187,.013],[x+s*.026,.119,.201,.019],[x+s*.044,.095,.181,.022],[x+s*.05,.057+.004*i,.165,.001]]
+   tress(m,line,shade(c,.95+.043*i),[0,0,1],a.low)
+  }
+  return
+ }
  if(!['moustache','sideburns'].includes(kind))mantle(m,a,kind,face,shape)
  if(!['scruff','sideburns'].includes(kind))whiskers(m,a,kind,face)
  if(!['moustache','goatee','scruff'].includes(kind)){

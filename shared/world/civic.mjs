@@ -47,6 +47,12 @@ export function dressStreets({solid,block,streetEdge}){
   for(const [x,z,q=0] of coords)attempt(town,kind,x,z,q,shift)
  }
 
+ row('chord','courtlight',[[23,-638],[41,-638],[39,-647],[25,-647]])
+ row('chord','pennon',[[13,-645],[51,-645]])
+ row('wren','mosslamp',[[-645,-152],[-631,-164],[-628,-151],[-648,-166]])
+ row('wren','planter',[[-654,-151],[-631,-170],[-645,-146]])
+ row('brass','palm',[[623,-64],[645,-72],[628,-85],[641,-52]])
+ row('brass','jasmine',[[643,-61],[625,-71],[614,-59]])
  // In the March the Duke taxes the width of a garden. Every hedge is
  // five paces long and a good deal wider above the retaining wall.
  row('rose','hanging',[[49,-417],[49,-435],[15,-446,1],[81,-446,1]],0)
