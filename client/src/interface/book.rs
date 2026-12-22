@@ -95,7 +95,7 @@ impl Hud {
             let cost = if spell.cost == 0 {
                 "Free".to_owned()
             } else {
-                format!("{} focus", spell.cost)
+                format!("{} mana", spell.cost)
             };
             let cd = spell.cooldown(p.talents[5]);
             ui.label(
@@ -199,7 +199,7 @@ impl Hud {
                 line.min + v(66., 39.),
                 LEFT,
                 format!(
-                    "Level {}   ·   {}   ·   {} focus",
+                    "Level {}   ·   {}   ·   {} mana",
                     spell.level,
                     spell.target(),
                     spell.cost
@@ -294,7 +294,7 @@ impl Hud {
             self.refund = !self.refund;
         }
         let tones = [GREEN, GOLD, AQUA];
-        for (i, name) in ["Endurance", "Power", "Finesse"].into_iter().enumerate() {
+        for (i, name) in ["Endurance", "Mastery", "Finesse"].into_iter().enumerate() {
             let pos = r.min + v(205. + i as f32 * 380., 141.);
             ui.line(pos - v(165., 0.), pos - v(78., 0.), 1., alpha(tones[i], 98));
             ui.line(pos + v(78., 0.), pos + v(165., 0.), 1., alpha(tones[i], 98));

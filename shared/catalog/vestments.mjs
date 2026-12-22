@@ -59,7 +59,7 @@ for(const [i,[set,label,level,q,rank,values,parts]] of collections.entries()){
  const [life,force,guard]=values
  bonuses[set]=values
  names.push([])
- const note=label+'  •  2 pieces +'+life+' health, 4 +'+force+' power, 6 +'+guard+' armor.'
+ const note=label+'  •  2 pieces +'+life+' health, 4 +'+force+' Str and Int, 6 +'+guard+' armor.'
  for(const [j,[name,trade,cost]] of parts.entries()){
   const id=set+slots[j],slot=slots[j]
   names[i].push(id)

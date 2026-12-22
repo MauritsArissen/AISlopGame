@@ -24,12 +24,12 @@ test('building, tree trunks and gate towers block spells, the gate arch is clear
  }
  assert(lineOfSight({x:0,z:-13},{x:0,z:-23}))
 })
-test('a blocked cast consumes no focus, cooldown or charges, including through a thin trunk',()=>{
+test('a blocked cast consumes no mana, cooldown or charges, including through a thin trunk',()=>{
  const {mob,place,add,send,messages}=fixture()
  const p=add('Reed',1),e=mob('wolf',-6,13)
  place(p,{x:-3,z:13})
  send(p,'cast',{slot:1,target:e.id})
- assert.equal(p.energy,100);assert.equal(p.gcd,0);assert.equal(p.cd[1],0)
+ assert.equal(p.energy,p.maxMana);assert.equal(p.gcd,0);assert.equal(p.cd[1],0)
  assert.equal(e.hp,e.maxHp)
  assert.match(messages(p).at(-1).text,/sight/)
  place(p,{x:-4,z:11});send(p,'cast',{slot:1,target:e.id})

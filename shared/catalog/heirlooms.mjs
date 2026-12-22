@@ -35,7 +35,7 @@ const benefits={
  sprout:'Picking herbs also restores 8% health.',
  twins:'Reel in one extra fish on every fourth Fishing rank.',
  seer:'Critical hits are 4 percentage points more likely.',
- eves:'Each killing blow restores 9 focus.',
+ eves:'Each killing blow restores 9 mana.',
  ouroband:'Deal 14% more damage to enemies below 30% health.',
  roseheart:'Healing spells cast on you restore 15% more health.',
  owl:'Excavate 25% faster.',

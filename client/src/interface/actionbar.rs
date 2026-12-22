@@ -194,7 +194,7 @@ impl Hud {
                 ui.spell(p.c, id, r);
                 let cost = if p.free(id) { 0 } else { a.cost };
                 let cd = a.cooldown(p.talents[5]);
-                ui.hint(r,&a.name,format!("Level {}  ·  {} focus  ·  {:.2}s recovery\n{}\n{}\n\nDrag to move  ·  Right-click to clear",a.level,cost,cd,a.target(),a.text),GOLD);
+                ui.hint(r,&a.name,format!("Level {}  ·  {} mana  ·  {:.2}s recovery\n{}\n{}\n\nDrag to move  ·  Right-click to clear",a.level,cost,cd,a.target(),a.text),GOLD);
                 let left = p.cooldown(id);
                 active = id == 0 && g.view.auto
                     || g.view.aiming == Some(id)

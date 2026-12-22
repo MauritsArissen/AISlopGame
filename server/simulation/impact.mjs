@@ -6,7 +6,7 @@ import {reward} from './loot.mjs'
 export function members(p){
  return p.group?[...p.group]:[p]
 }
-export function focus(p,n){p.energy=Math.min(100,p.energy+n)}
+export function focus(p,n){p.energy=Math.min(p.maxMana,p.energy+n)}
 export const location=a=>({x:a.x,z:a.z})
 export const around=(r,o,rad)=>r.mobs.filter(a=>a.hp&&(a.x-o.x)**2+(a.z-o.z)**2<=rad*rad&&lineOfSight(o,a))
 export const stun=(a,d)=>{a.cast=null;a.stun=Math.max(a.stun,a.boss?Math.min(.6,d):d)}
@@ -16,14 +16,14 @@ export const taunt=(a,p,n)=>{a.taunt=n;a.victim=p.id;a.threat.set(p.id,1+Math.ma
 export function hit(r,p,a,mult){
  if(!a?.hp||!p.hp)return
  const weapon=p.gear.weapon
- const crit=Math.random()<.095+(p.buffs.candy?.03:0)+(p.gear.ring==='seer'?.04:0)+(weapon==='brushbow'?.05:0)
+ const crit=Math.random()<p.crit+(p.buffs.candy?.03:0)+(p.gear.ring==='seer'?.04:0)+(weapon==='brushbow'?.05:0)
  const resistance=1+.09*Math.max(0,a.level-p.level-2)
  const glass=p.gear.ring==='glacier'&&(a.stun>0||a.root>0)?1.12:1
  const fresh=(p.gear.charm==='pendant'&&a.hp===a.maxHp?1.3:1)*(p.gear.ring==='ouroband'&&a.hp<a.maxHp*.3?1.14:1)
  const tonic=p.buffs.firecord&&a.hp>a.maxHp*.75?1.08:p.buffs.umbral&&(a.stun>0||a.root>0)?1.12:1
- const special=weapon==='planetwand'&&p.energy>80?1.12:weapon==='polarwand'&&a.stun>0?1.15:a.hp===a.maxHp?(weapon==='prismbow'?1.08:weapon==='royalbow'?1.18:1):1
- const n=Math.max(1,Math.round(fresh*tonic*special*p.power*mult*(crit?1.5:1)*glass/resistance))
- if(p.gear.ring==='braid'&&p.energy>=100&&!p.thornHeal&&p.hp<p.maxHp){
+ const special=weapon==='planetwand'&&p.energy>.8*p.maxMana?1.12:weapon==='polarwand'&&a.stun>0?1.15:a.hp===a.maxHp?(weapon==='prismbow'?1.08:weapon==='royalbow'?1.18:1):1
+ const n=Math.max(1,Math.round(fresh*tonic*special*(p.c===1||p.c===2||p.c===5?p.spellPower:p.physical)*mult*(crit?1.5:1)*glass/resistance))
+ if(p.gear.ring==='braid'&&p.energy>=p.maxMana&&!p.thornHeal&&p.hp<p.maxHp){
   p.thornHeal=8;heal(r,p,p,p.maxHp*.04)
  }
  if(crit){

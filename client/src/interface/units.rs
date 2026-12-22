@@ -118,13 +118,13 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             let text = if compact {
                 String::new()
             } else {
-                format!("{:.0} / 100", a.energy.floor())
+                format!("Mana  {:.0} / {:.0}", a.energy.floor(), a.max_mana)
             };
             meter(
                 ui,
                 box_at(x, start + 20. * scale, w, 16. * scale),
                 a.energy,
-                100.,
+                a.max_mana,
                 rgb(0x2483e3),
                 rgb(0x123682),
                 &text,
@@ -463,7 +463,7 @@ impl Hud {
             7,
             fed,
             "Well fed",
-            "Gain 6 power from a River Supper.",
+            "Gain 6 Strength and Intellect from a River Supper.",
             0,
             false,
         );

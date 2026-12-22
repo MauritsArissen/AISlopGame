@@ -46,6 +46,7 @@ pub struct Actor {
     pub max_hp: f32,
     pub level: u32,
     pub energy: f32,
+    pub max_mana: f32,
     pub moving: bool,
     pub motion: Motion,
     pub lootable: bool,
@@ -153,6 +154,7 @@ impl Actors {
             max_hp: 0.,
             level: 1,
             energy: 0.,
+            max_mana: 1.,
             moving: false,
             motion: Motion {
                 t: id.bytes().fold(0., |s, b| s + (b as f32) * 0.491) % 29.,
@@ -205,6 +207,7 @@ impl Actors {
             a.max_hp = v.max_hp;
             a.level = v.level;
             a.energy = v.energy;
+            a.max_mana = v.max_mana.max(1.);
             a.barrier = v.barrier;
             a.motion.mounted = v.mounted;
             // Do not put companions in the actor map. They share the owner’s

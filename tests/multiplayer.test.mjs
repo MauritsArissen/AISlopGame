@@ -147,7 +147,7 @@ test('one connection can catch up without disturbing shared player changes or le
 
 test('unexpected action arguments leave inventory, health and stats intact',()=>{
  const {add,send}=fixture(),p=add()
- const state=()=>JSON.stringify([p.inventory,p.gear,p.skills,p.bank,p.coins,p.hp,p.power,p.active])
+ const state=()=>JSON.stringify([p.inventory,p.gear,p.skills,p.bank,p.coins,p.hp,p.strength,p.agility,p.intellect,p.active])
  const before=state()
  for(let id of [null,{},'constructor','toString','__proto__',[],true,-1,'',2.7]){
   for(let type of ['accept','move','turnin','use','cast','gather','buy','craft','deposit','unequip','visit','talent','chat']){

@@ -27,7 +27,7 @@ export function art(r,p,a,{k,aim,radius}){
    if(!a.hp)heal(r,p,p,p.maxHp*.25)
    break
   case 30:
-   shield(p,p.power*2.5,6)
+   shield(p,p.spellPower*2.5,6)
    // Keep the longer and stronger Second Midnight if already active.
    if(!p.buffs.midnight){p.echoes=2;grant(r,p,'parallax',6)}
    break
@@ -38,7 +38,7 @@ export function art(r,p,a,{k,aim,radius}){
     delete a.buffs[id]
     amount+=.6
    }
-   heal(r,p,a,p.power*amount)
+   heal(r,p,a,p.healingPower*amount)
    break
   }
   case 34:grant(r,a,'bark',8);break
@@ -77,7 +77,7 @@ export function artTick(r,s,dt){
   hit(r,p,foe,scale*(k===36?2.05:k===32?.35:.55))
  }
  if(k===32)for(const friend of members(p)){
-  if(dist(center,friend)<=radius&&lineOfSight(center,friend))heal(r,p,friend,scale*p.power*.5)
+  if(dist(center,friend)<=radius&&lineOfSight(center,friend))heal(r,p,friend,scale*p.healingPower*.5)
  }
  s.delay+=1
  return k!==36&&--s.times>0

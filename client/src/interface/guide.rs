@@ -634,18 +634,28 @@ mod tests {
         let r = Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
         for (set, bonuses) in &r.bonuses {
             let mut pieces = crate::content::Gear::default();
-            let mut total = [0; 4];
+            let mut total = [0; 6];
             for (id, it) in r.items.iter().filter(|(_, it)| &it.set == set) {
                 pieces.insert(it.slot.clone(), id.clone());
-                for (i, n) in [it.hp, it.power, it.armor, it.slots]
-                    .into_iter()
-                    .enumerate()
+                for (i, n) in [
+                    it.hp,
+                    it.strength,
+                    it.armor,
+                    it.slots,
+                    it.agility,
+                    it.intellect,
+                ]
+                .into_iter()
+                .enumerate()
                 {
                     total[i] += n;
                 }
                 let mut expected = total;
                 for i in 0..pieces.len() / 2 {
                     expected[i] += bonuses[i];
+                    if i == 1 {
+                        expected[5] += bonuses[i];
+                    }
                 }
                 assert_eq!(r.outfit(&pieces), expected);
             }

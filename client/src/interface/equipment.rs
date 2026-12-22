@@ -43,7 +43,9 @@ pub(super) fn item_kind(item: &Item) -> &str {
 pub(super) fn bonus(item: &Item) -> String {
     let mut details = vec![];
     for (n, title) in [
-        (item.power, "power"),
+        (item.strength, "Str"),
+        (item.agility, "Agi"),
+        (item.intellect, "Int"),
         (item.armor, "armor"),
         (item.hp, "health"),
         (item.slots, "slots"),
@@ -698,7 +700,9 @@ impl Hud {
         ui.rule(a.x + 12., a.y + 542., left.width() - 24.);
         for (i, (label, current, before, after)) in [
             ("Health", p.max_hp as u32, old[0], new[0]),
-            ("Power", p.power, old[1], new[1]),
+            ("Strength", p.strength, old[1], new[1]),
+            ("Agility", p.agility, old[4], new[4]),
+            ("Intellect", p.intellect, old[5], new[5]),
             ("Armor", p.armor, old[2], new[2]),
             ("Bag slots", p.capacity as u32, old[3], new[3]),
         ]
@@ -707,12 +711,16 @@ impl Hud {
         {
             gap(
                 ui,
-                a + v(31. + i as f32 * 131., 568.),
+                a + v(17. + i as f32 * 89., 561.),
                 label,
                 current,
                 before,
                 after,
-            )
+            );
+        }
+        let hint = box_at(a.x + 12., a.y + 545., left.width() - 24., 66.);
+        if ui.under(hint) {
+            ui.hint(hint,"Combat attributes",format!("Physical damage  {}    ·    Critical chance  {:.1}%\nSpell power  {}    ·    Healing power  {}\nMana  {:.0} / {:.0}\n\nStrength increases physical damage.\nAgility adds half as much and raises critical chance.\nIntellect raises spell power, healing and maximum mana.\nMana recovers more slowly in combat.",p.physical,p.crit*100.,p.spell_power,p.healing_power,p.energy,p.max_mana),GOLD)
         }
     }
 }

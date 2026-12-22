@@ -50,10 +50,10 @@ const levels=[2,4,6,8,10,12,14,16,18]
 const grades=[2,2,3,3,3,4,4,4,5]
 const powers=[9,16,22,28,34,39,47,54,61]
 const perks=[
- ['Guarding hits grant 2 extra focus.','Receive 12% less damage while shielded.','Guarding hits restore 2% health and grant 4 focus.'],
- ['Critical hits restore 4 focus.','Deal 12% more damage while above 80 focus.','Critical hits restore 7 focus. Hits against stunned foes deal 15% more damage.'],
+ ['Guarding hits grant 2 extra mana.','Receive 12% less damage while shielded.','Guarding hits restore 2% health and grant 4 mana.'],
+ ['Critical hits restore 4 mana.','Deal 12% more damage while above 80% mana.','Critical hits restore 7 mana. Hits against stunned foes deal 15% more damage.'],
  ['Cast 7% stronger heals.','Heal allies below half health for 20% more.','Cast 15% stronger heals. Killing blows recover 5% health.'],
- ['Deal 8% more damage to full-health prey.','Gain 5 percentage points of critical chance.','Deal 18% more damage to fresh prey. Critical hits restore 5 focus.']
+ ['Deal 8% more damage to full-health prey.','Gain 5 percentage points of critical chance.','Deal 18% more damage to fresh prey. Critical hits restore 5 mana.']
 ]
 export const armory=Object.fromEntries(line.flatMap((rows,c)=>rows.map(([id,name,cost],tier)=>[id,{name,c,tier,cost}])))
 export function weapons(item,recipes){

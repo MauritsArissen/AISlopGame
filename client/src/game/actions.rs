@@ -160,7 +160,7 @@ impl Game {
         } else if spell.aim == "enemy" && !self.has_enemy() {
             Some("Select a living enemy first.".into())
         } else if p.energy < spell.cost as f32 && !p.free(id) {
-            Some("Not enough focus.".into())
+            Some("Not enough mana.".into())
         } else if p.cooldown(id) > self.elapsed.min(0.12) + BUFFER {
             Some("Still recovering.".into())
         } else {

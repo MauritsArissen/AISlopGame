@@ -1,6 +1,7 @@
 import {Visibility} from './visibility.mjs'
 import {input,simulate,teleport} from './movement.mjs'
 import {dist,spawns} from '../../shared/world.mjs'
+import {manaRate} from '../../shared/attributes.mjs'
 import {peerFields} from '../../shared/protocol.mjs'
 import {attach,saveFields} from './character.mjs'
 import {train,bind,learn} from './loadout.mjs'
@@ -18,7 +19,7 @@ import {tickBuffs} from './buffs.mjs'
 
 const decimals=n=>Math.round(n*100)/100
 const select=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]))
-const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','power','armor','capacity','mounted','gcd','cd','jump','lift','vy','haste','guard','charge','echoes','barrier','tonic','food','home','combat','gather','dead','rescue','special','buffs','anchor','waypoint','loot']
+const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','strength','agility','intellect','physical','spellPower','healingPower','crit','maxMana','armor','capacity','mounted','gcd','cd','jump','lift','vy','haste','guard','charge','echoes','barrier','tonic','food','home','combat','gather','dead','rescue','special','buffs','anchor','waypoint','loot']
 function publicState(p){
  const state=select(p,peerFields)
  for(let field of ['x','z','angle','hp','energy','barrier','jump','lift','vy'])state[field]=decimals(p[field])
@@ -35,7 +36,7 @@ function publicState(p){
  return state
 }
 function home(p){
- Object.assign(p,hearth(p),{dx:0,dz:0,hp:p.maxHp,energy:100,mounted:false,combat:0,gather:null,restTime:0})
+ Object.assign(p,hearth(p),{dx:0,dz:0,hp:p.maxHp,energy:p.maxMana,mounted:false,combat:0,gather:null,restTime:0})
  p.anchor=null;p.pet=null;p.jump=0;delete p.buffs.borrowed
  teleport(p)
 }
@@ -114,7 +115,7 @@ export class Realm{
    if(!p.hp)continue
    simulate(p,dt)
    hospitality(p,this,dt)
-   p.energy=Math.min(100,p.energy+dt*(6+p.talents[2]*2+(p.buffs.honey?2:0)+(p.buffs.toffee?1:0)))
+   p.energy=Math.min(p.maxMana,p.energy+dt*manaRate(p))
    if(!p.combat)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.055)
    else if(p.buffs.verdant)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.01)
    if(p.gather&&(p.gather.left-=dt)<=0)finishGather(p,this)

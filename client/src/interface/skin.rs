@@ -462,7 +462,7 @@ impl Ink<'_> {
             rect,
             &spell.name,
             format!(
-                "Level {}  ·  {} focus  ·  {}s recovery\n{}\n{}",
+                "Level {}  ·  {} mana  ·  {}s recovery\n{}\n{}",
                 spell.level,
                 spell.cost,
                 spell.cd,

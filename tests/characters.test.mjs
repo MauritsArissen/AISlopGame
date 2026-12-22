@@ -85,9 +85,9 @@ test('experience crosses levels once, talent points cannot exceed level or rank 
  assert.equal(p.talents[1],0)
  xp(p,xpFor(1)+xpFor(2)+25)
  assert.equal(p.level,3);assert.equal(p.xp,25)
- const pow=p.power
+ const pow=p.strength
  for(let i=0;i<4;i++)send(p,'talent',{id:1})
- assert.equal(p.power,pow+8)
+ assert.equal(p.strength,pow+8)
  xp(p,10000000);xp(p,900)
  assert.equal(p.level,levelCap);assert.equal(p.xp,0)
  for(let i=0;i<10;i++)send(p,'talent',{id:1})
@@ -99,18 +99,18 @@ test('equip validation, stat refresh, bag swaps and full inventories',()=>{
  const {add,send}=fixture(),p=add()
  assert.deepEqual(p.gear,{shirt:'homespun',pants:'trousers',feet:'shoes'})
  assert.equal(p.inventory.starter0,1)
- const baseline=[p.power,p.armor,p.maxHp]
+ const baseline=[p.strength,p.armor,p.maxHp]
  for(const slot of ['shirt','pants','feet'])send(p,'unequip',{id:slot})
  assert.deepEqual(p.gear,{})
- assert.deepEqual([p.power,p.armor,p.maxHp],baseline)
+ assert.deepEqual([p.strength,p.armor,p.maxHp],baseline)
  send(p,'use',{id:'starter0'})
- assert.equal(p.power,baseline[0]+2)
+ assert.equal(p.strength,baseline[0]+2)
  p.inventory={wand:1,lance:1,grips:1,pack:1}
  send(p,'use',{id:'wand'});send(p,'use',{id:'lance'})
  assert.equal(p.gear.weapon,'starter0')
- xp(p,xpFor(1));const power=p.power
+ xp(p,xpFor(1));const power=p.strength
  send(p,'use',{id:'lance'})
- assert.equal(p.gear.weapon,'lance');assert.equal(p.power,power+7);assert.equal(p.inventory.starter0,1)
+ assert.equal(p.gear.weapon,'lance');assert.equal(p.strength,power+7);assert.equal(p.inventory.starter0,1)
  send(p,'use',{id:'pack'});assert.equal(p.capacity,30)
  p.inventory=Object.fromEntries(Object.keys(items).slice(0,23).map(id=>[id,1]))
  p.inventory.satchel=1
@@ -160,8 +160,8 @@ test('tonics share a cooldown and feasts expire',()=>{
  send(p,'use',{id:'potion'});assert(p.hp>10)
  send(p,'use',{id:'focus'});assert.equal(p.energy,0)
  tick(14.1);p.energy=1;send(p,'use',{id:'focus'});assert.equal(p.energy,66)
- p.inventory.feast=1;let initial=p.power
- send(p,'use',{id:'feast'});assert.equal(p.power,initial+6)
- tick(300.1);assert.equal(p.power,initial)
+ p.inventory.feast=1;let initial=p.strength
+ send(p,'use',{id:'feast'});assert.equal(p.strength,initial+6)
+ tick(300.1);assert.equal(p.strength,initial)
 })
 

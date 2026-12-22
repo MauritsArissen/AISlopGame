@@ -12,6 +12,10 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
 - [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [Screenshots](snapshots/0.5.1/) · [Releasing](docs/RELEASING.md)
 
+## Combat attributes in 0.5.2
+
+Gear now grants Strength, Agility and Intellect. Hover over the six attributes in your [character panel](snapshots/0.5.2/armor.png) for your current combat values. Basic attacks cost mana and you recover more slowly in combat. Watch your [party's mana bars](snapshots/0.5.2/party.png) between pulls.
+
 ## Crownfast rooftops and combat in 0.5.1
 
 Climb to the West signal bell in Crownfast. Face the red cottage roof inside the wall and take a running jump over the rail. Walk the tiles up to the ridge for a view across the city.
@@ -52,7 +56,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.5.1
+node tools/check-version.mjs v0.5.2
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

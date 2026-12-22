@@ -43,15 +43,15 @@ test('talent branches have two prerequisites, spend a real budget and can be res
  const learn=id=>send(p,'talent',{id})
  for(const id of [3,4,5,6,7,8,-1,'1',9])learn(id)
  assert(!p.talents.some(Boolean))
- const power=p.power
+ const power=p.spellPower
  for(const id of [1,1,7,4,7,4,7,0])learn(id)
  assert.deepEqual(p.talents,[0,2,0,0,2,0,0,1,0])
- assert.equal(p.power,power+8)
+ assert.equal(p.spellPower,power+8)
  assert.deepEqual(reload(p).talents,p.talents)
  assert.equal(talentTrees[1][7].name,'Afterglow')
  p.combat=4;send(p,'respec');assert(p.talents[7])
  p.combat=0;send(p,'respec');assert(!p.talents.some(Boolean))
- assert.equal(p.power,power)
+ assert.equal(p.spellPower,power)
 })
 function scenario(c){
  const f=fixture({mastered:true}),p=f.add('Alto',c),target=f.mob('king',0,10),other=f.mob('king',1,10)
@@ -90,10 +90,11 @@ test('single attacks require a living explicit target and never acquire a bystan
 test('area casts require a finite clear point in range and do not depend on selected target',()=>{
  for(let c=0;c<4;c++){
   const {p,cast,place,target,other,tick,messages}=scenario(c)
+  const mana=p.energy
   for(const args of [{},{x:0,z:99},{x:'0',z:10},{x:NaN,z:10},{x:Infinity,z:9}])cast(6,args)
   place(p,{x:-3,z:13});cast(6,{x:-6,z:13})
   assert.match(messages(p).at(-1).text,/sight/)
-  assert.equal(p.energy,100);assert.equal(p.gcd,0)
+  assert.equal(p.energy,mana);assert.equal(p.gcd,0)
   place(p,{x:0,z:12})
   cast(6,{target:null,x:0,z:10});tick(.1)
   assert(target.hp<target.maxHp);assert(other.hp<other.maxHp)
@@ -149,7 +150,7 @@ test('Mothlight cleanses an ally and Ghostwing evades one hit',()=>{
  for(const effect of ['silence','chill','bleed'])grant(s.realm,ally,effect,4)
  s.cast(7,{target:ally.id})
  assert.deepEqual(ally.buffs,{})
- assert(ally.hp>5+2*s.p.power)
+ assert(ally.hp>5+2*s.p.healingPower)
  const a=scenario(3)
  a.cast(8);a.target.cd=0;a.target.threat.set(a.p.id,1)
  a.target.z=a.p.z-.4

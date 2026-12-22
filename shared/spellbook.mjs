@@ -11,7 +11,7 @@ const aims=[
 const arts=[
  [
   ['Solar Kiln',15,24,16,'Ignite a circle for four pulses of 55% power. Each pulse that hits a foe lights one charge of radiance.'],
-  ['Oathbreaker',12,12,16,'Hurl a lance for 120% power. Interrupt a wind-up to gain two charges of radiance and 18 focus.'],
+  ['Oathbreaker',12,12,16,'Hurl a lance for 120% power. Interrupt a wind-up to gain two charges of radiance and 18 mana.'],
   ['Molten Aegis',24,18,0,'Reduce damage taken by 35% for 6s. Each hit you endure gives a charge of radiance, even without a barrier.'],
   ['Noonfall',19,28,5,'Drop the sun on one foe for 185% power plus up to 280% as its health falls. A kill restores 25% health.']
  ],[
@@ -27,7 +27,7 @@ const arts=[
  ],[
   ['Stormglass Mine',14,21,24,'Place a mine for 8s. The first enemy inside triggers 205% power, a 3s root and static on all in the circle.'],
   ['Stillwind',12,10,25,'Fire a pinion for 125% power and interrupt. Breaking a wind-up grants Tailwind and resets Forked Sky.'],
-  ['Ghostwing',24,18,0,'Evade the next strike within 5s. A successful dodge restores 20 focus and primes a free Forked Sky.'],
+  ['Ghostwing',24,18,0,'Evade the next strike within 5s. A successful dodge restores 20 mana and primes a free Forked Sky.'],
   ['Horizon Pin',16,25,28,'Pierce one target for 125% power plus 8% per metre. Spend static to deal another 100% power.']
  ]
 ]
@@ -47,7 +47,7 @@ const practices=[
 ]
 const capstones=[
  [
-  ['Steady Light','Each hit absorbed by Borrowed Dawn restores 8 focus.'],
+  ['Steady Light','Each hit absorbed by Borrowed Dawn restores 8 mana.'],
   ['Emberkeeper','Spend at least two charges on Gilded Verdict to keep one.'],
   ['Iron Tether','Oathchain reduces the remaining cooldown of Borrowed Dawn by 4s.']
  ],[

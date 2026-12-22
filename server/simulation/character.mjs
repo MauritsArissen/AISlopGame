@@ -8,10 +8,11 @@ import {restoreGuilds} from './guilds.mjs'
 import {normalize} from './loadout.mjs'
 import {defaultSkills} from '../../shared/catalog/harvest.mjs'
 import {persistent} from './buffs.mjs'
+import {manaPool} from '../../shared/attributes.mjs'
 import {stats} from '../../shared/content.mjs'
 
 export function newCharacter(name,c,style){
- return {name,c,style,appearance:appearance(c,style),...start,angle:Math.PI,level:1,xp:0,coins:24,hp:CLASSES[c].maxHp,energy:100,
+ return {name,c,style,appearance:appearance(c,style),...start,angle:Math.PI,level:1,xp:0,coins:24,hp:CLASSES[c].maxHp,energy:manaPool(CLASSES[c].intellect),
   inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:5,
   lodging:'',tools:{},workMarks:{},deliveries:{},companion:'',barding:'',
   active:{},done:[],attuned:['way_haven'],learned:[0,1],bar:startingBar(),talents:talentTrees[c].map(()=>0),horse:false,fed:0,bank:{},kills:0}
@@ -78,7 +79,7 @@ export function attach(saved,id,send,now=Date.now()){
  if(away>=8&&p.hp&&indoors(p.x,p.z,p.lift)?.use==='tavern')p.buffs.rested=900
  p.tell=(text,kind='info',sound)=>send({t:'notice',text,kind,sound})
  p.fail=text=>{p.tell(text,'error')}
- p.refresh=()=>{Object.assign(p,stats(p));p.hp=Math.min(p.maxHp,p.hp)}
+ p.refresh=()=>{Object.assign(p,stats(p));p.hp=Math.min(p.maxHp,p.hp);p.energy=Math.min(p.maxMana,Math.max(0,p.energy))}
  p.refresh()
  return p
 }
@@ -89,7 +90,7 @@ export function xp(p,n){
   p.xp-=xpFor(p.level)
   p.level++
   if(p.level===levelCap)p.xp=0
-  p.refresh();p.hp=p.maxHp;p.energy=100
+  p.refresh();p.hp=p.maxHp;p.energy=p.maxMana
   const spell=spellbooks[p.c].find(a=>a.level===p.level)
   p.tell('Level '+p.level+(spell?'  •  '+spell.name+' available at your trainer':'')+'  •  +1 talent point (N)','level')
  }

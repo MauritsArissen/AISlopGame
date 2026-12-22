@@ -31,7 +31,7 @@ test('all 20 skills validate level and focus and share a global cooldown',()=>{
 test('target and range rejection do not spend cooldowns',()=>{
  const {p,enemy,cast}=fight(1)
  cast(0,{id:'missing'});assert.equal(p.gcd,0)
- enemy.z=-29;cast(1);assert.equal(p.energy,100)
+ const mana=p.energy;enemy.z=-29;cast(1);assert.equal(p.energy,mana)
  enemy.z=9;enemy.hp=0;cast(0);assert.equal(p.gcd,0)
 })
 test('Sunwarden stores blocked hits, converts them to health and interrupts nearby wind-ups',()=>{
@@ -62,7 +62,7 @@ test('Riftweaver consumes personal stars, splashes neighbors, rewinds and echoes
  const life=enemy.hp
  cast(1)
  assert(!enemy.marks.has(p.id));assert.equal(enemy.marks.get(other.id).count,1)
- assert(enemy.hp<life-p.power*3);assert(neighbor.hp<neighbor.maxHp)
+ assert(enemy.hp<life-p.spellPower*3);assert(neighbor.hp<neighbor.maxHp)
  tick(.7);cast(4)
  assert.equal(p.echoes,3);assert.equal(p.cd[1],0)
  tick(.7);cast(0)
@@ -95,7 +95,7 @@ test('Stormstrider consumes marks, chains twice, roots, resets and pulses five t
  const {p,cast,tick,mob,enemy,messages}=fight(3)
  const a=mob('guard',1,10),b=mob('guard',-1,10)
  p.dx=.7;p.energy=60
- cast(0);assert.equal(p.energy,74);assert(enemy.marks.has(p.id))
+ cast(0);assert.equal(p.energy,58);assert(enemy.marks.has(p.id))
  tick(.7);cast(1);assert(!enemy.marks.has(p.id))
  assert(a.hp<a.maxHp&&b.hp<b.maxHp)
  tick(.7);cast(2);assert(enemy.root&&a.root&&b.root)

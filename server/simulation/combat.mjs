@@ -36,10 +36,10 @@ export function pulses(r,dt){
    r.fx('storm',p,center)
    for(let a of around(r,center,7)){mark(a,p);hit(r,p,a,1.05)}
   }else if(kind===11){
-   if(members(p).includes(target)&&dist(p,target)<=25&&lineOfSight(p,target))heal(r,p,target,p.power*.45)
+   if(members(p).includes(target)&&dist(p,target)<=25&&lineOfSight(p,target))heal(r,p,target,p.healingPower*.45)
   }else{
    r.fx('bloom',p,p,{kind})
-   for(let f of members(p))if(dist(p,f)<13&&lineOfSight(p,f))heal(r,p,f,p.power*(kind===4?.57:.8),kind===14)
+   for(let f of members(p))if(dist(p,f)<13&&lineOfSight(p,f))heal(r,p,f,p.healingPower*(kind===4?.57:.8),kind===14)
   }
   return --s.times>0
  })
@@ -71,7 +71,7 @@ export function cast(r,p,m){
  const cd=spell.cd*(i===7||i===8?1-.06*p.talents[5]:1)
  const cost=k===16&&p.buffs.quiver?0:spell.cost
  if(p.level<level)return p.fail('Requires level '+level+'.')
- if(p.energy<cost)return p.fail('Not enough focus.')
+ if(p.energy<cost)return p.fail('Not enough mana.')
  let a=p
  if(aim==='ground'){
   const {x,z}=m
@@ -87,7 +87,7 @@ export function cast(r,p,m){
  if(range&&!lineOfSight(p,a))return p.fail('Line of sight blocked.')
  p.gather=null;p.mounted=false;p.gcd=.64;p.energy-=cost
  if(i!==5)p.cd[i]=cd
- if(i===0)focus(p,p.gear.ring==='quillband'?11:8)
+ if(i===0&&p.gear.ring==='quillband')focus(p,1)
  if(p!==a)p.angle=Math.atan2(a.x-p.x,a.z-p.z)
  const from=location(p)
  r.fx('cast',p,a,{k,from,...(aim==='ground'?{radius:spell.radius}:{})})
@@ -96,9 +96,9 @@ export function cast(r,p,m){
  switch(k){
   case 0:
    if(p.charge>=2)for(const member of members(p))if(dist(p,member)<=14&&lineOfSight(p,member))grant(r,member,'corona',6)
-   hit(r,p,a,1.25+p.charge*.4);heal(r,p,p,p.power*p.charge*.5);p.charge=p.talents[7]&&p.charge>=2?1:0
+   hit(r,p,a,1.25+p.charge*.4);heal(r,p,p,p.healingPower*p.charge*.5);p.charge=p.talents[7]&&p.charge>=2?1:0
    break
-  case 1:p.barrier=p.power*3.5;p.guard=7;break
+  case 1:p.barrier=p.physical*3.5;p.guard=7;break
   case 2:
    if(a.boss)p.charge=Math.min(3,p.charge+1)
    else pull(a,p,1.8)
@@ -124,7 +124,7 @@ export function cast(r,p,m){
   }
   case 7:case 18:{
    const d=k===7?7:6
-   if(p.talents[6])shield(p,p.power*1.5,5)
+   if(p.talents[6])shield(p,(p.c===1?p.spellPower:p.physical)*1.5,5)
    if(k===7&&p.talents[8])p.cd[1]=0
    if(k===7){grant(r,p,'refraction',6);for(let e of around(r,p,5))stun(e,2)}
    else{p.haste=6;p.cd[1]=0;grant(r,p,'quiver',5)}
@@ -140,12 +140,12 @@ export function cast(r,p,m){
    if(p.pet)p.pet.target=a.id
    break
   }
-  case 11:if(p.talents[6])grant(r,a,'bark',4);heal(r,p,a,p.power*1.8);grant(r,a,'petals',8);pulse(r,p,k,null,4,a);break
-  case 12:p.pet={...location(p),target:a.id,time:16,cd:0,angle:p.angle,id:'w'+p.id,hp:p.power*5};break
+  case 11:if(p.talents[6])grant(r,a,'bark',4);heal(r,p,a,p.healingPower*1.8);grant(r,a,'petals',8);pulse(r,p,k,null,4,a);break
+  case 12:p.pet={...location(p),target:a.id,time:16,cd:0,angle:p.angle,id:'w'+p.id,hp:p.spellPower*5};break
   case 13:for(let e of around(r,a,6)){e.root=5;hit(r,p,e,1.25);focus(p,8)}
    if(p.pet){grant(r,p,'wild',6);if(p.talents[8])p.pet.time+=6}break
   case 14:pulse(r,p,k,p,7);break
-  case 15:mark(a,p);hit(r,p,a,1);if(p.dx||p.dz){if(p.talents[8])p.cd[6]=Math.max(0,p.cd[6]-2);focus(p,6);grant(r,p,'tailwind',4)}break
+  case 15:mark(a,p);hit(r,p,a,1);if(p.dx||p.dz){if(p.talents[8])p.cd[6]=Math.max(0,p.cd[6]-2);focus(p,2);grant(r,p,'tailwind',4)}break
   case 16:{
    let charged=a.marks.delete(p.id)
    delete p.buffs.quiver

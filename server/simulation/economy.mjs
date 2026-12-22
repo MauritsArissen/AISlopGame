@@ -48,12 +48,12 @@ export function economy(p,m,r){
   }else if(item.heal||item.focus){
    if(item.food&&p.combat)return p.fail('You cannot eat in combat.')
    if(item.food?p.food:p.tonic)return p.fail('Still recovering.')
-   if(item.focus&&p.energy>=100||item.heal&&p.hp>=p.maxHp&&id!=='feast')return p.fail('Already full.')
+   if(item.focus&&p.energy>=p.maxMana||item.heal&&p.hp>=p.maxHp&&id!=='feast')return p.fail('Already full.')
    if(item.food)p.food=5
    else p.tonic=14
    if(id==='feast'){p.fed=300;p.refresh()}
    if(item.heal)p.hp=Math.min(p.maxHp,p.hp+Math.ceil(p.maxHp*item.heal))
-   if(item.focus)p.energy=Math.min(100,p.energy+item.focus)
+   if(item.focus)p.energy=Math.min(p.maxMana,p.energy+item.focus)
    take(p,id);p.tell('Used '+item.name,'loot',item.food?'loot':'drink')
   }else if(item.mount&&!p.horse){
    take(p,id);p.horse=true;p.tell('Chestnut learned • Press R to ride.','level')

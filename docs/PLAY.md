@@ -1,6 +1,12 @@
-# Everchime v0.5.1
+# Everchime v0.5.2
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
+
+## Combat attributes
+
+Open your bags and hover over the attributes beneath your character for physical damage, spell power, healing power, critical chance and mana. Comparing gear includes set bonuses.
+
+Strength adds one physical damage per point. Two Agility add one physical damage, and each point of Agility adds 0.45 percentage points to critical chance. Intellect adds one spell power, 1.25 healing power before rounding and four maximum mana. Basic attacks cost four mana. You recover 14 mana a second at rest and three in combat before talents and food.
 
 ## Choose a realm
 

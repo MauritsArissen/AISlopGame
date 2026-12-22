@@ -80,19 +80,19 @@ test('wardrobe bonuses are added at 2/4/6 pieces, removed on swap, and cannot do
  const sets=new Set(Object.values(wear).map(it=>it.set))
  for(const set of sets){
   p.gear={};p.inventory={};p.refresh()
-  let health=p.maxHp,force=p.power,guard=p.armor
+  let health=p.maxHp,force=p.strength,guard=p.armor
   const parts=Object.values(wear).filter(it=>it.set===set)
   assert.equal(parts.length,6)
   for(const [i,{id,hp,power,armor,slot}] of parts.entries()){
    p.inventory[id]=1
    send(p,'use',{id})
    assert.equal(p.gear[slot],id)
-   health+=hp;force+=power;guard+=armor
+   health+=hp;force+=items[id].strength||0;guard+=armor
    const extra=setBonus(p.gear)
    assert.equal(extra.hp>0,i>=1)
    assert.equal(extra.power>0,i>=3)
    assert.equal(extra.armor>0,i>=5)
-   assert.deepEqual([p.maxHp,p.power,p.armor],[health+extra.hp,force+extra.power,guard+extra.armor])
+   assert.deepEqual([p.maxHp,p.strength,p.armor],[health+extra.hp,force+extra.power,guard+extra.armor])
   }
   send(p,'unequip',{id:'head'})
   assert.equal(p.armor,guard-parts[0].armor)

@@ -33,7 +33,9 @@ pub struct Item {
     pub slot: String,
     pub c: Option<usize>,
     pub level: u32,
-    pub power: u32,
+    pub strength: u32,
+    pub agility: u32,
+    pub intellect: u32,
     pub armor: u32,
     pub hp: u32,
     pub slots: u32,
@@ -369,16 +371,23 @@ impl Rules {
     }
     // Only equipment changes in a preview. Class, talents and active
     // food or tonic effects cancel when comparing the two loadouts.
-    pub fn outfit(&self, gear: &Gear) -> [u32; 4] {
-        let mut values = [0; 4];
+    pub fn outfit(&self, gear: &Gear) -> [u32; 6] {
+        let mut values = [0; 6];
         let mut counts = BTreeMap::<&str, usize>::new();
         for (slot, id) in gear {
             let Some(it) = self.items.get(id).filter(|it| &it.slot == slot) else {
                 continue;
             };
-            for (i, v) in [it.hp, it.power, it.armor, it.slots]
-                .into_iter()
-                .enumerate()
+            for (i, v) in [
+                it.hp,
+                it.strength,
+                it.armor,
+                it.slots,
+                it.agility,
+                it.intellect,
+            ]
+            .into_iter()
+            .enumerate()
             {
                 values[i] += v;
             }
@@ -388,7 +397,10 @@ impl Rules {
         }
         for (key, n) in counts {
             for (i, v) in self.bonuses[key].iter().take(n / 2).enumerate() {
-                values[i] += v
+                values[i] += v;
+                if i == 1 {
+                    values[5] += v;
+                }
             }
         }
         values

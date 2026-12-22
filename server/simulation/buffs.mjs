@@ -39,7 +39,7 @@ export function rewind(r,p){
  if(!p.anchor||!p.buffs.borrowed)return false
  const {x,z,energy,hp}=p.anchor
  const from={x:p.x,z:p.z}
- Object.assign(p,{x,z,hp:Math.min(p.maxHp,Math.max(hp,p.hp)),energy:Math.max(p.energy,energy),dx:0,dz:0,gather:null,anchor:null})
+ Object.assign(p,{x,z,hp:Math.min(p.maxHp,Math.max(hp,p.hp)),energy:Math.min(p.maxMana,Math.max(p.energy,energy)),dx:0,dz:0,gather:null,anchor:null})
  delete p.buffs.borrowed
  teleport(p);p.gcd=.64
  // A lethal blow can trigger a time rewind between two enemies' turns.

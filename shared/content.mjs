@@ -39,10 +39,12 @@ export const chanceDrops=Object.fromEntries(Object.keys(beasts).map(type=>{
  if(level>=3)extras.push(...fieldOutfits(level,boss),...CLASSES.map((_,c)=>fieldArm(c,level,boss)))
  return [type,[...new Set(extras.filter(id=>!guaranteedDrops[type].includes(id)))]]
 }))
+import {attributes,derived} from './attributes.mjs'
 export const items={}
 function item(id,name,icon,q,price,details={}){
  if(Object.hasOwn(items,id))throw Error('Duplicate item '+id)
- items[id]={name,icon,q,price,...details}
+ const {power,...entry}=details
+ items[id]={name,icon,q,price,...entry,...attributes(id,details)}
 }
 for(const [i,key] of ['lance','wand','bough','bow'].entries()){
  item('starter'+i,'Initiate’s '+CLASSES[i].weapon,i+8,1,1,{sheet:'supplies',slot:'weapon',power:2,c:i})
@@ -72,9 +74,9 @@ item('voice','The Thirteenth Voice',22,5,850,{slot:'charm',power:19,hp:68,armor:
 item('satchel','Canvas Satchel',10,1,35,{slot:'bag',slots:6})
 item('pack','Wayfarer’s Pack',29,3,154,{slot:'bag',slots:14})
 item('potion','Crimson Tonic',11,1,8,{heal:.48,note:'Restores 48% health. 14s recovery.'})
-item('focus','Stormwater',12,1,9,{focus:65,note:'Restores 65 focus. Shares tonic recovery.'})
+item('focus','Stormwater',12,1,9,{focus:65,note:'Restores 65 mana. Shares tonic recovery.'})
 item('bread','Warm Loaf',13,1,3,{heal:.35,food:true,note:'Restores 35% health outside combat.'})
-item('feast','River Supper',7,2,14,{sheet:'heirlooms',heal:1,food:true,note:'Restores all health outside combat. +6 power for 5 minutes.'})
+item('feast','River Supper',7,2,14,{sheet:'heirlooms',heal:1,food:true,note:'Restores all health outside combat. +6 Strength and Intellect for 5 minutes.'})
 item('ore','Sun Copper',15,1,6)
 item('bud','Kingsleaf',16,1,5)
 item('lily','Dusk Lily',17,2,9)
@@ -210,17 +212,19 @@ export function destinations(p,q,monsters,resources){
  return goals
 }
 export function stats(p){
- let cl=CLASSES[p.c],l=p.level-1
- let hp=cl.maxHp+l*18+p.talents[0]*28,power=cl.power+l*2+p.talents[1]*4+(p.fed>0?6:0),armor=cl.armor+l+p.talents[0]*4,capacity=16
- for(let id of Object.values(p.gear)){
-  let item=items[id]
-  if(!item)continue
-  hp+=item.hp||0;power+=item.power||0;armor+=item.armor||0;capacity+=item.slots||0
+ const cl=CLASSES[p.c],l=p.level-1,bonus=setBonus(p.gear)
+ let hp=cl.maxHp+l*18+p.talents[0]*28+bonus.hp,armor=cl.armor+l+p.talents[0]*4+bonus.armor,capacity=16
+ let strength=cl.strength+l,agility=cl.agility+l,intellect=cl.intellect+2*l
+ let training=p.talents[1]*4+(p.fed>0?6:0)+bonus.power
+ for(const [slot,id] of Object.entries(p.gear)){
+  const item=items[id]
+  if(!item||item.slot!==slot)continue
+  hp+=item.hp||0;armor+=item.armor||0;capacity+=item.slots||0
+  strength+=item.strength||0;agility+=item.agility||0;intellect+=item.intellect||0
  }
- for(let effect of Object.keys(p.buffs||{})){
-  const bonus=sustenance[effect]
-  if(bonus){hp+=bonus.hp||0;power+=bonus.power||0;armor+=bonus.armor||0}
+ for(const effect of Object.keys(p.buffs||{})){
+  const buff=sustenance[effect]
+  if(buff){hp+=buff.hp||0;training+=buff.power||0;armor+=buff.armor||0}
  }
- const bonus=setBonus(p.gear)
- return {maxHp:hp+bonus.hp,power:power+bonus.power,armor:armor+bonus.armor,capacity}
+ return {maxHp:hp,armor,capacity,...derived(strength+training,agility,intellect+training)}
 }

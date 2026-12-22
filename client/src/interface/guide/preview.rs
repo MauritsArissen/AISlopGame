@@ -74,12 +74,19 @@ pub(super) fn preview(
             MUTED,
         );
         let before = ui.rules.outfit(&p.gear);
-        for (i, key) in ["Health", "Power", "Armor", "Bag slots"]
-            .into_iter()
-            .enumerate()
+        for (i, key) in [
+            "Health",
+            "Strength",
+            "Armor",
+            "Bag slots",
+            "Agility",
+            "Intellect",
+        ]
+        .into_iter()
+        .enumerate()
         {
             let delta = after[i] as i64 - before[i] as i64;
-            let pos = right + v(0., 83. + i as f32 * 26.);
+            let pos = right + v(0., 76. + i as f32 * 20.);
             ui.label(pos, LEFT, key, 15., PALE);
             ui.label(
                 pos + v(213., 0.),
@@ -96,7 +103,7 @@ pub(super) fn preview(
             );
         }
         ui.label(
-            right + v(0., 189.),
+            right + v(0., 200.),
             LEFT,
             "Includes set bonuses",
             14.,
