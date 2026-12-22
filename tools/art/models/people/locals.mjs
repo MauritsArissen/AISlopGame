@@ -39,3 +39,20 @@ export const locals=[
  ['e69976','a44324','689559','braid',1.045,.944,river,{job:'miller',fine:true,age:.45,smile:.4,freckles:true}],
  ['a5613c','463535','ce9d73','coils',1.026,1.011,brass,{job:'ferry',beard:'trim',glasses:true,smile:.54}]
 ]
+
+
+// Commission patrons in shared/world/merchants.mjs order.
+export const patrons=[
+ ['cf815c','341e29','79b56c','braid',.95,1.08,petal,{job:'herbalist',fine:true,elf:true,smile:.8,freckles:true}],
+ ['a46345','312523','56959c','crest',1.125,.941,brass,{job:'smith',beard:'trim',glasses:true,smile:.22,age:.31}],
+ ['edc085','c35c32','204387','windswept',.95,1.003,river,{job:'ferry',fine:true,brow:.12,smile:.33,freckles:true}],
+ ['754535','cac3a1','9fc44c','elder',1.06,1.042,moss,{job:'keeper',beard:'moustache',age:.9,elf:true,smile:.49}],
+ ['a3553d','191928','95d196','coils',.911,1.025,sun,{job:'scholar',brow:-.17,smile:.57,fine:true,glasses:true}],
+ ['edb675','b46825','75a0a9','short',.97,.915,honey,{job:'vendor',freckles:true,beard:'scruff',smile:1}],
+ ['81442e','29222a','eea454','curly',1.13,1.07,honey,{job:'miller',beard:'full',brow:.13,glasses:true}],
+ ['cb8c6f','54599c','78d8cd','silk',.914,1.07,dream,{job:'scholar',paint:'violet',elf:true,fine:true,smile:.36}],
+ ['d18249','3c3832','a9cdc8','swept',1.021,1.092,river,{job:'ferry',scar:true,brow:-.14,beard:'goatee'}],
+ ['904532','222a34','7dc65a','pony',1.05,1.017,wine,{job:'captain',fine:true,smile:.65,scar:true,age:.47}],
+ ['d58250','f0a134','508571','bun',.976,.949,spice,{job:'vendor',freckles:true,fine:true,smile:1,glasses:true}],
+ ['b86b48','bfb3bf','d37c32','braid',1.1,1.01,sun,{job:'keeper',fine:true,paint:'sun',smile:.43,age:.75,elf:true}]
+]

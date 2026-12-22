@@ -64,7 +64,7 @@ pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Re
     let (key, grip) = match panel {
         Panel::Journal => (5, 254.),
         Panel::Book => (6, 722.),
-        Panel::Trades => (7, 800.),
+        Panel::Trades | Panel::Guild => (7, 334.),
         Panel::Social => (8, 800.),
         Panel::Map => (9, 613.),
         Panel::Menu => (10, 860.),

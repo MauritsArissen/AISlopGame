@@ -1,3 +1,4 @@
+import {guildItems} from './catalog/guilds.mjs'
 import {vestments,setBonus} from './catalog/vestments.mjs'
 import {weapons} from './catalog/armory.mjs'
 import {provisions,sustenance} from './catalog/provisions.mjs'
@@ -87,6 +88,7 @@ heirlooms(item,recipes)
 provisions(item,recipes)
 weapons(item,recipes)
 vestments(item,recipes)
+guildItems(item,recipes)
 export const quests={}
 // A suggestion is guidance, never a lock. Let the strongest opponent set
 // the floor and account separately for travel through dangerous districts.

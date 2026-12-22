@@ -157,3 +157,33 @@ Row 2 - silver halberd with red blade inset | purple stone caught in a spiraling
 Row 3 - ornate sun spear bearing a golden sun and rays | dark violet scepter with a pink star at its tip | forked living branch staff with large pink flowers | violet zigzag thunder bow with jagged light blue blades
 
 Row 4 - a single swimming silver bream fish | black round resin pot brimming with fresh green sap | rough purple amethyst stone in jagged gray matrix | large turquoise double-pointed crystal with golden leaves either side
+
+## `client/assets/icons/guilds.png`
+
+Row 1 - a chunky closed wooden flower press with two screw clamps and bright leaves stuck inside | shallow round iron sieve with a mesh bottom and gravel | one red and white fishing bobber upright on looped string | steel carpenter hand saw with a wooden D-shaped handle | short broad pointed bronze archaeology trowel angled up-right | dark blacksmith tongs gripping one orange coal
+
+Row 2 - one large copper balloon whisk, tilted diagonally | little copper distillery alembic with a long curved pipe | pointed red wooden weaving shuttle with violet yarn wound inside | curved cobbler awl with orange wooden handle | wooden hand plane with a dark iron blade | open golden jeweller calipers shaped like a big compass
+
+Row 3 - bright four leaf clover | rough stone cracked open to reveal a deep amethyst geode | branching pink ocean coral | thick golden amber resin dripping from a vertical piece of bark | ochre clay figurine carved with a smiling sun face | short thick blue steel coil spring
+
+Row 4 - two cinnamon sticks with one brown star anise | one big deep red teardrop of magic catalyst surrounded by a single violet wisp | golden rope tassel knotted at the top | white fur pompom on a leather strip | curled spiral shaving of pale blonde wood | triangular glass prism splitting light into a small rainbow
+
+Row 5 - round wreath of red roses and green laurel with ribbon tails | colorful yellow canary perched in a brass birdcage | miniature sailboat with a green sail inside a glass bottle | pear shaped bard lute with strings | tall blue and white patterned amphora | rooster shaped copper weathervane facing left
+
+Row 6 - two tier white iced celebration cake with cherries | turquoise firefly lantern shaped like a hanging crescent moon | orange diamond kite with colorful tails | dark brown riding saddle and stirrups on a red blanket | wooden toy rocking horse with a curved base | a gorgeous teal peacock brooch with a golden fan tail
+
+The second pass used the first draft and `harvest.png` to separate the music box from the bottled ship in `stories.png`.
+
+Edit the first image as precisely as possible. Preserve the existing style, the 6 by 6 grid and the layout. Replace ONLY the bottle containing the sailboat, fifth row from the top and third column from the left (tile 27 counting from one), with a single ornate scallop shell music box. Its wide scalloped pink shell lid is open above a small golden box, a single white pearl inside, a tiny key sticks out from the side. Use the existing navy blue background all the way around it like the rest of the sheet. No ship or bottle in this cell. Keep all other icons, positions, proportions, and compositions the same. Reference two shows the hand-painted style. Preserve an exact square 1:1 file, no borders, no labels, no text.
+
+## `client/assets/icons/company.png`
+
+Create a SQUARE 1:1 original game icon sheet of precisely SIXTEEN SQUARE ICONS in FOUR EQUAL COLUMNS and FOUR EQUAL ROWS (4 by 4, entire canvas, no margins). Use the attached harvest.png for its approved hand-painted STYLE only. Change the layout to 4x4. Preserve that very chunky classic fantasy matte gouache look, dark ink contours, painterly brush planes, convincingly simple bold shapes, readable very clearly at 32 pixels. Center one strong symbol or object inside the dark navy blue background in each square with a small safe inset from all four edges. Even scale, barely visible dark hairline seams between cells, no borders or labels. Each picture is a unique silhouette filling its tile. Use only a few broad graphic planes of paint, no photoreal finish, no small details, no text, no tiny sparkles or particles. NO GLOSS, NO HDR, NO GLOW, NO 3D RENDER, NO BEVELS. Change subjects to precisely the following, in order, left to right with | separators.
+
+Row 1 - teal and violet silkmoth with bright yellow eyespots and spread wings | cream ram head with big curled brown horns | little chestnut brown river otter face with whiskers and a cream muzzle | orange red fox face, pointed ears, big white cheeks
+
+Row 2 - sapphire blue scarab beetle with golden legs | a proud white goose with orange beak, side view | cute pink boar piglet with dark stripe on its forehead and snout | coiled green snake with pink forked tongue
+
+Row 3 - proud royal blue peacock with fan of emerald feathers | gold and cream baby deer head with white spots and big ears | side view of a grey wolf cub howling | smiling bright red shore crab with raised claws
+
+Row 4 - pair of brass riding stirrups on a single loop of leafy green leather | folded red and saffron embroidered saddle blanket with three tassels | a silver medieval horse face guard in profile with one scarlet plume | a twisted violet unicorn horn between two small white wings

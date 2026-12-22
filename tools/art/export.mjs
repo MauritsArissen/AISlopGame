@@ -14,6 +14,7 @@ import {beast} from './models/wild/beast.mjs'
 import {peafowl} from './models/wild/peafowl.mjs'
 import {cobra} from './models/wild/cobra.mjs'
 import {scarab} from './models/wild/scarab.mjs'
+import {companion} from './models/company.mjs'
 import {passKinds,wildlife} from './models/wildlife.mjs'
 import {huntKinds,hunted} from './models/hunt.mjs'
 import {horseBind} from './models/destrier.mjs'
@@ -46,6 +47,7 @@ import * as world from '../../shared/world.mjs'
 import * as rules from '../../shared/classes.mjs'
 import * as content from '../../shared/content.mjs'
 import {spellbooks,talentTrees} from '../../shared/spellbook.mjs'
+import {guilds,barding} from '../../shared/catalog/guilds.mjs'
 import {actorFields} from '../../shared/protocol.mjs'
 
 const root=fileURLToPath(new URL('../../',import.meta.url))
@@ -99,17 +101,26 @@ for(const {face,c} of [...world.npcs,...world.couriers]){
  rigs[face]=identity(a)
  mesh('npc/'+face,costume(a))
 }
+function animal(key,m){
+ mesh(key,m)
+ const o=guilds.find(o=>o.species===key)
+ if(!o)return
+ if(key==='wolf')m=hunted(key,['6e7793','3d3449','ebd7be','ccb777'])
+ if(key==='boar')m=hunted(key,['e17b65','98403a','fdd995','f4b032'])
+ mesh('friend/'+o.friend,companion(m,key))
+}
 const pivots={}
 for(const [id,[,family]] of Object.entries(wilds)){
  const body=({20:beast,21:beast,22:peafowl,23:scarab,24:cobra,25:beast})[family](id)
- mesh(id,body.mesh)
+ animal(id,body.mesh)
  pivots[id]=body.joints
  put('bind/'+id,Buffer.from(JSON.stringify(body.bind)),true)
 }
-for(const type of passKinds)mesh(type,wildlife(type))
+for(const type of passKinds)animal(type,wildlife(type))
 mesh('horse',charger())
+for(const {id} of barding)mesh('horse/'+id,charger(id))
 put('bind/horse',Buffer.from(JSON.stringify(horseBind())),true)
-for(const type of huntKinds)mesh(type,hunted(type))
+for(const type of huntKinds)animal(type,hunted(type))
 for(const type of Object.keys(orders)){
  const a={c:4,type}
  rigs[type]=identity(a)
@@ -262,7 +273,7 @@ const camps=world.camps.map(({type,x,z,count})=>{
 const data={
  version:VERSION,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
- slots,colors,qualities,actor_fields:actorFields,items,trades,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,
+ slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,
  platforms:world.platforms.map(({t,x,z,w,d,stairs})=>{
   const pitch=stairs?t.rise/t.run:0
   return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}

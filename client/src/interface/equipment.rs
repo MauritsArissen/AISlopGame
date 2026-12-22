@@ -10,7 +10,35 @@ fn compatible(item: &Item, p: &Hero) -> bool {
     item.c.is_none_or(|c| c == p.c)
 }
 fn usable(item: &Item) -> bool {
-    !item.slot.is_empty() || item.heal > 0. || item.focus > 0 || item.mount || !item.buff.is_empty()
+    !item.slot.is_empty()
+        || item.heal > 0.
+        || item.focus > 0
+        || item.mount
+        || !item.buff.is_empty()
+        || !item.tool.is_empty()
+}
+fn item_kind(item: &Item) -> &str {
+    if !item.slot.is_empty() {
+        slot_name(&item.slot)
+    } else if item.junk {
+        "Vendor junk"
+    } else if item.quest {
+        "Quest item"
+    } else if !item.tool.is_empty() {
+        "Profession tool"
+    } else if !item.commission.is_empty() {
+        "Guild order"
+    } else if item.sheet == "company" {
+        if item.icon < 12 {
+            "Companion"
+        } else {
+            "Riding outfit"
+        }
+    } else if usable(item) {
+        "Consumable"
+    } else {
+        "Reagent"
+    }
 }
 fn bonus(item: &Item) -> String {
     let mut details = vec![];
@@ -30,21 +58,7 @@ pub(super) fn price(item: &Item, ordered: bool) -> u32 {
     (item.price * if ordered { 80 } else { 45 } / 100).max(1)
 }
 fn info(r: &Rules, item: &Item, ordered: bool) -> String {
-    let mut lines = vec![format!(
-        "{}  ·  {}",
-        r.qualities[item.q],
-        if item.slot.is_empty() {
-            if item.junk {
-                "Vendor junk"
-            } else if usable(item) {
-                "Consumable"
-            } else {
-                "Reagent"
-            }
-        } else {
-            slot_name(&item.slot)
-        }
-    )];
+    let mut lines = vec![format!("{}  ·  {}", r.qualities[item.q], item_kind(item))];
     let points = bonus(item);
     if !points.is_empty() {
         lines.push(points)
@@ -58,11 +72,13 @@ fn info(r: &Rules, item: &Item, ordered: bool) -> String {
     if !item.note.is_empty() {
         lines.push(item.note.clone())
     }
-    lines.push(format!(
-        "{} for {} copper",
-        if ordered { "Post order" } else { "Sells" },
-        price(item, ordered)
-    ));
+    if item.price > 0 {
+        lines.push(format!(
+            "{} for {} copper",
+            if ordered { "Post order" } else { "Sells" },
+            price(item, ordered)
+        ));
+    }
     lines.join("\n")
 }
 fn gap(ui: &Ink, p: Pos2, title: &str, value: u32, old: u32, new: u32) {
@@ -353,21 +369,7 @@ impl Hud {
                 20.,
                 hex(&r.colors[item.q]),
             );
-            let mut meta = format!(
-                "{}  ·  {}",
-                r.qualities[item.q],
-                if item.slot.is_empty() {
-                    if item.junk {
-                        "Vendor junk"
-                    } else if usable(item) {
-                        "Consumable"
-                    } else {
-                        "Reagent"
-                    }
-                } else {
-                    slot_name(&item.slot)
-                }
-            );
+            let mut meta = format!("{}  ·  {}", r.qualities[item.q], item_kind(item));
             if item.level > 1 {
                 meta.push_str(&format!("  ·  Level {}", item.level))
             }
@@ -426,7 +428,11 @@ impl Hud {
                 format!("Sells for {} copper", price(item, ordered))
             };
             ui.wrap(pos + v(0., 81.), 514., text, body(16.), PALE);
-            let (cmd, title, allow) = if item.material && !vendor {
+            let (cmd, title, allow) = if !item.commission.is_empty()
+                && (!vendor || shop && !buying && item.commission == self.npc)
+            {
+                ("orders", "View guild order".into(), true)
+            } else if item.material && !vendor {
                 ("crafting", "Find recipes".into(), true)
             } else if buying {
                 (
@@ -466,6 +472,13 @@ impl Hud {
                 true,
                 allow,
             ) {
+                if cmd == "orders" {
+                    let key = self.item.clone();
+                    self.open(g, Panel::Guild);
+                    self.page = 0;
+                    self.info = key;
+                    return;
+                }
                 if cmd == "crafting" {
                     let key = self.item.clone();
                     self.open(g, Panel::Trades);

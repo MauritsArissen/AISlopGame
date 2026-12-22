@@ -5,7 +5,7 @@ import {spellbooks,talentTrees,startingBar} from '../../shared/spellbook.mjs'
 // Empty slots and empty consumable stacks are distinct. A shortcut survives
 // using the last tonic. Changing a key never creates or uses an item.
 const index=i=>Number.isInteger(i)&&i>=0&&i<9
-const usable=item=>item&&(item.slot||item.heal||item.focus||item.mount||item.buff)
+const usable=item=>item&&(item.slot||item.heal||item.focus||item.mount||item.buff||item.tool)
 function allowed(p,key,restore=false){
  if(key==='')return true
  if(typeof key!=='string'||key.length>64)return false

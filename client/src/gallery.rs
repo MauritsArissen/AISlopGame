@@ -23,6 +23,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         "Shop" => Panel::Shop,
         "Map" => Panel::Map,
         "Trades" => Panel::Trades,
+        "Guild" => Panel::Guild,
         "Menu" => Panel::Menu,
         "Bags" => Panel::Bags,
         "Social" => Panel::Social,

@@ -229,6 +229,49 @@ impl Hud {
                     return;
                 }
             } else {
+                if let Some(o) = rules.guilds.iter().find(|o| o.product == n.guild) {
+                    let item = &rules.items[&o.product];
+                    let ready = me.count(&o.product) > 0;
+                    let card = box_at(x, row + 320., 470., 72.);
+                    ui.gradient(
+                        card,
+                        alpha(if ready { rgb(0x295a4c) } else { rgb(0x3e4659) }, 155),
+                        alpha(SHADE, 96),
+                        true,
+                    );
+                    let icon = box_at(x + 10., row + 330., 52., 52.);
+                    ui.item(item, icon);
+                    self.item_tip(ui, icon, item);
+                    ui.title(
+                        pt(x + 76., row + 343.),
+                        LEFT,
+                        &item.name,
+                        17.,
+                        if ready { GREEN } else { PALE },
+                    );
+                    ui.label(
+                        pt(x + 76., row + 368.),
+                        LEFT,
+                        format!("{}   ·   {} copper", o.trade, o.fee),
+                        15.,
+                        GOLD,
+                    );
+                    if ui.button(
+                        box_at(x + 329., row + 336., 134., 40.),
+                        if ready { "Deliver" } else { "View order" },
+                        ready,
+                        !ready || me.combat <= 0. && me.gather.is_none(),
+                    ) {
+                        if ready {
+                            g.send(json!({"t":"deliver","npc":n.id,"id":o.product}));
+                        } else {
+                            self.open(g, Panel::Guild);
+                            self.info = o.product.clone();
+                            self.page = 0;
+                        }
+                        return;
+                    }
+                }
                 if let Some(item) = rules.items.get(&n.order) {
                     row += 51.;
                     let card = box_at(x, row + 91., 470., 72.);
@@ -301,6 +344,9 @@ impl Hud {
         if !n.shop.is_empty() {
             services.push((Panel::Shop, "Browse goods"))
         }
+        if !n.guild.is_empty() {
+            services.push((Panel::Guild, "All guild orders"))
+        }
         if !n.station.is_empty() {
             services.push((Panel::Trades, n.station.as_str()))
         }
@@ -318,6 +364,9 @@ impl Hud {
                 self.open(g, panel);
                 if panel == Panel::Trades {
                     self.info = n.station.clone()
+                } else if panel == Panel::Guild {
+                    self.info = n.guild.clone();
+                    self.page = 0;
                 }
                 return;
             }

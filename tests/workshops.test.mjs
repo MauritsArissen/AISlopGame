@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
 import {npcs,nodes,rooms,dist,solid,ground,lineOfSight,water,bridgeAt} from '../shared/world.mjs'
 import {items,recipes,guaranteedDrops,trades} from '../shared/content.mjs'
+import {guilds} from '../shared/catalog/guilds.mjs'
 import {disciplines,stations} from '../shared/catalog/harvest.mjs'
 import {sustenance} from '../shared/catalog/provisions.mjs'
 import {serialize,attach,newCharacter} from '../server/simulation/character.mjs'
@@ -13,6 +14,9 @@ import {grant} from '../server/simulation/buffs.mjs'
 test('all disciplines have an accessible first rank and all recipe inputs come from the world',()=>{
  const available=new Set([...nodes.map(n=>n.kind),'amber',...Object.values(guaranteedDrops).flat()])
  const sources=new Set(available)
+ // The cake is made from the baker’s warm loaves. Check the vendor source as well.
+ assert(npcs.some(n=>n.shop?.includes('bread')))
+ available.add('bread')
  for(const trade of stations){
   assert(npcs.some(n=>n.station===trade),trade)
   assert(Object.values(recipes).some(([job,rank])=>job===trade&&rank===1),trade)
@@ -24,6 +28,7 @@ test('all disciplines have an accessible first rank and all recipe inputs come f
    assert(Object.keys(cost).length<=4&&Object.values(cost).every(q=>Number.isSafeInteger(q)&&q>0),id)
    if(Object.keys(cost).every(k=>available.has(k)))available.add(id)
   }
+  for(const g of guilds)if(available.has(g.tool))available.add(g.find)
   if(size===available.size)break
  }
  for(const id of Object.keys(recipes))assert(available.has(id),id)

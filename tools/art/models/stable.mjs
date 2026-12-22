@@ -2,23 +2,23 @@
 // legible silhouettes. Hooves, bit and saddle occupy the animation pivots.
 import {skinRange,paintWeights as mix} from '../render/cage.mjs'
 import {sculptHorse,paintHorse} from './destrier.mjs'
-import {Mesh,dye} from '../render/mesh.mjs'
+import {livery,drape,parade} from './liveries.mjs'
+import {Mesh} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {lock,band,ring,patch,stud,shade,cream,gold,metal,leather,fabric,surface,hair,ink} from './people/sculpt.mjs'
-import {plume,crest,pocket,jewel} from './people/insignia.mjs'
+import {crest,pocket,jewel} from './people/insignia.mjs'
 const sides=[-1,1]
-const bay='a4512e',neck='ae5731',mane='43202a',socket='2a1624',pale='ffe2b7'
-const deep='162752',royal='254f98',saddle='773d26',strap='442728',clasp='dc9335'
+const socket='2a1624',saddle='773d26',strap='442728'
 const {cos,sin,abs}=Math
-const style={c:0,palette:[royal,deep,clasp,'7ce5ff','879abd','d77b32']}
 
 // Paint a broken blaze and keep the eye and bridle in head-local space.
-function face(m){
+function face(m,style){
+ const {mane,pale,clasp,royal,gem}=style
  lock(m,[[0,.184,-.093,.085],[0,.237,.031,.067],[0,.194,.147,.079],[0,.116,.306,.042],[0,.087,.454,.027],[0,.047,.545,.056]],pale,[0,1,.4],hair)
  for(const [i,s] of sides.entries()){
   m.at(chain(T(s*.161,.052,.197),Y(s*.852),Z(.136*s)),()=>{
    m.loft([[-.051,.032,.022],[.001,.069,.046],[.049,.057,.032],[.066,.022,.018]],11,socket,hair)
-   m.loft([[-.034,.017,.007,0,.027],[.001,.041,.016,0,.037],[.035,.033,.014,0,.029],[.044,.009,.009,0,.027]],10,'b15a23',ink)
+   m.loft([[-.034,.017,.007,0,.027],[.001,.041,.016,0,.037],[.035,.033,.014,0,.029],[.044,.009,.009,0,.027]],10,style.id==='nightbloom'?gem:'b15a23',ink)
    m.loft([[-.029,.01,.004,0,.046],[.006,.022,.012,0,.048],[.036,.016,.009,0,.039]],10,socket,ink)
    stud(m,-.016*s,.016,.058,.013,'fffdfa')
    lock(m,[[-.081*s,.014,.026,.008],[.006,.061,.034,.021],[.068*s,.059,.026,.017],[.112*s,.044,.007,.002]],mane)
@@ -33,17 +33,19 @@ function face(m){
   band(m,[[s*.228,-.013,.071],[s*.211,-.127,.059],[s*.073,-.246,.063],[0,-.248,.092]],.017,saddle,leather)
   band(m,[[0,.092,.441],[s*.116,.036,.421],[s*.151,-.061,.42],[s*.154,-.118,.422],[s*.103,-.164,.413],[0,-.197,.427]],.023,saddle,leather)
   band(m,[[s*.135,.198,.064],[s*.181,.142,.115],[s*.223,.05,.083]],.026,royal,fabric)
-  m.at(chain(T(s*.232,.034,.079),Y(s*PI*.467)),()=>crest(m,style,0,0,.011,.063,0))
+  m.at(chain(T(s*.232,.034,.079),Y(s*PI*.467)),()=>crest(m,style,0,0,.011,.063))
   m.at(chain(T(s*.157,-.127,.426),Y(s*PI*.5)),()=>m.loop(0,0,0,.047,.009,gold,metal,12))
   for(let j=0;j<3;j++)stud(m,s*(.192-j*.012),-.031-j*.026,.167+j*.067,.014,clasp)
  }
  for(let i=-1;i<=1;i++)lock(m,[[.048*i,.17,-.063,.041],[.064*i,.267,.038,.071],[.056*i,.236,.127,.053],[.102*i,.167,.229,.003]],mane,[0,1,1],hair)
  band(m,[[-.203,.131,.079],[-.113,.186,.166],[0,.176,.208],[.116,.188,.166],[.205,.133,.079]],.023,clasp)
- jewel(m,0,.183,.222,.051,'6be7ff',1.31,gold)
+ jewel(m,0,.183,.222,.051,gem,1.31,gold)
+ parade(m,style)
 }
 
 
-function tack(m){
+function tack(m,style){
+ const {clasp,royal,deep,gem}=style
  // Padded saddle, skirt and saddlecloth have separate contours. The two
  // stirrup bottoms sit directly under the boots at the riding pose pivot.
  const seat=(u,v)=>{
@@ -69,11 +71,11 @@ function tack(m){
   surface(m,14,9,cut,(u,v)=>shade(royal,1.016-.28*u+.087*cos(u*4*PI)),fabric,{flip:-s})
   for(const v of [.881,.998])band(m,Array.from({length:15},(_,j)=>cut(j/14,v)),v>.91?.022:.009,v>.91?clasp:cream)
   for(const u of [0,1])band(m,Array.from({length:10},(_,i)=>cut(u,i/9)),.013,gold)
-  m.at(chain(T(s*.361,.005,-.421),Y(s*PI/2)),()=>{
+  if(style.id==='chestnut')m.at(chain(T(s*.361,.005,-.421),Y(s*PI/2)),()=>{
    pocket(m,.33,.31,'733a24',gold)
    band(m,[[-.073,.089,.073],[-.078,-.069,.083],[-.082,-.137,.061]],.024,strap,leather)
    stud(m,-.078,-.055,.111,.023,clasp)
-   jewel(m,.068,.011,.094,.035,'75d8fd',1.23)
+   jewel(m,.068,.011,.094,.035,gem,1.23)
   })
   const skirt=(u,v)=>{
    const q=u*2-1,z=-.075-q*(.283-.061*v)
@@ -104,8 +106,12 @@ function tack(m){
   m.loop(0,0,0,.15,.021,gold,metal,16)
   m.relief([[0,.157],[-.137,.091],[-.129,-.078],[0,-.177],[.139,-.086],[.15,.077]],.066,deep,fabric)
   crest(m,style,0,0,.039,.127)
-  jewel(m,0,-.182,.016,.028,'74c5fc',1.673)
+  jewel(m,0,-.182,.016,.028,gem,1.673)
  })
+ if(style.id!=='chestnut'){
+  drape(m,style)
+  return
+ }
  // A rolled bed blanket lashed under the cantle.
  m.at(chain(T(0,.286,-.579),Z(PI/2)),()=>{
   m.loft([[-.279,.071],[-.236,.107],[.236,.111],[.271,.093]],12,royal,fabric)
@@ -115,7 +121,7 @@ function tack(m){
 }
 // Long, uneven locks run down the neck. Each root shares the neck's
 // head/withers weights, giving the crest a continuous bend.
-function maneLocks(m){
+function maneLocks(m,{mane,tip}){
  const start=m.v.length
  for(const s of sides)for(let j=0;j<12;j++){
   const t=(j+.21*s)/11,f=sin(j*3.47),h=.328+.56*t
@@ -131,14 +137,14 @@ function maneLocks(m){
    [s*(x+.046),h-length*.76,z-.033+.053*f,w*.417,.021],
    [s*(x+.067),h-length,z-.066+.071*f,.002,.001]
   ]
-  lock(m,path,hueMane(j),[s*.82,.23,-.52],hair)
+  lock(m,path,hueMane(j,mane),[s*.82,.23,-.52],hair)
   if(j%3!==0)lock(m,path.map(([u,v,w,r,d],k)=>[u+s*d*.57,v+.016,w-d*.763,r*.211,d*.234]),
-    j%2?'7d3c36':'9e533d',[s,0,-.53],hair,true)
+    j%2?shade(tip,.86):tip,[s,0,-.53],hair,true)
  }
  skinRange(m,start,T(0,0,0),([,y,z])=>mix(0,1,Math.min(.988,Math.max(0,(y-.348)*1.62+(z-.324)*.47))))
 }
-function hueMane(j){return shade(mane,.83+.14*(j%3)+.19*sin(j*4.112))}
-function tail(m){
+function hueMane(j,mane){return shade(mane,.83+.14*(j%3)+.19*sin(j*4.112))}
+function tail(m,{mane,tip}){
  const start=m.v.length
  for(let k=0;k<14;k++){
   const a=k*2.399,x=sin(a)*.093,z=cos(a)*.092
@@ -146,15 +152,15 @@ function tail(m){
   const path=[[.014*sin(a),.045,-.02,.067],[x*.681,.043,-.153+z*.44,.088],
    [x*.922,-.096,-.261+z*.58,.091],[x,-.285,-.349+z,.089],[x*1.14,-.546,-.365+z,.074],
    [x*1.18+.029,-.732,-.411+z,.064],[x*1.53+.019,h,-.51+z+.076*cos(4*a),.004]]
-  lock(m,path,hueMane(k),[sin(a),.11,cos(a)],hair)
-  if(k%2===0)lock(m,path.map(([u,y,d,w])=>[u+x*.381,y,d+z*.372,w*.253]),'833e31',[sin(a),0,cos(a)],hair,true)
+  lock(m,path,hueMane(k,mane),[sin(a),.11,cos(a)],hair)
+  if(k%2===0)lock(m,path.map(([u,y,d,w])=>[u+x*.381,y,d+z*.372,w*.253]),shade(tip,.89),[sin(a),0,cos(a)],hair,true)
  }
  skinRange(m,start,T(0,.176,-.689),([,y])=>{
   const t=Math.max(0,Math.min(2,(.095-y)*2.65))
   return t<1?mix(10,14,t):mix(14,15,t-1)
  })
 }
-function feathering(m){
+function feathering(m,{pale}){
  for(let i=0;i<4;i++)m.part(16+i,()=>{
   for(let j=0;j<5;j++){
    const k=j-2,t=k*.58,x=.069*sin(t),z=-.067*cos(t)
@@ -162,11 +168,11 @@ function feathering(m){
   }
  })
 }
-export function charger(){
- const m=new Mesh()
- sculptHorse().draw(m,paintHorse)
- maneLocks(m);tail(m);feathering(m)
- m.part(0,()=>tack(m))
- m.part(1,()=>face(m))
+export function charger(id){
+ const m=new Mesh(),style=livery(id)
+ sculptHorse().draw(m,(group,v)=>paintHorse(group,v,style))
+ maneLocks(m,style);tail(m,style);feathering(m,style)
+ m.part(0,()=>tack(m,style))
+ m.part(1,()=>face(m,style))
  return m
 }

@@ -3,6 +3,7 @@ import {items,recipes,trades} from '../../shared/content.mjs'
 import {xp} from './character.mjs'
 import {advance} from './quests.mjs'
 import {add,canAdd,exchange} from './inventory.mjs'
+import {findMaterial} from './guilds.mjs'
 import {grant} from './buffs.mjs'
 
 // A trade has its own action, animation contact and timing. A normal job
@@ -32,12 +33,13 @@ function working(p,realm,origin,index,trade,extra={}){
  // wearing a speed accessory and using a profession consumable.
  const bonus=(extra.product||!p.buffs.shorebite?1:.9)*(trade==='Fishing'&&p.buffs.redfloats?.8:trade==='Woodcutting'&&p.buffs.oilstone?.85:1)
  const duration=Math.max(1.13,base*bonus*(1-Math.min(.29,.021*p.skills[trade]))*factor*(p.buffs.quicksilver?.84:1))
- const margin=Math.max(0,(.354/duration-(high-low))*.5)+(p.buffs.gildedwax?.08:0)
+ const tool=p.tools[trade]
+ const margin=(tool?.031:0)+Math.max(0,(.354/duration-(high-low))*.5)+(p.buffs.gildedwax?.08:0)
  high=Math.min(.966,high+margin)
  low=Math.max(.12,low-margin)
  p.mounted=false
  if(dist(p,origin)>.13)p.angle=Math.atan2(origin.x-p.x,origin.z-p.z)
- p.gather={index,duration,left:duration,start:realm.time,trade,verb,low,high,attempted:false,perfect:false,...extra}
+ p.gather={index,duration,left:duration,start:realm.time,trade,tool,verb,low,high,attempted:false,perfect:false,...extra}
 }
 export function technique(p){
  const job=p.gather
@@ -80,6 +82,7 @@ export function finishGather(p,realm){
  if(trade==='Fishing'&&p.gear.ring==='twins'&&rank%4===0)n++
  if(!add(p,node.kind,n))return p.fail('Your bags are full.')
  realm.depleted.set(index,28)
+ findMaterial(p,job)
  if(trade==='Mining'&&(rank%3===0||p.gear.charm==='tear'&&rank%2===0)&&add(p,'amber',1,true))p.tell('+1 Sun Amber • seam bonus','loot','loot')
  if(trade==='Herbalism'&&p.gear.ring==='sprout')p.hp=Math.min(p.maxHp,p.hp+Math.ceil(p.maxHp*.08))
  if(p.buffs.jellymold)p.hp=Math.min(p.maxHp,p.hp+Math.ceil(p.maxHp*.1))
@@ -111,7 +114,8 @@ export function craft(p,{id,npc:who,count=1},realm){
  // a station and its tool to peers but never a recipe, inventory or rank.
  working(p,realm,npc,nodes.length+index,job.trade,{product:id,remaining:count})
 }
-function complete(p,realm,{index,product:id,remaining,perfect}){
+function complete(p,realm,job){
+ const {index,product:id,remaining,perfect}=job
  const npc=npcs[index-nodes.length]
  const offer=quote(p,npc,id)
  if(!offer)return
@@ -121,6 +125,7 @@ function complete(p,realm,{index,product:id,remaining,perfect}){
   result[id]+=extra;n+=extra
  }
  p.inventory=result
+ findMaterial(p,job)
  p.skills[trade]+=(perfect?2:1)+(p.buffs.muse?1:0)
  xp(p,perfect?21:12)
  advance(p,'craft',id)

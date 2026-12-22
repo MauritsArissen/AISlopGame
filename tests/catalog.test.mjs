@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {items,quests,questDrops,recipes,gift,guaranteedDrops,searches} from '../shared/content.mjs'
+import {guilds,barding} from '../shared/catalog/guilds.mjs'
 import {junkDrops} from '../shared/catalog/castoffs.mjs'
 import {npcs,nodes,spawns,couriers,landmarks} from '../shared/world.mjs'
 import {setBonus,wear} from '../shared/catalog/vestments.mjs'
@@ -21,6 +22,14 @@ test('all items can be acquired through the deployed world, every ingredient has
  let changed=true
  while(changed){
   changed=false
+  for(const g of guilds){
+   if(sources.has(g.tool)&&!sources.has(g.find)){
+    assert(nodes.some(n=>n.trade===g.trade)||npcs.some(n=>n.station===g.trade))
+    sources.add(g.find);changed=true
+   }
+   if(sources.has(g.product)&&npcs.some(n=>n.id===g.npc&&n.guild===g.product))sources.add(g.friend)
+  }
+  for(const b of barding)if(guilds.filter(g=>sources.has(g.friend)).length>=b.seals)sources.add(b.id)
   for(const [id,[job,,cost]] of Object.entries(recipes))if(!sources.has(id)&&npcs.some(n=>n.station===job)&&Object.keys(cost).every(i=>sources.has(i))){
    changed=true;sources.add(id)
   }

@@ -348,6 +348,28 @@ fn first_session_through_native_interface() {
     assert!(p.r.nodes.iter().any(|n| n.kind == "ore" && n.pos() == seam));
     assert_eq!(p.ui.hud.zoom, 3.2);
     p.press(Key::Escape);
+    // Follow a complete guild route from the trades header to a product,
+    // a locked reward, the matching tool recipe and its buyer.
+    p.press(Key::P);
+    p.click(1040., 170.);
+    assert_eq!(p.ui.hud.panel, Panel::Guild);
+    assert_eq!(p.ui.hud.info, "weathercock");
+    p.click(1100., 675.);
+    assert_eq!(p.ui.hud.page, 1);
+    p.click(907., 299.);
+    assert_eq!(p.ui.hud.page, 0);
+    assert_eq!(p.ui.hud.info, "musicbox");
+    p.click(1148., 417.);
+    assert_eq!(p.ui.hud.panel, Panel::Trades);
+    assert_eq!(p.ui.hud.item, "bobber");
+    assert_eq!(p.ui.hud.info, "Woodworking");
+    p.press(Key::U);
+    assert_eq!(p.ui.hud.info, "musicbox");
+    p.click(1145., 257.);
+    assert_eq!(p.ui.hud.panel, Panel::Map);
+    assert_eq!(p.game.view.pin.unwrap(), p.r.npc("nettle").unwrap().pos());
+    p.game.view.pin = None;
+    p.press(Key::Escape);
     // Relative look should neither clear the target nor fire a click, even
     // when the OS cursor did not travel at all while grabbed.
     for button in [PointerButton::Primary, PointerButton::Secondary] {

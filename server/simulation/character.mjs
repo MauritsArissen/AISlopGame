@@ -2,6 +2,7 @@ import {supportAt,solidAtFoot} from '../../shared/world/footprints.mjs'
 import {start,height,solid,limit,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
 import {CLASSES,levelCap,xpFor} from '../../shared/classes.mjs'
 import {startingBar,spellbooks,talentTrees} from '../../shared/spellbook.mjs'
+import {restoreGuilds} from './guilds.mjs'
 import {normalize} from './loadout.mjs'
 import {defaultSkills} from '../../shared/catalog/harvest.mjs'
 import {persistent} from './buffs.mjs'
@@ -10,6 +11,7 @@ import {stats} from '../../shared/content.mjs'
 export function newCharacter(name,c,style){
  return {name,c,style,...start,angle:Math.PI,level:1,xp:0,coins:24,hp:CLASSES[c].maxHp,energy:100,
   inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:5,
+  tools:{},workMarks:{},deliveries:{},companion:'',barding:'',
   active:{},done:[],attuned:['way_haven'],learned:[0,1],bar:startingBar(),talents:talentTrees[c].map(()=>0),horse:false,fed:0,bank:{},kills:0}
 }
 export const saveFields=Object.keys(newCharacter('',0,0))
@@ -57,6 +59,7 @@ export function attach(saved,id,send,now=Date.now()){
  if(!Array.isArray(saved.learned)&&saved.bar?.join?.(',')==='s:0,s:1,s:2,s:6,s:3,s:4,i:potion,i:focus,s:5')p.bar=startingBar()
  p.skills={...defaultSkills(),...p.skills}
  normalize(p)
+ restoreGuilds(p)
  const away=recovery?Math.max(0,(now-recovery.at)/1000):0
  const remaining=value=>Math.max(0,(value||0)-away)
  p.cd=Array.from({length:spellbooks[p.c].length},(_,i)=>remaining(recovery?.cd?.[i]))

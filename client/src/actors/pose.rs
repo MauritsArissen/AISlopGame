@@ -582,7 +582,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             + 0.322 * locomotion
             + 0.035 * (t * 2.).sin()
             + 0.061 * wave
-            + ride * 0.383
+            + ride * (0.984 - 0.241 * locomotion)
             + 0.127 * air
             - 0.317 * work)
         * ry(-0.096 * wave)

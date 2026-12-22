@@ -142,11 +142,19 @@ impl Hud {
             let response = ui.sense(r, i < 9);
             let mut active = false;
             let (cooldown, total, disabled, number) = if i == 9 {
-                let item = &ui.rules.items["saddle"];
+                let item = ui
+                    .rules
+                    .items
+                    .get(&p.barding)
+                    .unwrap_or(&ui.rules.items["saddle"]);
                 ui.item(item, r);
                 ui.hint(
                     r,
-                    "Chestnut mount",
+                    if p.barding.is_empty() {
+                        "Chestnut mount"
+                    } else {
+                        item.name.as_str()
+                    },
                     if p.horse {
                         "Ride or dismount outside combat."
                     } else {

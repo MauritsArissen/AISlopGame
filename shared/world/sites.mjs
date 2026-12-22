@@ -1,5 +1,6 @@
 export {buildings} from './buildings.mjs'
 import {overlooks} from './terraces.mjs'
+import {merchants} from './merchants.mjs'
 import {residents} from './residents.mjs'
 import {frontiers} from './provinces.mjs'
 import {settlements} from './terrain.mjs'
@@ -90,7 +91,7 @@ keeper('beauregard','Beau Brass','Jewel setter',15,1,54,0,
  'Bring me a stone and I can make the light stay in it.', ['jade','ingot'],'Jewelcrafting',-.85)
 keeper('laurel','Laurel Lace','Tanner',-10.6,-12.76,55,2,
  'Strong leather, soft leather. I can even make you shoes that agree which way to go.', ['hide','grips'],'Leatherworking',1.31)
-npcs.push(...residents)
+npcs.push(...residents,...merchants)
 for(const n of npcs)if(['dell','tess','gull'].includes(n.id)){
  n.outpost={dell:'Westwatch',tess:'Cinder Post',gull:'Gull Point'}[n.id]
 }

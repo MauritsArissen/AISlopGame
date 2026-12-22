@@ -34,6 +34,7 @@ pub struct Actor {
     pub name: String,
     pub role: Role,
     pub look: Option<Look>,
+    pub companion: Option<Box<super::company::Companion>>,
     pub pos: Vec2,
     history: Track,
     pub y: f32,
@@ -138,6 +139,7 @@ impl Actors {
             name: name.into(),
             role,
             look: None,
+            companion: None,
             pos,
             history: Track::default(),
             y: terrain.sample(pos, true),
@@ -201,6 +203,17 @@ impl Actors {
             a.energy = v.energy;
             a.barrier = v.barrier;
             a.motion.mounted = v.mounted;
+            // Do not put companions in the actor map. They share the owner’s
+            // visibility and cannot acquire a target or absorb an attack.
+            if v.hp <= 0. || v.companion.is_empty() || v.pos().distance_squared(p) > 38. * 38. {
+                a.companion = None;
+            } else if a.companion.as_ref().is_none_or(|f| f.id != v.companion) {
+                a.companion = r.guilds.iter().find(|o| o.friend == v.companion).map(|o| {
+                    Box::new(super::company::Companion::new(
+                        o, r, t, a.pos, a.angle, v.mounted, a.motion.t,
+                    ))
+                });
+            }
             a.motion.fighting = v.combat;
             a.motion.work = v.work.and_then(|(i, duration, start)| {
                 let node = r
@@ -250,15 +263,7 @@ impl Actors {
             a.max_hp = info.3 as f32;
             a.level = info.2;
             a.motion.fighting = !e.victim.is_empty();
-            a.motion.pace = match info.1 {
-                20 => 1.83,
-                21 => 1.391,
-                22 => 1.447,
-                23 => 1.132,
-                24 => 2.79,
-                25 => 1.114,
-                _ => 0.,
-            };
+            a.motion.pace = super::company::pace(info.1);
             a.motion.span = a.look.as_ref().map_or(1., |a| a.size(r));
         }
         for (id, x, z, angle, walking) in &s.post {
@@ -416,6 +421,9 @@ impl Actors {
                         v.hooves[i] += (ground - v.hooves[i]) * factor;
                     }
                 }
+                if let Some(friend) = &mut a.companion {
+                    friend.follow(t, a.pos, a.angle, v.mounted, dt);
+                }
                 v.cast = (v.cast - dt * 1.68).max(0.);
                 a.flash = (a.flash - dt * 3.2).max(0.);
                 a.fall = (a.fall + if !a.active() { dt * 1.7 } else { -dt * 3. }).clamp(0., 1.);
@@ -424,10 +432,7 @@ impl Actors {
             if a.can_interact(s.me.combat > 0.) {
                 let distance = a.pos.distance(d.pos);
                 let score = if a.lootable { distance } else { distance + 5. };
-                if distance <= 4.75
-                    && score < best
-                    && (!a.lootable || t.sight(d.pos, d.visible_lift(t), a.pos))
-                {
+                if distance <= 4.75 && score < best && t.sight(d.pos, d.visible_lift(t), a.pos) {
                     best = score;
                     near = Some(a.id.clone())
                 }

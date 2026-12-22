@@ -2,6 +2,7 @@
 // shoulder, stifle and hock keep broad muscle insertions under the coat.
 // A single surface runs across the chest, poll, muzzle, ears and four feet.
 import {TAU,T,X,chain,point,I} from '../render/math.mjs'
+import {livery} from './liveries.mjs'
 import {Cage,inverseBind,paintWeights as mix} from '../render/cage.mjs'
 import {hue,shade,hair,leather,signed} from './people/sculpt.mjs'
 
@@ -189,28 +190,35 @@ export function sculptHorse(){
  return m.finish()
 }
 
-export function paintHorse(group,{pos:[x,y,z],normal:[nx,ny,nz],light}){
- let color='ad542f',mat=hair
+const plain=livery()
+export function paintHorse(group,{pos:[x,y,z],normal:[nx,ny,nz],light},a=plain){
+ let color=a.coat,mat=hair
+ const night=a.id==='nightbloom'
  const dapple=.028*cos(27*x+13*y-11*z)+.028*sin(19*y+3*z+3*sin(6*x-z*4))
  light+=dapple
  switch(group){
-  case 'muzzle':color='512939';break
-  case 'nose':color=hue('a55133','513039',.53+sin(11*z)*.24);break
-  case 'ear':color='e18b68';break
-  case 'tip':color='7a3625';break
-  case 'face':color=hue('a8522e','cd6b38',max(0,ny));break
-  case 'poll':case 'neck':color=hue('b5582c','7b3026',max(0,-nz));break
-  case 'throat':color='8c4229';break
-  case 'hoof':color='352635';mat=leather;break
-  case 'shoe':color='54424a';mat=leather;break
+  case 'muzzle':color=hue(a.point,'27182a',.27);break
+  case 'nose':color=hue(a.coat,a.point,.58+sin(11*z)*.24);break
+  case 'ear':color=hue(a.light,'c35466',.5);break
+  case 'tip':color=a.point;break
+  case 'face':color=hue(a.coat,a.light,max(0,ny));break
+  case 'poll':case 'neck':color=hue(a.coat,a.point,max(0,-nz)*.59);break
+  case 'throat':color=hue(a.coat,a.point,.42);break
+  case 'hoof':color=night?'68488d':'352635';mat=leather;break
+  case 'shoe':color=night?'b39aca':'54424a';mat=leather;break
   default:
    if(group.startsWith('leg')){
     const i=+group.at(-1),seam=-.574+.031*sin(i*7)+.043*sin(25*z+37*x)+.011*cos(51*x)
     const soot=max(0,min(1,(-.29-y)*6))
     const sock=max(0,min(1,(seam-y)*95+.5))
-    color=hue(hue('ac522c','50202a',soot),'f7ddb7',sock)
+    color=hue(hue(a.coat,a.point,soot),a.pale,sock)
    }else{
-    color=hue('a24b2c','ce753f',.68*max(0,ny+.41*abs(nx)))
+    color=hue(a.coat,a.light,.68*max(0,ny+.41*abs(nx)))
+    if(night||a.id==='rosesteed'){
+     const mottling=cos(28*z+5*sin(6*x+8*y))+cos(39*y+2*sin(31*z))-.8*sin(27*x-7*y+4*z)
+     const spots=min(1,max(0,(mottling-(night?2.45:1.75))*(night?4:1.14)))
+     color=hue(color,night?a.gem:a.pale,spots*(night?.95:.61))
+    }
     light*=.93+.092*ny
    }
  }

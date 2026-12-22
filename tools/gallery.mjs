@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process'
 import {fixture} from '../tests/fixture.mjs'
 import {nodes,solid,lineOfSight,npcs,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
 import {items,recipes} from '../shared/content.mjs'
+import {guilds,barding} from '../shared/catalog/guilds.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 
 const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
@@ -221,6 +222,37 @@ for(const [i,set] of ['vale','briar','rosen','silken','night','cinder'].entries(
  add('rider-'+set,{...base,gear,distance:5.72,yaw:2.24,heroState:{level:18,mounted:true}})
  add('dress-'+set,{...base,gear,panel:'Bags',item:chest})
 }
+const patronage=(n=12)=>Object.fromEntries(guilds.slice(0,n).map(o=>[o.product,1]))
+for(const [i,b] of barding.entries()){
+ const dress=['briar','silken','rosen','night'][i]
+ const gear=Object.fromEntries(['head','shirt','chest','pants','hands','feet'].map(slot=>[slot,dress+slot]))
+ const base={c:[2,1,0,3][i],style:i%2,world:false,point:[0,-28],gear,distance:5.71,pitch:.116,heroState:{level:18,mounted:true,barding:b.id,deliveries:patronage()}}
+ for(let j=0;j<8;j++){
+  add(b.id+j,{...base,yaw:Math.PI*j/4})
+  add(b.id+'-gait'+j,{...base,yaw:j%2?1.18:1.961,distance:6.11,run:1,phase:Math.PI*j/4})
+ }
+}
+for(const [i,o] of guilds.entries()){
+ const base={c:i%4,world:false,point:[0,-28],distance:4.7,pitch:.23,heroState:{companion:o.friend,deliveries:patronage()}}
+ add('friend'+i,{...base,yaw:3.47})
+ add('trail'+i,{...base,yaw:.71,distance:5.11,heroState:{...base.heroState,mounted:true,barding:barding[i%4].id}})
+}
+add('company',{c:3,world:false,point:[0,-28],pitch:.158,yaw:3.34,distance:6.14,heroState:{companion:'pebble',deliveries:patronage()},setup:({add,place,join},p)=>{
+ for(const [name,c,x,companion] of [['Liora',1,-2.16,'velvetwing'],['Calder',0,2.14,'dapple']]){
+  const q=add(name,c);place(q,{x,z:-28.4});join(p,q)
+  q.companion=companion;q.deliveries=patronage()
+ }
+}})
+const fieldKit=Object.fromEntries(guilds.map(o=>[o.trade,o.tool]))
+add('orders',{panel:'Guild',world:false})
+add('bookclub',{panel:'Guild',world:false,info:'peacock',npc:'opal',heroState:{inventory:{peacock:1,prism:2},tools:fieldKit,deliveries:patronage(11)}})
+add('commissions',{panel:'Guild',world:false,info:'treksaddle',heroState:{tools:fieldKit,deliveries:patronage(4),workMarks:{Leatherworking:2}}})
+add('collection',{panel:'Guild',world:false,page:1,heroState:{deliveries:patronage(),companion:'pebble',barding:'rosesteed'}})
+add('seals',{panel:'Guild',world:false,page:1,heroState:{horse:false,deliveries:patronage(5),companion:'azure'}})
+add('wrapping',{panel:'Bags',world:false,item:'flowerpress',heroState:{inventory:{flowerpress:1,clover:2,garland:1}}})
+add('notion',{panel:'Bags',world:false,item:'garland',heroState:{inventory:{flowerpress:1,clover:2,garland:1}}})
+add('stallside',{panel:'Talk',world:false,npc:'tanna'})
+for(const [i,o] of guilds.entries())add('patron'+i,{panel:'Talk',npc:o.npc,world:false})
 add('gathering',{panel:'Trades',info:'Herbalism'})
 add('workshop',{panel:'Trades',info:'Jewelcrafting',offset:1})
 add('crossref',{panel:'Trades',info:'wire'})

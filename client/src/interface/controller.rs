@@ -15,6 +15,7 @@ pub enum Panel {
     Journal,
     Book,
     Trades,
+    Guild,
     Social,
     Map,
     Menu,
@@ -33,6 +34,7 @@ impl Panel {
             Self::Journal => "Quest journal",
             Self::Book => "Spellbook & talents",
             Self::Trades => "Professions",
+            Self::Guild => "Guild orders",
             Self::Social => "Fellow travelers",
             Self::Map => "The Chimevale",
             Self::Menu => "Game menu",
@@ -79,6 +81,9 @@ impl Hud {
             self.last_craft = (self.info.clone(), self.item.clone(), self.offset);
         }
         let resume = p == Panel::Trades && self.panel == Panel::None;
+        if self.panel == Panel::Guild {
+            self.last_order = (self.info.clone(), self.page);
+        }
         self.unit_menu = None;
         self.panel = p;
         self.drag_binding = None;
@@ -94,6 +99,9 @@ impl Hud {
         self.info.clear();
         if resume {
             (self.info, self.item, self.offset) = self.last_craft.clone();
+        }
+        if p == Panel::Guild {
+            (self.info, self.page) = self.last_order.clone();
         }
         self.chatting = false;
         self.focus_chat = false;
@@ -278,6 +286,7 @@ impl Hud {
                     }
                 }
                 Key::K if self.panel == Panel::Book && self.page == 1 => self.page = 0,
+                Key::U => self.toggle(g, Panel::Guild),
                 Key::G => g.spell(r, 5, false),
                 Key::F11 => g.options.fullscreen = !g.options.fullscreen,
                 Key::T => {

@@ -9,6 +9,7 @@ mod book;
 mod commons;
 mod contacts;
 mod equipment;
+mod guild;
 pub(crate) mod hud;
 mod layout;
 mod map;

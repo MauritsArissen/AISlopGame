@@ -314,8 +314,8 @@ function regalia(m,key,p,b){
   for(const s of sides)for(let i=0;i<4;i++)m.tube([[s*(b?.364:.236),.234,.252-.166*i,.056],[s*(b?.357:.212),.078,.279-.166*i,.047],[s*(b?.361:.217),-.059,.277-.166*i,.009]],'edb43d',metal,6)
  }
 }
-export function hunted(key){
- const m=new Mesh(),p=pelts[key]
+export function hunted(key,p=pelts[key]){
+ const m=new Mesh()
  const boar=['boar','tusker','alpha','orchard','tide','surf','slag'].includes(key)
  coat(m,key,p,boar)
  head(m,key,p,boar)

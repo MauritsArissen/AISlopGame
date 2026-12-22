@@ -2,7 +2,7 @@ use super::{
     camera::Camera,
     gpu::{Gpu, Target},
     landscape::Landscape,
-    mesh::Batch,
+    mesh::{Batch, Instance},
     pipeline::Renderer,
 };
 use crate::{
@@ -116,6 +116,25 @@ impl World {
             {
                 continue;
             }
+            if let Some(f) = &a.companion {
+                let ground = f.location();
+                let transform = Mat4::from_translation(ground) * ry(f.angle) * scale(f.scale);
+                let pose = f.look.animate(rules, f.motion);
+                let slot = r.library.skeleton(b, &f.look.kind, &pose);
+                b.add(
+                    r.library.id(&f.mesh),
+                    Instance::at(transform).skin(slot, 0.),
+                );
+                let base = vec3(ground.x, f.floor + 0.026, ground.z);
+                let d = f.scale * 0.86;
+                let (u, v) = (Vec3::X * d, Vec3::Z * d);
+                let strength = 0.78 / (1. + (ground.y - f.floor) * 2.);
+                b.dynamic.quad(
+                    [base - u - v, base + u - v, base + u + v, base - u + v],
+                    [strength, 0., 0.],
+                    -5.,
+                );
+            }
             if a.id == g.snapshot.me.id && self.arm < 1.6 {
                 continue;
             }
@@ -146,13 +165,19 @@ impl World {
                 let horse = Look::creature("horse");
                 let mut mount = horse.animate(rules, a.motion);
                 crate::actors::reins(&mut mount, &pose);
-                horse.add(
-                    &r.library,
-                    b,
-                    root * scale(horse.size(rules)),
-                    &mount,
-                    0.,
-                    Display::Armed,
+                let variant = g
+                    .snapshot
+                    .users
+                    .get(&a.id)
+                    .and_then(|owner| rules.barding.iter().find(|b| b.id == owner.barding));
+                let mesh = variant.map_or_else(
+                    || r.library.id("horse"),
+                    |b| r.library.id(&format!("horse/{}", b.id)),
+                );
+                let palette = r.library.skeleton(b, "horse", &mount);
+                b.add(
+                    mesh,
+                    Instance::at(root * scale(horse.size(rules))).skin(palette, 0.),
                 );
             }
             if let Some(activity) = a.motion.work {

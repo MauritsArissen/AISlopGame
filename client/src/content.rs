@@ -26,6 +26,7 @@ pub struct Item {
     pub icon: usize,
     pub material: bool,
     pub junk: bool,
+    pub quest: bool,
     pub set: String,
     pub q: usize,
     pub price: u32,
@@ -41,6 +42,8 @@ pub struct Item {
     pub food: bool,
     pub focus: u32,
     pub mount: bool,
+    pub tool: String,
+    pub commission: String,
     pub sheet: String,
     pub buff: String,
 }
@@ -81,6 +84,8 @@ pub struct Site {
     pub shop: Vec<String>,
     pub order: String,
     pub station: String,
+    pub town: String,
+    pub guild: String,
     pub trade: String,
     pub bank: Option<[f32; 2]>,
     pub trainer: Option<usize>,
@@ -228,6 +233,22 @@ pub struct Talent {
     pub required: u32,
 }
 #[derive(Deserialize)]
+pub struct Guild {
+    pub trade: String,
+    pub npc: String,
+    pub fee: u32,
+    pub tool: String,
+    pub find: String,
+    pub product: String,
+    pub friend: String,
+    pub species: String,
+}
+#[derive(Deserialize)]
+pub struct Barding {
+    pub id: String,
+    pub seals: usize,
+}
+#[derive(Deserialize)]
 pub struct Rules {
     pub spellbooks: Vec<Vec<Spell>>,
     pub trees_of_talents: Vec<Vec<Talent>>,
@@ -241,6 +262,8 @@ pub struct Rules {
     pub qualities: Vec<String>,
     pub items: BTreeMap<String, Item>,
     pub trades: BTreeMap<String, String>,
+    pub guilds: Vec<Guild>,
+    pub barding: Vec<Barding>,
     pub recipes: BTreeMap<String, Recipe>,
     pub quests: BTreeMap<String, Quest>,
     pub quest_drops: HashMap<String, String>,

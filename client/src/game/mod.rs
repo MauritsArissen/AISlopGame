@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod actors;
 pub mod chat;
+mod company;
 pub mod journal;
 pub mod movement;
 mod playback;

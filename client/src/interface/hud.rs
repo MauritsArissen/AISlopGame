@@ -12,6 +12,7 @@ pub struct Hud {
     pub drag_binding: Option<super::bindings::Drag>,
     pub refund: bool,
     pub info: String,
+    pub last_order: (String, usize),
     pub last_craft: (String, String, usize),
     pub npc: String,
     pub item: String,
@@ -287,6 +288,7 @@ impl Hud {
             Panel::Book => (1170., 636.),
             Panel::Social => (759., 607.),
             Panel::Trades => (825., 626.),
+            Panel::Guild => (900., 626.),
             Panel::Menu => (856., 729.),
             _ => (536., 563.),
         };
@@ -306,6 +308,7 @@ impl Hud {
             Panel::Book => self.book(ui, g, r),
             Panel::Social => self.social(ui, g, r),
             Panel::Trades => self.trades(ui, g, r),
+            Panel::Guild => self.guild(ui, g, r),
             Panel::Paths => self.paths(ui, g, r),
             Panel::Menu => self.settings(ui, g, r, quit),
             _ => {}

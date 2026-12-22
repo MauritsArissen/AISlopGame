@@ -3,6 +3,7 @@ import {items} from '../../shared/content.mjs'
 import {add,take,exchange} from './inventory.mjs'
 import {buffs} from '../../shared/classes.mjs'
 import {grant} from './buffs.mjs'
+import {keepTool} from './guilds.mjs'
 import {hail} from './post.mjs'
 
 const close=(p,n)=>n&&dist(p,n)<4.8&&lineOfSight(p,n)
@@ -28,6 +29,7 @@ export function economy(p,m,r){
  }
  if(!item&&t!=='sellJunk')return
  if(t==='use'&&p.inventory[id]){
+  if(item.tool)return keepTool(p,id)
   if(item.slot){
    if(p.combat)return p.fail('Leave combat first.')
    if(item.c!=null&&item.c!==p.c)return p.fail('Wrong class.')

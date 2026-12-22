@@ -19,6 +19,7 @@ fn recipes_for<'a>(rules: &'a Rules, skill: &str) -> Vec<(&'a String, &'a Recipe
 
 enum Source<'a> {
     Recipe(&'a str, u32),
+    Tool(&'a crate::content::Guild),
     Site(glam::Vec2, String),
 }
 fn source<'a>(
@@ -29,6 +30,9 @@ fn source<'a>(
 ) -> Option<Source<'a>> {
     if let Some((skill, rank, ..)) = r.recipes.get(id) {
         return Some(Source::Recipe(skill, *rank));
+    }
+    if let Some(guild) = r.guilds.iter().find(|g| g.find == id) {
+        return Some(Source::Tool(guild));
     }
     let resource = if id == "amber" { "ore" } else { id };
     if let Some(skill) = r.trades.get(resource) {
@@ -67,7 +71,22 @@ fn source<'a>(
             a.pos()
                 .distance_squared(origin)
                 .total_cmp(&b.pos().distance_squared(origin))
-        })?;
+        });
+    let Some(site) = site else {
+        let n = r
+            .npcs
+            .iter()
+            .filter(|n| n.shop.iter().any(|k| k == id))
+            .min_by(|a, b| {
+                a.pos()
+                    .distance_squared(origin)
+                    .total_cmp(&b.pos().distance_squared(origin))
+            })?;
+        return Some(Source::Site(
+            n.pos(),
+            format!("{} · {} copper", n.name, r.items[id].price),
+        ));
+    };
     let beast = &r.beasts[&site.species];
     Some(Source::Site(
         site.pos(),
@@ -76,7 +95,7 @@ fn source<'a>(
 }
 
 impl Hud {
-    fn point_to(&mut self, g: &mut Game, at: glam::Vec2) {
+    pub(super) fn point_to(&mut self, g: &mut Game, at: glam::Vec2) {
         g.view.pin = Some(at);
         self.open(g, Panel::Map);
         self.map_center = at;
@@ -166,7 +185,7 @@ impl Hud {
         }
     }
 
-    fn show_recipe(&mut self, rules: &Rules, id: &str) {
+    pub(super) fn show_recipe(&mut self, rules: &Rules, id: &str) {
         let (trade, ..) = &rules.recipes[id];
         self.info = trade.clone();
         self.item = id.to_owned();
@@ -185,6 +204,24 @@ impl Hud {
             && !rules.items.get(&self.info).is_some_and(|it| it.material)
         {
             self.info = "Smithing".into();
+        }
+        if ui.button(
+            box_at(r.right() - 249., a.y + 16., 169., 36.),
+            "Guild orders   [U]",
+            false,
+            true,
+        ) {
+            let from = self.info.clone();
+            self.open(g, Panel::Guild);
+            self.page = 0;
+            if let Some(order) = rules
+                .guilds
+                .iter()
+                .find(|o| o.trade == from || o.find == from)
+            {
+                self.info = order.product.clone();
+            }
+            return;
         }
         let skills = [
             ("Fishing", "trout"),
@@ -477,6 +514,30 @@ impl Hud {
                 }
                 let name = &ingredient.name;
                 match source(rules, material, g.driver.pos, &g.snapshot.depleted) {
+                    Some(Source::Tool(order)) => {
+                        let known = me.tools.contains_key(&order.trade);
+                        ui.hint(
+                            row,
+                            name,
+                            format!(
+                                "{} · {}\n{}\nClick for the guild order.",
+                                order.trade,
+                                rules.items[&order.tool].name,
+                                if known {
+                                    "Perfect work or three regular jobs."
+                                } else {
+                                    "Make and use this tool first."
+                                }
+                            ),
+                            GOLD,
+                        );
+                        if button.clicked() {
+                            self.open(g, Panel::Guild);
+                            self.info = order.product.clone();
+                            self.page = 0;
+                            return;
+                        }
+                    }
                     Some(Source::Recipe(skill, level)) => {
                         ui.hint(
                             row,
