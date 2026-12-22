@@ -6,7 +6,6 @@ pub use animal::{HORSE_SCALE, reins};
 pub mod pose;
 pub mod stride;
 pub mod trades;
-mod wildlife;
 mod wilds;
 pub use wilds::pace;
 #[cfg(test)]
@@ -121,7 +120,8 @@ impl Look {
                 let family = rules.beasts.get(&self.kind).map_or(12, |a| a.1);
                 return wilds::pose(family, pivots, m);
             }
-            return animal::gait(rules.skin(&self.kind), m);
+            debug_assert_eq!(self.kind, "horse");
+            return animal::gait(m);
         }
         let id = self.identity().to_string();
         let key = if self.kind.is_empty() {

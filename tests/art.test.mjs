@@ -1,12 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {items} from '../shared/content.mjs'
-import {wilds} from '../shared/world/wilds.mjs'
-import {pack,packKinds} from '../tools/art/models/wild/pack.mjs'
-import {beast} from '../tools/art/models/wild/beast.mjs'
-import {peafowl} from '../tools/art/models/wild/peafowl.mjs'
-import {scarab} from '../tools/art/models/wild/scarab.mjs'
-import {cobra} from '../tools/art/models/wild/cobra.mjs'
+import {beasts} from '../shared/world.mjs'
+import {orders} from '../tools/art/models/people/orders.mjs'
+import {wildlife} from '../tools/art/models/wild/index.mjs'
+import {projector} from '../tools/art/render/drape.mjs'
 import {buffs} from '../shared/classes.mjs'
 import {checkArtwork,iconIndex} from '../tools/art/icons.mjs'
 import {encode,Cage} from '../tools/art/render/cage.mjs'
@@ -21,6 +19,18 @@ test('every item, including all dyed starter appearances, owns its icon',()=>{
  assert.throws(()=>iconIndex({...items,copy:{icon:15,sheet:'supplies'}}),/Shared icon/)
  assert.throws(()=>iconIndex({copy:{icon:36}}),/invalid icon/)
  assert.throws(()=>iconIndex({copy:{icon:0,sheet:'unknown'}}),/unknown sheet/)
+})
+
+test('clothes inherit the point of contact and barycentric skin weights from either side',()=>{
+ const points=[[1,1,-1],[3,1,-1],[1,1,1]]
+ const s={v:points.map((pos,i)=>({pos,normal:[0,-1,0],weights:{[2+i]:1}})),faces:[{vertices:[0,1,2],group:'neck'}]}
+ const ray=projector(s,g=>g==='neck')
+ for(const d of [-1,1]){
+  const h=ray([1.5,1+d,-.75],[0,-3*d,0])
+  assert.deepEqual(h.weights,{2:.625,3:.25,4:.125})
+  assert.deepEqual(h.offset(.015),[1.5,.985,-.75])
+ }
+ assert.throws(()=>ray([4,.4,0],[0,1,0]),/Missing clothing contact/)
 })
 
 test('blended influences survive the f32 vertex buffer and WGSL unpack',()=>{
@@ -64,34 +74,29 @@ test('all player and horse bodies are continuous from the face to the toes',()=>
 })
 
 
-test('province creatures have a closed weighted surface with a working skeleton',()=>{
- const families={
-  20:[beast,[1,2,3,7,10,14,18,19]],
-  21:[beast,[1,2,3,7,10,14,15,16,19]],
-  22:[peafowl,[1,2,3,4,5,6,7,23,24]],
-  23:[scarab,[1,4,7,10,13,16,19]],
-  24:[cobra,[1,3,4,8,12,16,18,19]],
-  25:[beast,[1,2,3,7,10,14,15,16,19]]
+test('every wild animal and miniature has a continuous weighted body and a working skeleton',()=>{
+ const pack=[0,1,2,4,7,10,13,14,16,17,18,19]
+ const required={
+  12:pack,13:pack,
+  16:[0,1,2,3,4,5,6,7,8,9,10,11,12,14,23,24],
+  17:Array.from({length:26},(_,j)=>j),
+  18:pack,
+  19:[0,1,2,3,4,5,10,11,12,13,14,15,16,17,18,19,20,21],
+  20:[1,2,3,7,10,14,18,19],
+  21:[1,2,3,7,10,14,15,16,19],
+  22:[1,2,3,4,5,6,7,23,24],
+  23:[1,4,7,10,13,16,19],
+  24:[1,3,4,8,12,16,18,19],
+  25:[1,2,3,7,10,14,15,16,19]
  }
- for(const [id,[,family]] of Object.entries(wilds)){
-  const [build,required]=families[family]
-  const {mesh,bind,sculpture,joints}=build(id)
-  closed(sculpture,bind,required)
-  assert.equal(bind.length,joints.length)
-  assert(bind.length<=30)
-  assert(joints.flat().every(Number.isFinite))
-  assert(mesh.idx.length>500&&mesh.v.every(Number.isFinite))
- }
-})
-
-
-test('all pack animals and the miniature variants use one continuous skin',()=>{
- for(const id of packKinds){
+ for(const [id,[,family]] of Object.entries({...beasts,spirit:['',12]})){
+  if([14,15].includes(family)){assert(orders[id]);continue}
   for(const young of (['wolf','boar','ram'].includes(id)?[false,true]:[false])){
-   const {sculpture,mesh,joints,bind}=pack(id,young)
-   closed(sculpture,bind,[0,1,2,4,7,10,13,14,16,17,18,19])
+   const {sculpture,mesh,joints,bind}=wildlife(id,family,young)
+   closed(sculpture,bind,required[family])
    assert.equal(joints.length,bind.length)
-   assert(mesh.v.every(Number.isFinite))
+   assert(bind.length<=30&&joints.flat().every(Number.isFinite))
+   assert(mesh.idx.length>500&&mesh.v.every(Number.isFinite))
   }
  }
 })

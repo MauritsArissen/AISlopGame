@@ -37,9 +37,9 @@ function collar(m,bone,w,d,h,z,color,lapel=0){
 
 export function companion(m,key){
  switch(key){
-  case 'moth':award(m,0,0,-.038,.251,.76,'c93b74','8de4ed');break
-  case 'crab':award(m,0,.276,.138,.336,.815,'286a88','99e2dd',.469);break
-  case 'gander':award(m,2,0,.328,.134,.96,'ac283c',cream);break
+  case 'moth':award(m,0,0,-.194,.197,.84,'c93b74','8de4ed');break
+  case 'crab':award(m,0,.311,.117,.386,.847,'286a88','99e2dd',.469);break
+  case 'gander':award(m,2,0,.158,.226,.92,'ac283c',cream);break
   case 'plume':collar(m,2,.146,.136,.207,.081,'ad3471',.089);break
   case 'lapis':award(m,1,0,.113,.211,.873,'813cab','7be0ff');break
   case 'vine':collar(m,18,.138,.136,-.079,.012,'b03a2e',.036);break

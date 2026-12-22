@@ -6,12 +6,8 @@ import {resolve,join} from 'node:path'
 import {outfit} from './models/people/identity.mjs'
 import {sculptBody,bodyBind} from './models/people/body.mjs'
 import {sculptHorse,horseBind} from './models/destrier.mjs'
-import {pack,packKinds} from './models/wild/pack.mjs'
-import {beast} from './models/wild/beast.mjs'
-import {peafowl} from './models/wild/peafowl.mjs'
-import {scarab} from './models/wild/scarab.mjs'
-import {cobra} from './models/wild/cobra.mjs'
-import {wilds} from '../../shared/world/wilds.mjs'
+import {wildlife} from './models/wild/index.mjs'
+import {beasts} from '../../shared/world.mjs'
 
 const run=(cmd,args,env={})=>{
  const result=spawnSync(cmd,args,{windowsHide:true,stdio:'inherit',env:{...process.env,...env,EVERCHIME_TEST_SILENT:'1'}})
@@ -24,14 +20,11 @@ function model(id){
   const i=+id.at(-1),a=outfit({c:i%4,style:i>>2})
   return {sculpture:sculptBody(a),bind:bodyBind(a)}
  }
- if(packKinds.includes(id))return pack(id)
- const maker=({20:beast,21:beast,22:peafowl,23:scarab,24:cobra,25:beast})[wilds[id]?.[1]]
- if(!maker)throw Error('Unknown rig '+id)
- return maker(id)
+ return wildlife(id,id==='spirit'?12:beasts[id]?.[1])
 }
 const requested=process.argv.slice(2).filter(s=>s!=='--strict')
 const players=['hero','armed','work'].flatMap(group=>Array.from({length:8},(_,i)=>group+i))
-const ids=requested.length?requested:[...players,'horse','wolf','boar','ram','stag','fisher','vixen','plume','lapis','vine']
+const ids=requested.length?requested:[...players,'horse','crab','hermit','fiddler','moth','couture','lanternfly','gander','wolf','boar','ram','stag','fisher','vixen','plume','lapis','vine']
 mkdirSync('tmp',{recursive:true})
 const work=mkdtempSync(resolve('tmp/rig-check-'))
 try{

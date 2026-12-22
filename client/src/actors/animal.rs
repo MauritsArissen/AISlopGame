@@ -120,13 +120,7 @@ fn step(b: &mut Pose, m: Motion, i: usize) {
     b[16 + i] = Mat4::from_translation(goal)
         * rx(pitch * reach + spring * if rear { 0.384 } else { 0.583 });
 }
-pub fn gait(kind: &str, m: Motion) -> Pose {
-    match kind {
-        "gander" | "reeve" => return super::wildlife::goose(m),
-        "crab" | "hermit" | "fiddler" => return super::wildlife::crab(m, kind),
-        "moth" | "couture" | "lanternfly" => return super::wildlife::moth(m),
-        _ => {}
-    }
+pub fn gait(m: Motion) -> Pose {
     let Motion {
         t, phase, speed, ..
     } = m;
@@ -204,7 +198,7 @@ mod tests {
                     phase: u * TAU,
                     ..Default::default()
                 };
-                let p = gait("horse", m);
+                let p = gait(m);
                 for foot in &p[16..20] {
                     let at = foot.transform_point3(glam::Vec3::ZERO);
                     assert!(at.y >= 0.086 && at.y < 0.44, "{trot} {k} {at:?}");

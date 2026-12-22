@@ -9,14 +9,8 @@ import {necklace,signet} from './models/people/jewelry.mjs'
 import {luggage,arrows,carrier} from './models/people/luggage.mjs'
 import {bodyBind} from './models/people/body.mjs'
 import {costume,equipment} from './models/hero.mjs'
-import {wilds} from '../../shared/world/wilds.mjs'
-import {beast} from './models/wild/beast.mjs'
-import {peafowl} from './models/wild/peafowl.mjs'
-import {cobra} from './models/wild/cobra.mjs'
-import {scarab} from './models/wild/scarab.mjs'
+import {wildlife} from './models/wild/index.mjs'
 import {companion} from './models/company.mjs'
-import {passKinds,wildlife} from './models/wildlife.mjs'
-import {packKinds,pack} from './models/wild/pack.mjs'
 import {horseBind} from './models/destrier.mjs'
 import {charger} from './models/stable.mjs'
 import {workshop} from './models/workshop.mjs'
@@ -101,28 +95,23 @@ for(const {face,c} of [...world.npcs,...world.couriers]){
  rigs[face]=identity(a)
  mesh('npc/'+face,costume(a))
 }
-function animal(key,m){
- mesh(key,m)
- const o=guilds.find(o=>o.species===key)
- if(!o)return
- if(packKinds.includes(key))m=pack(key,true).mesh
- mesh('friend/'+o.friend,companion(m,key))
-}
 const pivots={}
-function rigAnimal(id,body){
- animal(id,body.mesh)
+function rigAnimal(id,family){
+ const body=wildlife(id,family)
+ mesh(id,body.mesh)
  pivots[id]=body.joints
  put('bind/'+id,Buffer.from(JSON.stringify(body.bind)),true)
+ const o=guilds.find(o=>o.species===id)
+ if(o){
+  const dressed=[12,13,18].includes(family)?wildlife(id,family,true).mesh:body.mesh
+  mesh('friend/'+o.friend,companion(dressed,id))
+ }
 }
-for(const [id,[,family]] of Object.entries(wilds)){
- const make=({20:beast,21:beast,22:peafowl,23:scarab,24:cobra,25:beast})[family]
- rigAnimal(id,make(id))
-}
-for(const type of passKinds)animal(type,wildlife(type))
+for(const [id,[,family]] of Object.entries(world.beasts))if(!orders[id])rigAnimal(id,family)
+rigAnimal('spirit',12)
 mesh('horse',charger())
 for(const {id} of barding)mesh('horse/'+id,charger(id))
 put('bind/horse',Buffer.from(JSON.stringify(horseBind())),true)
-for(const type of packKinds)rigAnimal(type,pack(type))
 for(const type of Object.keys(orders)){
  const a={c:4,type}
  rigs[type]=identity(a)

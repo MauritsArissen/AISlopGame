@@ -270,7 +270,7 @@ mod tests {
                     ..Default::default()
                 };
                 let b = stance(&rig, 0, m, true);
-                let mut horse = animal::gait("horse", m);
+                let mut horse = animal::gait(m);
                 animal::reins(&mut horse, &b);
                 for i in 0..2 {
                     let hand = b[5 + i * 3].transform_point3(palm_center(i));
