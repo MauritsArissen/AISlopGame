@@ -1,6 +1,6 @@
-import {TAU,PI,T,X,Y,Z,S,chain} from '../../render/math.mjs'
-import {arc,steps,mix,sat,fall,socket,Creature,trunk,gaze,tuft} from './sculpt.mjs'
-import {hue,hair,shade,surface,stone,cream,leather,ink,stud,patch,band,metal,gold,fabric} from '../people/sculpt.mjs'
+import {TAU,PI,T,X,S,chain} from '../../render/math.mjs'
+import {arc,steps,mix,sat,fall,socket,Creature,trunk,tuft} from './sculpt.mjs'
+import {hue,hair,shade,surface,cream,leather,stud,patch,band,metal,gold} from '../people/sculpt.mjs'
 import {jewel} from '../people/insignia.mjs'
 const {cos,sin,abs}=Math
 const paint={
@@ -107,12 +107,10 @@ export function peafowl(kind){
  }
  for(const s of [-1,1]){
   foot(a,rows,s);wing(a,s)
-  a.attach(1,m=>m.at(chain(T(.131*s,1.537,.603),Y(s*.787),S(s,1,1)),()=>{
-   patch(m,[[-.064,-.037,-.013],[-.015,-.058,-.014],[.092,-.041,-.016],[.149,.043,-.025],[.046,.048,-.008],[-.047,.031,-.017]],cream,hair,.009)
-   gaze(m,.046,e,true)
-   tuft(m,[[-.053,.037,-.024,.004],[.024,.049,-.003,.018],[.117,.076,-.023,.002]],d)
-  }))
  }
+ a.eyes([.132,1.538,.61,.046,.819,.198],e,true,m=>{
+  tuft(m,[[-.053,.037,-.024,.004],[.024,.069,-.01,.018],[.117,.076,-.023,.002]],d)
+ })
  a.attach(1,m=>{
   for(let i=-2;i<=2;i++){
    const x=i*.071,y=1.927-.036*abs(i),z=.363+.035*i

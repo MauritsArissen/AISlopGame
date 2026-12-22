@@ -1,6 +1,6 @@
-import {TAU,PI,T,X,Y,Z,S,chain} from '../../render/math.mjs'
-import {arc,steps,mix,sat,fall,socket,Creature,trunk,gaze} from './sculpt.mjs'
-import {hue,hair,shade,surface,stone,cream,leather,ink,stud,patch,band,metal,gold,fabric} from '../people/sculpt.mjs'
+import {PI,T,X,Y,Z,S,chain} from '../../render/math.mjs'
+import {arc,steps,mix,socket,Creature,trunk,gaze} from './sculpt.mjs'
+import {hue,shade,surface,leather,band,metal,gold} from '../people/sculpt.mjs'
 import {jewel} from '../people/insignia.mjs'
 const {cos,sin,abs}=Math
 const paint={
@@ -81,7 +81,7 @@ export function scarab(kind){
  for(const s of [-1,1]){
   wing(a,s)
   a.attach(1,m=>m.at(chain(T(.247*s,.577,.742),Y(.824*s),S(s,1,1)),()=>{
-   gaze(m,.074,e)
+   gaze(m,.074,e,false,s)
    band(m,[[-.119,.037,-.047],[0,.076,.027],[.145,.112,-.039]],.018,c,metal)
   }))
   const b=s>0?22:23

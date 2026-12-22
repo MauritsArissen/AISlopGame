@@ -1,22 +1,22 @@
 // A continuous skin from the tip of the tail to the nose and the ground.
 // Every species has paired dorsal and ventral contours, locations for the
 // limb sockets and a different pastern, skull, jaw and shoulder profile.
-import {PI,TAU,T,X,Y,Z,S,chain} from '../../render/math.mjs'
-import {hue,hair,shade,lock,stone,cream,leather,ink,stud,patch,band,metal,gold,fabric} from '../people/sculpt.mjs'
+import {PI,TAU,T,X,Y,S,chain} from '../../render/math.mjs'
+import {surface,profile,hue,hair,shade,lock,stone,cream,leather,ink,stud,band,metal,gold,fabric} from '../people/sculpt.mjs'
 import {jewel,crest} from '../people/insignia.mjs'
-import {arc,steps,mix,sat,fall,socket,Creature,trunk,gaze,tuft} from './sculpt.mjs'
+import {arc,steps,mix,sat,fall,socket,Creature,trunk,tuft,muzzle} from './sculpt.mjs'
 const {cos,sin,abs,max,min}=Math
 
 const wolf={
  root:.788, head:[.978,.789], neck:[.947,.428],
- eye:[.198,.998,.941,.058,.921],ear:[.156,1.128,.738],
+ eye:[.201,1.008,.946,.059,.756,.412],ear:[.156,1.128,.738],
  legs:[[.162,.794,.357,.306,.269,.384],[.161,.788,-.46,.354,-.576,-.409]],
  pad:.084,
  tail:[
   ['tip',.011,.32,-1.546,.31,-1.53,16],['tip',.051,.34,-1.438,.211,-1.465,16],
-  ['tail',.104,.391,-1.287,.139,-1.351,mix(15,16,.784)],['tail',.136,.498,-1.144,.171,-1.237,mix(15,16,.212)],
-  ['tail',.151,.648,-1.042,.307,-1.154,15],['tail',.142,.846,-.925,.509,-1.061,mix(15,14,.725)],
-  ['tail',.098,.922,-.816,.686,-.852,14],['tail',.086,.961,-.729,.748,-.721,mix(14,0,.487)]
+  ['tip',.143,.424,-1.287,.095,-1.351,mix(15,16,.784)],['tail',.183,.57,-1.144,.124,-1.237,mix(15,16,.212)],
+  ['tail',.202,.696,-1.042,.262,-1.154,15],['tail',.163,.873,-.925,.475,-1.061,mix(15,14,.725)],
+  ['tail',.129,.944,-.816,.642,-.852,14],['tail',.086,.961,-.729,.748,-.721,mix(14,0,.487)]
  ],
  torso:[
   [.107,.985,-.663,.624,-.656],[.185,1.036,-.601,.53,-.589],[.23,1.058,-.52,.503,-.524],
@@ -35,7 +35,7 @@ const wolf={
 }
 const boar={
  root:.726,head:[.813,.749],neck:[.855,.433],
- eye:[.225,.912,.911,.056,.816],ear:[.197,1.043,.697],
+ eye:[.226,.919,.91,.057,1.012,.539],ear:[.197,1.043,.697],
  legs:[[.19,.704,.328,.219,.263,.364],[.189,.699,-.448,.232,-.517,-.404]],
  pad:.093,
  tail:[
@@ -62,7 +62,7 @@ const boar={
 }
 const ram={
  root:.842,head:[1.11,.703],neck:[.927,.458],
- eye:[.202,1.141,.879,.051,.837],ear:[.142,1.25,.693],
+ eye:[.201,1.141,.884,.052,.979,.379],ear:[.142,1.25,.693],
  legs:[[.154,.764,.351,.317,.26,.333],[.167,.801,-.417,.316,-.537,-.401]],
  pad:.091,
  tail:[
@@ -182,7 +182,7 @@ function ear(a,cfg,rows,side){
  a.joint(b,side*x,y,z)
  const axis=cfg===ram?1.169:cfg===boar?.79:.262
  const shape=cfg===wolf?
- [[.04,.045,-.03,.095,.07],[.083,.113,-.035,.119,.074],[.129,.185,-.049,.101,.05],[.158,.246,-.064,.071,.036],[.183,.305,-.091,.011,.009]]:
+ [[.043,.044,-.035,.102,.069],[.069,.124,-.064,.136,.083],[.092,.218,-.081,.099,.057],[.107,.285,-.062,.056,.031],[.109,.356,-.039,.007,.006]]:
  cfg===boar?[[.052,.046,-.032,.121,.066],[.104,.121,-.061,.144,.069],[.163,.172,-.074,.12,.064],[.221,.196,-.008,.071,.037],[.256,.161,.064,.019,.011]]:
  [[.04,.043,.012,.082,.054],[.11,.074,.042,.083,.061],[.172,.076,.067,.067,.049],[.219,.047,.127,.013,.012]]
  for(const [k,[dx,dy,dz,w,h]] of shape.entries()){
@@ -190,10 +190,10 @@ function ear(a,cfg,rows,side){
    const l=sin(t)*w,fold=.043*max(0,cos(t))**4*fall(k-2,1.318)
    return c.vertex([side*(x+dx)+l*cos(axis),y+dy-l*sin(axis)*side,z+dz+cos(t)*h-fold],mix(1,b,min(1,.27+k*.425)),.973+cos(t)*.066-6*fold)
   })
-  c.join(prev,ring,j=>k&&k<4&&(j<2||j>=8)?'ear':k>2?'cuff':'cheek')
+  c.join(prev,ring,j=>k&&k<4&&(j===0||j===9)?'ear':k>3?'tuft':k?'rim':'cheek')
   prev=ring
  }
- c.face(prev,'cuff')
+ c.face(prev,'tuft')
 }
 
 
@@ -203,52 +203,53 @@ function horns(m,kind,p,young){
  const coat=fiery?'ae502d':noble?'c48237':young?'9e5936':'8f5a46'
  const burnt=fiery?'662336':'523239',tip=fiery?'ffad39':'f6c889'
  for(const s of sides){
-  // The root sits behind the temple. The taper curls outwards around
-  // the cheek before turning inward again near the jaw.
-  const path=t=>{
-   const angle=-.68+5.23*t
+  // Concentric growth rings get finer towards the point. Sweep one surface
+  // so even at an oblique angle the ridges and inlaid bands stay together.
+  const groove=t=>t*12+3*t*t
+  const gilt=t=>max(fall(t-.238,.015),fall(t-.641,.015))
+  surface(m,14,132,(u,t)=>{
+   const bury=fall(t,.076)
+   const angle=-.68+5.23*t+.298*bury
    const r=(.337-.092*t)*(young?.84:noble?1.13:1)
-   return [s*(.164+.233*sin(t*2.88)+.104*t),1.142+r*cos(angle),.664-r*sin(angle),.018+.12*(1-t**1.83)]
-  }
-  m.tube(steps(34,path),coat,leather,15)
-  for(let i=0;i<20;i++){
-   const k=i/20,h=.037-.022*k,c=i===5||i===13?gold:fiery&&i%2===1?tip:shade(coat,.984+.271*k)
-   m.tube([path(k),path(k+h*.358),path(k+h)].map(([x,y,z,w],j)=>[x,y,z,w*(j===1?1.135:1.027)]),c,i===5||i===13?metal:leather,12)
-   if(i%3===0)m.tube([path(k+h),path(k+.048)].map(([x,y,z,w])=>[x,y,z,w*1.013]),burnt,leather,12)
-  }
-  m.tube([path(.887),path(.94),path(1)].map(([x,y,z,w],i)=>[x,y,z,i===2?.003:w*1.121]),tip,metal,12)
+   const theta=u*TAU
+   const bead=.051*sin(TAU*groove(t))+.073*gilt(t)
+   const w=(.002+.136*(1-t**1.79))*(1+bead+.048*cos(3*theta))
+   const arc=r-.177*bury+w*sin(theta)
+   return [s*(.164-.071*bury+.233*sin(t*2.88)+.104*t+w*cos(theta)),1.142+arc*cos(angle),.664-arc*sin(angle)]
+  },(u,t)=>{
+   const line=.5+.5*sin(TAU*groove(t))
+   const inner=hue(burnt,coat,.62+.38*line)
+   const outer=hue(inner,tip,sat((t-.623)*2.9)+.133*line)
+   const goldBand=hue(burnt,gold,.57+.4*cos(u*TAU))
+   return shade(hue(outer,goldBand,sat(gilt(t)*2.1)),.926+.093*cos(u*TAU)+.086*line)
+  },leather,{closed:true,flip:-s})
  }
 }
 function expression(a,cfg,p,young){
- const [x,y,z,r,axis]=cfg.eye,[coat,mantle,pale,iris,feet]=p
+ const [coat,mantle,pale,iris,feet]=p
  const canine=cfg===wolf,sow=cfg===boar
  const kind=a.kind,giant=['alpha','thorn','surf','orchard','flue'].includes(kind)
+ const socket=cfg.eye.slice()
+ if(young)socket[3]*=1.148
+ a.eyes(socket,young?'fbc870':iris,young||cfg===ram,(m,s)=>{
+  const lift=young?.097:.074
+  const brow=young||cfg===ram?pale:hue(mantle,coat,.357)
+  lock(m,[[-.073,.03,-.034,.006],[.004,lift-.019,.004,.021],[.068,lift,-.019,.032],[.141,lift-.007,-.091,.002]],brow,[0,.4,1],hair)
+  if(canine){
+   tuft(m,[[-.054,-.032,-.023,.003],[.009,-.058,-.003,.014],[.099,-.064,-.048,.002]],pale)
+   tuft(m,[[.031,.063,-.021,.009],[.074,.095,-.027,.023],[.166,.154,-.118,.001]],hue(coat,pale,.473))
+  }
+ })
  a.attach(1,m=>{
+  if(canine)muzzle(m,.876,1.296,.108,.069,'392835')
+  if(cfg===ram)muzzle(m,.914,1.138,.079,.049,'784547',true)
   for(const s of sides){
-   // A cheek patch gives the painted eye an inset. Its upper lid
-   // breaks into the brow just beyond the outside corner.
-   m.at(chain(T(x*s,y,z),Y(axis*s),X(-.277),S(s,1,1)),()=>{
-    const radius=r*(young?1.243:1)
-    const shadow=shade(feet,.73)
-    const eyeColor=young?'ffcd8e':iris
-    const base=22
-    patch(m,steps(base,t=>{
-     const angle=t*TAU
-     const u=sin(angle),v=cos(angle)
-     return [radius*u*1.331,radius*(.141*u+v*(young?1.031:.872)),-.009]
-    }),shadow,hair,.008)
-    gaze(m,radius,eyeColor,young||cfg===ram)
-    const lift=young?.097:.076
-    lock(m,[[-.067,.023,-.01,.003],[.006,lift-.031,.018,.033],[.078,lift,-.011,.029],[.127,lift-.026,-.058,.001]],
-     young?pale:canine?mantle:cfg===ram?pale:shade(coat,.681),[0,0,1],hair)
-    if(canine)tuft(m,[[-.068,-.022,-.009,.002],[.01,-.052,.01,.011],[.096,-.046,-.036,.003]],pale)
-   })
    if(canine){
-    const tones=[mantle,coat,pale]
+    const tones=[hue(coat,mantle,.596),hue(coat,mantle,.224),hue(coat,pale,.639)]
     for(let i=0;i<3;i++){
-     const v=i*.084
-     tuft(m,[[s*.184,1.045-v,.899,.018],[s*(.253-i*.01),1.017-v,.776,.064],
-      [s*(.316-i*.018),1.035-v*1.28,.678,.047],[s*(.351-i*.027),1.098-v*1.62,.548,.003]],tones[i],[s*.86,.062,.61])
+     const v=i*.071
+     tuft(m,[[s*.131,1.074-v,.923,.017],[s*(.217-i*.013),1.002-v,.807,.063],
+      [s*(.278-i*.018),1.011-v*1.42,.709,.043],[s*(.352-i*.021),1.128-v*2.078,.577-.038*i,.003]],tones[i],[s*.86,.062,.61])
     }
     const lip=[[s*.124,.759,1.005,.071],[s*.116,.768,1.056],[s*.099,.77,1.154],[s*.092,.796,1.215],[s*.065,.802,1.258],[0,.802,1.272]]
     band(m,lip,.011,'251522',ink)
@@ -257,26 +258,25 @@ function expression(a,cfg,p,young){
      m.tube([[s*x,.789,1.168,.021],[s*(x+.004),.746,1.171,.018],[s*(x-.008),.703,1.133,.002]],cream,leather)
      band(m,[[s*.116,.832,1.167],[s*.108,.815,1.209],[s*.103,.822,1.234]],.006,pale,fabric)
     }
-    m.at(chain(T(s*.054,.883,1.277),Y(s*.643),Z(-s*.291)),()=>{
-     m.loft([[-.019,.008,.004],[0,.019,.016],[.012,.011,.009]],8,'1a1220',ink)
-    })
+    band(m,[[s*.064,.798,1.26],[s*.022,.805,1.299,.94],[0,.832,1.302,.48]],.007,'372330',ink)
    }else if(sow){
-    const x=s*.112
-    m.at(chain(T(x,.622,1.378),Y(.129*s),Z(-s*.21)),()=>{
-     m.loft([[-.061,.012,.008],[-.039,.044,.016],[.021,.049,.013],[.057,.029,.009],[.066,.007,.004]],10,'482332',ink)
-     band(m,[[-.048,.021,-.003],[0,.082,-.008],[.052,.03,-.007]],.008,'ffba91',fabric)
-    })
+    const rim=young?'ffb3af':kind==='alpha'?'bd6b47':'d77963'
+    surface(m,25,11,(u,t)=>{
+     const x=.088+.056*t*cos(u*TAU)*(1+.228*sin(u*TAU))
+     const y=.63+.078*t*sin(u*TAU)-.36*(x-.088)
+     return [s*x,y,1.386-.13*(y-.63)-.065*(x-.088)+.013*fall(t-.699,.174)-.017*fall(t-1,.136)]
+    },(u,t)=>shade(hue('492134',rim,sat((t-.496)*4.37)),.776+.316*t+.169*sin(TAU*u)),leather,{closed:true,flip:-s})
     band(m,[[s*.184,.542,.979,.14],[s*.154,.517,1.066],[s*.136,.543,1.152],[s*.101,.522,1.233],[s*.118,.507,1.289]],.012,'3b1b2b',ink)
     if(!young){
      const color=kind==='slag'?'ca663a':kind==='orchard'?'f6ba62':cream
      const bend=giant?.078:0
-     const path=[[s*.154,.543,1.069,.071],[s*.236,.553,1.143,.085],[s*.305,.661,1.161,.072],
-      [s*(.327+bend),.798,1.123,.059],[s*(.306+bend),.919+bend,1.046,.043],[s*(.254+bend),.972+bend,1.001,.005]]
+     const path=[[s*.154,.543,1.069,.071],[s*.239,.553,1.143,.079],[s*.332,.638,1.157,.068],
+      [s*(.387+bend),.786,1.097,.052],[s*(.402+bend),.901+bend,1.057,.033],[s*(.372+bend),.987+bend,.997,.002]]
      lock(m,path.map(([x,y,z,r])=>[x,y,z,r,r*.936]),color,[s,0,.62],leather)
-     if(giant)m.tube([[s*.287,.602,1.146,.089],[s*.312,.683,1.157,.081]],gold,metal,12)
+     if(giant)m.tube([[s*.299,.596,1.15,.079],[s*.333,.638,1.157,.074],[s*.345,.663,1.149,.068]],gold,metal,12)
     }
    }else{
-    band(m,[[s*.111,.899,1.069],[s*.107,.864,1.118],[s*.061,.857,1.141],[0,.841,1.138]],.009,'221823',ink)
+    band(m,[[s*.113,.878,1.081,.29],[s*.103,.848,1.092],[s*.061,.839,1.142],[s*.012,.848,1.151],[0,.885,1.151,.62]],.007,'411f29',ink)
     for(let i=0;i<3;i++){
      const x=s*(.033+i*.029)
      const w=young?.073:.109
@@ -291,59 +291,195 @@ function expression(a,cfg,p,young){
     lock(m,[[x,1.306,.577,.051],[x,h,.661,.062],[x*1.19,h+.034,.754,.082],[x*1.44,h-.021,.874,.061],[x*1.117,h-.135,.927,.001]],j%2?coat:pale,[0,.792,.653],hair)
    }
    m.at(chain(T(0,1.241,.934),X(-.529)),()=>jewel(m,0,0,0,.056,iris))
-  }else if(canine){
-   // Triangular blaze at the brow between the two painted eye masks.
-   patch(m,[[-.059,1.143,.923],[0,1.221,.869],[.058,1.142,.928],[0,1.054,.994]],young?pale:shade(pale,.921),hair,.009)
   }
  })
 }
-function mane(a,cfg,p,young){
- const [base,dark,bib]=p
- const canine=cfg===wolf,sow=cfg===boar
- const wild=a.kind==='thorn'||a.kind==='dire'||a.kind==='alpha'||a.kind==='slag'
- if(cfg===ram){
-  // Swept scallops of wool wrap the shoulder and run down the flank.
-  a.attach(0,m=>{
-   for(let j=0;j<10;j++)for(const s of sides){
-    const z=.382-.108*j
-    const high=1.274+.127*fall(z-.334,.176)
-    const width=.276+.044*cos(z*12)
-    for(let i=0;i<3;i++){
-     const q=i*.419,r=width*(.462+.297*i)
-     const top=high-.116*i-.031*sin(j*4.7)
-     const c=j%3===0?base:shade(bib,.83+.17*cos(j*2.2+i*.451))
-     lock(m,[[s*r*.612,top-.074,z,.076,.044],[s*r,top+.036,z+.041,.1,.049],
-      [s*(r+.071),top-.052,z+.011,.115,.096],[s*(r+.061),top-.18,z-.05,.082,.062],
-      [s*(r+.056),top-.324-.059*cos(j*2),z-.11,.004,.002]],c,[s,.49,0],hair)
-    }
-   }
-  })
- }else{
-  a.attach(0,m=>{
-   for(let j=0;j<(sow?9:5);j++){
-    const z=.498-j*.113
-    const y=(sow?1.181:1.041)+.127*fall(z-.324,.198)-.095*fall(z+.49,.214)
-    const h=(.137+.037*sin(j*1.123))*(young?.35:wild?1.66:1)
-    for(let s=-1;s<=1;s++){
-     const x=s*(sow?.114:.096)
-     lock(m,[[x*.663,y-.076,z+.06,.063],[x,y+.034,z-.028,.089],
-      [x*1.33,y+h*.732,z-.112,.063],[x*1.424,y+h,z-.211,.003]],s?shade(dark,1.2):dark,[s*.622,.88,.18],hair)
-    }
-   }
-  })
-  for(const s of sides)a.attach(17,m=>{
-   for(let i=0;i<5;i++){
-    const dz=i*.063
-    const x=s*(canine?.26:.343)
-    const y=1.119-.099*i
-    const z=.473+dz
-    tuft(m,[[x*.721,y+.078,z,.073],[x,y,z-.063,.115],[x*1.184,y-.073,z-.165,.081],
-     [x*1.244,y-(i<2?.114:.244),z-.273,.004]],i<2?dark:i<4?base:bib,[s,.129,.361])
-   }
-  })
+// Shape the fleece on the same skin that runs through the shoulders and
+// legs. Project the pattern around the ribcage so it turns over the back.
+// A staggered grid lets each curl nest below two larger waves of wool.
+function fleece(v){
+ const [x,y,z]=v.pos
+ const mid=.813+.133*fall(z-.437,.263)
+ const t=Math.atan2(abs(x),y-mid)
+ const amount=sat((.594-z)*8)*sat((z+.737)*7)*sat((y-.614)*6.32)
+ if(!amount)return
+ const side=x>0?1:-1
+ const u=t*1.713+.137*cos(z*12.7)
+ const w=z*4.74+.127*sin(7*t+side)
+ let wave=-1
+ for(let i=Math.floor(u);i<=Math.ceil(u);i++){
+  const q=w+.5*(i%2)
+  const j=Math.round(q)
+  const r=q-j+.083*sin(3.21*i+j*14.618)
+  const h=u-i+.062*cos(8.13*j-i*1.224)-.061*sin(TAU*r)
+  const a=Math.atan2(h,r)
+  const radius=Math.sqrt(h*h+r*r)
+  const fold=cos(a+9*radius)*sat(radius*7)
+  const wool=1.09-1.771*radius+.157*fold+.074*sin(i*8.15-j*.944)
+  wave=max(wave,wool)
  }
+ const depth=amount*(.064+.062*wave)
+ v.pos=[x+side*sin(t)*depth,y+cos(t)*depth,z+depth*(.171*sin(z*5)+.376*(sat((z-.338)*5)-sat((-z-.438)*4)))]
+ v.light*=1+amount*(.167*wave-.084)
 }
 
+function fleeceTrim(a,p){
+ const [base,dark,bib]=p
+ for(const s of sides)a.attach(0,m=>{
+  // A soft scalloped edge at the shoulder, in front of the foreleg.
+  for(const [x,y,z,w,curl] of [[.186,1.235,.443,.113,.083],[.278,1.125,.392,.082,.046],[.294,1.041,.349,.096,.107],[.288,.957,.364,.088,.085],[.204,.871,.411,.106,.064]]){
+   const spine=[[x*s,y,z-.048,.074,.044],[(x+.039)*s,y+.024,z+.074,w,.064],[(x+.055)*s,y-.045,z+.134,.873*w,.08],[(x+.043)*s,y-.159,z+curl+.028,.59*w,.062],[(x+.062)*s,y-.174,z+.038,.094*w,.009]]
+   lock(m,spine,hue(base,bib,.34+.21*sin(y*13)),[s,.179,.571],hair)
+  }
+ })
+}
+
+function mane(a,cfg,p,young){
+ if(cfg===ram){fleeceTrim(a,p);return}
+ const [base,dark,bib]=p,canine=cfg===wolf
+ const wild=['thorn','dire','alpha','slag'].includes(a.kind)
+ const fierce=young?.527:wild?1.32:1
+ // Vary the rake and depth with distance from the withers. Tuck the
+ // roots below the skin, where the mantle is already pigmenting the fur.
+ a.attach(0,m=>{
+  const n=canine?9:17
+  for(let j=0;j<n;j++){
+   const k=j/(n-1),z=.53-k*(canine?.57:1.074)
+   const crown=fall(z-.31,.25)
+   const y=(canine?1.028:1.086)+.194*crown
+   const high=(canine?.107:.194)*fierce*(1-.634*k)*(.926+.191*sin(6.43*j)+.113*cos(j*2.813))
+   const length=(canine?.264:.122)*(1.12-.33*k)
+   const width=(canine?.116:.086)*(1.1-.63*k)
+   for(const s of [0,-1,1]){
+    const x=(s+.22*sin(j*4.17))*width*.883
+    const l=length*(1+.221*cos(j*1.47+s*5))
+    const b=y-.067*abs(s)
+    const h=high*(s?.571+.196*sin(3.73*j+s*8.54):1)
+    const c=hue(dark,base,(canine?.44:.167)+.159*cos(j*6.912+s*2.311)+.176*abs(s))
+    lock(m,[[.72*x,b-.107,z+.069,width*.591],[x,b-.044,z+.018,width,.057],
+      [1.223*x,b+.021,z-l*.18,width*.81,.046],
+      [1.42*x,b+h*.68,z-l*.55,width*.47,.029],
+      [1.53*x,b+h,z-l,.002,.001]],c,[s*.77,.77,.15],hair)
+   }
+  }
+ })
+ // Short layers follow the change in direction at the base of the ear,
+ // then get longer on the chest and turn under the jaw.
+ for(const s of sides)a.attach(17,m=>{
+  const levels=canine?[
+   [.167,1.182,.68,.193,.174,.071,.091,.767],
+   [.237,1.126,.616,.271,.098,.067,.088,.616],
+   [.259,1.046,.587,.304,.007,.08,.056,.442],
+   [.254,.939,.612,.244,-.137,.103,.085,.193],
+   [.266,.922,.594,.342,-.214,.061,.092,.073],
+   [.241,.849,.639,.198,-.166,.088,.043,-.354],
+   [.187,.763,.676,.158,-.216,.072,.062,-.611],
+   [.152,.707,.653,.103,-.241,.092,.017,-.763]
+  ]:[
+   [.294,1.055,.622,.239,-.171,.094,.084,.35],
+   [.314,.987,.591,.309,-.202,.078,.115,.39],
+   [.317,.916,.632,.274,-.182,.056,.101,.18],
+   [.301,.824,.66,.247,-.178,.074,.094,-.107],
+   [.29,.762,.666,.203,-.187,.054,.071,.062]
+  ]
+  for(const [x,y,z,l,h,w,b,k] of levels){
+   const tint=k>=0?hue(base,dark,k):hue(base,bib,-k)
+   const lockSize=w*(young?.71:1)
+   lock(m,[[s*x*.65,y-.036,z,.051,.041],[s*x*.957,y,z-l*.201,lockSize,.053],
+    [s*(x+.747*b),y+h*.294-.041,z-l*.47,lockSize*.918,.051],
+    [s*(x+.913*b),y+h*.737-.026,z-l*.801,lockSize*.586,.032],
+    [s*(x+b),y+h,z-l,.002,.001]],tint,[s,.33,.38],hair)
+  }
+ })
+}
+
+function scutes(a,cfg,p){
+ const [coat,mane,pale,core]=p
+ const salt=a.kind==='tide'||a.kind==='surf',iron=a.kind==='alpha'||a.kind==='slag'
+ const edge=salt?'ffeecc':iron?'cb7a3f':gold
+ const canine=cfg===wolf
+ const cols=canine?2:4
+ // Follow the same dorsal profile as the skin. A wide leather band
+ // carries the scales over the spine with the front scale overlapping
+ // the next. The trailing corners flick out just above the upper leg.
+ const point=(s,z,k,d)=>{
+  const [,r,h,lo]=profile(cfg.torso.map(([w,y,z,f])=>[z,w,y,f]),z)
+  const half=(h-lo)*.5
+  const shoulder=fall(z-.331,.171)+fall(z+.426,.169)
+  const side=r*(1+.124*shoulder*fall(cos(k),.66))
+  return [s*sin(k)*(side+d),lo+half+(half+d)*cos(k),z]
+ }
+ a.attach(0,m=>{
+  for(const z of canine?[.188]:[.246,-.344]){
+   surface(m,6,36,(u,v)=>point(1,z+(u-.5)*.167,v*TAU,.032),(u,v)=>abs(u-.5)>.391?edge:'62322b',leather)
+  }
+  for(const s of sides)for(let i=0;i<cols;i++){
+   const z=.31-.23*i,brass=cols-i
+   const c=salt?i%2?'27696d':'2299b0':iron?i%2?'483044':'5b3e50':i%2?'8b3823':'9b542b'
+   const scale=(u,v)=>{
+    const l=2*u-1
+    const raised=.041+.018*brass+.009*cos(v*PI*3)
+    const length=(canine?1.38:1.482)-.237*l*l+.049*l
+    const angle=.309+.151*l*l+v*length
+    const arc=.175-.053*(v**6)-.062*(1-v)**6
+    const depth=raised+.037*(1-l*l)+.025*fall(l,.148)+.039*v**7
+    return point(s,z-l*arc-.089*v+.024*cos(v*TAU),angle,depth)
+   }
+   surface(m,12,16,scale,(u,v)=>{
+    const wave=abs((v-.068)*5.66-Math.round((v-.068)*5.66))
+    const b=sat(.067+.34*fall(u-.5,.093)+.2*fall(v-.44,.213)+.17*sat((.1-wave)*12))
+    return hue(c,edge,b)
+   },metal,{flip:-s})
+   const limit=steps(13,t=>scale(t,0)).concat(steps(16,t=>scale(1,(1+15*t)/16)),steps(12,t=>scale(1-(1+11*t)/12,1)),steps(16,t=>scale(0,1-(1+15*t)/16)))
+   band(m,limit,.013,edge,metal,6)
+   band(m,steps(13,t=>scale(.102+.796*t,.924)),.007,edge,metal,5)
+   for(const [u,v] of [[.147,.118],[.83,.106],[.18,.843],[.821,.828]]){
+    const [x,y,z]=scale(u,v)
+    stud(m,x,y,z,.022,edge)
+   }
+   const [x,y,q]=scale(.5,.568)
+   m.at(chain(T(x,y,q),Y(s*1.553),X(-.379)),()=>{
+    if(!i&&!iron)crest(m,{c:3,palette:[coat,mane,edge,core]},0,0,.006,.094)
+    else jewel(m,0,0,.007,i?.026:.048,core,1.473)
+   })
+  }
+ })
+}
+function mask(a,core){
+ // The chanfron cups the brow then narrows between the eyes and breaks
+ // over the bridge of the nose. A rolled border makes the edge readable.
+ a.attach(1,m=>{
+  const profileAt=t=>profile([
+   [0,.638,1.197,.141,.26],[.18,.788,1.156,.223,.275],[.36,.897,1.099,.19,.261],
+   [.539,.969,1.035,.119,.232],[.773,1.085,.918,.091,.19],[1,1.211,.841,.048,.161]
+  ],t)
+  const point=(u,t)=>{
+   const k=u*2-1
+   const v=t-.116*(t**5)*abs(k)+.067*((1-t)**4)*abs(k)
+   const [,z,y,w,width]=profileAt(v)
+   const x=w*k
+   const dip=.273*(1-Math.sqrt(max(0,1-x*x/(width*width))))
+   return [x,y-dip+.039*fall(k,.22),z+.025*(1-abs(k))]
+  }
+  surface(m,16,24,point,(u,t)=>{
+   const k=abs(2*u-1)
+   return hue('713837','cb7634',sat(.183+.571*fall(k,.212)+.213*cos(k*TAU*1.1)))
+  },metal,{flip:-1})
+  for(const u of [0,1]){
+   band(m,steps(28,t=>point(u,t)),.012,gold)
+   for(const t of [.18,.309,.543,.793]){
+    const [x,y,z]=point(.088+.824*u,t)
+    stud(m,x,y,z,.016,'ffdc8c')
+   }
+   const s=2*u-1
+   lock(m,[point(.2+u*.6,.24).concat(.037,.042),[s*.157,1.171,.839,.049,.034],
+    [s*.188,1.236,.731,.029,.021],[s*.165,1.309,.671,.003,.001]],gold,[0,.86,.55],metal)
+  }
+  for(const t of [0,.397,1])band(m,steps(17,u=>point(u,t)),.011,gold)
+  const p=point(.5,.327)
+  m.at(chain(T(...p),X(-.896)),()=>jewel(m,0,0,.009,.061,core,1.287))
+ })
+}
 
 function regalia(a,cfg,p){
  const key=a.kind
@@ -363,25 +499,8 @@ function regalia(a,cfg,p){
    }
   })
  }
- if(salt||iron||royal)for(const s of sides)a.attach(0,m=>{
-  const plates=cfg===boar?4:2
-  for(let i=0;i<plates;i++){
-   const k=i/(plates-1)
-   const z=.331-.231*i,c=salt?i%2?'397880':'5fabad':iron?i%2?'664151':'4b3142':i%2?'99551a':'8c422b'
-   m.at(chain(T(s*(cfg===boar?.389:.316),cfg.root+.219-.12*k,z),Y(s*1.528),Z(-s*.013),X(-.291)),()=>{
-    const shape=[[-.169,.106],[0,.3],[.177,.154],[.141,-.103],[.071,-.178],[0,-.238],[-.11,-.149]]
-    for(const [k,d,h] of [[1,.074,iron?'b8652e':salt?cream:gold],[.82,.094,c]])m.relief(shape.map(([x,y])=>[x*k,y*k,d]),.037,h,metal)
-    if(i===0&&royal)crest(m,{c:3,palette:[coat,mane,gold,core]},0,.033,.116,.147)
-    else jewel(m,.008,-.018,.116,.041,core,1.43)
-   })
-  }
- })
- if(key==='alpha')a.attach(1,m=>{
-  const points=[[-.211,1.084,.859],[0,1.221,.688],[.211,1.084,.859],[.084,.924,1.014],[0,.829,1.189],[-.083,.917,1.043]]
-  patch(m,points,'a15028',metal,.041)
-  band(m,[...points,points[0]],.018,gold)
-  m.at(chain(T(0,1.043,.954),X(-.823)),()=>jewel(m,0,0,.018,.088,core,1.326))
- })
+ if(salt||iron||royal)scutes(a,cfg,p)
+ if(key==='alpha')mask(a,core)
  if(key==='thorn'||key==='rime'||key==='orchard'||key==='spirit'){
   a.attach(1,m=>{
    const low=key==='spirit'||key==='rime',apple=key==='orchard'
@@ -475,25 +594,35 @@ export function pack(kind,young=false){
    case 'flank':{
     c=hue(c,bib,belly*.88)
     if(sow&&young)c=hue(c,bib,fall(y+.046*cos(6*z)-.944,.038)*sat(abs(nx)*3))
-    if(canine)c=hue(c,mantle,sat(.27+.616*ny)*sat(.61+.572*cos(z*11-y*14+x*7)))
+    const stripe=cos(z*11-y*14+abs(x)*7)
+    if(canine)c=hue(c,mantle,sat(.27+.716*ny)*sat(.63+.559*stripe))
+    if(sow)c=hue(c,mantle,sat(ny*1.508-.44)*sat(.88+.231*stripe))
     break
    }
    case 'leg':c=hue(back,mantle,sat(1.418-1.6*y));break
    case 'paw':case 'cuff':c=canine&&y<.192?bib:feet;break
-   case 'ear':c=cfg===ram?'a45749':sow?'e88082':'db8873';break
+   case 'ear':c=cfg===ram?'aa634e':sow?'c15a53':hue(mantle,bib,.414);break
+   case 'rim':c=hue(back,mantle,.541);break
+   case 'tuft':c=mantle;break
    case 'cheek':{
     const base=cfg===ram?feet:back
     const stripe=fall(x,.051+sat(z-.61)*.046)*sat(ny+.42)
-    c=hue(base,bib,sat(.004-1.8*ny)*.934+stripe*.781)
+    const mask=fall(y-1.171+.126*cos(17*x),.167)
+    const cap=canine?hue(base,mantle,sat(.984*mask+sat((y-1.123)*6)-.141)):base
+    c=hue(cap,bib,sat(sat(.004-1.8*ny)*.934+stripe*(canine?.267:.513)))
     break
    }
    case 'muzzle':c=hue(bib,cfg===ram?feet:back,sat(.197+.838*ny));break
    case 'snout':c=young?'ffb3af':kind==='alpha'?'bd6b47':'d77963';break
-   case 'nose':c='241824';break
-   case 'scruff':c=hue(back,bib,sat(-ny*1.3+nz*.683-.11));break
-   case 'tip':c=canine?bib:mantle;break
+   case 'nose':c=hue(bib,cfg===ram?feet:back,sat(.197+.838*ny));break
+   case 'scruff':{
+    const top=hue(back,mantle,sat(ny+.161)*.842)
+    c=hue(top,bib,sat(-ny*1.3+nz*.683-.11))
+    break
+   }
+   case 'tip':c=canine?hue(bib,back,sat((z+1.273)*9)):mantle;break
    case 'tail':c=hue(back,mantle,ny*.4+.4);break
   }
   return [shade(c,light+.076+fur),group==='paw'&&!canine?leather:hair]
- })
+ },cfg===ram?2:1,cfg===ram?fleece:undefined)
 }

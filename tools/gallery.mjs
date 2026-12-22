@@ -330,7 +330,7 @@ for(const {x,z,form} of landmarks){
 for(const [i,kind] of Object.keys(beasts).entries()){
  const big=bosses.includes(kind)
  for(const [suffix,angle,mode] of [['face',-.11,{}],['side',-1.383,{}],['roar',-.252,{cast:.57}],['brace',-.591,{warning:1}],...Array.from({length:8},(_,j)=>['run'+j,-1.469,{run:1,phase:j*Math.PI/4}])]){
-  add('study-'+kind+'-'+suffix,{world:false,point:[0,-28],pitch:.158,yaw:0,distance:big?6.96:4.85,age:.14,study:{angle,...mode},setup:({mob},p)=>({target:mob(kind,p.x,p.z)})})
+  add('study-'+kind+'-'+suffix,{world:false,point:[0,-28],pitch:.158,yaw:0,distance:big?6.96:4.85,age:beasts[kind][1]===13?.541:.14,study:{angle,...mode},setup:({mob},p)=>({target:mob(kind,p.x,p.z)})})
  }
  const huge=['king','queen','redmast','crucible'].includes(kind)
  const standing=beasts[kind][1]===14||beasts[kind][1]===15

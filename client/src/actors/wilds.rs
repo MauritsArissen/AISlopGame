@@ -50,6 +50,18 @@ pub fn pose(family: u32, points: &[[f32; 3]], mut m: Motion) -> Pose {
         24 => snake(&mut b, &pivots, m, strike),
         _ => {}
     }
+    if matches!(family, 12 | 13 | 16 | 18 | 20 | 21 | 22 | 25) && points.len() >= 28 {
+        let age = m.t + family as f32 * 0.347;
+        let phase = (age + 0.18 * (age * 1.13).cos()).rem_euclid(5.613);
+        let lid = if m.portrait || m.windup > 0.15 {
+            1.
+        } else {
+            0.077 + 0.923 * smooth(0.008, 0.11, (phase - 2.807).abs())
+        };
+        for j in 26..=27 {
+            b[j] = link(&b, &pivots, 1, j) * Mat4::from_scale(vec3(1., lid, 1.));
+        }
+    }
     b
 }
 // A planted paw travels at terrain speed for the stance portion. The

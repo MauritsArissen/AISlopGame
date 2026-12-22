@@ -1,7 +1,7 @@
-import {PI,TAU,T,X,Y,Z,S,chain} from '../../render/math.mjs'
-import {hue,hair,shade,lock,stone,cream,leather,ink,stud,patch,band,metal,gold,fabric} from '../people/sculpt.mjs'
+import {PI,TAU,T,Y,Z,S,chain} from '../../render/math.mjs'
+import {hue,hair,shade,stone,cream,leather,ink,stud,patch,band,metal,gold,fabric} from '../people/sculpt.mjs'
 import {jewel} from '../people/insignia.mjs'
-import {arc,steps,mix,sat,fall,socket,Creature,trunk,gaze,tuft} from './sculpt.mjs'
+import {arc,mix,sat,fall,socket,Creature,trunk,tuft,muzzle} from './sculpt.mjs'
 const {cos,sin,abs,max,min}=Math
 
 // Deep chest and long metacarpals on the harts. Mustelids have a flexible
@@ -44,7 +44,7 @@ const woodland={
   ['nose',.089,1.531,1.014,1.385,1.029,1],
   ['nose',.052,1.48,1.065,1.405,1.043,1]
  ],
- root:1.021,neck:[1.197,.377],head:[1.59,.685],eyes:[.158,1.619,.798,.036,.499],
+ root:1.021,neck:[1.197,.377],head:[1.59,.685],eyes:[.161,1.619,.806,.041,1.017,.371],
  ears:[.125,1.741,.665],hoof:.083,
  legs:[[.128,1.011,.303,.554,.207,.31],[.129,1.004,-.404,.519,-.521,-.371]]
 }
@@ -68,7 +68,7 @@ const brush={
   ['cheek',.213,1.02,.704,.602,.788,1],['muzzle',.151,.88,.782,.6,.837,1],
   ['muzzle',.118,.773,.878,.596,.894,1],['nose',.087,.736,.954,.632,.94,1],['nose',.045,.702,1.001,.658,.987,1]
  ],
- root:.523,neck:[.635,.366],head:[.793,.571],eyes:[.158,.822,.762,.043,.694],
+ root:.523,neck:[.635,.366],head:[.793,.571],eyes:[.171,.828,.774,.046,.654,.382],
  ears:[.145,.98,.573],hoof:.062,
  legs:[[.119,.53,.261,.182,.19,.28],[.117,.547,-.35,.191,-.451,-.328]]
 }
@@ -90,7 +90,7 @@ const river={
   ['cheek',.245,.892,.72,.493,.811,1],['muzzle',.195,.799,.821,.491,.858,1],
   ['muzzle',.154,.73,.886,.518,.914,1],['nose',.109,.697,.932,.574,.944,1],['nose',.06,.676,.973,.62,.977,1]
  ],
- root:.358,neck:[.491,.371],head:[.699,.608],eyes:[.172,.718,.819,.049,.665],
+ root:.358,neck:[.491,.371],head:[.699,.608],eyes:[.183,.748,.83,.051,.785,.422],
  ears:[.21,.796,.58],hoof:.049,
  legs:[[.147,.355,.244,.139,.166,.266],[.143,.381,-.381,.15,-.476,-.38]]
 }
@@ -167,17 +167,15 @@ function ear(a,cfg,rows,side){
  c.face(prev,'stocking')
 }
 function face(a,cfg){
- const [x,y,z,r,turn]=cfg.eyes
  const [p,d,w,dark]=coats[a.kind]
  const deer=cfg===woodland,otter=cfg===river
+ const look=a.kind==='memoria'?'5eeabc':a.kind==='silverfox'||a.kind==='lutra'?'7ce1ee':'f4b35e'
+ a.eyes(cfg.eyes,look,otter||deer,m=>{
+  tuft(m,[[-.044,.034,-.025,.003],[.003,.059,-.004,.016],[.071,.054,-.029,.001]],deer?w:d)
+ })
  a.attach(1,m=>{
   for(const s of [-1,1]){
-   m.at(chain(T(x*s,y,z),Y(turn*s),S(s,1,1)),()=>{
-    const look=a.kind==='memoria'?'5eeabc':a.kind==='silverfox'||a.kind==='lutra'?'7ce1ee':'f4b35e'
-    gaze(m,r,look,otter||deer)
-    tuft(m,[[-.038,.036,-.016,.005],[.003,.067,-.007,.019],[.059,.056,-.009,.004]],deer?w:d)
-   })
-   const [u,v,q]=deer?[.101,1.394,1.015]:otter?[.147,.571,.899]:[.102,.635,.907]
+   const [u,v,q]=deer?[.101,1.394,1.015]:otter?[.147,.596,.899]:[.102,.635,.907]
    band(m,[[s*u,v,q-.058],[s*u*.98,v-.011,q-.008],[s*u*.664,v,q+.035],[0,v+.009,q+.033]],.005,'361a29',ink)
    if(!deer){
     for(let i=0;i<3;i++){
@@ -189,15 +187,11 @@ function face(a,cfg){
       tuft(m,[[s*.177,.866-k,.687-k,.031],[s*.233,.804-k,.611-k,.049],[s*(.321-i*.017),.799-k*1.4,.459-k,.004]],i<1?p:w,[s*.76,0,.49])
      }
     }
-   }else{
-    band(m,[[s*.063,1.451,1.035],[s*.081,1.471,1.027],[s*.072,1.492,1.021]],.012,'1d1621',ink)
    }
   }
-  if(!deer){
-   const b=otter?.688:.698,z=otter?.942:.959,h=otter?.079:.071
-   m.loft([[b-.044,.009,.011,0,z+.022],[b-.006,h,.045,0,z],[b+.037,h*.769,.038,0,z],[b+.046,h*.392,.017,0,z]],11,dark,hair,{power:.819})
-   stud(m,-.019,b+.023,z+.032,.009,'fbc39f')
-  }
+  if(deer)muzzle(m,1.474,1.049,.091,.057,'643133',true)
+  else if(otter)muzzle(m,.706,.956,.077,.053,dark)
+  else muzzle(m,.694,.988,.063,.041,dark)
  })
 }
 
@@ -315,7 +309,7 @@ export function beast(kind){
    case 'ear':c=otter?d:deer?'c47a61':'e39a80';break
    case 'cheek':c=hue(p,w,sat(.15-2.8*ny)*.942);break
    case 'muzzle':c=hue(w,p,sat(.187+.891*ny));break
-   case 'nose':c=deer?dark:w;break
+   case 'nose':c=deer?hue(w,p,sat(.23+ny*.726)):w;break
    case 'ruff':c=hue(p,w,sat(-ny*1.273+nz*.883-.1));break
    case 'flag':c=variation?dark:w;break
    case 'tail':c=hue(p,tint,ny*.4+.4);break

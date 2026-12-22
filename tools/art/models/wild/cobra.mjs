@@ -1,6 +1,6 @@
-import {TAU,PI,T,X,Y,Z,S,chain} from '../../render/math.mjs'
-import {arc,steps,mix,sat,fall,Creature,trunk,gaze} from './sculpt.mjs'
-import {hue,hair,shade,surface,stone,cream,leather,ink,stud,patch,band,metal,gold,fabric} from '../people/sculpt.mjs'
+import {TAU,T,X,Y,Z,S,chain} from '../../render/math.mjs'
+import {arc,mix,sat,Creature,trunk,gaze} from './sculpt.mjs'
+import {hue,hair,shade,stone,cream,leather,ink,patch,band,metal,gold} from '../people/sculpt.mjs'
 import {jewel} from '../people/insignia.mjs'
 const {cos,sin,abs}=Math
 const paint={
@@ -48,7 +48,7 @@ export function cobra(kind){
  })
  for(const s of [-1,1]){
   a.attach(1,m=>m.at(chain(T(.19*s,1.311,.52),Y(.824*s),S(s,1,1)),()=>{
-   gaze(m,.064,e)
+   gaze(m,.064,e,false,s)
    band(m,[[-.093,.028,-.02,.377],[.013,.071,.003,1],[.11,.087,-.013,.56],[.162,.072,-.021,.17]],.028,d,leather)
    m.tube([[-.048,-.073,.028,.021],[-.046,-.139,.027,.014],[-.04,-.179,-.003,.002]],cream,stone,8)
   }))
