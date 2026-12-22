@@ -89,6 +89,14 @@ profiles.push(
  ['e9b288','913937','628ba1','elder',1.16,.94,['9f4337','254164','ecc887','c4e7fb','654754','852936'],{job:'vendor',beard:'walrus',smile:.79}],
  ['8c5340','242939','6bd9d1','mane',1.07,1.055,['254578','192748','b9dbe5','e4c371','597798','a6413c'],{job:'captain',beard:'fork',scar:true,brow:-.17}],
  ['ba785a','eadbbb','65b9c9','buns',.95,.987,['376c83','354160','ffa853','f2edc0','a87d75','8c3561'],{job:'keeper',fine:true,glasses:true,smile:.51}])
+// The rounds have fixed identities. They keep the clothes of the trade
+// while carrying a parcel on their own animated grip.
+profiles[120]=['bd7240','44251b','90a342','mane',1.099,.943,['b66d36','623235','d59d57','ffd886','807279','f8d8ae'],{job:'miller',carry:'bread',freckles:true,beard:'trim',smile:1}]
+profiles[121]=['fdc095','c64d23','5789a8','buns',.914,.984,['236b6b','2f3647','e79551','ffb95a','73677a','99404c'],{job:'scholar',carry:'proof',fine:true,glasses:true,smile:.46}]
+profiles[122]=['874435','272137','6ba18d','coils',1.11,1.022,['315575','233441','8b733a','ffdc83','86745c','caa769'],{job:'ferry',carry:'net',beard:'fork',smile:.7}]
+profiles[123]=['d08b67','ddd6c9','5f9787','wreath',.966,1.015,['315181','253443','ffc660','ffcd64','9b916d','f99b3a'],{job:'keeper',carry:'lamp',age:.931,glasses:true,fine:true}]
+profiles[124]=['94503f','1e2231','93c7ad','trails',.946,1.021,['802653','522739','d3a469','ecda80','585485','5cb0b0'],{job:'vendor',carry:'silk',elf:true,smile:.931}]
+profiles[125]=['de8764','7c462d','56823d','braid',.97,.944,['576e38','254643','dea452','ffbe51','8397a1','d38c57'],{job:'herbalist',carry:'mint',fine:true,freckles:true,smile:.781}]
 const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
  id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
 }))

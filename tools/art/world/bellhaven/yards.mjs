@@ -74,7 +74,7 @@ function kiln(m){
   m.light(0,.596,.276,4.35,1.594,'ff7638',.123)
  })
 }
-function hide(m){
+export function hide(m){
  // A flayed hide laced to a frame. The four corners pull away from
  // the centre, exposing the bark beams through the curved scallops.
  for(const s of sides){

@@ -330,3 +330,34 @@ fn work_wrists_do_not_flip_during_fine_motion() {
         }
     }
 }
+
+#[test]
+fn deliveries_stay_in_hand_through_walk_and_pause() {
+    let rules = Rules::read(&Assets::bundled().unwrap()).unwrap();
+    assert!(rules.walkers.len() >= 6);
+    for local in &rules.walkers {
+        let look = Look::npc(local);
+        let id = local.face.to_string();
+        assert!(!rules.rigs[&id].carry.is_empty());
+        for frame in 0..48 {
+            let time = frame as f32 / 48.;
+            let motion = Motion {
+                t: time * 3.,
+                phase: time * TAU,
+                speed: if frame < 32 { 1. } else { 0. },
+                slow: 1.,
+                ..Default::default()
+            };
+            let at = look.animate(&rules, motion);
+            let held = at[20];
+            let grip = at[5].transform_point3(palm_center(0));
+            assert!(
+                held.is_finite() && grip.distance(held.w_axis.truncate()) < 0.0001,
+                "{}",
+                local.name
+            );
+            let up = held.y_axis.truncate().normalize();
+            assert!(up.y > 0.86, "Dropped {} at {frame}", local.name);
+        }
+    }
+}

@@ -4,6 +4,7 @@ use super::{
     landscape::Landscape,
     mesh::{Batch, Instance},
     pipeline::Renderer,
+    visibility::{Frustum, IndoorBounds},
 };
 use crate::{
     actors::{Display, Look, pose::*},
@@ -129,6 +130,10 @@ impl World {
         cam.lighting = self.lamps.nearby(&cam, g, rules, t);
         let b = &mut self.batch;
         b.reset(r.library.meshes.len());
+        let active_room = t.interior(
+            g.driver.pos,
+            t.sample(g.driver.pos, true) + g.driver.visible_lift(t),
+        );
         self.terrain.add(
             gpu,
             &mut r.library,
@@ -138,12 +143,11 @@ impl World {
             g.options.quality,
             rules.water,
             &g.snapshot.depleted,
-            g.snapshot.time,
-            t.interior(
-                g.driver.pos,
-                t.sample(g.driver.pos, true) + g.driver.visible_lift(t),
-            ),
+            g.realm_seconds().rem_euclid(Game::HOUR * 12.) as f32,
+            active_room,
         );
+        let eye = Frustum::new(cam.vp);
+        let sun = (cam.params[3] > 0.5).then(|| Frustum::new(cam.sun_vp));
         for a in g.actors.all.values() {
             let Some(look) = &a.look else { continue };
             let p = a.location();
@@ -151,6 +155,20 @@ impl World {
                 || b.bones.len() >= 2 * crate::actors::pose::JOINTS * 508
             {
                 continue;
+            }
+            // Cull townspeople before solving their arm and leg poses.
+            // Keep an offscreen resident when their shadow is still visible.
+            if look.npc.is_some() {
+                if !eye.sees_person(p) && !sun.as_ref().is_some_and(|s| s.sees_person(p)) {
+                    continue;
+                }
+                if a.workplace != 0 && active_room != a.workplace {
+                    let room = rules.rooms[a.workplace - 1];
+                    let delta = cam.eye.truncate().xz() - glam::vec2(room.x, room.z);
+                    if !IndoorBounds::person(room, a.pos).visible(room, delta) {
+                        continue;
+                    }
+                }
             }
             if let Some(f) = &a.companion {
                 let ground = f.location();

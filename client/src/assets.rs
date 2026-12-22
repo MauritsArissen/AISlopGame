@@ -132,7 +132,12 @@ mod art_checks {
                 }
             }
         }
-        for npc in &rules.npcs {
+        for npc in rules
+            .npcs
+            .iter()
+            .chain(&rules.couriers)
+            .chain(&rules.walkers)
+        {
             check(&format!("npc/{}", npc.face))?;
             assets.get(&format!("bind/{}", npc.face))?;
         }

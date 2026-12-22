@@ -268,6 +268,7 @@ mod tests {
                 stature,
                 fine: false,
                 job: String::new(),
+                carry: String::new(),
             };
             for frame in 0..60 {
                 let m = Motion {

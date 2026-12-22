@@ -1,6 +1,7 @@
 // All house dimensions are measured in metres. The porch faces local +Z.
 // Render meshes, collision boxes and the camera use these same door jambs.
 import {settlements} from './terrain.mjs'
+import {arrange} from './bellhaven/interiors.mjs'
 import {elevation} from './bellhaven/houses.mjs'
 import {buildings} from './buildings.mjs'
 
@@ -47,7 +48,7 @@ for(const [kind,x,z,q,w,d,roof,job,plot,title] of buildings){
    add(court?'topiary':'lectern',s*a*.46,back+.44,0,1.36,1.2,court?3.14:1.72)
    add(court?'harp':'topiary',s*a*.46,b-1.6,2,1.48,1.18,court?2.36:3.14)
   }
- }else{
+ }else if(!arrange(room,add)){
   const hearth=use==='foundry'||use==='kitchen'||use==='tavern'
   const workingHeight={apothecary:1.75,woodshop:1.17,tailor:2.08,lapidary:3.38,library:1.26,foundry:1.1,kitchen:1.09}
   const craft={apothecary:'elixirs',woodshop:'bench',tailor:'loom',lapidary:'orrery',library:'desk',foundry:'anvil',kitchen:'board'}

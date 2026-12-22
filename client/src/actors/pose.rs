@@ -143,7 +143,23 @@ impl Action {
         let mut z = 0.072 - 0.035 * roll;
         let (mut pitch, mut yaw, mut tilt) = (0., 0., side * 0.09);
         let gesture = 0.5 + 0.5 * (t * 1.72).sin();
-        if job == "courier" {
+        if !rig.carry.is_empty() && lead {
+            // The forearm absorbs the weight of the basket. Loose objects
+            // swing a little behind the wrist and stay clear of the boot.
+            let swing = (t * 2.12).sin() * 0.021 + stride * travel * 0.095;
+            let raised = rig.carry == "lamp";
+            return Hand {
+                p: vec3(
+                    -0.427 - width * 0.056,
+                    (if raised { 0.239 } else { -0.006 }) + 0.013 * weight + swing.abs() * 0.146,
+                    (if raised { 0.317 } else { 0.107 }) - swing,
+                ),
+                pitch: -swing * 0.81 + roll * 0.018,
+                yaw: -0.035,
+                tilt: 0.032 * (1. + travel * stride),
+            };
+        }
+        if job == "courier" || !rig.carry.is_empty() {
             return Hand {
                 p: vec3(
                     side * 0.363 * width,
@@ -479,7 +495,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     let job_turn = m.work.map(|task| task.turn()).unwrap_or_default();
     let gaze = m.gaze;
     let notice = m.attention;
-    let look = if portrait {
+    let look = if portrait || !model.carry.is_empty() {
         0.
     } else {
         match job {
@@ -596,7 +612,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         }
         // A relaxed hand passes close to the thigh on a walk. Keep the
         // more bent elbow for a sprint and hold the weapon upright.
-        if !mounted && m.work.is_none() && m.slow > 0. {
+        if !mounted && m.work.is_none() && m.slow > 0. && model.carry.is_empty() {
             let ease = m.slow * travel * (1. - aim);
             if unarmed || i == 1 && job.is_empty() && class > 1 && class != 5 {
                 hand.p = hand.p.lerp(
@@ -619,7 +635,9 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         } else {
             None
         };
-        let shaft = if class == 4 {
+        let shaft = if !model.carry.is_empty() {
+            i == 0
+        } else if class == 4 {
             i == 0
         } else if job.is_empty() {
             !unarmed && (i == 0 || class <= 1 || class == 5)
@@ -714,7 +732,10 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         }
         b[arm] = b[1] * upper * Mat4::from_scale(vec3(0.88, 1., 0.94));
         b[arm + 1] = b[1] * lower;
-        let resting = (unarmed || class != 0 && i == 1 && job.is_empty() || job == "courier")
+        let resting = (unarmed
+            || class != 0 && i == 1 && job.is_empty()
+            || job == "courier"
+            || !model.carry.is_empty() && i == 1)
             && !mounted
             && m.work.is_none();
         let palm = if let Some(grasp) = grasp {

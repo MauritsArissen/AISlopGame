@@ -4,6 +4,9 @@ import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {goblet,wine,slab,rose,arcade,span,sides,oak,walnut,heart,honey,gilt,iron,steel,chalk,linen} from './joinery.mjs'
 import {gem} from '../models/regalia.mjs'
+import {work} from './bellhaven/shops.mjs'
+import {hide} from './bellhaven/yards.mjs'
+import {equipment} from './bellhaven/schools.mjs'
 import {keepsakes} from './keepsakes.mjs'
 import {localStyle} from './homes.mjs'
 import {fireside} from './fireside.mjs'
@@ -402,7 +405,7 @@ function orrery(m){
   gem(m,0,0,-.013,.159,'ffbc44')
  })
 }
-const plans={...keepsakes,
+const plans={...keepsakes,...equipment,...work,tanningFrame:hide,
  bed,chest,seat:m=>seat(m),throne:m=>seat(m,true),column,brazier,
  dresser:m=>cupboard(m,true),shelf:m=>cupboard(m),cask,
  bar:m=>tavern(m,true),table:m=>tavern(m,false),hearth,loom,rack,orrery,anvil,

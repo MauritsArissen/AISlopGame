@@ -123,7 +123,11 @@ impl Hud {
             );
         }
         for a in g.actors.all.values() {
-            if a.id == g.snapshot.me.id || !a.active() || a.pos.distance(g.driver.pos) > 27. {
+            if a.local_guide
+                || a.id == g.snapshot.me.id
+                || !a.active()
+                || a.pos.distance(g.driver.pos) > 27.
+            {
                 continue;
             }
             let q = local(g, p, a.pos, radius / 29.);

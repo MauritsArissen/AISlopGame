@@ -42,6 +42,8 @@ pub struct Actor {
     pub angle: f32,
     home_angle: f32,
     itinerant: bool,
+    pub local_guide: bool,
+    pub workplace: usize,
     pub reachable: bool,
     pub hp: f32,
     pub max_hp: f32,
@@ -151,6 +153,8 @@ impl Actors {
             angle,
             home_angle: angle,
             itinerant: false,
+            local_guide: false,
+            workplace: 0,
             reachable: false,
             hp: 0.,
             max_hp: 0.,
@@ -278,7 +282,7 @@ impl Actors {
             a.motion.span = a.look.as_ref().map_or(1., |a| a.size(r));
         }
         for (id, x, z, angle, walking) in &s.post {
-            let Some(n) = r.couriers.iter().find(|n| &n.id == id) else {
+            let Some(n) = r.couriers.iter().chain(&r.walkers).find(|n| &n.id == id) else {
                 continue;
             };
             let sample = Sample {
@@ -288,6 +292,7 @@ impl Actors {
             };
             let a = self.update(t, id, &n.name, Role::Npc, sample, Some(Look::npc(n)));
             a.itinerant = true;
+            a.local_guide = !n.directions.is_empty();
             a.motion.span = 1.075;
             if a.history.record(sample) {
                 a.display(sample, t);
@@ -305,7 +310,8 @@ impl Actors {
                 Role::Npc,
                 Sample::at(n.pos(), n.angle.unwrap_or_else(|| (-n.x * 0.25).atan())),
                 Some(Look::npc(n)),
-            );
+            )
+            .workplace = n.room;
         }
         for (sites, role) in [
             (&r.landmarks, Role::Landmark),
@@ -465,11 +471,21 @@ impl Actors {
             }
             if a.can_interact(s.me.combat > 0.) {
                 let distance = a.pos.distance(d.pos);
-                let score = if a.lootable { distance } else { distance + 5. };
+                // A passing neighbour shouldn't steal the F prompt from
+                // the shopkeeper, quest giver or fishing pool in front of you.
+                let score = distance
+                    + if a.lootable {
+                        0.
+                    } else if a.local_guide {
+                        10.
+                    } else {
+                        5.
+                    };
                 if a.role != Role::Npc || a.itinerant {
                     a.reachable = distance <= 5.1 && t.sight(d.pos, lift, a.pos);
                 }
-                if distance <= 4.75 && score < best && a.reachable {
+                let reach = if a.local_guide { 2.85 } else { 4.75 };
+                if distance <= reach && score < best && a.reachable {
                     best = score;
                     near = Some(a.id.clone())
                 }

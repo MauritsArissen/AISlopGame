@@ -1,19 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
+import {tickPost,nearbyPost} from '../server/simulation/post.mjs'
 import {CLASSES} from '../shared/classes.mjs'
 import {quests,destinations,ready} from '../shared/content.mjs'
 import {attach,newCharacter,serialize} from '../server/simulation/character.mjs'
 import {buildings,rooms,npcs,waystones,furniture,lamps,barrels,barrelShape,
  fences,railSpacing,solid,trees,spawns,ground,pathDistance,streetEdge,indoors,
- roofAt,lineOfSight,dist,start,move,markets,nodes} from '../shared/world.mjs'
+ roofAt,lineOfSight,dist,start,move,markets,nodes,walkers} from '../shared/world.mjs'
 import {footprint,separated,overlaps,localPoint,onPlan} from '../shared/world/plan.mjs'
 import {crownRadius} from '../shared/world/flora.mjs'
 import {lanes} from '../shared/world/bellhaven/layout.mjs'
 import {blockedPath} from '../shared/world/footprints.mjs'
 import {courtyard} from '../tools/art/world/bellhaven/yards.mjs'
 import {carillon,firstBell,hand} from '../tools/art/world/bellhaven/carillon.mjs'
-import {upper,wall} from '../tools/art/world/homes.mjs'
+import {floor,upper,wall} from '../tools/art/world/homes.mjs'
 
 const inTown=p=>Math.hypot(p.x,p.z)<75
 const houses=rooms.filter(r=>r.plot)
@@ -157,9 +158,62 @@ test('each school and town landmark compiles to a finite mesh with valid indexed
   for(const i of mesh.idx)assert(Number.isInteger(i)&&i>=0&&i*14<mesh.v.length)
  }
  for(const m of [carillon(),firstBell(),hand(false),hand(true)])valid(m)
- for(const r of houses){valid(upper(r));valid(wall(r,true))}
+ for(const r of houses){valid(upper(r));valid(wall(r,true));valid(wall(r,false,true));valid(floor(r))}
  for(const kind of new Set(furniture.map(f=>f[0]))){
   const m=courtyard(kind)
   if(m)valid(m)
  }
+})
+
+test('neighbours walk door to door, pause at both ends and stay clear of shopkeepers',()=>{
+ const {realm}=fixture()
+ assert(walkers.length>=6)
+ const visited=new Set()
+ const previous=new Map()
+ for(const n of walkers){
+  assert(n.directions.length===2&&n.directions.every(id=>npcs.some(o=>o.id===id)))
+  assert(!solid(n.x,n.z,.5))
+  previous.set(n.id,{x:n.x,z:n.z})
+ }
+ for(let frame=0;frame<20*176;frame++){
+  tickPost(realm,.05)
+  const people=[...realm.rounds.values()]
+  for(const [i,n] of people.entries()){
+   const from=previous.get(n.id)
+   if(n.wait>0&&n.direction===-1)visited.add(n.id)
+   assert(dist(from,n)<=n.pace*.05+.001,n.id)
+   if(n.moving){
+    assert(!solid(n.x,n.z,.414),n.id+' walked through furniture')
+    move(from,n.x-from.x,n.z-from.z)
+    assert(dist(from,n)<.001,n.id+' could not walk to '+[n.x,n.z])
+    assert(!npcs.some(o=>dist(o,n)<1.17),n.id+' walked into a shopkeeper')
+   }
+   for(const other of people.slice(i+1))assert(dist(n,other)>.93,n.id+' collides with '+other.id)
+  }
+ }
+ assert.equal(visited.size,walkers.length)
+})
+
+test('neighbours give directions in person and resume their round when the visitor leaves',()=>{
+ const {realm,add,place,send,tick}=fixture()
+ const a=add('Astrid'),b=add('Keir')
+ const runner=realm.rounds.get('proof')
+ tick(14)
+ assert(runner.moving)
+ const talk=()=>send(a,'talk',{npc:runner.id})
+ talk()
+ assert(!runner.customer)
+ place(a,runner);place(b,runner)
+ const spot={x:runner.x,z:runner.z}
+ talk();tick(2)
+ assert.equal(runner.customer,a.id)
+ assert.equal(dist(spot,runner),0)
+ assert.deepEqual(nearbyPost(realm,a),nearbyPost(realm,b))
+ assert(nearbyPost(realm,a).find(([id,,,angle,moving])=>id===runner.id&&Number.isFinite(angle)&&!moving))
+ const before=a.coins
+ send(a,'sell',{id:'bread',npc:runner.id})
+ assert.equal(a.coins,before)
+ place(a,{x:219,z:44});tick(2)
+ assert(!nearbyPost(realm,a).some(([id])=>id===runner.id))
+ assert(dist(runner,spot)>1)
 })

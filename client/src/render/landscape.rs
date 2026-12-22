@@ -2,6 +2,7 @@ use super::{
     camera::Camera,
     gpu::Gpu,
     mesh::{Batch, Instance, Library, Mesh, MeshId},
+    visibility::IndoorBounds,
 };
 use crate::{content::Rules, terrain::Terrain};
 use glam::{Mat4, Vec2, Vec3, Vec4Swizzles, vec2, vec3};
@@ -33,7 +34,7 @@ enum Section {
     Bridge,
     Outside,
     Floor,
-    Furnishing(Vec2),
+    Furnishing(IndoorBounds),
     Wall(Vec2),
     Upper,
     Ceiling,
@@ -68,10 +69,8 @@ impl Structure {
             // The window panes and rear walls are opaque. The sole opening
             // is on the local +Z wall. Keep the whole interior while the
             // camera crosses the threshold or looks through it at any range.
-            if let Section::Furnishing(front) = self.section {
-                let inside = room.contains(vec2(eye.x, eye.z));
-                let depth = room.d * 0.5;
-                return inside || to_house.dot(front) >= depth - 1.;
+            if let Section::Furnishing(bounds) = self.section {
+                return bounds.visible(room, to_house);
             }
             return true;
         }
@@ -133,11 +132,12 @@ impl ClockPart {
     // One day on the realm lasts 1200 seconds. Zero is high noon.
     fn turn(self, seconds: f32) -> Mat4 {
         use std::f32::consts::TAU;
+        let hour = crate::game::Game::HOUR as f32;
         match self {
-            Self::Hour => Mat4::from_rotation_z(-seconds.rem_euclid(600.) * TAU / 600.),
-            Self::Minute => Mat4::from_rotation_z(-seconds.rem_euclid(50.) * TAU / 50.),
+            Self::Hour => Mat4::from_rotation_z(-seconds * TAU / (12. * hour)),
+            Self::Minute => Mat4::from_rotation_z(-seconds.rem_euclid(hour) * TAU / hour),
             Self::Bell => {
-                let t = seconds.rem_euclid(50.);
+                let t = seconds.rem_euclid(hour);
                 let strike = (1. - t * 0.095).max(0.).powi(2);
                 Mat4::from_rotation_x((t * TAU * 0.49).sin() * strike * 0.28)
             }
@@ -342,12 +342,6 @@ impl Landscape {
         }
         let mut sails = vec![];
         let mut carillon = vec![];
-        let mut fronts = vec![Vec2::ZERO; r.rooms.len() + 1];
-        for a in &r.buildings {
-            if a.kind == "floor" {
-                fronts[a.room] = vec2(a.yaw.sin(), a.yaw.cos());
-            }
-        }
         for a in &r.buildings {
             let p = vec2(a.x, a.z);
             let id = lib.id(&a.name);
@@ -389,7 +383,11 @@ impl Landscape {
                 "ceiling" => Section::Ceiling,
                 "wall" => Section::Wall(Vec2::from_array(a.wall)),
                 "upper" => Section::Upper,
-                "furnishing" => Section::Furnishing(fronts[a.room]),
+                "furnishing" => Section::Furnishing(IndoorBounds::furniture(
+                    r.rooms[a.room - 1],
+                    lib.meshes[id].bounds,
+                    inst.world,
+                )),
                 _ => Section::Outside,
             };
             // Use one cell for the entire house, including desks near
@@ -609,6 +607,7 @@ mod tests {
     fn interiors_reach_the_same_distance_as_the_doorway() {
         let rooms = [crate::content::Room {
             axis: Vec2::X,
+            door: 3.12,
             id: 1,
             x: 0.,
             z: 0.,
@@ -617,7 +616,10 @@ mod tests {
             ceiling: 4.,
         }];
         for section in [
-            Section::Furnishing(Vec2::Y),
+            Section::Furnishing(IndoorBounds {
+                center: vec2(0., -3.),
+                half: vec2(1., 0.74),
+            }),
             Section::Floor,
             Section::Ceiling,
             Section::Wall(Vec2::Y),

@@ -11,7 +11,7 @@ import {visitInn,hearth,hospitality} from './inns.mjs'
 import {guildCommand} from './guilds.mjs'
 import {gather,finishGather,craft,technique} from './professions.mjs'
 import {questCommand} from './quests.mjs'
-import {startPost,tickPost,hail,nearbyPost} from './post.mjs'
+import {startPost,startRounds,tickPost,hail,nearbyPost} from './post.mjs'
 import {party,leave,social} from './social.mjs'
 import {pulses,think,cast,spawn,petTick} from './combat.mjs'
 import {waystone} from './waystones.mjs'
@@ -44,6 +44,7 @@ export class Realm{
  constructor(){
   this.vision=new Visibility()
   this.post=startPost()
+  this.rounds=startRounds()
   this.time=0;this.players=new Map();this.mobs=spawns.map(spawn)
   this.depleted=new Map();this.pulses=[];this.serial=0
  }
@@ -87,8 +88,8 @@ export class Realm{
    case 'talent':case 'respec':return train(p,m)
    case 'cast':return cast(this,p,m)
    case 'talk':
-    if(this.post.has(m.npc)){
-     if(!hail(this,p,m.npc))p.fail('Move closer to the courier.')
+    if(this.post.has(m.npc)||this.rounds.has(m.npc)){
+     if(!hail(this,p,m.npc))p.fail('Step closer and keep them in sight.')
      return
     }
     return questCommand(p,m)

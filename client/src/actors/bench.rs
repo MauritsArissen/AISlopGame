@@ -115,6 +115,7 @@ mod tests {
             stature: 1.,
             fine: false,
             job: String::new(),
+            carry: String::new(),
         };
         for kind in [
             Excavation,

@@ -27,7 +27,7 @@ const add=(name,settings={})=>{
  p.refresh();p.hp=p.maxHp
  f.realm.time=settings.time??93
  if(settings.npc){
-  const n=npcs.find(n=>n.id===settings.npc)||f.realm.post.get(settings.npc)
+  const n=npcs.find(n=>n.id===settings.npc)||f.realm.post.get(settings.npc)||f.realm.rounds.get(settings.npc)
   const door=n.room?rooms[n.room-1]:null
   f.place(p,door?localPoint(door,0,.92):{x:n.x+Math.sin(n.angle??0)*1.7,z:n.z+Math.cos(n.angle??0)*1.7})
  }
@@ -63,6 +63,9 @@ add('postwalk',{world:false,c:2,yaw:1.24,pitch:.16,distance:5.61,setup:({realm,p
  place(p,{x:t.x+.95,z:t.z+1.57})
  return {target:t,cast:()=>tick(.19)}
 },age:.172})
+add('directions',{panel:'Talk',world:false,npc:'proof',c:3,novice:true,setup:({send,tick},p)=>{
+ send(p,'talk',{npc:'proof'});tick(.2)
+}})
 add('trainer',{panel:'Talk',npc:'auden',novice:true,heroState:{level:2,coins:31}})
 for(let c=0;c<7;c++)for(let spec=0;spec<2;spec++){
  const study={c,spec,style:c%2,world:false,heroState:{spec,level:15,ranks:[4,4,3,3,3,3,2,2,1,1],talents:[2,3,2,2,2,0,1,1,0]}}

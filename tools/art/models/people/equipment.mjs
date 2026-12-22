@@ -1,6 +1,7 @@
 import {T,X,Y,Z,S,chain,TAU,PI} from '../../render/math.mjs'
 import {shade,lock,band,stud,ring,patch,stoneCut,stone,ink,fabric,metal,leather,cream,gold,boot,belt,sole,surface} from './sculpt.mjs'
 import {jewel,clasp,pocket,crest,plume} from './insignia.mjs'
+import {parcel} from './parcels.mjs'
 import {armament} from './arsenal.mjs'
 export {mask} from './visors.mjs'
 import {mainHand,offHand} from './weapons.mjs'
@@ -19,6 +20,7 @@ function book(m,a){
  })
 }
 function tool(m,a,side){
+ if(a.carry){if(side<0)parcel(m,a.carry);return}
  const [cloth,deep,trim,light,steel]=a.palette
  if(side===1){
   if(a.job==='scholar')book(m,a)

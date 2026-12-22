@@ -10,7 +10,11 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Screenshots](snapshots/0.9.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [Screenshots](snapshots/0.9.0/) · [Releasing](docs/RELEASING.md)
+
+## Bellhaven on foot in 0.9.1
+
+Flag down a local carrying bread, maps or flowers and ask for directions. The inn gets fresh buns from the mill, the printer sends a runner down the hill and the lamplighter makes her way from the watch to the square. Visit the [seven schools and nine workshops](docs/0.9.1.md) and listen for the clock as you cross the market.
 
 ## The First Bell in 0.9.0
 
@@ -82,7 +86,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.9.0
+node tools/check-version.mjs v0.9.1
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

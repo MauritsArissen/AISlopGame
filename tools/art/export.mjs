@@ -109,7 +109,7 @@ for(const fit of ['light','cloak']){
  mesh('arrows/'+fit+'/strapped',arrows(null,over))
  mesh('arrows/'+fit+'/packed',arrows('pack',over))
 }
-for(const {face,c} of [...world.npcs,...world.couriers]){
+for(const {face,c} of [...world.npcs,...world.couriers,...world.walkers]){
  if(rigs[face])continue
  const a={c,npc:face}
  rigs[face]=identity(a)
@@ -226,9 +226,9 @@ function interior(room){
  for(let i=0;i<4;i++){
   const angle=(q+i)*Math.PI/2,nx=Math.sin(angle),nz=Math.cos(angle)
   const depth=i%2?w:d,width=i%2?d:w
-  const side=[town,kind,width,i===0?use:'rear',room.plot||'town'].join('/')
+  const side=[town,kind,width,i===0?use:i===2&&room.plot?'back':'rear',room.plot||'town'].join('/')
   instance('wall/'+side,'wall',x+nx*depth/2,z+nz*depth/2,y,angle,
-   ()=>wall({...room,w:width},!i),{room:id,wall:[nx,nz]})
+   ()=>wall({...room,w:width},!i,i===2),{room:id,wall:[nx,nz]})
  }
  for(const a of room.furnishings){
   const key=a.name+(['hearth','bed'].includes(a.name)?'/'+town:'')
@@ -296,8 +296,13 @@ for(const {name,x,y,z,yaw,kind,room} of [...buildings,{name:'town',x:0,y:0,z:0,y
  }
 }
 import {districts} from '../../shared/world/highroads.mjs'
+const [,bellX,bellZ]=world.buildings.find(([kind])=>kind==='belfry')
+const anvils=[
+ ...world.furniture.filter(([k])=>k==='anvil').map(([,x,z])=>[x,z]),
+ ...world.rooms.flatMap(r=>r.furnishings.filter(p=>p.name==='anvil').map(p=>[p.x,p.z]))
+]
 const data={
- districts,lights,roofs:world.roofs,
+ districts,lights,roofs:world.roofs,bell:[bellX,bellZ],anvils,
  version:VERSION,styles,paths:pathsByClass,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
  slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,bonuses,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,chance_drops:content.chanceDrops,
@@ -305,7 +310,8 @@ const data={
   const pitch=stairs?t.rise/t.run:0
   return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}
  }),
- venues:world.rooms.map(r=>r.title||''),arrival:[world.start.x,world.start.z],bounds:world.bounds,regions:world.regions,bridges:world.bridges,grades:world.grades,water,deep_water:world.deepWater,buildings,rooms:world.rooms.map(({id,x,z,w,d,axis,ceiling})=>({id,x,z,w,d,axis,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
+ venues:world.rooms.map(r=>r.title||''),arrival:[world.start.x,world.start.z],bounds:world.bounds,regions:world.regions,bridges:world.bridges,grades:world.grades,water,deep_water:world.deepWater,buildings,rooms:world.rooms.map(({id,x,z,w,d,door,axis,ceiling})=>({id,x,z,w,d,door,axis,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
+ walkers:world.walkers.map(({stops,pace,...n})=>n),
  camps,couriers:world.couriers.map(({stops,...n})=>({...n,stops:stops.filter(([, ,wait])=>wait>=7).map(([x,z])=>[x,z])})),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}
 }

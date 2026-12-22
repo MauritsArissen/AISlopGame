@@ -291,6 +291,7 @@ mod tests {
                 stature,
                 fine: false,
                 job: String::new(),
+                carry: String::new(),
             };
             for kind in [
                 Trade::Fishing,

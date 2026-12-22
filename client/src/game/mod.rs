@@ -522,6 +522,13 @@ impl Game {
             }
         }
     }
+    // Continue the dial between realm updates. Keep the high precision
+    // counter through the modulus, even after weeks of server uptime.
+    pub fn realm_seconds(&self) -> f64 {
+        self.snapshot.seconds + self.elapsed.clamp(0., 0.15) as f64
+    }
+
+    pub const HOUR: f64 = 50.;
     pub fn notify(&mut self, kind: &str, text: &str) {
         self.toast = Some((kind.into(), text.into(), self.time + 2.55));
     }

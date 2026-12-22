@@ -219,6 +219,42 @@ impl Hud {
                         return;
                     }
                 }
+            } else if !n.directions.is_empty() {
+                ui.rule(x, row + 164., 470.);
+                ui.title(pt(x, row + 193.), LEFT, "Ask for directions", 19., GOLD);
+                let places = n
+                    .directions
+                    .iter()
+                    .filter_map(|id| rules.npc(id))
+                    .filter(|n| n.trainer != Some(me.c));
+                let teacher = rules.npcs.iter().find(|t| t.trainer == Some(me.c));
+                for (i, place) in places.chain(teacher).take(3).enumerate() {
+                    let subject = if place.trainer == Some(me.c) {
+                        "My class trainer"
+                    } else {
+                        place.role.as_str()
+                    };
+                    let label = format!("{} · {}", subject, place.name);
+                    if ui.button(
+                        box_at(x, row + 219. + i as f32 * 51., 470., 43.),
+                        &label,
+                        false,
+                        true,
+                    ) {
+                        g.view.pin = Some(place.pos());
+                        self.open(g, Panel::None);
+                        return;
+                    }
+                }
+                if ui.button(
+                    box_at(x, r.bottom() - 68., 470., 40.),
+                    "Farewell",
+                    false,
+                    true,
+                ) {
+                    self.open(g, Panel::None);
+                    return;
+                }
             } else if n.shop.is_empty() && n.station.is_empty() {
                 if ui.button(
                     box_at(x, r.bottom() - 117., 473., 44.),

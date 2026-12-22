@@ -3,6 +3,8 @@
 import {roofPlan,domeProfile,roofPitch} from '../../../shared/world/roofs.mjs'
 import {schoolRoof} from './bellhaven/rooftops.mjs'
 import {livery,paintWindow,frontage} from './bellhaven/frontages.mjs'
+import {rear} from './bellhaven/backdrops.mjs'
+import {tradeFloor} from './bellhaven/inlays.mjs'
 import {rug} from './rugs.mjs'
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
@@ -64,7 +66,9 @@ export function floor(room){
   }
  }
  const runner=hall?2.16:min(w*.193,1.31),length=d*.364
- m.at(T(0,.018,0),()=>rug(m,runner,length,cloth,post,town==='rose'?5:8))
+ m.at(T(0,.018,0),()=>{
+  if(!room.plot||!tradeFloor(m,room,{cloth,post}))rug(m,runner,length,cloth,post,town==='rose'?5:8)
+ })
  // Low stone worn into the threshold. No step to catch the camera or feet.
  m.timber(0,-.116,d*.5-.146,door+.34,.307,.786,mason?chalk:post,mason?4:6,.22)
  return m
@@ -95,7 +99,7 @@ function hangingSign(m,x,h,style,cloth,use){
  })
 }
 
-export function wall(room,front){
+export function wall(room,front,back=false){
  const {w,d,town,kind,use,ceiling:h,door}=room
  const {style,plaster,post,cloth,light}=livery(room,localStyle(town))
  const hall=kind==='hall',arbor=style==='bower',fort=style==='fort',dome=style==='dome'
@@ -145,6 +149,7 @@ export function wall(room,front){
    for(const s of sides)flag(m,s*(r+1.236),h-.683,.217,1.591,h*.651,cloth)
   }
  }
+ if(back&&room.plot&&rear(m,room,depth,{style,post,cloth,light}))return m
  const extra=hall&&front?1.89:0
  const open=front?w/2-r-extra:w
  const n=front?max(1,round(open/3.677)):max(1,round(w/3.616))

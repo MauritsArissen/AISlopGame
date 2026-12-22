@@ -1,4 +1,4 @@
-# Everchime v0.9.0
+# Everchime v0.9.1
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -24,6 +24,8 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 4. Keeper Orrin is on your left as you enter Bell Square. Press **F**, accept his quest and walk beneath the great bell to Hunt Captain Ida at the Wolf Gate. Finish the conversation and accept her wolf hunt. Hold **1** after selecting a wolf with **Tab**. Move around trunks and buildings if they block your spell. Approach a sparkling body and right-click or press **F** to collect loot.
 5. Equip the gloves from your first quest reward with **B**. Find Nesta under the market awning for provisions, bags and vault access. Visit Tor inside Copperhand & Sons on Copper Row for equipment or smithing. You can try on gear without buying it. Hover an item to see it on your character, then select and equip it. Drag the model to rotate it.
 6. Press **O** to invite another player. Up to five heroes can travel together. Nearby party members share kill credit. Everyone collects their own loot. Move clear of red boss telegraphs. Return to your trainer at level 7 to learn the heroic skill bound to **G**.
+
+**Lost in Bellhaven?** Press **M** and pick a name from the directory. You can also stop a [resident on an errand](0.9.1.md) with **F** or a right-click. Under **Ask for directions**, choose **My class trainer** to mark your teacher, or ask about a place on their route. Right-click on the map to clear the pin. The great bell sounds every in-game hour.
 
 ## Controls
 

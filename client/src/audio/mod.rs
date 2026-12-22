@@ -85,6 +85,13 @@ struct Movement {
     harvest: Option<(f64, u8)>,
     gear: Gear,
 }
+fn strike_due(last: &mut Option<i64>, seconds: f64) -> bool {
+    let shifted = seconds - 0.49;
+    let hour = (shifted / Game::HOUR).floor() as i64;
+    let old = last.replace(hour);
+    old.is_some_and(|previous| previous + 1 == hour) && shifted.rem_euclid(Game::HOUR) < 0.48
+}
+
 pub struct Audio {
     _stream: rodio::OutputStream,
     tx: SyncSender<Command>,
@@ -96,7 +103,7 @@ pub struct Audio {
     active: bool,
     update: f32,
     foley: f32,
-    toll: f32,
+    last_toll: Option<i64>,
     battle: f32,
     theme: usize,
 }
@@ -133,7 +140,7 @@ impl Audio {
             active: false,
             update: 0.,
             foley: 7.,
-            toll: 19.,
+            last_toll: None,
             battle: 0.,
             theme: 0,
         })
@@ -207,7 +214,7 @@ impl Audio {
             * if own { 0.49 } else { 0.9 };
         (volume, pan)
     }
-    fn background(&mut self, g: &Game, t: &Terrain) {
+    fn background(&mut self, g: &Game, t: &Terrain, r: &crate::content::Rules) {
         let me = &g.snapshot.me;
         let world = g.mode == Mode::World;
         let pos = if world { g.driver.pos } else { vec2(0., 13.) };
@@ -216,19 +223,33 @@ impl Audio {
         let dark = matches!(zone, 4 | 8 | 12 | 17);
         let night =
             ((g.snapshot.time * std::f32::consts::TAU / 1200.).cos() * -1.6 - 0.39).clamp(0., 1.);
-        let tide = (1. - (pos.y - 95.).abs() / 28.).clamp(0., 1.);
+        let mut open_water = 0u32;
         let mut nearest = 25f32;
         for x in -5..=5 {
             for z in -5..=5 {
                 let d = vec2(x as f32, z as f32) * 4.;
-                if t.at(pos + d).floor() < -0.5 {
+                let floor = t.at(pos + d).floor();
+                if floor < t.deep_water {
+                    open_water += 1;
+                }
+                if floor < r.water {
                     nearest = nearest.min(d.length())
                 }
             }
         }
-        let river = (1. - nearest / 23.).clamp(0., 1.) * (1. - tide);
-        let anvil = vec2(9., 10.);
+        let water = (1. - nearest / 23.).clamp(0., 1.);
+        let tide = water * ((open_water as f32 - 24.) / 32.).clamp(0., 1.);
+        let river = water - tide;
+        let anvil = r
+            .anvils
+            .iter()
+            .copied()
+            .map(Vec2::from_array)
+            .min_by(|a, b| a.distance_squared(pos).total_cmp(&b.distance_squared(pos)))
+            .unwrap_or(Vec2::splat(f32::INFINITY));
         let forge = (1. - anvil.distance(pos) / 14.).clamp(0., 1.);
+        let inside = world && t.interior(pos, t.sample(pos, true) + g.driver.visible_lift(t)) != 0;
+        let outside_gain = if inside { 0.37 } else { 1. };
         if world && me.combat > 0. {
             self.battle = self.now + 4.1
         }
@@ -266,6 +287,9 @@ impl Audio {
             if dark { 0.5 } else { 0. },
             forge * 0.73,
         ]);
+        for volume in &mut state.beds[4..10] {
+            *volume *= outside_gain;
+        }
         let _ = self.tx.try_send(Command::Adjust(state));
         if self.now > self.foley {
             self.foley = self.now + 8. + self.random() * 14.;
@@ -301,9 +325,25 @@ impl Audio {
                 }
             }
         }
-        if self.now > self.toll && zone == 0 {
-            self.toll = self.now + 63. + self.random() * 52.;
-            self.play("magic/toll", 2, 0.56, 0.35, 0., 1.);
+        // The clapper first reaches the lip about half a second into
+        // each swing. Never queue a backlog after loading or losing focus.
+        let seconds = g.realm_seconds();
+        if !world || !self.active {
+            self.last_toll = None;
+        } else if strike_due(&mut self.last_toll, seconds) {
+            let at = Vec2::from_array(r.bell);
+            let gain = (1. - at.distance(pos) / 93.).clamp(0., 1.).powf(1.34);
+            if gain > 0.015 {
+                let (_, pan) = Self::location(g, at, false);
+                self.play(
+                    "magic/toll",
+                    2,
+                    0.419 * gain * outside_gain,
+                    pan * 0.78,
+                    0.,
+                    0.913,
+                );
+            }
         }
     }
     fn movement(&mut self, g: &Game, t: &Terrain) {
@@ -686,7 +726,7 @@ impl Audio {
         if active != self.active || self.now >= self.update {
             self.active = active;
             self.update = self.now + 0.06;
-            self.background(g, t)
+            self.background(g, t, r)
         }
         if !active {
             return;
@@ -705,6 +745,22 @@ impl Audio {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clock_does_not_repeat_a_strike_on_login_or_after_a_stall() {
+        let mut old = None;
+        for (now, ring) in [
+            (0.8, false),
+            (50.45, false),
+            (50.53, true),
+            (50.55, false),
+            (101.3, false),
+            (200.6, false),
+            (250.62, true),
+        ] {
+            assert_eq!(super::strike_due(&mut old, now), ring, "{now}");
+        }
+    }
+
     #[test]
     fn footsteps_follow_motion_phase_without_retriggering_on_still_frames() {
         for hz in [30, 60, 144] {

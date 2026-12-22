@@ -85,6 +85,7 @@ pub struct Site {
     pub angle: Option<f32>,
     pub shop: Vec<String>,
     pub order: String,
+    pub directions: Vec<String>,
     pub stops: Vec<[f32; 2]>,
     pub station: String,
     pub town: String,
@@ -132,6 +133,7 @@ impl Platform {
 #[derive(Deserialize, Clone, Copy)]
 pub struct Room {
     pub axis: glam::Vec2,
+    pub door: f32,
     pub id: usize,
     pub x: f32,
     pub z: f32,
@@ -194,6 +196,8 @@ pub struct Rig {
     pub fine: bool,
     #[serde(default)]
     pub job: String,
+    #[serde(default)]
+    pub carry: String,
 }
 #[derive(Deserialize)]
 pub struct Specialization {
@@ -384,6 +388,8 @@ impl Bridge {
 #[derive(Deserialize)]
 pub struct Rules {
     pub lights: Vec<Lamp>,
+    pub bell: [f32; 2],
+    pub anvils: Vec<[f32; 2]>,
     pub styles: Styles,
     pub paths: Vec<[Specialization; 2]>,
     pub version: String,
@@ -424,6 +430,7 @@ pub struct Rules {
     pub rocks: Vec<Scatter>,
     pub npcs: Vec<Site>,
     pub couriers: Vec<Site>,
+    pub walkers: Vec<Site>,
     pub nodes: Vec<Site>,
     pub landmarks: Vec<Site>,
     pub spawns: Vec<Site>,
@@ -500,7 +507,11 @@ impl Rules {
         values
     }
     pub fn npc(&self, id: &str) -> Option<&Site> {
-        self.npcs.iter().chain(&self.couriers).find(|n| n.id == id)
+        self.npcs
+            .iter()
+            .chain(&self.couriers)
+            .chain(&self.walkers)
+            .find(|n| n.id == id)
     }
     pub fn skin<'a>(&'a self, kind: &'a str) -> &'a str {
         self.skins.get(kind).map(String::as_str).unwrap_or(kind)

@@ -622,6 +622,9 @@ impl Hud {
             let mark = npc.and_then(|npc| Quest::mark(p, ui.rules, &npc.id));
             let ally = friend || npc.is_some();
             let active = selected || hover;
+            if a.local_guide && !active && dist > 5.5 {
+                continue;
+            }
             if !active
                 && dist
                     > if mark.is_some() {
