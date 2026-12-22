@@ -1,5 +1,8 @@
 // The cloth layers are independent of class armor. Each piece ends in the
 // bind space of its neighbouring joint so sleeves and wrists can be swapped.
+import {I,T,Y,Z,chain} from '../../render/math.mjs'
+import {skinRange,paintWeights as mix} from '../../render/cage.mjs'
+import {ease} from '../../render/weights.mjs'
 import {shade,band,ring,patch,lock,fabric,leather,stud} from './sculpt.mjs'
 
 const {sin,cos}=Math
@@ -54,22 +57,47 @@ export function foldedCuff(m){
 }
 
 export function sash(m,a){
- const shirt=a.gear.shirt,w=.249
+ const shirt=a.gear.shirt
  if(!shirt)return
- const slant=([x,y,z])=>[x,y-.097*x,z]
+ // Fold both edges back into the cloth. The tuck follows the actual
+ // taper from the high hip into the natural waist.
+ const start=m.v.length
+ const slant=([x,y,z])=>[x,y-.087*x,z-.005]
+ const tuck=a.fine?.223:.237
+ const fold={warp:slant,sides:24,power:.929}
  if(shirt==='homespun'&&a.c===1){
   const red='c65364'
-  ring(m,[[-.049,w+.017,.181],[-.022,w+.029,.199],[.006,w+.023,.19],[.04,w+.009,.163]],red,fabric,{warp:slant})
-  band(m,[[-.153,-.014,.166],[.023,-.026,.196],[.173,-.019,.164]],.011,'f08585',fabric)
-  for(let i=0;i<2;i++)lock(m,[[.171,-.011,.168,.026],[.181,-.093,.184,.042],[.209+i*.043,-.208-i*.031,.183,.034],[.186+i*.09,-.276+i*.044,.156,.016]],i?red:'ef7976',[0,0,1],fabric)
-  stud(m,.174,-.01,.167,.035,'f68e8c')
-  return
+  ring(m,[[-.059,.208,.139],[-.056,.25,.169],[-.049,.258,.174],[-.022,.259,.181],[.006,.251,.179],[.035,tuck+.006,.17],[.039,tuck,.165],[.039,.176,.111]],red,fabric,fold)
+  ring(m,[[-.044,.261,.178],[-.034,.261,.181]],'9f394e',fabric,fold)
+  ring(m,[[.014,.251,.179],[.026,tuck+.016,.174]],'db6873',fabric,fold)
+  for(const s of [-1,1]){
+   const arc=Array.from({length:11},(_,i)=>{
+    const t=-1.38+i*.207
+    return [.26*sin(t),-.011-.017*s*cos(t*.81)-.013*sin(t),.181*cos(t)]
+   })
+   band(m,arc,.006,s===1?'e98081':'9d394d',fabric,6)
+  }
+  for(let i=0;i<2;i++)lock(m,[[.144,-.011,.149,.023],[.153,-.066,.169,.034],[.149+.044*i,-.133,.178,.033],[.158+i*.06,-.206-i*.031,.169,.031],[.139+i*.119,-.274+i*.044,.141,.009]],i?red:'ef7976',[0,0,1],fabric)
+  m.at(chain(T(.153,-.014,.143),Y(.43),Z(-.561)),()=>{
+   ring(m,[[-.031,.02,.018],[-.021,.045,.034],[.013,.044,.032],[.034,.036,.027],[.038,.017,.016]],'f18b89',fabric)
+   ring(m,[[-.012,.046,.035],[.007,.048,.036]],'cd5162',fabric)
+  })
+ }else{
+  ring(m,[[-.078,.207,.142],[-.073,.251,.176],[-.066,.259,.179],[-.042,.26,.178],[.011,.25,.174],[.031,tuck+.009,.169],[.039,tuck,.166],[.041,.174,.106]],'5b3325',leather,fold)
+  ring(m,[[-.062,.263,.181],[-.027,.262,.18],[.008,.253,.176],[.025,tuck+.016,.173]],cord,leather,fold)
+  for(let s of [-1,1]){
+   const pos=s*.675
+   band(m,[[.251*sin(pos),.022-s*.013,.173*cos(pos)],[.268*sin(pos),-.022-s*.013,.181*cos(pos)],[.263*sin(pos),-.075-s*.013,.179*cos(pos)]],.013,'6c3e29',leather,7)
+   stud(m,.269*sin(pos),-.04-s*.013,.186*cos(pos),.008,'cca063')
+  }
+  const brass='cf9e55'
+  m.at(chain(T(0,-.021,.184),Z(-.076)),()=>{
+   band(m,[[-.054,.031,0],[-.043,.044,0],[.041,.044,0],[.054,.03,0],[.054,-.031,0],[.043,-.043,0],[-.044,-.043,0],[-.054,-.031,0],[-.054,.031,0]],.009,brass)
+   band(m,[[-.054,0,.002],[-.018,0,.011],[.011,0,.006]],.006,'edc379')
+   for(const x of [.004,.028,.083])stud(m,x,0,-.006,.006,'42222a')
+  })
  }
- ring(m,[[-.073,w+.023,.19],[-.041,w+.024,.188],[.01,w+.021,.18],[.038,w+.009,.174]],'60382a',leather,{warp:slant})
- ring(m,[[-.058,w+.028,.194],[.008,w+.023,.184]],cord,leather,{warp:slant})
- band(m,[[-.049,.012,.191],[-.042,-.059,.197],[.051,-.068,.197],[.045,.003,.191],[-.049,.012,.191]],.01,'bd9959')
- band(m,[[-.045,-.022,.199],[.008,-.029,.203]],.006,'d7b267')
- for(const s of [-1,1])band(m,[[s*.165,.023,.14],[s*.172,-.075,.159]],.016,'75402a',leather)
+ skinRange(m,start,I(),([,y])=>mix(0,1,.065+.462*ease((y+.096)/.152)))
 }
 
 export function trousers(m,a,s){

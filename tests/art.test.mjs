@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {items} from '../shared/content.mjs'
 import {wilds} from '../shared/world/wilds.mjs'
+import {pack,packKinds} from '../tools/art/models/wild/pack.mjs'
 import {beast} from '../tools/art/models/wild/beast.mjs'
 import {peafowl} from '../tools/art/models/wild/peafowl.mjs'
 import {scarab} from '../tools/art/models/wild/scarab.mjs'
@@ -57,9 +58,9 @@ function closed(surface,bind,required){
 test('all player and horse bodies are continuous from the face to the toes',()=>{
  for(let i=0;i<8;i++){
   const a=outfit({c:i%4,style:i>>2})
-  closed(sculptBody(a),bodyBind(a),[1,2,3,7,10,14,24,25,26,27])
+  closed(sculptBody(a),bodyBind(a),[1,2,3,7,10,14,24,25,26,27,28,29])
  }
- closed(sculptHorse(),horseBind(),[0,1,2,3,7,9,11,12,13,16,19])
+ closed(sculptHorse(),horseBind(),[0,1,2,3,7,9,11,12,13,16,19,24,25,26,27])
 })
 
 
@@ -67,7 +68,7 @@ test('province creatures have a closed weighted surface with a working skeleton'
  const families={
   20:[beast,[1,2,3,7,10,14,18,19]],
   21:[beast,[1,2,3,7,10,14,15,16,19]],
-  22:[peafowl,[1,2,3,4,5,6,7]],
+  22:[peafowl,[1,2,3,4,5,6,7,23,24]],
   23:[scarab,[1,4,7,10,13,16,19]],
   24:[cobra,[1,3,4,8,12,16,18,19]],
   25:[beast,[1,2,3,7,10,14,15,16,19]]
@@ -77,12 +78,23 @@ test('province creatures have a closed weighted surface with a working skeleton'
   const {mesh,bind,sculpture,joints}=build(id)
   closed(sculpture,bind,required)
   assert.equal(bind.length,joints.length)
-  assert(bind.length<=28)
+  assert(bind.length<=30)
   assert(joints.flat().every(Number.isFinite))
   assert(mesh.idx.length>500&&mesh.v.every(Number.isFinite))
  }
 })
 
+
+test('all pack animals and the miniature variants use one continuous skin',()=>{
+ for(const id of packKinds){
+  for(const young of (['wolf','boar','ram'].includes(id)?[false,true]:[false])){
+   const {sculpture,mesh,joints,bind}=pack(id,young)
+   closed(sculpture,bind,[0,1,2,4,7,10,13,14,16,17,18,19])
+   assert.equal(joints.length,bind.length)
+   assert(mesh.v.every(Number.isFinite))
+  }
+ }
+})
 
 test('packed mesh lanes keep every byte and select the narrowest safe index width',async()=>{
  const {geometry}=await import('../tools/art/render/packing.mjs')

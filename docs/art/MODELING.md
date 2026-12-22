@@ -25,4 +25,19 @@ Block out doors, working room and camera lines before adding details. Distinguis
 - Render the native gallery with the camera at actual gameplay height. Review silhouettes in clear light and shadow, face close-ups, running and mounted turns, spells, gathering, work stations and terrain contact. Use the smallest target HUD size for icon review.
 - Keep shared assets and use instancing. Inspect the size of the cooked pack, the frame time in a populated town and a long view across the landscape. The platform build must run without access to an art service or a local modeling application.
 
-The subdivision and weight authoring code lives in [cage.mjs](../../tools/art/render/cage.mjs). See [body.mjs](../../tools/art/models/people/body.mjs) and [destrier.mjs](../../tools/art/models/destrier.mjs) for full character and horse surfaces.
+The subdivision and weight authoring code lives in [cage.mjs](../../tools/art/render/cage.mjs). See [body.mjs](../../tools/art/models/people/body.mjs) and [destrier.mjs](../../tools/art/models/destrier.mjs) for full character and horse surfaces. [weights.mjs](../../tools/art/render/weights.mjs) blends painted influences through the volume at limb sockets. Keep the two sides separate below the pelvis. Taper the sampling radius before a knuckle, eye, ear tip, shoe or other detail that must move independently.
+
+## Checking movement
+
+Run `node --test tests/art.test.mjs` to validate the topology, bone indices and continuity of the closed surfaces. Use `cargo test --locked -p everchime -- actors::` to exercise the native animation code including foot tracks, stirrups, grips and wrist angles.
+
+For a geometric review, install Blender 5 and put its executable on PATH or set `BLENDER` to its path. Run these commands from the repository root.
+
+```text
+node tools/art/check-motion.mjs --strict
+node tools/art/check-motion.mjs hero1 armed1 work1 horse wolf boar ram
+```
+
+The first command exercises all eight body types with free hands, weapons, riding and every profession, plus representative wildlife. The second selects rigs individually. The tool asks a Rust test to capture real joint matrices. Blender runs offline, in the background with audio disabled. It deforms the same triangulated surfaces with the four packed weights used by the game. A rest surface crossing itself always fails. Strict mode also fails on intersections between nonadjacent triangles during movement or on ground penetration over 2 mm. Look in `tmp/motion-report.json` for the clip, frame, material groups, bounding box at rest and the lowest point of each pose.
+
+These are discrete samples of the underlying body. Inspect clothing overlays, hair, tools, saddles, reins and the transitions between poses separately. After building the client, try gallery scenes such as `hand0`, `hold3`, `turn4`, `fence5`, `bench-thread1`, `study-wolf-run3` and `study-boar-brace`. A debug build can load a local EC03 pack via `EVERCHIME_PREVIEW_PAK` for offscreen art review. The release executable always uses its embedded pack.

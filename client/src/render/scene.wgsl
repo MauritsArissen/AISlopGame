@@ -48,7 +48,7 @@ fn animated(v: Vertex) -> Fragment {
     if(v.attributes.z<0. && inst.info.x>0.){
         // Weighted surfaces live in the common bind pose. Props, eyes,
         // blades and other joint-local meshes use the first palette.
-        let base=u32(inst.info.x)+28u;
+        let base=u32(inst.info.x)+30u;
         let ids=(vec4u(u32(v.attributes.y))>>vec4u(0,5,10,15))&vec4u(31);
         let packed=u32(-v.attributes.z-1.);
         let w=vec3f((vec3u(packed)>>vec3u(0,8,16))&vec3u(255));

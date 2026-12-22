@@ -1,5 +1,6 @@
 mod animal;
 mod bench;
+mod limb;
 mod scabbard;
 pub use animal::{HORSE_SCALE, reins};
 pub mod pose;
@@ -7,6 +8,9 @@ pub mod stride;
 pub mod trades;
 mod wildlife;
 mod wilds;
+pub use wilds::pace;
+#[cfg(test)]
+mod tests;
 
 use crate::{
     content::{Gear, Rules, Site},
@@ -114,7 +118,8 @@ impl Look {
     pub fn animate(&self, rules: &Rules, m: Motion) -> Pose {
         if self.beast(rules) {
             if let Some(pivots) = rules.pivots.get(&self.kind) {
-                return wilds::pose(rules.beasts[&self.kind].1, pivots, m);
+                let family = rules.beasts.get(&self.kind).map_or(12, |a| a.1);
+                return wilds::pose(family, pivots, m);
             }
             return animal::gait(rules.skin(&self.kind), m);
         }

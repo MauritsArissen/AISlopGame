@@ -67,6 +67,19 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
             let air = actor.motion.jump;
             actor.lift = (air * (7.8 - 10.4 * air)).max(0.);
         }
+        if v["study"].is_object() {
+            let study = &v["study"];
+            let f = |k: &str| study[k].as_f64().unwrap_or_default() as f32;
+            if let Some(target) = &g.view.target {
+                g.actors.all.retain(|id, _| id == target);
+                let mob = g.actors.all.get_mut(target).unwrap();
+                mob.motion.speed = f("run");
+                mob.motion.phase = f("phase");
+                mob.motion.cast = f("cast");
+                mob.motion.windup = f("warning");
+                mob.angle = f("angle");
+            }
+        }
         let hud = &mut rig.display.ui.hud;
         *hud = Default::default();
         hud.open(&mut g, panel(s(&v["panel"])));

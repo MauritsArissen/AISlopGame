@@ -65,18 +65,20 @@ function train(a,i){
 function foot(a,rows,side){
  const j=side>0?6:4,c=a.c,x=.132*side
  a.joint(j,x,.699,.048);a.joint(j+1,x,.305,-.071)
+ const ankle=side>0?24:23
+ a.joint(ankle,x,.078,.037)
  let prev=socket(c,rows,4,7,side>0?1:12,3,rows[7][side>0?2:14],-1)
  const path=[
   [.482,.093,-.036,-.44,.084],[.429,.077,-.012,-.86,.032],[.399,.068,.018,.062,.007],[.357,.034,-.021,.151,0],
-  [.301,.033,-.071,.558,0],[.264,.027,-.056,.931,0],[.127,.022,-.006,1,0],[.072,.026,.037,1,0],[.042,.061,.078,1,0],[.016,.047,.106,1,0]
+  [.301,.033,-.071,.558,0],[.264,.027,-.056,.931,0],[.127,.022,-.006,1.08,0],[.072,.026,.037,1.645,0],[.042,.061,.078,2,0],[.016,.047,.106,2,0]
  ]
  for(const [i,[y,r,z,k,tilt]] of path.entries()){
-  const ring=arc(10,t=>c.vertex([x+sin(t)*r,y+sin(t)*tilt*side,z+r*cos(t)*1.32],k<0?mix(0,j,-k):mix(j,j+1,k)))
+  const ring=arc(10,t=>c.vertex([x+sin(t)*r,y+sin(t)*tilt*side,z+r*cos(t)*1.32],k<0?mix(0,j,-k):k<=1?mix(j,j+1,k):mix(j+1,ankle,k-1)))
   c.join(prev,ring,i<3?'side':'foot')
   prev=ring
  }
  c.face(prev,'foot')
- a.attach(j+1,m=>{
+ a.attach(ankle,m=>{
   for(let k=-1;k<=1;k++)m.tube([[x,.038,.084,.027],[x+k*.059,.042,.173,.016],[x+k*.089,.013,k?.244:.298,.004]],'c38445',leather,7)
   m.tube([[x,.056,.031,.024],[x,.035,-.028,.018],[x,.019,-.106,.004]],gold,leather)
  })
@@ -126,6 +128,7 @@ export function peafowl(kind){
    jewel(m,0,-.041,.146,.069,'bb1931')
   })
  })
+ a.soften()
  return a.finish((g,{pos:[x,y,z],normal:[nx,ny,nz],light})=>{
   const tones={beak:gold,foot:'cc8644',side:w,rump:d,bib:p,crown:p,cheek:p,neck:p,train:c}
   const ripple=cos(y*53+cos(z*24-x*33)*1.54)

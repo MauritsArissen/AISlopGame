@@ -2,6 +2,7 @@
 // Profiles trace the dorsal and ventral silhouette independently. A patch
 // cut from that surface becomes the first edge loop of a limb.
 import {TAU,T,chain,add,times,I} from '../../render/math.mjs'
+import {feather,ease} from '../../render/weights.mjs'
 import {Mesh} from '../../render/mesh.mjs'
 import {Cage,inverseBind,paintWeights} from '../../render/cage.mjs'
 import {surface,hue,ink,eye,shade,cream,band,stud,lock,hair} from '../people/sculpt.mjs'
@@ -35,6 +36,12 @@ export class Creature {
  constructor(kind){
   this.kind=kind;this.c=new Cage();this.m=new Mesh();this.joints=[]
  }
+ soften(){
+  this.soft=(x,y)=>{
+   const ear=ease((y-.98)*5)*ease((abs(x)-.242)*6)
+   return .252*(1-ear)*ease((y-.045)*4.9)
+  }
+ }
  joint(id,x,y,z){
   while(this.joints.length<=id)this.joints.push([0,0,0])
   this.joints[id]=[x,y,z]
@@ -46,6 +53,7 @@ export class Creature {
  }
  finish(paint,levels=1){
   const sculpture=this.c.finish(levels)
+  if(this.soft)feather(sculpture,this.soft,.252,.199)
   sculpture.draw(this.m,paint)
   return {mesh:this.m,sculpture,joints:this.joints,bind:this.joints.map(p=>inverseBind(T(...p)))}
  }

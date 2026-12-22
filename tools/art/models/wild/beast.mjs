@@ -296,6 +296,7 @@ export function beast(kind){
  trophies(a,cfg)
  const [p,d,w,dark,tint]=coats[kind],deer=cfg===woodland,otter=cfg===river
  const variation=kind==='marten'||kind==='silverfox'
+ a.soften()
  return a.finish((g,{pos:[x,y,z],normal:[nx,ny,nz],light})=>{
   const fur=.055*cos(41*y+12*x-13*z)+.039*sin(48*x+22*z+17*y)
   const belly=sat(-ny*1.6-.39)

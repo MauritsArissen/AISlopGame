@@ -114,6 +114,7 @@ export function scarab(kind){
    jewel(m,k*.871,.864,.509,.058,i%2?e:c,1,c)
   }
  })
+ a.soften()
  return a.finish((g,{pos:[x,y,z],normal:[nx,ny,nz],light})=>{
   const col=g==='edge'||g==='talon'?c:g==='limb'||g==='thorax'?d:ny<0?d:g==='shield'?p:w
   return [shade(col,light+.087+.067*sin(50*z)+.088*abs(nx)),metal]

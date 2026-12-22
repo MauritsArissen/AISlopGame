@@ -28,7 +28,8 @@ impl Activity {
         match self.kind {
             Woodcutting => -0.398 + 0.65 * self.pick(),
             Mining | Smithing => -0.161 + 0.32 * self.pick(),
-            Excavation | Woodworking => 0.098 * self.stroke(),
+            Excavation => 0.047 * self.stroke(),
+            Woodworking => 0.098 * self.stroke(),
             Tailoring => -0.133 * self.stitch(),
             Cooking => 0.083 * (t * TAU * 2.).sin(),
             _ => 0.,
@@ -44,39 +45,42 @@ impl Activity {
         let f = self.flip();
         let p = self.tip();
         match (self.kind, i) {
-            (Excavation, 0) => vec3(-0.174 + 0.136 * k, -0.01 + 0.03 * w, 0.378 - 0.045 * w),
-            (Excavation, _) => vec3(0.223, 0.025 + 0.021 * k, 0.311 + 0.07 * self.gather()),
-            (Smithing, 0) => vec3(-0.267 + 0.14 * d, 0.493 - 0.213 * d, 0.213 + 0.092 * d),
-            (Smithing, _) => vec3(0.205, 0.161 + 0.016 * (1. - d), 0.339),
+            (Excavation, 0) => vec3(-0.091 + 0.079 * k, 0.227 + 0.031 * w, 0.633 - 0.031 * w),
+            (Excavation, _) => vec3(0.148, 0.206 + 0.021 * k, 0.463 + 0.182 * self.gather()),
+            (Smithing, 0) => vec3(-0.267 + 0.14 * d, 0.528 - 0.235 * d, 0.429 + 0.021 * d),
+            (Smithing, _) => vec3(0.205, 0.184 + 0.016 * (1. - d), 0.402),
             (Alchemy, 0) => vec3(-0.276 + 0.07 * p, 0.17 + 0.284 * p, 0.32 + 0.074 * p),
             (Alchemy, _) => vec3(0.089 + 0.061 * (1. - p), 0.148 + 0.038 * p, 0.386),
             (Cooking, 0) => vec3(
                 -0.187 - 0.13 * f,
                 0.318 + 0.075 * f + 0.031 * k,
-                0.338 - 0.059 * w,
+                0.432 - 0.051 * w,
             ),
-            (Cooking, _) => vec3(0.164, 0.138 + 0.106 * f, 0.307 - 0.039 * k + 0.051 * f),
+            (Cooking, _) => vec3(0.164, 0.138 + 0.106 * f, 0.357 - 0.019 * k + 0.051 * f),
             (Woodworking, 0) => vec3(-0.176 + 0.102 * k, 0.26 + 0.041 * w, 0.398 - 0.04 * k),
             (Woodworking, _) => vec3(0.182 - 0.008 * k, 0.197 + 0.012 * w, 0.34 + 0.018 * w),
             (Jewelcrafting, 0) => vec3(-0.166 + 0.074 * k, 0.291 + 0.018 * w, 0.351 - 0.044 * w),
             (Jewelcrafting, _) => vec3(0.068, 0.231 + 0.011 * k, 0.394),
-            (Tailoring, 0) => vec3(-0.073 - 0.252 * s, 0.264 + 0.163 * s, 0.401 - 0.194 * s),
-            (Tailoring, _) => vec3(0.155 + 0.042 * s, 0.192 + 0.012 * s, 0.348 + 0.043 * s),
+            (Tailoring, 0) => vec3(-0.073 - 0.252 * s, 0.264 + 0.163 * s, 0.489 - 0.061 * s),
+            (Tailoring, _) => vec3(0.155 + 0.042 * s, 0.192 + 0.012 * s, 0.415 + 0.043 * s),
             (Leatherworking, 0) => vec3(-0.108 - 0.064 * s, 0.288 + 0.118 * s, 0.379 + 0.015 * k),
             (Leatherworking, _) => vec3(0.153, 0.172 + 0.011 * s, 0.364 + 0.025 * k),
             _ => Vec3::ZERO,
         }
     }
     pub fn bench_tool(self, pose: &Pose, i: usize) -> Mat4 {
-        let grip = pose[5 + 3 * i].transform_point3(vec3(0., -0.072, 0.021));
+        let grip = pose[5 + 3 * i].transform_point3(crate::actors::pose::palm_center(i));
         let frame = Mat4 {
             w_axis: grip.extend(1.),
             ..pose[1]
         };
+        frame * self.bench_rotation(i)
+    }
+    pub(super) fn bench_rotation(self, i: usize) -> Mat4 {
         let k = self.stroke();
         let s = self.stitch();
         let f = self.flip();
-        let rot = match (self.kind, i) {
+        match (self.kind, i) {
             (Excavation, 0) => ry(0.42 + 0.371 * k) * rx(1.81),
             (Excavation, _) => ry(-0.372) * rx(1.466),
             (Smithing, 0) => ry(0.185) * rx(0.13 + 1.529 * self.pick()),
@@ -94,8 +98,7 @@ impl Activity {
             (Leatherworking, 0) => rz(2.857 + 0.187 * s),
             (Leatherworking, _) => ry(-1.297) * rx(1.542),
             _ => Mat4::IDENTITY,
-        };
-        frame * rot
+        }
     }
 }
 #[cfg(test)]
@@ -147,8 +150,9 @@ mod tests {
                     let handle = tool.transform_point3(Vec3::ZERO);
                     assert!(tool.is_finite() && tool.determinant() > 0.99);
                     assert!(
-                        handle.distance(pose[5 + 3 * i].transform_point3(vec3(0., -0.072, 0.021)))
-                            < 0.0001
+                        handle.distance(
+                            pose[5 + 3 * i].transform_point3(crate::actors::pose::palm_center(i))
+                        ) < 0.0001
                     );
                     assert!(
                         handle.distance(pose[2].transform_point3(vec3(0., 0.116, 0.054))) > 0.222

@@ -4,7 +4,7 @@
 use crate::content::Rig;
 use glam::{Mat4, Vec3, vec3};
 use std::f32::consts::PI;
-pub const JOINTS: usize = 28;
+pub const JOINTS: usize = 30;
 pub type Pose = [Mat4; JOINTS];
 pub fn tr(x: f32, y: f32, z: f32) -> Mat4 {
     Mat4::from_translation(vec3(x, y, z))
@@ -35,13 +35,36 @@ pub(super) fn frame(start: Vec3, end: Vec3) -> Mat4 {
     let x = y.cross(z);
     Mat4::from_cols(x.extend(0.), y.extend(0.), z.extend(0.), start.extend(1.))
 }
-fn reach(shoulder: Vec3, goal: Vec3, side: f32) -> (Mat4, Mat4, Vec3) {
+// In wrist space the four knuckles follow +Z. This point is inside
+// the grasp, where a handle or rein crosses the middle of the fist.
+pub(super) fn palm_center(i: usize) -> Vec3 {
+    vec3(if i == 0 { 0.036 } else { -0.036 }, -0.076, 0.008)
+}
+fn work_grasp(activity: super::trades::Activity, i: usize, lower: Mat4) -> Mat4 {
+    // Limit deviation of the wrist as the thumb follows the tool.
+    // The remaining angle comes from the way the shaft crosses the palm.
+    let axis = activity.hand_axis(i);
+    let local = lower.transpose().transform_vector3(axis);
+    let yaw = local.x.atan2(local.z.max(0.38)) * 0.72;
+    let pitch = -local.y.clamp(-1., 1.).asin() * 0.61;
+    Mat4 {
+        w_axis: Vec3::ZERO.extend(1.),
+        ..lower
+    } * ry(yaw)
+        * rx(pitch)
+}
+fn reach(shoulder: Vec3, goal: Vec3, side: f32, open: f32) -> (Mat4, Mat4, Vec3) {
     let v = goal - shoulder;
     let axis = v.normalize_or_zero();
     let d = v.length().clamp(0.079, 0.588);
     let (upper, lower) = (0.304, 0.295);
     let along = (d * d + upper * upper - lower * lower) / (2. * d);
-    let pole = vec3(side * 0.236, -0.39, -0.95);
+    // The elbow moves out to make room for a cross-body grip.
+    let pole = vec3(
+        side * (0.236 + open * 0.971),
+        -0.39 - open * 0.294,
+        -0.95 + open * 0.951,
+    );
     let outward = (pole - axis * axis.dot(pole)).normalize_or_zero();
     let depth = (upper * upper - along * along).max(0.).sqrt();
     let elbow = shoulder + axis * along + outward * depth;
@@ -208,7 +231,7 @@ impl Action {
         }
         let mage = matches!(job, "spectre" | "cantor");
         if unarmed {
-            x = side * (0.333 * width + 0.009 * roll);
+            x = side * (0.161 * width + 0.212 + 0.009 * roll);
             y = -0.125 + 0.01 * weight - 0.012 * side * weight;
             z = 0.082 + 0.014 * gesture;
             tilt = side * 0.04;
@@ -298,9 +321,9 @@ impl Action {
             yaw = side * (0.28 * ready + 0.5 * strength);
             pitch += strength * 1.14;
         } else if class == 3 {
-            x = lerp(x, if lead { -0.794 } else { -0.093 }, aim);
-            y = lerp(y, if lead { 0.493 } else { 0.489 }, aim);
-            z = lerp(z, if lead { 0.31 } else { 0.183 }, aim);
+            x = lerp(x, if lead { -0.794 } else { 0.065 }, aim);
+            y = lerp(y, if lead { 0.507 } else { 0.511 }, aim);
+            z = lerp(z, if lead { 0.363 } else { 0.321 }, aim);
             tilt *= 1. - aim;
             yaw = lerp(yaw, if lead { -2.931 } else { -1.409 }, aim);
             pitch = lerp(pitch, if lead { 0. } else { 1.481 }, aim);
@@ -310,7 +333,7 @@ impl Action {
                 x += 0.188 * thrust;
                 y += if raise { 0.621 } else { 0.18 } * thrust;
                 z += if raise { 0.047 } else { 0.301 } * thrust;
-                pitch += if raise { -0.317 } else { 1.389 } * thrust + 0.39 * ready - 0.421 * pull;
+                pitch += if raise { -0.317 } else { 0.895 } * thrust + 0.39 * ready - 0.421 * pull;
                 tilt += pull * 0.439;
             } else {
                 let block = slot == 1 || slot == 2;
@@ -323,7 +346,7 @@ impl Action {
             y += if slot == 4 || slot == 2 { 0.598 } else { 0.372 } * thrust;
             z += 0.243 * thrust;
             tilt += 0.296 * thrust;
-            pitch += thrust * if slot == 4 { -0.24 } else { 0.726 } - 0.525 * pull;
+            pitch += thrust * if slot == 4 { -0.24 } else { 0.482 } - 0.525 * pull;
         } else {
             x -= 0.243 * thrust;
             y += 0.309 * thrust + 0.067 * ready;
@@ -493,7 +516,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             if unarmed || i == 1 && job.is_empty() && class != 0 {
                 hand.p = hand.p.lerp(
                     vec3(
-                        side * 0.36 * model.width,
+                        side * (0.061 * model.width + 0.333),
                         -0.121 + 0.031 * stride * side,
                         0.065 + side * 0.268 * stride,
                     ),
@@ -505,6 +528,42 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
                 hand.pitch -= ease * 0.226;
             }
         }
+        let handle = ry(hand.yaw) * rz(hand.tilt) * rx(hand.pitch);
+        let shaft = if class == 4 {
+            i == 0
+        } else if job.is_empty() {
+            !unarmed && (i == 0 || class == 0)
+        } else {
+            i == 0
+                && matches!(
+                    job,
+                    "keeper" | "captain" | "smith" | "miller" | "scholar" | "herbalist" | "ferry"
+                )
+        };
+        let contact = hand.p + vec3(0., -0.069, 0.029);
+        let mut grasp = if m.work.is_some() {
+            Some(rx(-1.039))
+        } else if mounted {
+            Some(ry(-side * 0.273) * rx(-1.175))
+        } else if shaft {
+            // Roll the grip around the shaft without bending the wrist
+            // through the bow's whole aiming turn.
+            Some(handle * ry(-0.493 * hand.yaw) * rx(-PI * 0.5))
+        } else {
+            None
+        };
+        if let Some(aligned) = grasp {
+            // Pose the elbow relative to the wrist. The authored track
+            // denotes the centre of the item in the closed hand.
+            let offset = if m.work.is_some() {
+                vec3(0., -0.069, 0.029)
+            } else if mounted {
+                vec3(0., -0.068, 0.039)
+            } else {
+                vec3(0., -0.067, 0.044)
+            };
+            hand.p += offset - aligned.transform_vector3(palm_center(i));
+        }
         // The shoulder blade follows a forward reach and lifts when the
         // hand passes shoulder height. The wrist follows through the swing.
         let reach_forward = smooth(0.135, 0.63, hand.p.z);
@@ -514,29 +573,59 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             0.412 + 0.006 * breath + 0.046 * rise + 0.011 * side * wave - 0.009 * weight * side,
             0.048 * reach_forward + side * 0.024 * wave,
         );
-        let (upper, lower, wrist) = reach(shoulder, hand.p, side);
+        // Leave room for the wrist between the palm and biceps when
+        // drawing the fist back for a strike.
+        if m.work.is_none() && !mounted {
+            let from = hand.p - shoulder;
+            let enough = if unarmed || i == 1 && job.is_empty() {
+                0.361
+            } else {
+                0.327
+            };
+            let extend = (enough - from.length()).max(0.);
+            let guide = (from + vec3(side * 0.042, -0.073, 0.091)).normalize_or_zero();
+            hand.p += guide * extend;
+        }
+        let spread = if mounted || unarmed && m.work.is_none() {
+            0.
+        } else {
+            (1. - smooth(0.097, 0.367, side * hand.p.x)).max(if m.work.is_some() {
+                0.483
+            } else {
+                0.
+            })
+        };
+        let (mut upper, mut lower, mut wrist) = reach(shoulder, hand.p, side, spread);
+        if let Some(activity) = m.work {
+            // The centre of the tool stays fixed even for a precision
+            // grip. Solve back from there to the wrist and elbow.
+            for _ in 0..3 {
+                let rotation = work_grasp(activity, i, lower);
+                let goal = contact - rotation.transform_vector3(palm_center(i));
+                (upper, lower, wrist) = reach(shoulder, goal, side, spread);
+                grasp = Some(rotation);
+            }
+        }
         b[arm] = b[1] * upper * Mat4::from_scale(vec3(0.88, 1., 0.94));
         b[arm + 1] = b[1] * lower;
-        let resting =
-            (unarmed || class == 2 && !unarmed && i == 1 && job.is_empty() || job == "courier")
-                && !mounted
-                && m.work.is_none();
-        let palm = if resting {
+        let resting = (unarmed || class != 0 && i == 1 && job.is_empty() || job == "courier")
+            && !mounted
+            && m.work.is_none();
+        let palm = if let Some(grasp) = grasp {
+            Mat4::from_translation(wrist) * grasp
+        } else if resting {
             let swing = (phase + 0.58).cos() * travel * side;
-            let swivel = ry(-side * (0.206 + 0.139 * ready))
+            let swivel = ry(side * (0.139 - 0.184 * ready))
                 * rz(hand.tilt * 0.35)
                 * rx(0.13 + 0.117 * swing);
             let aligned = lower * tr(0., -0.295, 0.) * swivel;
             let (_, rotation, _) = aligned.to_scale_rotation_translation();
-            let neutral = glam::Quat::from_rotation_x(-0.14);
+            let neutral =
+                glam::Quat::from_rotation_y(side * 0.374) * glam::Quat::from_rotation_x(-0.122);
             Mat4::from_translation(wrist)
                 * Mat4::from_quat(neutral.slerp(rotation, 0.49 + 0.43 * travel))
         } else {
-            let turn = if mounted || m.work.is_some() {
-                0.
-            } else {
-                hand.yaw.clamp(-0.7, 0.7) * 0.46
-            };
+            let turn = hand.yaw.clamp(-0.7, 0.7) * 0.46;
             Mat4::from_translation(wrist)
                 * ry(turn)
                 * rz(hand.tilt * 0.45)
@@ -547,8 +636,10 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         // opens the free hand on release and the rider holds the reins.
         let curl = if mounted || m.work.is_some() {
             0.98
+        } else if i == 1 && !unarmed && class != 0 && job.is_empty() {
+            0.479 + 0.162 * travel - 0.387 * thrust
         } else if resting {
-            0.26 + 0.057 * roll + 0.286 * travel + 0.53 * ready
+            0.36 + 0.061 * roll + 0.331 * travel + 0.302 * ready
         } else if i == 1 && class != 0 {
             0.52 - 0.42 * thrust
         } else {
@@ -562,9 +653,13 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             * tr(side * 0.017, -0.133, 0.)
             * rz(-side * curl * 1.23)
             * tr(-side * 0.017, 0.133, 0.);
-        let grip = palm.transform_point3(vec3(side * 0.005, -0.086, 0.014));
-        b[20 + i] =
-            b[1] * Mat4::from_translation(grip) * ry(hand.yaw) * rz(hand.tilt) * rx(hand.pitch);
+        b[28 + i] = b[arm + 2]
+            * tr(-side * 0.046, -0.032, 0.056)
+            * rz(-side * 0.09 * curl)
+            * rx(0.536 * curl)
+            * tr(side * 0.046, 0.032, -0.056);
+        let grip = palm.transform_point3(palm_center(i));
+        b[20 + i] = b[1] * Mat4::from_translation(grip) * handle;
         super::stride::Leg {
             travel,
             air,

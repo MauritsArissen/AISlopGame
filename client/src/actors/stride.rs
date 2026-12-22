@@ -40,9 +40,9 @@ impl Motion {
             animal::RIDE_STRIDE + (animal::TROT_STRIDE - animal::RIDE_STRIDE) * self.slow
         } else if animal {
             if self.pace > 0. {
-                self.pace * self.span.max(0.65)
+                super::wilds::distance(*self) * self.span.max(0.48)
             } else {
-                animal::HUNT_STRIDE * self.span.max(0.82)
+                STRIDE * self.span.max(0.82)
             }
         } else {
             (STRIDE + (WALK_STRIDE - STRIDE) * self.slow) * self.span.max(1.)
@@ -189,7 +189,12 @@ impl Leg {
             yaw = side * 0.21;
             pole = vec3(side * 0.61, 0., 1.);
         } else {
-            pole.x += side * self.landing * 0.11;
+            let brace = m
+                .work
+                .map(|a| smooth(0.045, 0.282, a.crouch()))
+                .unwrap_or(0.);
+            pole.x += side * (self.landing * 0.11 + 0.726 * brace);
+            goal.x += side * brace * 0.063;
         }
         let axis = (goal - hip).normalize_or_zero();
         let d = goal.distance(hip).clamp(0.08 * s, 0.8529 * s);
@@ -268,7 +273,7 @@ mod tests {
                 let mut horse = animal::gait("horse", m);
                 animal::reins(&mut horse, &b);
                 for i in 0..2 {
-                    let hand = b[5 + i * 3].transform_point3(vec3(0., -0.071, 0.029));
+                    let hand = b[5 + i * 3].transform_point3(palm_center(i));
                     let high = horse[20 + i * 2];
                     let low = horse[21 + i * 2];
                     assert!(

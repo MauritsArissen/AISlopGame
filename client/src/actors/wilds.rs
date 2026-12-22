@@ -1,8 +1,28 @@
 //! Native poses for the creatures of the three outer provinces. Pivots
 //! are the exact rest positions extracted by the art compiler.
-use super::pose::*;
+use super::{limb, pose::*};
 use glam::{Mat4, Vec3, vec3};
 use std::f32::consts::{PI, TAU};
+pub fn pace(family: u32) -> f32 {
+    match family {
+        12 => 1.934,
+        13 => 1.621,
+        16 => 1.211,
+        17 => 1.045,
+        18 => 1.712,
+        19 => 1.737,
+        20 => 1.83,
+        21 => 1.391,
+        22 => 1.447,
+        23 => 1.132,
+        24 => 2.79,
+        25 => 1.114,
+        _ => 0.,
+    }
+}
+pub(super) fn distance(m: Motion) -> f32 {
+    m.pace.max(1.0) * (1. - 0.437 * m.slow)
+}
 type Points = [Vec3; JOINTS];
 fn at(p: Vec3) -> Mat4 {
     Mat4::from_translation(p)
@@ -24,7 +44,7 @@ pub fn pose(family: u32, points: &[[f32; 3]], mut m: Motion) -> Pose {
     let mut b = [Mat4::IDENTITY; JOINTS];
     let strike = (PI * m.cast).sin().max(0.);
     match family {
-        20 | 21 | 25 => quadruped(&mut b, &pivots, m, family, strike),
+        12 | 13 | 18 | 20 | 21 | 25 => quadruped(&mut b, &pivots, m, family, strike),
         22 => bird(&mut b, &pivots, m, strike),
         23 => scarab(&mut b, &pivots, m, strike),
         24 => snake(&mut b, &pivots, m, strike),
@@ -42,54 +62,82 @@ fn stride(phase: f32, distance: f32, duty: f32) -> (f32, f32) {
     }
     let k = (u - duty) / (1. - duty);
     let wave = (PI * k).sin();
-    ((smooth(0., 1., k) - 0.5) * amplitude, wave * wave)
+    // Match ground velocity at both ends. Let the toes roll behind the
+    // heel only briefly before pulling the foot through.
+    let sweep = distance * (1. - duty) * k * (1. - k) * (2. * k - 1.);
+    let roll = (1. - 12. * k * (1. - k)).max(0.).powi(2);
+    (
+        (smooth(0., 1., k) - 0.5) * amplitude + sweep * roll,
+        wave * wave,
+    )
 }
 fn quadruped(b: &mut Pose, p: &Points, m: Motion, f: u32, strike: f32) {
     let deer = f == 20;
+    let wolf = f == 12;
+    let lower = matches!(f, 13 | 18);
     let otter = f == 25;
     let s = m.speed;
     let h = m.windup;
     let gait = m.phase;
     let spring = (gait * 2. - 0.74).cos();
     let breath = (2.18 * m.t).sin();
-    let dip = if deer { 0.12 } else { 0.073 };
-    let bounce = if deer {
-        0.055
-    } else if otter {
-        0.021
-    } else {
-        0.031
+    let (dip, bounce, lunge, lean) = match f {
+        20 => (0.123, 0.049, 0.201, 0.121),
+        12 => (0.064, 0.039, 0.222, 0.224),
+        13 => (0.042, 0.026, 0.142, 0.064),
+        18 => (0.071, 0.034, 0.177, 0.061),
+        25 => (0.019, 0.014, 0.123, 0.049),
+        _ => (0.04, 0.021, 0.154, 0.103),
     };
-    let lunge = if deer { 0.201 } else { 0.228 };
-    let lean = if deer { 0.185 } else { 0.242 };
+    let motion = s * (1. - 0.546 * m.slow);
+    let pitch = spring * 0.017 * motion + (if otter { 0.037 } else { 0.066 }) * gait.sin() * motion;
+    let angle = -lean * h + strike * (if otter { 0.041 } else { 0.089 }) + pitch;
     b[0] = at(p[0]
         + vec3(
             0.,
-            0.008 * breath - dip * h + (spring - 0.541) * s * bounce + strike * bounce,
-            strike * lunge - 0.056 * h,
+            0.007 * breath - dip * h + (spring - 0.381) * motion * bounce + strike * bounce,
+            strike * lunge - 0.052 * h,
         ))
-        * rx(-lean * h + strike * 0.124 + 0.079 * gait.sin() * s)
+        * rx(angle)
         * rz(0.046 * s * gait.cos());
     b[17] = link(b, p, 0, 17)
-        * rx(
-            (if deer { 0.871 } else { 0.161 }) * h + 0.207 * strike - 0.077 * s * spring
-                + 0.022 * breath,
-        );
+        * rx((if deer {
+            0.871
+        } else if lower {
+            0.424
+        } else {
+            0.161
+        }) * h
+            + (if f == 13 {
+                -0.071
+            } else if lower {
+                -0.194
+            } else {
+                0.207
+            }) * strike
+            - 0.077 * s * spring
+            + 0.022 * breath);
     let glance = (m.t * 1.271 + 0.77 * (2.37 * m.t).sin()).sin();
     b[1] = link(b, p, 17, 1)
-        * ry((0.193 - 0.09 * s) * glance * (1. - h))
-        * rx(
-            0.022 * breath + 0.034 * s * spring + (if deer { 0.36 } else { -0.277 }) * h
-                - 0.244 * strike,
-        );
+        * ry((0.193 - 0.09 * s - 0.115 * strike) * glance * (1. - h))
+        * rx(0.022 * breath
+            + 0.034 * s * spring
+            + (if deer {
+                0.36
+            } else if lower {
+                0.284
+            } else {
+                -0.277
+            }) * h
+            - (if f == 13 { 0.181 } else { 0.244 }) * strike);
     for j in 18..=19 {
         let side = if j == 18 { 1. } else { -1. };
         let flick = (m.t * 2. + side).cos().max(0.).powi(19);
         b[j] = link(b, p, 1, j)
             * rz(-side * (0.092 * breath - 0.41 * flick))
-            * rx(-0.541 * h - 0.269 * strike);
+            * rx(-0.541 * h - (if f == 13 { 0.069 } else { 0.269 }) * strike);
     }
-    let wag = (if deer {
+    let wag = (if deer || lower {
         0.153
     } else if otter {
         0.299
@@ -99,58 +147,60 @@ fn quadruped(b: &mut Pose, p: &Points, m: Motion, f: u32, strike: f32) {
     for j in 14..=16 {
         let k = (j - 14) as f32;
         let t = m.t * 2.844 - 0.822 * k;
+        // Lift the root of a long tail as the haunches compress. The
+        // tip still trails the motion of the body by two beats.
+        let lift = if j == 14 && (otter || wolf) {
+            (0.057 - angle * 2.08 + dip * h * 2.1).max(0.) + motion * 0.067
+        } else {
+            0.
+        };
         b[j] = link(b, p, if j == 14 { 0 } else { j - 1 }, j)
             * ry(wag * (t.sin() + 0.34 * s * (gait - k).sin()))
-            * rx(if otter {
-                0.019 + 0.013 * (t + k).cos()
-            } else {
-                0.109 * (t + 0.029).cos() + 0.079 * h
-            });
+            * rx(lift
+                + if otter {
+                    0.057 + 0.048 * (t + k).cos()
+                } else {
+                    0.078 * (t + 0.029).cos() + 0.041 * h
+                });
+    }
+    if wolf || f == 13 {
+        let open = if wolf {
+            0.015 + 0.096 * s + 0.13 * h + 0.142 * strike + 0.014 * breath
+        } else {
+            0.058 * h + 0.075 * strike
+        };
+        b[20] = link(b, p, 1, 20) * rx(open);
     }
     for i in 0..4 {
         let j = 2 + 3 * i;
-        let offset = [0., 0.5, 0.5, 0.][i] + if i >= 2 { 0.119 * m.slow } else { 0. };
-        let (reach, lift) = stride(
-            gait + offset * TAU,
-            m.pace.max(1.11),
-            0.315 + 0.106 * m.slow,
-        );
         let fore = i < 2;
-        let origin = link(b, p, 0, j).w_axis.truncate();
-        let lower = p[j + 1] - p[j];
-        let foot = p[j + 2] - p[j + 1];
-        let floor = m.hooves[i].clamp(-0.153, 0.135);
-        let lift_height = if deer {
-            0.226
-        } else if otter {
-            0.081
+        let offset = [0., 0.5, 0.5, 0.][i] - if fore { 0. } else { 0.173 * m.slow };
+        let (reach, lift) = stride(gait + offset * TAU, distance(m), 0.294 + 0.192 * m.slow);
+        let start = link(b, p, 0, j).w_axis.truncate();
+        let lift_height = match f {
+            20 => 0.222,
+            12 => 0.155,
+            13 => 0.084,
+            18 => 0.125,
+            25 => 0.059,
+            _ => 0.083,
+        };
+        let hock = p[j + 1] - p[j];
+        let ankle = p[j + 2] - p[j + 1];
+        let clearance = lift_height * s * lift * (1. - 0.42 * m.slow);
+        let floor = m.hooves[i].clamp(-0.174, 0.159);
+        let attack = if fore { lunge * 1.35 } else { lunge * 0.44 };
+        let depth = if fore {
+            lift_height * strike * 0.81
         } else {
-            0.129
+            0.
         };
-        let goal = p[j + 2]
-            + vec3(0., floor + s * lift * lift_height, reach * s)
-            + if fore {
-                vec3(0., strike * lift_height * 0.82, strike * 0.308)
-            } else {
-                Vec3::Z * strike * 0.086
-            };
-        let mut delta = goal - origin;
-        delta.x = 0.;
-        let (l, r) = (lower.length(), foot.length());
-        let stretch = (delta.length() / (l + r - 0.001)).clamp(1., 1.16);
-        let d = (delta.length() / stretch).clamp((l - r).abs() + 0.001, l + r - 0.001);
-        let theta = |a: Vec3| (-a.z).atan2(-a.y);
-        let bend = |x: f32, y: f32| {
-            ((x * x + d * d - y * y) / (2. * x * d))
-                .clamp(-1., 1.)
-                .acos()
-        };
-        let angle = theta(delta);
-        b[j] = at(origin) * rx(angle + bend(l, r) - theta(lower)) * scale(stretch);
-        b[j + 1] = at(b[j].transform_point3(lower))
-            * rx(angle - bend(r, l) - theta(foot))
-            * scale(stretch);
-        b[j + 2] = at(b[j + 1].transform_point3(foot)) * rx(0.65 * s * lift);
+        let goal = p[j + 2] + vec3(0., floor + clearance + depth, reach * s + attack * strike);
+        let [upper, lower] = limb::solve(hock, ankle, start, goal, Vec3::NEG_Z, 0.419);
+        b[j] = upper;
+        b[j + 1] = lower;
+        let roll = if otter { 1.979 } else { 2.44 };
+        b[j + 2] = at(goal) * rx(roll * clearance);
     }
 }
 fn bird(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
@@ -180,11 +230,23 @@ fn bird(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
     b[3] = link(b, p, 0, 3) * rx(-1.782 + show * 1.394);
     for i in 0..2 {
         let side = i as f32 * 2. - 1.;
-        let phase = run + i as f32 * PI;
-        let lift = (0.5 - phase.cos() * 0.5) * s;
-        let swing = 0.871 * s * phase.sin();
-        b[4 + i * 2] = link(b, p, 0, 4 + i * 2) * rz(-0.064 * s * run.sin()) * rx(swing);
-        b[5 + i * 2] = link(b, p, 4 + i * 2, 5 + i * 2) * rx(-0.641 * swing + 0.435 * lift);
+        let j = 4 + i * 2;
+        let foot = 23 + i;
+        let (reach, lift) = stride(run + i as f32 * PI, distance(m), 0.359 + 0.167 * m.slow);
+        let start = link(b, p, 0, j).w_axis.truncate();
+        let height = 0.119 * (1. - 0.41 * m.slow) * s * lift;
+        let goal = p[foot] + vec3(0., height + m.hooves[i], s * reach + 0.123 * strike);
+        let [hip, knee] = limb::solve(
+            p[j + 1] - p[j],
+            p[foot] - p[j + 1],
+            start,
+            goal,
+            Vec3::NEG_Z,
+            0.45,
+        );
+        b[j] = hip;
+        b[j + 1] = knee;
+        b[foot] = at(goal) * rx(height * 2.831);
         let flutter = (time * 14.).cos();
         let open = 0.118 + 0.224 * s + 0.84 * m.windup + (1.251 + 0.227 * flutter) * strike;
         b[8 + i] =
@@ -216,11 +278,41 @@ fn scarab(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
         // Alternating tripods support the shell while the other feet
         // travel in a single arc, releasing the leading claws first.
         let phase = step + if [0, 3, 4].contains(&j) { 0. } else { PI };
-        let (reach, lift) = stride(phase, 1.14, 0.467);
-        let rise = 0.36 * lift * s + if j < 2 { strike * 0.863 } else { 0. };
-        b[k] = link(b, p, 0, k) * ry(-side * reach * s * 1.78) * rz(side * (rise - h * 0.222));
-        b[k + 1] = link(b, p, k, k + 1) * rz(-side * rise * 0.67);
-        b[k + 2] = link(b, p, k + 1, k + 2) * rz(-side * rise * 0.325);
+        let (reach, lift) = stride(phase, distance(m), 0.395 + 0.117 * m.slow);
+        let start = link(b, p, 0, k).w_axis.truncate();
+        let floor = (m.hooves[j % 2] * (6 - 3 * (j / 2)) as f32
+            + m.hooves[j % 2 + 2] * (3 * (j / 2)) as f32)
+            / 6.;
+        let rise = 0.144 * s * lift * (1. - 0.41 * m.slow);
+        let goal = p[k + 2]
+            + vec3(0., floor + rise, s * reach)
+            + if j < 2 {
+                vec3(side * 0.082 * strike, strike * 0.198, strike * 0.478)
+            } else {
+                Vec3::Z * strike * 0.156
+            };
+        let pole = vec3(
+            side * 0.59,
+            1.,
+            if j < 2 {
+                0.176
+            } else if j < 4 {
+                0.
+            } else {
+                -0.176
+            },
+        );
+        let [leg, claw] = limb::solve(
+            p[k + 1] - p[k],
+            p[k + 2] - p[k + 1],
+            start,
+            goal,
+            pole,
+            0.331,
+        );
+        b[k] = leg;
+        b[k + 1] = claw;
+        b[k + 2] = at(goal) * rz(-side * rise * 1.132);
     }
     for i in 0..2 {
         let side = if i == 0 { -1. } else { 1. };
@@ -257,11 +349,83 @@ fn snake(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planted_feet_follow_distance_and_articulated_legs_return_to_ground() {
+        for slow in [0., 0.35, 1.] {
+            let m = Motion {
+                slow,
+                pace: pace(12),
+                ..Default::default()
+            };
+            let length = distance(m);
+            let coverage = 0.294 + 0.192 * slow;
+            let (start, _) = stride(0., length, coverage);
+            for k in 0..=96 {
+                let u = k as f32 / 96.;
+                let (z, y) = stride(TAU * u, length, coverage);
+                assert!((0. ..=1.).contains(&y));
+                if u <= coverage {
+                    assert!(y < 0.0001 && (z + length * u - start).abs() < 0.0001);
+                }
+            }
+            for t in [0., coverage, 1.] {
+                let a = stride(TAU * t - 0.0001, length, coverage);
+                let b = stride(TAU * t + 0.0001, length, coverage);
+                assert!((a.0 - b.0).abs() < 0.001 && (a.1 - b.1).abs() < 0.001);
+            }
+        }
+        let r = crate::content::Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
+        for (id, p) in &r.pivots {
+            let family = r.beasts.get(id).map_or(12, |a| a.1);
+            let feet: &[usize] = match family {
+                12 | 13 | 18 | 20 | 21 | 25 => &[4, 7, 10, 13],
+                22 => &[23, 24],
+                23 => &[4, 7, 10, 13, 16, 19],
+                _ => continue,
+            };
+            for slow in [0., 1.] {
+                for i in 0..=60 {
+                    let t = i as f32 / 60.;
+                    let base = Motion {
+                        t: t * 7.,
+                        phase: t * TAU,
+                        slow,
+                        pace: pace(family),
+                        ..Default::default()
+                    };
+                    for motion in [
+                        Motion { speed: 1., ..base },
+                        Motion { cast: t, ..base },
+                        Motion { windup: t, ..base },
+                    ] {
+                        let b = pose(family, p, motion);
+                        for &j in feet {
+                            let foot = b[j].w_axis.truncate();
+                            let y = p[j][1];
+                            assert!(
+                                foot.y >= y - 0.001 && foot.y <= y + 0.25,
+                                "{id} {i} {j} {foot:?}"
+                            );
+                            let parent = match family {
+                                22 => 5 + 2 * (j - 23),
+                                _ => j - 1,
+                            };
+                            let toe = b[parent].transform_point3(
+                                Vec3::from_array(p[j]) - Vec3::from_array(p[parent]),
+                            );
+                            assert!(toe.distance(foot) < 0.001, "{id} {j} {foot:?} {toe:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn provincial_creatures_survive_the_gait_and_attack_cycle() {
         let r = crate::content::Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
         for (id, points) in &r.pivots {
-            let family = r.beasts[id].1;
+            let family = r.beasts.get(id).map_or(12, |a| a.1);
             for k in 0..=96 {
                 let u = k as f32 / 96.;
                 let m = Motion {

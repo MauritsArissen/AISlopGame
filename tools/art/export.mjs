@@ -16,7 +16,7 @@ import {cobra} from './models/wild/cobra.mjs'
 import {scarab} from './models/wild/scarab.mjs'
 import {companion} from './models/company.mjs'
 import {passKinds,wildlife} from './models/wildlife.mjs'
-import {huntKinds,hunted} from './models/hunt.mjs'
+import {packKinds,pack} from './models/wild/pack.mjs'
 import {horseBind} from './models/destrier.mjs'
 import {charger} from './models/stable.mjs'
 import {workshop} from './models/workshop.mjs'
@@ -105,22 +105,24 @@ function animal(key,m){
  mesh(key,m)
  const o=guilds.find(o=>o.species===key)
  if(!o)return
- if(key==='wolf')m=hunted(key,['6e7793','3d3449','ebd7be','ccb777'])
- if(key==='boar')m=hunted(key,['e17b65','98403a','fdd995','f4b032'])
+ if(packKinds.includes(key))m=pack(key,true).mesh
  mesh('friend/'+o.friend,companion(m,key))
 }
 const pivots={}
-for(const [id,[,family]] of Object.entries(wilds)){
- const body=({20:beast,21:beast,22:peafowl,23:scarab,24:cobra,25:beast})[family](id)
+function rigAnimal(id,body){
  animal(id,body.mesh)
  pivots[id]=body.joints
  put('bind/'+id,Buffer.from(JSON.stringify(body.bind)),true)
+}
+for(const [id,[,family]] of Object.entries(wilds)){
+ const make=({20:beast,21:beast,22:peafowl,23:scarab,24:cobra,25:beast})[family]
+ rigAnimal(id,make(id))
 }
 for(const type of passKinds)animal(type,wildlife(type))
 mesh('horse',charger())
 for(const {id} of barding)mesh('horse/'+id,charger(id))
 put('bind/horse',Buffer.from(JSON.stringify(horseBind())),true)
-for(const type of huntKinds)animal(type,hunted(type))
+for(const type of packKinds)rigAnimal(type,pack(type))
 for(const type of Object.keys(orders)){
  const a={c:4,type}
  rigs[type]=identity(a)

@@ -3,6 +3,7 @@
 // finger webs share edges across the palm. No capped limb is buried in a joint.
 import {TAU,PI,T,S,Z,chain,point,I} from '../../render/math.mjs'
 import {Cage,inverseBind,paintWeights as mix} from '../../render/cage.mjs'
+import {feather,ease} from '../../render/weights.mjs'
 import {contour,complexion} from './face.mjs'
 import {unveiled} from './visors.mjs'
 import {hue,shade,skin,ink,fabric,metal,leather,sole,signed} from './sculpt.mjs'
@@ -24,14 +25,14 @@ function stance(a,i){
  return chain(T(x,-.052,0),Z(s*.095),T(-x,.052,0))
 }
 function bind(a){
- const frames=Array.from({length:28},I)
+ const frames=Array.from({length:30},I)
  frames[2]=T(0,nape,.021)
  for(let i=0;i<2;i++){
   const x=center(a,side(i)),leg=.117*a.width*side(i)
   const rotation=reach(a,i)
   frames[3+i*3]=chain(rotation,T(x,.419,0),S(.88,1,.94))
   frames[4+i*3]=chain(rotation,T(x,.115,0))
-  frames[5+i*3]=frames[24+i]=frames[26+i]=chain(rotation,T(x,-.18,0))
+  frames[5+i*3]=frames[24+i]=frames[26+i]=frames[28+i]=chain(rotation,T(x,-.18,0))
   const spread=stance(a,i)
   frames[9+i*3]=chain(spread,T(leg,-.052,0))
   frames[10+i*3]=chain(spread,T(leg,-.481,0))
@@ -148,20 +149,21 @@ function digits(m,a,rim,s,j,x){
  // The distal palm contour has four knuckles on each side. Each web
  // edge is shared between neighbouring fingers, leaving no caps.
  const cuts=[0,1,2,3,4].map(i=>{
-  const z=.078-.037*i,y=-.277+.002*abs(i-1.6)+.001*i
+  const z=.078-.037*i,y=-.269+.002*abs(i-1.6)+.001*i
   return [1,-1].map(k=>m.vertex([x+(.038*k+.017*s)*(i===0||i===4?.77:1),y,z],j,.96))
  })
  const palm=[...cuts.map(r=>r[0]),...cuts.map(r=>r[1]).reverse()]
  m.join([...rim.slice(1),rim[0]],palm,'hands:palm')
  for(let f=0;f<4;f++){
-  const length=[.074,.081,.076,.061][f],w=[.0176,.0182,.0178,.016][f],z=.059-f*.037
+  const length=[.077,.084,.076,.062][f],w=[.0169,.0171,.0168,.0156][f],z=.059-f*.037
   const i=s>0?1:0
   let prev=[...cuts[f],...cuts[f+1].slice().reverse()]
-  for(const [u,curl,r] of [[.14,.017,1.05],[.36,.018,1],[.51,.017,1.03],[.68,.016,.95],[.94,.014,.85],[1,.013,.56]]){
+  for(const [u,curl,r] of [[.14,.017,1],[.36,.018,1],[.51,.017,1.03],[.68,.016,.95],[.94,.014,.85],[1,.013,.56]]){
    const loop=arc(8,t=>{
     const v=PI*.25-t
-    const wt=u<.45?mix(j,24+i,Math.min(1,u*2.88)):mix(24+i,26+i,Math.min(1,(u-.45)*4))
-    return m.vertex([x+s*curl+sin(v)*w*r,-.275-u*length+.001*f,z+cos(v)*w*r+.002*u*(1.5-f)],wt,.8+.16*abs(cos(v)))
+    const flex=u+.025*(f-1)
+    const wt=flex<.45?mix(j,24+i,min(1,flex*2.88)):mix(24+i,26+i,min(1,(flex-.45)*4))
+    return m.vertex([x+s*(curl-u*u*(.001+.0015*f))+sin(v)*w*r,-.275-u*length+.001*f,z+cos(v)*w*r+.002*u*(1.5-f)],wt,.8+.16*abs(cos(v)))
    })
    // Start at the outside-front corner and run towards the inside.
    m.join(prev,loop,'hands:finger')
@@ -218,8 +220,13 @@ function arm(m,a,torso,i){
  // Traverse the saddle joint from its anterior edge towards the outside.
  const first=thumb.indexOf(palm[1][0])
  thumb=[...thumb.slice(first),...thumb.slice(0,first)]
- for(const [px,y,z,w] of [[-.061,-.205,.061,.027],[-.079,-.224,.073,.026],[-.081,-.242,.077,.022],[-.079,-.256,.07,.017],[-.076,-.26,.064,.009]]){
-  const next=arc(8,t=>m.vertex([x+s*px+sin(t)*w*.647,y-s*sin(t)*w*.744,z+w*cos(t)],upper+2,.98+.11*cos(t)))
+ // Trace the radial edge of the palm, joint and pad of the thumb.
+ for(const [px,y,z,w,flex] of [
+  [-.054,-.209,.057,.027,.064],[-.062,-.224,.074,.025,.413],
+  [-.068,-.245,.084,.021,.78],[-.072,-.261,.084,.022,.952],
+  [-.075,-.279,.078,.018,1],[-.073,-.287,.073,.014,1],[-.071,-.292,.071,.007,1]
+ ]){
+  const next=arc(8,t=>m.vertex([x+s*px+sin(t)*w*.647,y-s*sin(t)*w*.744,z+w*cos(t)],mix(upper+2,28+i,flex),.97+.119*cos(t)))
   m.join(thumb,next,'hands:thumb')
   thumb=next
  }
@@ -234,7 +241,16 @@ export function sculptBody(a){
  const correct=skull(m,a,rings.at(-1))
  legs(m,a,rings)
  for(let i=0;i<2;i++)arm(m,a,rings,i)
- return m.finish(1,correct)
+ return feather(m.finish(1,correct),(x,y)=>{
+  // Measure distance along the angled arm in the bind pose. Shorten
+  // the radius across the wrist and hand to keep finger curls local.
+  const length=.618*(abs(x)-.253)+.786*(.419-y)
+  const hand=ease((length-.353)*4.11)*ease((abs(x)-.278)*9.1)
+  const fingers=ease((length-.582)*9.4)*ease((abs(x)-.397)*9)
+  const shoulder=ease((.635-y)*6)
+  const heels=ease((y+.918)*3.58)
+  return (.423-.033*ease((y+.049)*8))*(1-.72*hand)*(1-.86*fingers)*heels*shoulder*(.889+.111*ease((.01-y)*5))
+ },.44,-.264)
 }
 
 const bodies=new Map()

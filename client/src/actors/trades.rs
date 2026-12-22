@@ -147,7 +147,7 @@ impl Activity {
             Trade::Fishing => 0.,
             Trade::Mining => self.pick() * 0.06,
             Trade::Herbalism => self.gather() * 0.289,
-            Trade::Excavation => self.gather() * 0.336,
+            Trade::Excavation => self.gather() * 0.264,
             Trade::Woodcutting => self.pick() * 0.103,
             Trade::Smithing => self.pick() * 0.038,
             _ => 0.,
@@ -164,12 +164,12 @@ impl Activity {
             let (rest, reach) = if i == 0 {
                 (
                     vec3(-0.26, 0.006, 0.329),
-                    vec3(-0.19 + 0.164 * swing, -0.063, 0.324 - 0.098 * swing),
+                    vec3(-0.086 + 0.07 * swing, 0.191, 0.645 - 0.025 * swing),
                 )
             } else {
                 (
-                    vec3(0.307, 0.036, 0.175),
-                    vec3(0.199, -0.015, 0.257 + 0.087 * swing),
+                    vec3(0.307, 0.045, 0.299),
+                    vec3(0.128, 0.195, 0.607 + 0.034 * swing),
                 )
             };
             return rest.lerp(reach, lean);
@@ -182,7 +182,7 @@ impl Activity {
                     vec3(
                         0.154,
                         0.168 + 0.027 * (self.elapsed * 6.4).sin() + reel * 0.082,
-                        0.295,
+                        0.373,
                     ),
                     0.16 + 1.178 * cast - 0.492 * reel,
                 )
@@ -190,7 +190,7 @@ impl Activity {
             Trade::Woodcutting => {
                 let d = self.pick();
                 (
-                    vec3(-0.174 + 0.29 * d, 0.449 - 0.418 * d, 0.334 - 0.043 * d),
+                    vec3(-0.127 + 0.233 * d, 0.451 - 0.337 * d, 0.419 - 0.063 * d),
                     -0.204 + 2.036 * d,
                 )
             }
@@ -200,7 +200,7 @@ impl Activity {
                     vec3(
                         -0.027 + 0.147 * down,
                         0.406 - 0.35 * down,
-                        0.369 - 0.043 * down,
+                        0.436 - 0.061 * down,
                     ),
                     0.076 + 1.589 * down,
                 )
@@ -212,11 +212,20 @@ impl Activity {
             grip
         }
     }
+    pub(super) fn hand_axis(self, i: usize) -> Vec3 {
+        if self.kind.tools().1.is_some() {
+            return self.bench_rotation(i).y_axis.truncate();
+        }
+        if self.kind == Trade::Herbalism {
+            return Vec3::Z;
+        }
+        (self.wrist(0) - self.wrist(1)).normalize()
+    }
     pub fn transform(self, pose: &Pose) -> Mat4 {
         if self.kind.tools().1.is_some() {
             return self.bench_tool(pose, 0);
         }
-        let grip = |k: usize| pose[k].transform_point3(vec3(0., -0.072, 0.021));
+        let grip = |k: usize| pose[k].transform_point3(super::pose::palm_center((k - 5) / 3));
         if self.kind == Trade::Herbalism {
             return Mat4::from_translation(grip(5))
                 * ry(0.47 * (self.progress() * TAU * 2.35).sin())
@@ -315,7 +324,8 @@ mod tests {
                     let d = local.distance(vec3(0., local.y.clamp(-0.26, 1.14), 0.));
                     assert!(d > 0.26, "{kind:?} phase {i} reaches the head at {d}m");
                     for bone in [5, 8] {
-                        let hand = pose[bone].transform_point3(vec3(0., -0.072, 0.021));
+                        let hand = pose[bone]
+                            .transform_point3(crate::actors::pose::palm_center((bone - 5) / 3));
                         let local = tool.inverse().transform_point3(hand);
                         assert!(local.x.abs() + local.z.abs() < 0.0001);
                         assert!((-0.01..0.35).contains(&local.y))

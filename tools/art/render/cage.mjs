@@ -22,7 +22,7 @@ export function paintWeights(i,j,u){
 export function encode(weights){
  const w=Object.entries(weights).filter(([j,t])=>t>1e-6).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,4)
  const total=w.reduce((n,[,t])=>n+t,0)
- if(!total||w.some(([id,t])=>!(id>=0&&id<28&&Number.isFinite(t))))throw Error('Invalid joint influence')
+ if(!total||w.some(([id,t])=>!(id>=0&&id<30&&Number.isFinite(t))))throw Error('Invalid joint influence')
  let ids=0,packed=0,left=255
  for(let k=0;k<4;k++){
   const [id,t]=w[k]||[0,0]

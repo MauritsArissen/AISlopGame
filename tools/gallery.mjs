@@ -329,6 +329,9 @@ for(const {x,z,form} of landmarks){
 }
 for(const [i,kind] of Object.keys(beasts).entries()){
  const big=bosses.includes(kind)
+ for(const [suffix,angle,mode] of [['face',-.11,{}],['side',-1.383,{}],['roar',-.252,{cast:.57}],['brace',-.591,{warning:1}],...Array.from({length:8},(_,j)=>['run'+j,-1.469,{run:1,phase:j*Math.PI/4}])]){
+  add('study-'+kind+'-'+suffix,{world:false,point:[0,-28],pitch:.158,yaw:0,distance:big?6.96:4.85,age:.14,study:{angle,...mode},setup:({mob},p)=>({target:mob(kind,p.x,p.z)})})
+ }
  const huge=['king','queen','redmast','crucible'].includes(kind)
  const standing=beasts[kind][1]===14||beasts[kind][1]===15
  add('mob-'+kind,{c:i%4,world:false,point:[-.8,-28],pitch:huge?.105:standing?.169:.256,distance:huge?6.43:big?4.97:3.97,age:.14,gear:{weapon:'starter'+i%4},setup:({mob},p)=>{
@@ -378,10 +381,18 @@ for (const [name,opts] of [
 for(let i=0;i<8;i++){
  const c=i%4,style=i>>2,settings={c,style,world:false,point:[0,-28],pitch:.132,yaw:3.37,distance:4.29,pose:1+i*.851}
  add('form'+i,settings)
+ add('hand'+i,{...settings,distance:2.368,pitch:.279,yaw:3.32-i*Math.PI/12})
+ add('hold'+i,{...settings,distance:2.752,pitch:.238,yaw:3.53-i*.179,gear:{weapon:'starter'+c}})
+ add('detail'+i,{...settings,distance:2.213,pitch:0,yaw:3.31+(i%3)*.286})
+ add('rein'+i,{...settings,distance:3.482,pitch:.162,yaw:2.38-i*.21,heroState:{mounted:true}})
  add('fit'+i,{...settings,gear:kit,yaw:3.41+i*.145})
  add('turn'+i,{...settings,yaw:Math.PI*i/4,run:1,phase:Math.PI*i/4,distance:4.64})
  add('horse'+i,{...settings,yaw:Math.PI*i/4,distance:5.72,heroState:{mounted:true}})
  add('canter'+i,{...settings,yaw:1.55,distance:6.11,heroState:{mounted:true},run:1,phase:Math.PI*i/4})
+ add('bridle'+i,{...settings,yaw:1.55,distance:6.11,heroState:{mounted:true},run:1,slow:1,phase:Math.PI*i/4})
+ add('fence'+i,{...settings,yaw:1.55,distance:6.11,heroState:{mounted:true},run:1,air:i*.75/8,phase:Math.PI*i/4})
+ add('ambleform'+i,{...settings,yaw:1.52,distance:4.71,run:1,slow:1,phase:Math.PI*i/4})
+ add('sprint'+i,{...settings,yaw:1.52,distance:4.71,run:1,phase:Math.PI*i/4})
 }
 for(const n of npcs.filter(n=>n.room)){
  const yaw=n.angle

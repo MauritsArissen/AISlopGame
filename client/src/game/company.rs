@@ -28,18 +28,6 @@ pub struct Companion {
     side: f32,
 }
 
-pub fn pace(family: u32) -> f32 {
-    match family {
-        20 => 1.83,
-        21 => 1.391,
-        22 => 1.447,
-        23 => 1.132,
-        24 => 2.79,
-        25 => 1.114,
-        _ => 0.,
-    }
-}
-
 impl Companion {
     pub fn new(
         o: &Guild,
@@ -78,7 +66,7 @@ impl Companion {
             side: 1.,
             motion: Motion {
                 t: seed,
-                pace: pace(r.beasts[&o.species].1),
+                pace: crate::actors::pace(r.beasts[&o.species].1),
                 span: size,
                 ..Default::default()
             },

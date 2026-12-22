@@ -3,7 +3,6 @@
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {gilt,edge,dark,leather,gem,emblem} from './regalia.mjs'
-import {ramBody} from './fauna.mjs'
 
 const sides=[-1,1],ink='21172c',ivory='fff1cc'
 const profile=(m,tint,rows,n=12,tex=14)=>m.at(X(PI/2),()=>m.loft(rows,n,tint,tex))
@@ -198,58 +197,10 @@ export function crab(m,type){
  }
 }
 
-export function ram(m,type){
- const hot=type==='copperhorn',boss=type==='flue'
- const coat=hot?'824034':boss?'917154':'8e94a0',wool=hot?'db682d':boss?'fee2ac':'dbebef'
- const core=hot?'ff6d28':boss?'ffbb39':'73d6de'
- const hide=hot?'3e2732':boss?'553429':'383444'
- // Wool tufts are clustered along the two shoulder blades, throat and rump.
- for(const s of sides){
-  for(let k=0;k<8;k++){
-   let t=k/8,x=(.136+.115*Math.sin(t*PI))*s
-   m.tube([[x,.156,.128+t*.422,.149],[x+s*.085,.011,.094+t*.393,.143],[x+s*.11,-.144,.13+t*.364,.116],[x+s*.049,-.341+.059*Math.cos(21*t),.148+t*.346,.009]],dye(k%3?wool:coat,.79+t*.21),14,9)
-  }
-  for(let k=0;k<6;k++){
-   let z=-.53+.15*k
-   m.tube([[s*.073,.086,z,.12],[s*.141,.242,z,.146],[s*.148,.321,z-.021,.111],[s*.159,.392,z-.079,.004]],dye(wool,.99-.056*(k%3)),14,9)
-  }
- }
- m.part(1,()=>{
-  for(const s of sides){
-   const path=[]
-   // A changing radius gives the ridged horn a convex outside and a
-   // tapered ivory return, with a second curve for the growth bands.
-   for(let k=0;k<=34;k++){
-    const p=k/34,a=.18+p*5.82,r=.325-.185*p
-    const radius=(.115-.106*p)*(k%2?1.126:.963)
-    path.push([s*(.121+.28*Math.sin(Math.min(p*4.2,PI/2))+.079*p),.057+r*Math.cos(a)-.142*p,-.035-r*Math.sin(a),radius])
-   }
-   m.tube(path.slice(0,28),boss?gilt:hot?'65383b':'b48764',14,10)
-   m.tube(path.slice(27),ivory,14,9)
-   for(const k of [6,14,22])m.tube(path.slice(k,k+2).map(([x,y,z,r])=>[x,y,z,r*1.065]),k===14?core:edge,12,10)
-   m.tube([[s*.112,.187,-.055,.084],[s*.244,.142,-.119,.092],[s*.366,.083,-.221,.008]],wool,14)
-   eye(m,s*.162,.046,.179,.043,core)
-   m.tube([[s*.055,.154,.174,.039],[s*.149,.105,.174,.047],[s*.227,.112,.13,.001]],hide,14)
-   m.tube([[s*.093,-.159,.235,.047],[s*.067,-.271,.245,.066],[s*.023,-.444,.213,.002]],wool,14)
-  }
-  m.tube([[0,.212,.077,.085],[0,.124,.199,.077],[0,.029,.258,.049],[0,-.133,.423,.044]],wool,14)
-  gem(m,0,.121,.247,.057,core,1.42)
- })
- band(m,0,.029,.067,.338,.481,hide)
- if(boss)m.at(chain(T(0,.521,-.12),X(.16)),()=>{
-  m.loft([[-.16,.098],[-.141,.186],[.046,.202],[.122,.164],[.139,.102]],14,'ca833c',12)
-  band(m,0,.096,0,.213,.207,gilt)
-  m.loop(0,.17,0,.145,.024,hide,14)
-  m.tube([[.12,0,0,.084],[.247,.019,0,.052],[.343,.181,0,.043]],gilt,12,9)
-  gem(m,0,0,.205,.048,core)
- })
-}
-export const passKinds=['gander','reeve','moth','couture','lanternfly','crab','hermit','fiddler','ram','flue','copperhorn']
+export const passKinds=['gander','reeve','moth','couture','lanternfly','crab','hermit','fiddler']
 export function wildlife(type){
- const wool=['ram','flue','copperhorn'].includes(type)
- const m=wool?ramBody():new Mesh()
- if(wool)ram(m,type)
- else if(type==='gander'||type==='reeve')goose(m,type==='reeve')
+ const m=new Mesh()
+ if(type==='gander'||type==='reeve')goose(m,type==='reeve')
  else if(['crab','hermit','fiddler'].includes(type))crab(m,type)
  else moth(m,type)
  return m

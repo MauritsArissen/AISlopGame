@@ -46,9 +46,9 @@ export function companion(m,key){
   case 'fisher':collar(m,17,.228,.221,.053,.019,'287298',.085);break
   case 'vixen':collar(m,17,.226,.221,.015,-.007,'25664e',.119);break
   case 'doe':collar(m,17,.192,.192,.081,.014,'ac2549',.086);break
-  case 'ram':award(m,1,0,-.116,.315,.772,'bc3e2f',cream);break
-  case 'wolf':award(m,0,0,.066,.845,.927,'9f2343',cream);break
-  case 'boar':award(m,1,.177,.176,.085,.921,'2a7f8e',cream,.603);break
+  case 'ram':collar(m,17,.312,.294,-.151,-.071,'bc3e2f',.112);break
+  case 'wolf':collar(m,17,.317,.302,-.111,-.037,'9f2343',.196);break
+  case 'boar':award(m,1,.174,.259,.109,.771,'2a7f8e',cream,.612);break
   default:throw Error('Missing travelling outfit for '+key)
  }
  return m

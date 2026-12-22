@@ -13,7 +13,11 @@ impl Assets {
         #[cfg(not(debug_assertions))]
         let pak: &'static [u8] = include_bytes!(concat!(env!("OUT_DIR"), "/everchime.pak"));
         #[cfg(debug_assertions)]
-        let pak: &'static [u8] = std::fs::read(concat!(env!("OUT_DIR"), "/everchime.pak"))?.leak();
+        let pak: &'static [u8] = std::fs::read(
+            std::env::var_os("EVERCHIME_PREVIEW_PAK")
+                .unwrap_or_else(|| concat!(env!("OUT_DIR"), "/everchime.pak").into()),
+        )?
+        .leak();
         ensure!(
             pak.len() >= 8 && &pak[..4] == b"EC03",
             "Unsupported asset file"

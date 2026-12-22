@@ -2,6 +2,7 @@
 // shoulder, stifle and hock keep broad muscle insertions under the coat.
 // A single surface runs across the chest, poll, muzzle, ears and four feet.
 import {TAU,T,X,chain,point,I} from '../render/math.mjs'
+import {feather,ease} from '../render/weights.mjs'
 import {livery} from './liveries.mjs'
 import {Cage,inverseBind,paintWeights as mix} from '../render/cage.mjs'
 import {hue,shade,hair,leather,signed} from './people/sculpt.mjs'
@@ -24,12 +25,13 @@ function foot(i){
  return {h,rear,z,j,k}
 }
 export function horseBind(){
- const frames=Array.from({length:20},I)
+ const frames=Array.from({length:28},I)
  frames[1]=frames[11]=frames[12]=frames[13]=head
  for(let i=0;i<4;i++){
   const {h,z,j,k}=foot(i)
   frames[2+i*2]=T(h,-.004,z)
-  frames[3+i*2]=T(h,-.451,z+j)
+  frames[24+i]=T(h,-.306,z+j)
+  frames[3+i*2]=T(h,-.58,z+(i<2?.042:-.121))
   frames[16+i]=T(h,-.875,z+j+k)
  }
  // The tail bones share the same rest origin in the croup.
@@ -79,26 +81,26 @@ function leg(m,rows,i){
  // stifle sweeps forward, then the tendon runs back to the point of hock.
  const profile=[
   // y, width, depth, center, outward, ridge tilt, lower contribution, shade
-  [-.166,.139,rear?.203:.17,rear?-.032:-.002,.028,.14,-.36,1],
-  [-.221,.118,rear?.174:.137,rear?.006:-.021,.031,.067,-.69,1.05],
-  [-.265,.107,rear?.156:.121,rear?.048:-.045,.022,.031,-.92,.97],
-  [-.305,.098,rear?.127:.109,rear?.085:-.062,.008,.021,0,.92],
-  [-.353,.08,rear?.101:.093,j,.002,0,.13,.86],
-  [-.378,.078,.093,j,.0,0,.47,.88],
-  [-.404,.075,.088,j+k*.043,0,0,.79,.78],
-  [-.442,.067,.077,j+k*.28,0,0,.984,.96],
-  [-.492,.069,.083,j+k*.74,.002,0,1,.93],
-  [-.527,.06,.073,j+k*1.013,0,0,1,.84],
-  [-.569,.051,.056,j+k*1.121,0,0,1,.96],
-  [-.624,.05,.058,j+k*1.09,0,0,1.016,1.04],
-  [-.65,.061,.071,j+k-.012,0,0,1.07,.94],
-  [-.679,.066,.079,j+k-.018,0,0,1.21,.93],
-  [-.704,.061,.068,j+k-.008,0,0,1.59,1.06],
-  [-.72,.071,.084,j+k+.009,0,0,1.89,.81],
-  [-.732,.08,.102,j+k+.024,0,0,2,.97],
-  [-.774,.093,.132,j+k+.04,0,0,2,1.02],
-  [-.787,.094,.134,j+k+.041,0,0,2,.7],
-  [-.802,.093,.133,j+k+.042,0,0,2,.87]
+  [-.166,.139,rear?.203:.17,rear?-.032:-.002,.028,.14,-.295,1],
+  [-.221,.118,rear?.174:.137,rear?.006:-.021,.031,.067,-.585,1.05],
+  [-.265,.107,rear?.156:.121,rear?.048:-.045,.022,.031,0.27,.97],
+  [-.305,.098,rear?.127:.109,rear?.085:-.062,.008,.021,0.73,.92],
+  [-.353,.08,rear?.101:.093,rear?.061:-.031,.002,0,1,.86],
+  [-.378,.078,.093,rear?.025:-.007,.0,0,1.018,.88],
+  [-.404,.075,.088,rear?-.019:.018,0,0,1.068,.78],
+  [-.442,.064,.071,rear?-.089:.045,0,0,1.259,.96],
+  [-.492,.074,.086,rear?-.121:.044,.002,0,1.581,.93],
+  [-.527,.065,.076,rear?-.112:.026,0,0,1.918,.84],
+  [-.569,.051,.056,rear?-.091:.004,0,0,2,.96],
+  [-.624,.05,.058,rear?-.069:-.01,0,0,2.035,1.04],
+  [-.65,.061,.071,j+k-.012,0,0,2.129,.94],
+  [-.679,.066,.079,j+k-.018,0,0,2.301,.93],
+  [-.704,.061,.068,j+k-.008,0,0,2.544,1.06],
+  [-.72,.071,.084,j+k+.009,0,0,2.854,.81],
+  [-.732,.08,.102,j+k+.024,0,0,3,.97],
+  [-.774,.093,.132,j+k+.04,0,0,3,1.02],
+  [-.787,.094,.134,j+k+.041,0,0,3,.7],
+  [-.802,.093,.133,j+k+.042,0,0,3,.87]
  ]
  for(const [k,[y,w,d,dz,dx,tilt,flex,ambient]] of profile.entries()){
   const ring=arc(14,t=>{
@@ -110,7 +112,9 @@ function leg(m,rows,i){
    const tendon=k>6&&k<13?.008*max(0,-front)**5:0
    const extension=.071*max(0,min(1,(-y1-.129)/.251))+.09*max(0,min(1,(-y1-.38)/.334))
    const point=[x,y1-extension,z+dz+d*front-tendon]
-   const wt=flex<0?mix(0,b,max(.085,min(1,-flex+.071*outer))):flex<1?mix(b,b+1,flex):mix(b+1,16+i,flex-1)
+   const wt=flex<0?mix(0,b,max(.085,min(1,-flex+.071*outer)))
+    :flex<1?{0:k===2?.145:.02,[b]:(k===2?.855:.98)-flex,[24+i]:flex}
+    :flex<2?mix(24+i,b+1,flex-1):mix(b+1,16+i,flex-2)
    const light=ambient+.12*outer+.054*front+.046*cos(3*t)*fall(y+.52,.16)
    return m.vertex(point,wt,light)
   })
@@ -187,7 +191,9 @@ export function sculptHorse(){
  for(let i=0;i<4;i++)leg(m,bar,i)
  const skull=face(m)
  arch(m,bar,skull)
- return m.finish()
+ // The feathering over the fetlock must flex with the hoof. Keep the
+ // iron shoe rigid and leave the poll to the separately painted bridle.
+ return feather(m.finish(),(_,y)=>.423*ease((y+.94)*3.7)*ease((.438-y)*2.8),.423,-.456)
 }
 
 const plain=livery()

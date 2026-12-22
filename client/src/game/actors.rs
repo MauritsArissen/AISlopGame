@@ -240,6 +240,8 @@ impl Actors {
                     Some(Look::creature("spirit")),
                 );
                 b.hp = pet.hp;
+                b.motion.pace = crate::actors::pace(12);
+                b.motion.span = 0.82;
             }
         }
         for e in s.foes.values() {
@@ -263,7 +265,7 @@ impl Actors {
             a.max_hp = info.3 as f32;
             a.level = info.2;
             a.motion.fighting = !e.victim.is_empty();
-            a.motion.pace = super::company::pace(info.1);
+            a.motion.pace = crate::actors::pace(info.1);
             a.motion.span = a.look.as_ref().map_or(1., |a| a.size(r));
         }
         for (id, x, z, angle, walking) in &s.post {
@@ -386,7 +388,7 @@ impl Actors {
                     a.pos.distance(previous),
                     dt,
                     a.moving,
-                    a.role == Role::Pet || a.role == Role::Foe,
+                    a.role == Role::Pet || a.role == Role::Foe && v.pace > 0.,
                 );
                 if matches!(a.role, Role::Player | Role::Npc) {
                     let lateral = vec2(a.angle.cos(), -a.angle.sin()) * 0.17;
