@@ -4,6 +4,8 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 [![Four travelers in Crownfast](snapshots/0.5.0/guard.png)](snapshots/0.5.0/guard.png)
 
+[Watch the 35-second game preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.0/Everchime-0.5.0.mp4) · MP4 · 9.5 MB
+
 ## Play
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
