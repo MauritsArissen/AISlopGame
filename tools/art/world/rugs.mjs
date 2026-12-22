@@ -6,7 +6,7 @@ import {sides,linen,honey} from './joinery.mjs'
 export function rug(m,w,d,cloth,welt,petals=8){
  const y=.019
  const ring=(x,z,h=y)=>[[-x,h,z],[x,h,z],[x,h,-z],[-x,h,-z]]
- let outer=ring(w,d,-.002)
+ let outer=ring(w,d,.002)
  const border=(inner,c)=>{
   for(let i=0;i<4;i++){
    const j=(i+1)%4

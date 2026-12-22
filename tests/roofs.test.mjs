@@ -66,7 +66,7 @@ test('a ground-level jump under a roof and reconnect stay inside',()=>{
  tick(.5)
  assert.equal(p.lift,0)
 })
-test('tower stone follows measured courses and the runner has no overlapping bands',()=>{
+test('tower stone follows measured courses',()=>{
  const {v}=stronghold({kind:'gatepost',w:6.42,d:6.42,height:16})
  const face=5*16*4*14
  const across=Math.hypot(v[face]-v[face+14],v[face+2]-v[face+16])
@@ -74,14 +74,37 @@ test('tower stone follows measured courses and the runner has no overlapping ban
  assert(Math.abs((v[face+20]-v[face+6])/across-.349)<.06)
  assert(Math.abs((v[face+7]-v[face+35])/rise-.62)<.01)
  for(let i=1;i<16;i++)assert.equal(v[face+i*56+6],v[face+(i-1)*56+20])
- for(const r of rooms){
-  const {v,idx}=floor(r)
-  let area=0
-  for(let i=0;i<idx.length;i+=3){
-   const [a,b,c]=idx.slice(i,i+3).map(n=>n*14)
-   if(v[a+11]!==15||Math.max(v[a+1],v[b+1],v[c+1])>.039)continue
-   area+=Math.abs((v[b]-v[a])*(v[c+2]-v[a+2])-(v[c]-v[a])*(v[b+2]-v[a+2]))*.5
-  }
-  assert(Math.abs(area-4*(r.kind==='hall'?2.16:Math.min(r.w*.193,1.31))*r.d*.364)<.001)
+})
+
+// The cloth star sits 3 mm above a runner. Measure the continuous
+// face below it, between the floorboards and the stone threshold.
+function expectedField({plot,w,d,kind}){
+ const count={hours:96,watch:56,sound:84,briar:48}[plot]
+ if(count){
+  const r=Math.min(w*.217,d*.276)
+  return .5*count*r*r*Math.sin(2*Math.PI/count)
  }
+ if(['copper','kiln','hide','elm','saddle'].includes(plot))return 4*.042*(d-1.02)
+ if(['needle','fletchers'].includes(plot))return 3*4*1.411*d*.112
+ if(['key','facet'].includes(plot))return 4*1.455**2
+ if(['boat','wort','apiary','lodge'].includes(plot))return 4*.811*1.472
+ return 4*(kind==='hall'?2.16:Math.min(w*.193,1.31))*d*.364
+}
+function checkField(r){
+ const {v,idx}=floor(r),id=r.plot||r.id
+ let area=0
+ for(let i=0;i<idx.length;i+=3){
+  const [a,b,c]=idx.slice(i,i+3).map(n=>n*14)
+  const high=Math.max(v[a+1],v[b+1],v[c+1])
+  if(high<=.0181||high>=.03725)continue
+  assert(Math.min(v[a+1],v[b+1],v[c+1])>.0199,id+' inlay intersects the floor')
+  const face=((v[c]-v[a])*(v[b+2]-v[a+2])-(v[b]-v[a])*(v[c+2]-v[a+2]))*.5
+  assert(face>0,id+' reversed or folded floor band')
+  area+=face
+ }
+ assert(Math.abs(area-expectedField(r))<.001,id+' inlay covers '+area+' square metres')
+}
+
+test('each woven runner, split rug, enamel medallion and workshop inlay covers its footprint once',()=>{
+ for(const r of rooms)checkField(r)
 })
