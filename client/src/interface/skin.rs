@@ -71,6 +71,7 @@ pub struct Art {
     pub arts: TextureHandle,
     pub catalog: HashMap<String, (TextureHandle, usize)>,
     pub chimevale: TextureHandle,
+    pub bellhaven: TextureHandle,
     pub spells: TextureHandle,
 }
 impl Art {
@@ -135,6 +136,14 @@ impl Art {
             catalog,
             heroics: read("icons/heroics.png")?,
             arts: read("icons/arts.png")?,
+            bellhaven: ctx.load_texture(
+                "Bellhaven",
+                egui::ColorImage::from_rgba_unmultiplied(
+                    [1792, 1792],
+                    &assets.get("art/bellhaven")?,
+                ),
+                egui::TextureOptions::LINEAR,
+            ),
             chimevale: ctx.load_texture(
                 "Chimevale",
                 egui::ColorImage::from_rgba_unmultiplied([4000, 2240], &assets.get("art/chart")?),

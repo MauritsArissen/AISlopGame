@@ -1,5 +1,6 @@
 // Cartographic pass of the native art compiler. Coordinates come from the
 // collision heightfield. All marks use world space even on the close radar.
+import {facing} from '../../../shared/world/plan.mjs'
 import {platforms,buildings,monuments,siege,roomAt,bridges,trees,rocks,coastDistance,indexOf,bounds,width as across,depth,roads,smooth,settlements,rng,water} from '../../../shared/world.mjs'
 const {abs,min,max,hypot,floor,ceil,round,sin,cos,sqrt}=Math
 export const width=4000
@@ -214,14 +215,16 @@ export function cartography(grid){
  }
  const center=ink(0x8c4931)
  for(const [kind,u,v,q,w,d,r] of buildings){
-  const x=east(u),y=south(v),a=(q%2?d:w)*scale*.54,b=(q%2?w:d)*scale*.54
+  const x=east(u),y=south(v),a=w*scale*.54,b=d*scale*.54
+  const [cosine,sine]=facing(q)
+  const corner=(du,dv)=>[x+cosine*du+sine*dv,y-sine*du+cosine*dv]
   const town=roomAt(u,v)?.town
   const paint={rose:0x9b2b42,arbor:0x34615b,fox:0xa65327,silk:0x1d7b8b,lion:0x695a8a,reed:0x4a8983}
   const roof=ink(paint[town]??(r===8?0x466776:0xae5133))
-  if(kind==='tower'||kind==='mill'||kind==='ruin'||kind==='gate'||kind==='well'){
-   const twin=kind==='ruin'||kind==='gate'
+  if(kind==='tower'||kind==='mill'||kind==='ruin'||kind==='gate'||kind==='well'||kind==='belfry'){
+   const twin=kind==='ruin'||kind==='gate'||kind==='belfry'
    for(let i of twin?[-1,1]:[0]){
-    const x1=x+(q%2?0:i*a*.737),y1=y+(q%2?i*b*.737:0),s=twin?6:a
+    const [x1,y1]=corner(i*a*.737,0),s=twin?min(6,a*.39):a
     oval(x1+1.6,y1+2.7,s*1.06,s*1.1,umber,.51)
     oval(x1,y1,s,s,umber)
     oval(x1,y1,s-1.6,s-1.6,roof)
@@ -247,10 +250,11 @@ export function cartography(grid){
    }
    continue
   }
-  fill([[x-a,y-b],[x+a+2,y-b+2],[x+a+2,y+b+4],[x-a,y+b+4]],umber,.55)
-  fill([[x-a,y-b],[x+a,y-b],[x+a,y+b],[x-a,y+b]],umber)
-  fill([[x-a+1,y-b+1],[x+a-1,y-b+1],[x+a-1,y+b-1],[x-a+1,y+b-1]],roof)
-  const gable=(h,k)=>b>a?[x+a*k,y+b*h]:[x+a*h,y+b*k]
+  const box=(l,t)=>[corner(-l,-t),corner(l,-t),corner(l,t),corner(-l,t)]
+  fill(box(a,b).map(([x,y])=>[x+1,y+1.6]),umber,.55)
+  fill(box(a,b),umber)
+  fill(box(a-.65,b-.65),roof)
+  const gable=(h,k)=>corner(a*k,b*h)
   fill([gable(-.865,-.888),gable(.87,-.894),gable(.61,-.11),gable(-.512,-.11)],shade(roof,1.37))
   fill([gable(-.836,.841),gable(.848,.84),gable(.58,-.06),gable(-.534,-.06)],shade(roof,.79))
   if(kind==='stall'){

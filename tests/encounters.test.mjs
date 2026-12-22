@@ -1,3 +1,4 @@
+import {byTree} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -77,7 +78,7 @@ test('a volley snapshots its marks, deals one hit in overlapping zones and respe
  resolveAttack(realm,a,c)
  assert.equal(messages(p).filter(v=>v.type==='hurt'&&v.b===p.id).length,1)
  assert(q.hp===q.maxHp&&p.hp<p.maxHp&&b.hp<b.maxHp)
- assert(!exposed({x:-6,z:13,radius:5},{x:-3,z:13}))
- assert(!exposed({x:-6,z:13,radius:2,axis:[7,0]},{x:-3,z:13}))
+ assert(!exposed({...byTree(-1),radius:5},byTree(2)))
+ assert(!exposed({...byTree(-1),radius:2,axis:[7,0]},byTree(2)))
  assert(dist(q,p)>c.radius)
 })

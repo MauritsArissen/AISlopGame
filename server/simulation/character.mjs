@@ -14,7 +14,7 @@ import {stats} from '../../shared/content.mjs'
 
 export function newCharacter(name,c,style){
  return {name,c,style,appearance:appearance(c,style),...start,angle:Math.PI,level:1,xp:0,coins:24,hp:CLASSES[c].maxHp,energy:manaPool(CLASSES[c].intellect),
-  inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:6,
+  inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:7,
   lodging:'',tools:{},workMarks:{},deliveries:{},companion:'',barding:'',
   active:{},done:[],attuned:['way_haven'],learned:[0,1],ranks:[1,1,...Array(8).fill(0)],spec:0,reserveTalents:Array(9).fill(0),bar:startingBar(),talents:talentTrees[c].map(()=>0),horse:false,fed:0,bank:{},kills:0}
 }
@@ -93,10 +93,15 @@ export function attach(saved,id,send,now=Date.now()){
  for(let key of timers)p[key]=remaining(recovery?.[key])
  for(const [id,value] of Object.entries(recovery?.buffs||{}))if(remaining(value))p.buffs[id]=remaining(value)
  p.fed=remaining(p.fed)
- const migrated=saved.mapRevision!==6
- if(migrated)oldArrival(p)
- arrive(p,migrated||!Array.isArray(saved.learned),migrated?undefined:rooftop)
- p.mapRevision=6
+ const legacy=(saved.mapRevision??0)<6
+ if(legacy)oldArrival(p)
+ // The crossing replaced the first twelve floor plans with twenty.
+ // Preserve a roof stop anywhere else on the continent. An adventurer
+ // on a demolished roof returns to the nearest safe position below.
+ const previous=saved.mapRevision===6
+ const deck=legacy?undefined:previous?(rooftop>12?rooftop+8:undefined):rooftop
+ arrive(p,legacy||!Array.isArray(saved.learned),deck)
+ p.mapRevision=7
  if(away>=8&&p.hp&&indoors(p.x,p.z,p.lift)?.use==='tavern')p.buffs.rested=900
  p.tell=(text,kind='info',sound)=>send({t:'notice',text,kind,sound})
  p.fail=text=>{p.tell(text,'error')}

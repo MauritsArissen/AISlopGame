@@ -1,7 +1,12 @@
+import {workplace} from './bellhaven/residents.mjs'
 // Anchors are in the same room space as the furniture, so turning a
 // building or relocating a street also moves its occupants and workbenches.
 import {rooms,localPoint} from './rooms.mjs'
 export const residents=[]
+function local(id,name,role,face,c,say,station='',shop=[]){
+ const job=workplace(id)
+ residents.push({id,name,role,...job,face,c,say,station,shop,mirror:rooms[job.room-1].use==='tavern'})
+}
 function resident(town,use,u,v,id,name,role,face,c,say,station='',shop=[]){
  const room=rooms.find(r=>r.town===town&&r.use===use)
  if(!room)throw Error('Missing home for '+id)
@@ -18,9 +23,9 @@ resident('wren','tavern',-1.42,.4,'beech','Beech Rye','The Upright Log',112,2,
  'The tables are still growing. Change seats if a branch comes through.','Cooking',['stew','potion','lily','packet'])
 resident('brass','tavern',-1.42,.4,'jarra','Jarra Plum','The Gilded Flask',113,3,
  'Tomorrow’s rain is on the house. Today’s is eight coppers a cup.','Cooking',['feast','potion','hotclaw','bread'])
-resident('haven','tavern',-1.42,.4,'min','Min Nutmeg','The Tin Cup',56,0,
+local('min','Min Nutmeg','The Tin Cup',56,0,
  'If you need to put your feet up, stay a spell. Eight seconds indoors will get your second wind back.','Cooking',['bread','feast','potion','bud','fish'])
-resident('haven','library',.42,-.8,'hollis','Hollis Finch','Keeper of small print',57,1,
+local('hollis','Hollis Finch','Keeper of small print',57,1,
  'If the guild puts a notice on my board, I pay the reward. Except the one about the moon. That was a dare.','',['atlas','paper','ink'])
 resident('rose','court',-1.66,-4.24,'aurelia','Aurelia Vale','Duchess of the March',58,0,
  'They sit through my speeches with such perfect attention. The knights, too, until I discovered the empty armour.')

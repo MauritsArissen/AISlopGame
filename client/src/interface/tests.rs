@@ -170,6 +170,51 @@ impl Play {
         assert!(self.ui.hud.drag_binding.is_none());
         self.frame(vec![]);
     }
+    // Drive the real WASD bindings along the route drawn on the map.
+    fn follow(&mut self, to: glam::Vec2) {
+        let path = crate::terrain::trails::Trail::walk(&self.t.trails, self.game.driver.pos, to);
+        assert!(path.last().is_some_and(|p| p.distance(to) < 1.1));
+        let keys = [Key::W, Key::D, Key::S, Key::A];
+        let mut held = [false; 4];
+        let mut index = 0;
+        for _ in 0..path.len() * 22 + 60 {
+            let at = self.game.driver.pos;
+            while path.get(index).is_some_and(|p| p.distance(at) < 0.17) {
+                index += 1;
+            }
+            let delta = path.get(index).copied().unwrap_or(at) - at;
+            let unit = delta.normalize_or_zero();
+            let desired = [unit.y < -0.37, unit.x > 0.37, unit.y > 0.37, unit.x < -0.37];
+            let mut events = vec![];
+            for (i, key) in keys.into_iter().enumerate() {
+                if held[i] != desired[i] {
+                    held[i] = desired[i];
+                    events.push(Event::Key {
+                        key,
+                        physical_key: Some(key),
+                        pressed: held[i],
+                        repeat: false,
+                        modifiers: Modifiers::default(),
+                    });
+                }
+            }
+            self.frame(events);
+            std::thread::sleep(Duration::from_millis(16));
+            if index == path.len() {
+                break;
+            }
+        }
+        assert_eq!(
+            index,
+            path.len(),
+            "Stuck at {:?} on walk to {to:?}",
+            self.game.driver.pos
+        );
+        self.until(|g| {
+            g.snapshot.me.dx == 0. && g.snapshot.me.dz == 0. && g.snapshot.me.seq == g.driver.seq
+        });
+        assert!(self.game.snapshot.me.pos().distance(to) < 1.4);
+    }
     fn walk(&mut self, key: Key, arrived: impl Fn(&Game) -> bool) {
         let input = |pressed| Event::Key {
             key,
@@ -279,8 +324,8 @@ fn first_session_through_native_interface() {
     p.click(280., 556.);
     assert_eq!(p.game.view.pin, Some(p.r.npc("sable").unwrap().pos()));
     assert_eq!(p.ui.hud.panel, Panel::None);
-    p.walk(Key::W, |g| g.driver.pos.y <= -7.81);
-    p.walk(Key::D, |g| g.driver.pos.x >= 3.33);
+    p.follow(p.r.npc("sable").unwrap().pos());
+    assert_eq!(p.t.room(p.game.driver.pos), p.r.npc("sable").unwrap().room);
     p.press(Key::F);
     assert_eq!(p.ui.hud.npc, "sable");
     p.click(1015., 225.);
@@ -322,11 +367,9 @@ fn first_session_through_native_interface() {
     });
     p.press(Key::Escape);
     assert_eq!(p.ui.hud.panel, Panel::None);
-    p.walk(Key::A, |g| g.driver.pos.x < 0.15);
     // Walk into the Tin Cup through the real door, sign the guest book,
     // find the inn on the bar and return after walking out.
-    p.walk(Key::S, |g| g.driver.pos.y >= -5.8);
-    p.walk(Key::A, |g| g.driver.pos.x <= -11.2);
+    p.follow(p.r.npc("min").unwrap().pos());
     p.press(Key::F);
     assert_eq!(p.ui.hud.npc, "min");
     p.click(489., 719.);
@@ -336,11 +379,10 @@ fn first_session_through_native_interface() {
     p.press(Key::Escape);
     p.pointer(1111., 820., PointerButton::Secondary);
     assert_eq!(p.game.view.pin, Some(p.r.npc("min").unwrap().pos()));
-    p.walk(Key::D, |g| g.driver.pos.x >= -5.86);
+    p.follow(glam::vec2(-3., 3.));
     p.press(Key::H);
     p.until(|g| g.snapshot.me.home > 0. && g.driver.pos.x < -11.);
-    p.walk(Key::D, |g| g.driver.pos.x >= -0.08);
-    p.walk(Key::W, |g| g.driver.pos.y <= -7.81);
+    p.follow(glam::vec2(0., -7.81));
     p.press(Key::F1);
     let me = p.game.view.target.clone();
     p.press(Key::Num4);
@@ -387,6 +429,11 @@ fn first_session_through_native_interface() {
     p.press(Key::M);
     assert_eq!(p.ui.hud.panel, Panel::Map);
     assert!(p.game.options.show_trail);
+    assert!(p.ui.hud.town_map);
+    p.click(1310., 137.);
+    assert_eq!(p.ui.hud.town_tab, 1);
+    p.click(1310., 196.);
+    assert_eq!(p.game.view.pin, Some(p.r.npc("sable").unwrap().pos()));
     p.click(1340., 58.);
     assert!(!p.game.options.show_trail);
     assert!(p.ui.hud.trail.points().is_empty());
@@ -396,6 +443,8 @@ fn first_session_through_native_interface() {
     assert!(p.game.view.pin.is_some());
     p.pointer(901., 424., PointerButton::Secondary);
     assert!(p.game.view.pin.is_none());
+    p.click(198., 58.);
+    assert!(!p.ui.hud.town_map);
     p.press(Key::Escape);
     assert_eq!(p.ui.hud.panel, Panel::None);
     assert_eq!(p.game.view.target, me);
@@ -617,7 +666,7 @@ fn multiplayer_frame_actions_and_custom_layout() {
     p.walk(Key::W, |g| g.driver.pos.y <= 11.95);
     assert!(p.game.actors.all[&me].motion.slow > 0.9);
     p.press(Key::V);
-    p.walk(Key::W, |g| g.driver.pos.y <= 3.35);
+    p.follow(p.r.npc("ness").unwrap().pos());
     p.ui.hud.npc = "ness".into();
     p.ui.hud.open(&mut p.game, Panel::Vault);
     p.frame(vec![]);

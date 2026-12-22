@@ -1,4 +1,4 @@
-import {rug} from './rugs.mjs'
+import {flags} from '../../../shared/world/bellhaven/grounds.mjs'
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {emblem,gem,gilt,edge,dark,leather,iron} from '../models/regalia.mjs'
@@ -132,27 +132,18 @@ function garland(m,x,z,endX,endZ,h,sag,palette){
 export function market(){
  const m=new Mesh()
  const props={rack,board:notices,wagon,planter,trough,press,braziers:brazier}
- for(const [kind,x,z] of furniture){
-  if(!props[kind])continue
-  let a=kind==='planter'?-.1:kind==='rack'?-1.15:kind==='board'?1.26:kind==='trough'?-.8:kind==='wagon'?.11:0
-  m.at(chain(T(x,ground(x,z),z),Y(a)),()=>props[kind](m))
+ for(const [kind,x,z,,,,q] of furniture)if(props[kind]){
+  m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>props[kind](m))
  }
- // Three banners share the colours of the keeper and the guard.
- garland(m,-6.84,-5.95,7.88,-8.07,6.69,1.13,['d05043','f8cc62','3276aa','ffdfa0'])
- garland(m,-7.33,9.122,8.615,11.86,5.646,.814,['1d737c','e3b650','a63337','edd095'])
- garland(m,-4.993,23.36,5.66,22.69,5.25,.931,['c54634','f5c659','214a82'])
- for(const [x,z,rot] of [[-6.55,13.89,PI*.49],[8.65,14.24,-PI*.5],[-5.65,21.8,PI*.5],[8.36,-5.23,-.88],[-6.047,-1.78,1.23]]){
-  m.at(chain(T(x,0,z),Y(rot),S(.86)),()=>planter(m))
- }
- // Narrow carpet beneath the street market, a sun compass inlaid in stone.
- for(const [x,z,c] of [[4.985,-.52,'973641'],[-4.32,-6.95,'294b7a']]){
-  m.at(T(x,ground(x,z),z),()=>{
-   rug(m,1.355,2.46,c,dark)
-   for(const s of [-1,1])for(let i=0;i<21;i++){
-    m.timber(.121*i-1.21,.009,s*2.502,.052,.016,.124,'e1c28d',5)
-   }
+ for(const [a,b,h,sag,palette] of flags){
+  garland(m,...a,...b,h,sag,palette)
+  for(const [x,z] of [a,b])m.at(T(x,ground(x,z),z),()=>{
+   m.loft([[-.1,.19],[.24,.185],[.41,.138],[.63,.105],[h+.25,.074]],10,wood,6,{v:h/1.6})
+   for(const y of [.23,.59,h-.1,h+.08])m.loft([[y-.05,y>1?.091:.174],[y+.048,y>1?.093:.178]],10,gilt,12)
+   gem(m,0,h+.25,0,.122,gilt)
   })
  }
+ // The points of the wind rose mark the four approaches to the square.
  m.at(chain(T(0,.025,3),X(-PI*.5)),()=>{
   for(const r of [1.32,1.48,3.54,3.692])m.loop(0,0,0,r,.024,r===1.32?'dbb873':'9c753e',12,48)
   for(let i=0;i<16;i++)m.at(Z(PI*i/8),()=>{
@@ -163,4 +154,3 @@ export function market(){
  })
  return m
 }
-

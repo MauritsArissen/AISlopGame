@@ -1,3 +1,4 @@
+import {byTree} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -92,7 +93,7 @@ test('area casts require a finite clear point in range and do not depend on sele
   const {p,cast,place,target,other,tick,messages}=scenario(c)
   const mana=p.energy
   for(const args of [{},{x:0,z:99},{x:'0',z:10},{x:NaN,z:10},{x:Infinity,z:9}])cast(6,args)
-  place(p,{x:-3,z:13});cast(6,{x:-6,z:13})
+  place(p,byTree(2));cast(6,byTree(-1))
   assert.match(messages(p).at(-1).text,/sight/)
   assert.equal(p.energy,mana);assert.equal(p.gcd,0)
   place(p,{x:0,z:12})
@@ -133,7 +134,7 @@ test('interrupt rewards, a delayed comet and capstone interactions resolve on th
  a.tick(1.05);assert(a.target.hp<a.target.maxHp)
  assert.equal(a.other.hp,a.other.maxHp)
  const b=scenario(1)
- b.cast(9);b.place(b.p,{x:-3,z:13});b.place(b.target,{x:-6,z:13})
+ b.cast(9);b.place(b.p,byTree(2));b.place(b.target,byTree(-1))
  b.target.root=4;b.tick(2.1);assert.equal(b.target.hp,b.target.maxHp)
 })
 test('Mothlight cleanses an ally and Ghostwing evades one hit',()=>{

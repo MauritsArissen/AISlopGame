@@ -1,10 +1,11 @@
-//! The realm bakes roof courses in world coordinates. Interpolate the same
+//! The realm bakes roof courses in the building’s own coordinate frame. Interpolate the same
 //! grid above a room without replacing its interior floor or pathfinding.
 use super::*;
 use serde::Deserialize;
 
 #[derive(Clone, Deserialize)]
 pub struct Roof {
+    axis: Vec2,
     room: usize,
     x: f32,
     z: f32,
@@ -34,7 +35,7 @@ impl Covers {
         };
         for (index, r) in shapes.iter().enumerate() {
             let center = vec2(r.x, r.z);
-            let half = vec2(r.a, r.b);
+            let half = projected(vec2(r.a, r.b), r.axis);
             let a = ((center - half) / 8.).floor().as_ivec2();
             let b = ((center + half) / 8.).floor().as_ivec2();
             for x in a.x..=b.x {
@@ -52,7 +53,7 @@ impl Terrain {
         let mut result: Option<Cover> = None;
         for &idx in self.covers.grid.get(&(key.x, key.y))? {
             let r = &self.covers.shapes[idx];
-            let uv = (p - vec2(r.x, r.z)) / vec2(r.a, r.b);
+            let uv = r.axis.rotate(p - vec2(r.x, r.z)) / vec2(r.a, r.b);
             if uv.abs().max_element() > 1. {
                 continue;
             }

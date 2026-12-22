@@ -42,8 +42,8 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         g.message(record["first"].clone(), r, t)?;
         g.time = num("pose", 1.3);
         g.view.yaw = num("yaw", 0.);
-        g.view.distance = num("distance", 7.08);
-        g.view.pitch = num("pitch", 0.244);
+        g.view.distance = num("distance", g.view.distance);
+        g.view.pitch = num("pitch", g.view.pitch);
         g.view.target = record["target"].as_str().map(String::from);
         let age = num("age", 0.);
         for event in record["effects"].as_array().unwrap() {
@@ -92,6 +92,8 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         hud.reflection = serde_json::from_value(v["reflection"].clone()).ok();
         hud.offset = num("offset", 0.) as usize;
         if hud.panel == Panel::Map {
+            hud.town_map = v["town"].as_bool().unwrap_or(false);
+            hud.town_tab = num("directory", 0.) as usize;
             hud.zoom = num("zoom", 1.);
             hud.map_center = glam::vec2(num("mapx", 0.), num("mapz", 0.));
         }

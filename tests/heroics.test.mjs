@@ -1,3 +1,4 @@
+import {byTree} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -32,7 +33,7 @@ test('heroic unlock, focus, global cooldown and saved recovery are authoritative
 })
 test('Beacon Relay respects a tree trunk, wards the ally and reduces incoming damage',()=>{
  const {p,q,cast,mob,tick,place}=trial(0)
- place(p,{x:-3,z:13});place(q,{x:-6,z:13})
+ place(p,byTree(2));place(q,byTree(-1))
  cast();assert.equal(p.energy,100);assert.equal(p.special,0)
  place(p,{x:0,z:13});place(q,{x:0,z:6})
  const e=mob('wolf',1,5)
@@ -70,13 +71,13 @@ test('seed restores life on a killing blow, or releases a smaller heal on expiry
 })
 test('Thunderhawk tracks movement and stops dealing damage through cover',()=>{
  const {p,mob,cast,tick,messages,place}=trial(3)
- place(p,{x:-3,z:13})
- const e=mob('guard',-3,10)
+ place(p,byTree(2))
+ const e=mob('guard',...Object.values(byTree(2,-3)))
  e.root=9;cast(5,e);tick(.2)
  const hp=e.hp;assert(p.buffs.tailwind);assert(!e.marks.has(p.id))
- e.x=-6;e.z=13;tick(1)
+ place(e,byTree(-1));tick(1)
  assert.equal(e.hp,hp)
- e.x=-3;e.z=7;tick(1.05)
+ place(e,byTree(2,-6));tick(1.05)
  assert(e.hp<hp);assert.equal(messages(p).filter(v=>v.type==='dive').length,2)
 })
 test('class combos refresh, echo, heal and grant the next shot without focus',()=>{

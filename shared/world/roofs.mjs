@@ -1,6 +1,8 @@
 // Room floors still belong to the terrain. A roof is a separate surface
 // above the same XZ position, with a clear passage under its ceiling.
+import {sweptRoof,stacks} from './bellhaven/houses.mjs'
 import {rooms,localPoint} from './rooms.mjs'
+import {extent,onPlan} from './plan.mjs'
 import {ground} from './terrain.mjs'
 const {abs,min,max,ceil,floor,hypot}=Math
 export const roofPitch={haven:.94,cross:.79,marsh:1.31,frost:1.4,kiln:.58,lantern:.77,tide:.74,veil:.92,
@@ -9,9 +11,9 @@ export const domeProfile=[[0,.94],[.037,1],[.09,1.016],[.164,1.008],[.312,.926],
 export function roofPlan(room){
  const {town,kind,ceiling}=room,inn=kind==='inn',hall=kind==='hall'
  const w=room.w+(inn?.46:0),d=room.d+(inn?.46:0),y=ceiling+(inn?2.54:0)
- const sail=['lantern','rookery','reed'].includes(town),straw=['cross','tide','penny'].includes(town)
+ const sail=room.plot==='sound'||room.plot==='boat'||['lantern','rookery','reed'].includes(town),straw=['fletchers','apiary'].includes(room.plot)||['cross','tide','penny'].includes(town)
  const a=w/2+(straw?.835:.558),b=d/2+(['frost','kettle'].includes(town)?.921:.591)
- const rise=min(hall?8.69:6.62,w*.5*roofPitch[town])
+ const rise=min(hall?8.69:6.62,w*.5*(room.pitch||roofPitch[town]))
  const curve=(s,t,u)=>[s*a*t,y+rise*(1-(1+(sail?.184:.36))*t+(sail?.184:.36)*t*t)+.175*u*u+.177*t**4+(sail?.53*u**6:0),b*u]
  return {a,b,y,w,d,rise,curve}
 }
@@ -19,17 +21,15 @@ export function roofPlan(room){
 export const roofs=[]
 const grid=new Map()
 function layer(room,u,v,a,b,n,m,top){
- const {x,z}=localPoint(room,u,v),side=room.q%2!==0
+ const {x,z}=localPoint(room,u,v)
  const base=ground(room.x,room.z),bottom=base+room.ceiling
- const r={room:room.id,x,z,a:side?b:a,b:side?a:b,n:side?m:n,m:side?n:m,bottom,levels:[]}
- // Only whole quarter turns are used. Bake the rotation once and send
- // the client the same millimetre samples the realm will query.
- for(let j=0;j<=r.m;j++)for(let i=0;i<=r.n;i++){
-  const p=localPoint({x:0,z:0,q:-room.q},r.a*(2*i/r.n-1),r.b*(2*j/r.m-1))
-  r.levels.push(Math.round(1000*(base+top(p.x,p.z))))
+ const r={room:room.id,x,z,a,b,n,m,axis:room.axis,bottom,levels:[]}
+ for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+  r.levels.push(Math.round(1000*(base+top(a*(2*i/n-1),b*(2*j/m-1)))))
  }
  roofs.push(r)
- for(let i=floor((x-r.a)/8);i<=floor((x+r.a)/8);i++)for(let j=floor((z-r.b)/8);j<=floor((z+r.b)/8);j++){
+ const [w,d]=extent(a,b,r.axis)
+ for(let i=floor((x-w)/8);i<=floor((x+w)/8);i++)for(let j=floor((z-d)/8);j<=floor((z+d)/8);j++){
   const k=i*1024+j
   if(!grid.has(k))grid.set(k,[])
   grid.get(k).push(r)
@@ -39,7 +39,25 @@ for(const room of rooms){
  const {town,kind}=room,hall=kind==='hall'
  const {a,b,y,w,d,rise,curve}=roofPlan(room)
  const dome=town==='silk'||town==='lion'
- if(dome||town==='kiln'){
+ const profile=sweptRoof(room.shape)
+ if(profile){
+  layer(room,0,0,a,b,40,36,(x,z)=>y+.112+rise*profile(abs(x)/a,abs(z)/b))
+  if(room.shape==='glasshouse')layer(room,0,0,1.26,1.26,8,8,(x,z)=>y+rise+1.141+2.18*max(0,1-hypot(x,z)/1.44))
+  if(room.plot==='key')layer(room,w*.323,-d*.261,1.07,1.07,8,8,(x,z)=>y+rise*.49+3.26+3.75*max(0,1-hypot(x,z)/1.37))
+ }else if(['foundry','parapet','observatory'].includes(room.shape)){
+  const observatory=room.shape==='observatory',edge=room.shape==='parapet'?1.31:.737
+  const rad=min(w,d)*.406
+  layer(room,0,0,w/2+.528,d/2+.528,42,42,(u,v)=>{
+   const rim=min(w/2-abs(u),d/2-abs(v))<.021?edge:.457
+   if(observatory){
+    const t=hypot(u,v)/rad
+    if(t<1.008)return y+1.967+4.05*Math.sqrt(max(0,1-t*t))
+   }
+   return y+rim
+  })
+  if(room.shape==='foundry')for(const [x,z,r,h] of stacks)layer(room,w*x,d*z,r*.79,r*.79,1,1,()=>y+h)
+  if(room.shape==='parapet')layer(room,0,-d*.185,2.4,2.4,1,1,()=>y+6.84)
+ }else if(dome||town==='kiln'){
   const over=dome?.493:.327,r=min(w,d)*(hall?.414:.391)
   const deck=y+.357
   layer(room,0,0,w/2+over,d/2+over,2*ceil(w*2),2*ceil(d*2),(x,z)=>{
@@ -79,7 +97,7 @@ export function roofAt(x,z){
  if(!group)return null
  let result=null
  for(const r of group){
-  const u=x-r.x,v=z-r.z
+  const {u,v}=onPlan(r,x,z)
   if(abs(u)>r.a||abs(v)>r.b)continue
   const p=(u/r.a+1)*.5*r.n,q=(v/r.b+1)*.5*r.m
   const i=min(floor(p),r.n-1),j=min(floor(q),r.m-1)

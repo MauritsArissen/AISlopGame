@@ -8,9 +8,22 @@ import {buildings,waystones} from './sites.mjs'
 
 const {min,max,floor,ceil,round}=Math
 
-// Old pollarded trees by the Tin Cup and the joiners' row. Their crowns
-// live above the awnings and their roots divert the newer flagstone lanes.
-export const garden=[[-5,13,.691,4],[-12,-23,1.12,3],[-13.8,29.3,1.13,0]]
+// The orchard and willow cuttings use the smaller, pollarded crown.
+// North of the square the watch hill carries taller windbreaks. These are
+// planting sites, rechecked against real canopies and all street edges.
+export const garden=[
+ [-9.5,-35.5,.7,1],[-22.75,-34.5,.64,3],[-6.5,-29.5,.69,4],[-28.5,-49,.82,4],
+ [-4.5,-66.5,.91,4],[-19,-59,.73,0],[-29,-58.25,.89,2],
+ [8,-27.75,.65,4],[13.75,-26.5,1.02,4],[25,-46,.64,4],[28,-59,.72,2],
+ [39,-61,1.11,1],[38,-28.75,.64,2],[51.75,-27.5,.7,0],[63,-23,.72,2],
+ [58,-41,.67,0],[66.25,-14.75,.91,3],[40.25,-18,.64,4],[33.25,-8.5,.63,4],
+ [32.75,-4,.64,4],[59.75,-2.5,1,4],[59,34.25,.71,2],[52,50,1.12,3],
+ [43.75,61.5,.68,2],[8,73,1.05,4],[-38,65,.66,0],[-43,56,.71,4],
+ [-17,69,.65,4],[-6,57,.56,4],[-6.5,28.5,.58,4],[-21.5,32.75,.64,4],
+ [28.5,15.75,.65,4],[25,32,.65,4],[-32,23,.57,4],[39,29.25,.67,4],
+ [16,34,.68,4],[-20.25,17.75,.57,4],[-7.5,10.75,.51,4],[9,-9.25,.51,4],
+ [-41,42.75,.62,4],[5.5,44.75,.57,4],[-10.25,-14.25,.57,4],[20.25,-2.5,.51,4]
+]
 function frontages(t){
  const list=[]
  const add=(id,a,b,width)=>list.push({id,a,b,width})
@@ -21,7 +34,7 @@ function frontages(t){
  for(const s of terraces)if(s.town===t.id)add(s.id,stairPoint(s,0),stairPoint(s,-1.34),1.69)
  for(const s of waystones)if(s.kind===t.id)add(s.id,s,s,1.37)
  for(const [kind,x,z,q,,d] of buildings)if(kind==='stall'&&(t.remote?x===t.x&&z===t.z:dist({x,z},t)<t.r)){
-  const p={x:x+round(Math.sin(q*Math.PI/2))*(d/2+1.41),z:z+round(Math.cos(q*Math.PI/2))*(d/2+1.41)}
+  const p={x:x+Math.sin(q*Math.PI/2)*(d/2+1.41),z:z+Math.cos(q*Math.PI/2)*(d/2+1.41)}
   add('stall'+x+','+z,p,p,1.22)
  }
  return list

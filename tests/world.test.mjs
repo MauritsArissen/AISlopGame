@@ -1,3 +1,4 @@
+import {overlaps,footprint} from '../shared/world/plan.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -44,12 +45,9 @@ test('new districts have inhabitants, hunt sites and dry accessible waystones',(
 })
 test('tree trunks, broad canopies and mining outcrops clear main roads, homes and quest objects',()=>{
  for(const t of trees){
-  if(Math.hypot(t.x,t.z)<35)continue
   assert(pathDistance(t.x,t.z)>2.7+t.s*(t.pine?1.69:2.54))
   for(const [,x,z,q,w,d] of buildings){
-   const dx=Math.abs(t.x-x)-(q%2?d:w)*.5
-   const dz=Math.abs(t.z-z)-(q%2?w:d)*.5
-   assert(Math.max(dx,dz)>1.65*t.s,'Roof at '+[x,z])
+   assert(!overlaps(footprint(x,z,q,w,d),t.x,t.z,1.65*t.s),'Roof at '+[x,z])
   }
  }
  for(const p of [...trees,...rocks]){
@@ -99,4 +97,3 @@ test('attunement requires physical discovery, persists, and travel checks both e
  assert(dist(p,last)<2&&!solid(p.x,p.z))
  assert.equal(realm.players.size,1)
 })
-

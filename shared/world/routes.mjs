@@ -1,3 +1,4 @@
+import {lanes} from './bellhaven/layout.mjs'
 import {chart,distances} from './geography.mjs'
 import {local} from './atlas.mjs'
 import {bridgePoint,stoneSpan,sunSpan,oasis,riverGate,pilgrims,foxFord,roots,western,vineyard,king,hawk,snow,millFord,causeway,fisher} from './waterways.mjs'
@@ -36,17 +37,13 @@ function road(id,...stops){
 // The first view is the bell avenue. Its north loop passes the teacher,
 // crosses the old ferry and returns through the west orchard. The beach
 // and Rookery fork from a gentler trail along the south mill stream.
-road('avenue',m(0,77),m(0,3),m(0,-25),m(-3,-39),m(1,-56),m(14,-78),m(10,-99),m(23,-134))
-road('ferry',m(-77,-8),m(-62,3),m(0,3),m(29,3),m(51,8),m(66,0),m(84,-21))
-road('meadow',m(-2,-38),m(21,-41),m(46,-36),m(68,-29),m(84,-21))
+for(const [id,path] of Object.entries(lanes))road(id,...path.map(([x,z])=>m(x,z)))
 road('briar',m(-77,-8),m(-98,-22),m(-108,-43),m(-108,-54),m(-93,-62),m(-78,-78),m(14,-78))
-road('mill',m(0,32),m(15,39),m(24,56),m(19,87),m(0,77))
-road('supper',m(0,77),m(-19,67),m(-28,37),m(-26,3))
 road('names',m(-77,-8),m(-84,14),m(-77,42),m(-92,68),m(-86,112),m(-30,112),m(0,77))
 road('choir','scholar',m(10,-166),m(-2,-190),m(12,-213),m(12,-232))
 road('ember','scholar',m(52,-153),m(110,-132),m(122,-109),m(144,-88))
 road('kilnpath',m(84,-21),m(91,-51),m(116,-65),m(144,-88))
-road('post',m(51,8),m(54,25),m(95,42),m(118,75),m(155,99),m(164,132),by('rookery',-21,3),by('rookery',-9,3),'rookery')
+road('post',m(51,8),m(57.34,11.31),m(60.5,16.75),m(62,23.5),m(65,29),m(75,35),m(95,42),m(118,75),m(155,99),m(164,132),by('rookery',-21,3),by('rookery',-9,3),'rookery')
 road('docks','rookery',by('rookery',0,24),[1592,882],[1552,912],by('gullpoint',21,0),'gullpoint')
 road('lamp','rookery',by('rookery',0,-24),[1644,801],[1659,789],by('lantern',0,35),'lantern')
 road('strand','lantern',by('lantern',0,-36),[1668,726],by('wickless',-14,6),'wickless')

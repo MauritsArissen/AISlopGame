@@ -1,3 +1,5 @@
+import {localPoint,rooms} from '../shared/world/rooms.mjs'
+import {byTree} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -6,7 +8,8 @@ import {blockedPath} from '../shared/world/footprints.mjs'
 import {approach,chase,homeward} from '../server/simulation/navigation.mjs'
 
 test('pursuit goes around trees and buildings. Disengagement is a visible return to camp',()=>{
- for(const [x,z,u,v] of [[-7,13,-2,13],[-11.3,-13,-11.3,1]]){
+ const shop=rooms.find(r=>r.plot==='facet')
+ for(const [{x,z},{x:u,z:v}] of [[byTree(-2),byTree(3)],[localPoint(shop,-6,0),localPoint(shop,6,0)]]){
   const {mob,add,place,tick}=fixture(),a=mob('wolf',x,z),p=add()
   place(p,{x:u,z:v})
   assert(!lineOfSight(a,p))
@@ -51,13 +54,13 @@ test('creatures follow the bridge to a bank to get around its rail',()=>{
 })
 
 test('a moving quarry invalidates old corners and an enclosed foe drops pursuit',()=>{
- const a={x:-7,z:13},goal={x:-2,z:13}
+ const a=byTree(-2),goal=byTree(3)
  for(let i=0;i<12&&!a.route;i++)approach(a,goal,.2,i*.05)
  assert(a.route?.points.length)
- assert(approach(a,{x:-7,z:4},.2,.65));assert(!a.route)
+ assert(approach(a,byTree(-2,6),.2,.65));assert(!a.route)
  // The old inn now has a door. Use the actual solid centre of a tower.
  const [,x,z]=buildings.find(([kind])=>kind==='tower')
- const {mob,add,tick,place}=fixture(),p=add(),c=mob('wolf',0,z)
+ const {mob,add,tick,place}=fixture(),p=add(),c=mob('wolf',x+6,z)
  place(p,{x,z})
  assert(solid(p.x,p.z))
  c.threat.set(p.id,1);tick(9)
@@ -65,8 +68,8 @@ test('a moving quarry invalidates old corners and an enclosed foe drops pursuit'
 })
 
 test('an open inn can be entered through its doorway during pursuit',()=>{
- const [,x,z]=buildings.find(([kind])=>kind==='inn')
- const {mob,add,tick,place}=fixture(),p=add(),a=mob('wolf',x+8,z)
+ const inn=rooms.find(r=>r.kind==='inn'),{x,z}=inn
+ const {mob,add,tick,place}=fixture(),p=add(),a=mob('wolf',inn.approach.x,inn.approach.z)
  place(p,{x,z})
  assert(!solid(x,z))
  a.threat.set(p.id,1)

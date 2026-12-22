@@ -1,3 +1,4 @@
+import {rooms,localPoint} from '../shared/world/rooms.mjs'
 import {reachable} from './reachable.mjs'
 import {indexOf as offset} from '../shared/world/geography.mjs'
 import test from 'node:test'
@@ -121,6 +122,11 @@ test('entire story and all side chains through real command handlers',()=>{
     place(p,landmarks.find(v=>v.id===id));send(p,'visit',{id})
    }
    if(action==='talk'){place(p,key);send(p,'talk',{npc:key})}
+   if(action==='teacher'){
+    const n=npcs.find(n=>n.trainer===p.c)
+    place(p,n)
+    send(p,'talk',{npc:n.id})
+   }
    if(action==='kill'||action==='collect'){
     place(p,{x:0,z:13})
     // Fixtures accelerate combat and travel. Credit, loot, objectives and
@@ -186,7 +192,8 @@ test('a keyed search needs its own active quest, personal loot and the correct l
 test('interior residents cannot trade or offer quests through the wall',()=>{
  const {add,send,place}=fixture(),p=add()
  const n=npcs.find(n=>n.id==='min')
- const outside={x:-10.9,z:-.23}
+ const r=rooms.find(r=>r.id===n.room)
+ const outside=localPoint(r,-r.w/2-.8,.29)
  assert(!solid(outside.x,outside.z))
  assert(dist(n,outside)<4.8)
  place(p,outside)

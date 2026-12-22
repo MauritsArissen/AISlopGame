@@ -27,7 +27,10 @@ export function questCommand(p,{t,id,npc:who}){
  const npc=npcs.find(n=>n.id===who)
  const close=(p,n)=>n&&dist(p,n)<4.8&&lineOfSight(p,n)
  if(t==='talk'){
-  if(close(p,npc))advance(p,'talk',npc.id)
+  if(close(p,npc)){
+   advance(p,'talk',npc.id)
+   if(npc.trainer===p.c)advance(p,'teacher','class')
+  }
   return
  }
  if(t==='visit'){

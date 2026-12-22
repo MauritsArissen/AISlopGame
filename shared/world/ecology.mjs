@@ -97,8 +97,8 @@ function encounter(type,x,z,n,r,scatter=false){
 }
 // The northern hunt and the mill field introduce a single family each.
 // A detour west leads to Copperjaw. The kiln and abbey form the longer loop.
-encounter('wolf',-13,-40,5,11)
-encounter('boar',-12,44,5,10)
+encounter('wolf',-6,-90,5,10)
+encounter('boar',-9,90,5,10)
 for(const [type,spot,x=0,z=0] of [
  ['alpha','grave',-9,9],['cantor','kilnGate'],['king','choir'],
  ['reeve','goose'],['hermit','letterbox',9,-5],['flue','springs',-8,6],['couture','laundry',4,8],
@@ -109,9 +109,9 @@ for(const [type,x,z] of [...namedHunts,...highlandHunts,...reachHunts])encounter
 // These dens are the first sights on each quest circuit. Reserve them
 // before filling remote country so the objectives stay close together.
 for(const [type,spot,x,z] of [
- ['wolf','haven',16,-52],['wolf','haven',-25,-54],['boar','mill',24,13],['boar','mill',-27,43],
+ ['wolf','haven',26,-83],['wolf','haven',-26,-85],['boar','mill',26,37],['boar','mill',-38,58],
  ['dire','grave',20,27],['dire','grave',-25,5],['dire','ferry',-20,24],
- ['shade','haven',44,-18],['shade','kilnGate',-32,14],['shade','scholar',-24,20],
+ ['shade','haven',82,-36],['shade','kilnGate',-32,14],['shade','scholar',-24,20],
  ['guard','kilnGate',-18,24],['guard','scholar',42,-7],['guard','choir',24,27],
  ['gander','penny',-34,-39],['gander','goose',29,28],['crab','letterbox',-35,-7],['crab','rookery',-37,-30],
  ['ram','kettle',-26,33],['ram','springs',24,23],['moth','laundry',-28,8],['moth','moss',-38,29],

@@ -37,6 +37,8 @@ pub struct Hud {
     pub chat_offset: usize,
     pub chat_expanded: bool,
     pub zoom: f32,
+    pub town_map: bool,
+    pub town_tab: usize,
     pub map_center: glam::Vec2,
     pub(super) trail: crate::terrain::trails::Trail,
 }

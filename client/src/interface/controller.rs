@@ -115,6 +115,7 @@ impl Hud {
         self.sell = false;
         self.turn = -0.16;
         if p == Panel::Map {
+            self.town_map = g.driver.pos.length_squared() <= 75. * 75.;
             self.map_center = glam::Vec2::ZERO;
             self.zoom = 1.
         }
@@ -136,7 +137,9 @@ impl Hud {
             .as_ref()
             .and_then(|id| g.actors.all.get(id))
             .filter(|a| {
-                a.can_interact(g.snapshot.me.combat > 0.) && a.pos.distance(g.driver.pos) <= 4.75
+                a.reachable
+                    && a.can_interact(g.snapshot.me.combat > 0.)
+                    && a.pos.distance(g.driver.pos) <= 4.75
             })
             .or_else(|| g.near())
     }
@@ -150,6 +153,10 @@ impl Hud {
         };
         if a.pos.distance(g.driver.pos) > 4.78 {
             g.notify("error", "Move closer.");
+            return;
+        }
+        if !a.reachable && a.can_interact(g.snapshot.me.combat > 0.) {
+            g.notify("error", "Line of sight blocked.");
             return;
         }
         let key = a.id.clone();
@@ -201,7 +208,7 @@ impl Hud {
             && g.actors
                 .all
                 .get(&self.npc)
-                .is_none_or(|a| a.pos.distance(g.driver.pos) > 5.)
+                .is_none_or(|a| !a.reachable || a.pos.distance(g.driver.pos) > 4.8)
         {
             self.open(g, Panel::None)
         }

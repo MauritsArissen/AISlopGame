@@ -40,7 +40,7 @@ export function resources(spawns){
   nodes.push({kind,x,z,trade:trades[kind],...extra})
   near.insert(nodes.at(-1))
  }
- for(const [kind,x,z] of [['bud',6,-20],['bud',-7,-21],['ore',16,-19],['ore',24,6],['bud',-8,28],['lily',-21,5]])add(kind,x,z)
+ for(const [kind,x,z] of [['bud',6,-26.75],['bud',-21.5,47.75],['ore',57,-19],['ore',47,-27],['bud',-5.75,43],['lily',-30.25,-6],['bud',-19.5,-30],['boll',10.25,33],['lily',-30.5,54]])add(kind,x,z)
  add('fish',river(-5)+5.16,-5,{bank:[river(-5)+9.21,-5]})
  function patch(x,z,kind){
   if(ground(x,z)<-.04||inArena(x,z)||pathDistance(x,z)<3.15||!approachable(x,z)||occupied(x,z,2.4)||shoreline(x,z)<7.8||indoors(x,z))return false
@@ -53,7 +53,7 @@ export function resources(spawns){
  }
  // Apprentice circuits near the mill and west orchard. The starter tools
  // can work these without venturing past the first set of sentries.
- for(const [kind,u,v] of [['oaklog',-19,34],['oaklog',-31,19],['pottery',27,31],['birch',19,43],['boll',-24,29],['boll',21,-32],['curlfern',-16,-31],['iron',33,-19]]){
+ for(const [kind,u,v] of [['oaklog',-23,76],['oaklog',-57,56],['pottery',58,59],['birch',30,74],['boll',-31,74],['boll',48,-65],['curlfern',-17,-79],['iron',73,-39]]){
   for(let i=0;i<80;i++)if(patch(u+sin(i*2.39)*i*.212,v+cos(i*2.39)*i*.212,kind))break
  }
  for(let i=0;i<35000;i++)patch(bounds.west+rand()*width,bounds.north+rand()*depth)

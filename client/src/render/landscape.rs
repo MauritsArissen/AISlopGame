@@ -70,7 +70,7 @@ impl Structure {
             // camera crosses the threshold or looks through it at any range.
             if let Section::Furnishing(front) = self.section {
                 let inside = room.contains(vec2(eye.x, eye.z));
-                let depth = vec2(room.w, room.d).dot(front.abs()) * 0.5;
+                let depth = room.d * 0.5;
                 return inside || to_house.dot(front) >= depth - 1.;
             }
             return true;
@@ -81,7 +81,8 @@ impl Structure {
             Section::Wall(outward) => delta.dot(outward) < -0.65,
             Section::Upper => {
                 eye.y < r.ceiling - 0.35
-                    && delta
+                    && r.axis
+                        .rotate(delta)
                         .abs()
                         .cmplt(vec2(r.w, r.d) * 0.5 - Vec2::splat(0.7))
                         .all()
@@ -121,6 +122,29 @@ struct Chunk {
     // IDs stay in server order even when spatially grouped.
     nodes: Vec<(usize, Decoration, bool)>,
 }
+#[derive(Clone, Copy)]
+enum ClockPart {
+    Hour,
+    Minute,
+    Bell,
+}
+
+impl ClockPart {
+    // One day on the realm lasts 1200 seconds. Zero is high noon.
+    fn turn(self, seconds: f32) -> Mat4 {
+        use std::f32::consts::TAU;
+        match self {
+            Self::Hour => Mat4::from_rotation_z(-seconds.rem_euclid(600.) * TAU / 600.),
+            Self::Minute => Mat4::from_rotation_z(-seconds.rem_euclid(50.) * TAU / 50.),
+            Self::Bell => {
+                let t = seconds.rem_euclid(50.);
+                let strike = (1. - t * 0.095).max(0.).powi(2);
+                Mat4::from_rotation_x((t * TAU * 0.49).sin() * strike * 0.28)
+            }
+        }
+    }
+}
+
 pub struct Landscape {
     chunks: Vec<Chunk>,
     views: [Vec<glam::IVec2>; 3],
@@ -131,6 +155,7 @@ pub struct Landscape {
     grass: [MeshId; 2],
     rooms: Vec<crate::content::Room>,
     sails: Vec<Mat4>,
+    carillon: Vec<(MeshId, Mat4, ClockPart)>,
     town: MeshId,
     wheel: MeshId,
 }
@@ -316,10 +341,11 @@ impl Landscape {
             });
         }
         let mut sails = vec![];
+        let mut carillon = vec![];
         let mut fronts = vec![Vec2::ZERO; r.rooms.len() + 1];
         for a in &r.buildings {
             if a.kind == "floor" {
-                fronts[a.room] = vec2(a.yaw.sin(), a.yaw.cos()).round();
+                fronts[a.room] = vec2(a.yaw.sin(), a.yaw.cos());
             }
         }
         for a in &r.buildings {
@@ -344,6 +370,16 @@ impl Landscape {
             } else {
                 inst.cutaway()
             };
+            let moving = match a.kind.as_str() {
+                "clapper" => Some(ClockPart::Bell),
+                "hour" => Some(ClockPart::Hour),
+                "minute" => Some(ClockPart::Minute),
+                _ => None,
+            };
+            if let Some(part) = moving {
+                carillon.push((id, inst.world, part));
+                continue;
+            }
             if a.kind == "mill" {
                 sails.push(inst.world * Mat4::from_translation(vec3(0., 6.38, 4.27)))
             }
@@ -407,6 +443,7 @@ impl Landscape {
             views: HORIZON.map(view_offsets),
             rooms: r.rooms.clone(),
             sails,
+            carillon,
             town: lib.id("town"),
             wheel: lib.id("sails"),
         }
@@ -423,6 +460,7 @@ impl Landscape {
         quality: usize,
         water: f32,
         depleted: &BTreeSet<usize>,
+        realm_time: f32,
         active_room: usize,
     ) {
         let eye = c.eye.xz();
@@ -527,6 +565,11 @@ impl Landscape {
                 }
             }
         }
+        for &(mesh, mat, part) in &self.carillon {
+            if mat.w_axis.xz().distance(eye) < sight + 18. {
+                b.add(mesh, Instance::at(mat * part.turn(realm_time)).cutaway());
+            }
+        }
         for &mat in &self.sails {
             if mat.w_axis.xz().distance(eye) < sight {
                 b.add(
@@ -565,6 +608,7 @@ mod tests {
     #[test]
     fn interiors_reach_the_same_distance_as_the_doorway() {
         let rooms = [crate::content::Room {
+            axis: Vec2::X,
             id: 1,
             x: 0.,
             z: 0.,

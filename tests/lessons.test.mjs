@@ -1,3 +1,4 @@
+import {byTree} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -75,9 +76,9 @@ test('personal loot enforces distance, ownership, death generation and expiry. Q
  tick(22.1);assert(!p.loot[a.id])
 })
 test('a tree between the player and a body prevents looting through it',()=>{
- const {add,mob,send,place}=fixture(),p=add(),a=mob('crab',-6,13)
+ const {add,mob,send,place}=fixture(),p=add(),a=mob('crab',...Object.values(byTree(-1)))
  place(p,a);a.hp=1;send(p,'cast',{slot:0,target:a.id})
- place(p,{x:-3,z:13});send(p,'loot',{id:a.id,serial:a.death})
+ place(p,byTree(2));send(p,'loot',{id:a.id,serial:a.death})
  assert(p.loot[a.id]);assert(!p.inventory.claw)
  place(p,a);send(p,'loot',{id:a.id,serial:a.death})
  assert(!p.loot[a.id]);assert.equal(p.inventory.claw,1)

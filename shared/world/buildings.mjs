@@ -1,20 +1,10 @@
+import {plots} from './bellhaven/layout.mjs'
 import {local} from './atlas.mjs'
 
 // Dimensions and local floor plans in metres. Quarter turns are measured
 // from a door facing south. A floor plan moves with its settlement.
 const plans={
- haven:[
-  ['inn',-11.3,-5.7,1,10,7,8],['house',-12.5,11,1,8,7,9],
-  ['tower',11.8,-9.6,0,6,6,8],['forge',13.4,10.6,2,9,7,8],
-  ['house',-15.94,-16.23,0,7,6,9],['house',20,-4,3,7,6,9],
-  ['house',-22.3,12.4,1,6,6,8],['house',10.8,22.9,2,7,6,9],
-  ['house',-10.7,22.7,2,8,6,8],['gate',0,-17,0,14,4,8],
-  ['stall',8.55,-1.7,-1,5,3,9],['well',-5,5.44,0,2,2,8],
-  ['house',-23.6,-6.8,1,6,6,9],['house',22.8,16.9,3,7,6,9],
-  ['house',-20.2,21,2,7,6,8],['house',19.7,24.8,3,6,6,9],
-  ['tower',-23,-21,0,6,6,8],['gate',0,29.9,2,14,4,8],
-  ['stall',-26.75,-1.7,0,5,3,9],['stall',22.6,8.7,-1,4,2,8]
- ],
+ haven:plots,
  mill:[
   ['mill',0,0,-1,7,7,9]
  ],

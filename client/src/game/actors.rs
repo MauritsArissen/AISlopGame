@@ -42,6 +42,7 @@ pub struct Actor {
     pub angle: f32,
     home_angle: f32,
     itinerant: bool,
+    pub reachable: bool,
     pub hp: f32,
     pub max_hp: f32,
     pub level: u32,
@@ -150,6 +151,7 @@ impl Actors {
             angle,
             home_angle: angle,
             itinerant: false,
+            reachable: false,
             hp: 0.,
             max_hp: 0.,
             level: 1,
@@ -336,8 +338,12 @@ impl Actors {
         let playhead = self.playback.advance(dt);
         let mut best = f32::INFINITY;
         let mut near = None;
+        let lift = d.visible_lift(t);
         for a in self.all.values_mut() {
             let previous = a.pos;
+            // Keep the keyboard hint, targeted use, click and ongoing
+            // conversations on the same side of each wall as the player.
+            a.reachable = false;
             if a.id == s.me.id {
                 a.pos = d.pos;
                 a.angle = d.angle;
@@ -350,7 +356,10 @@ impl Actors {
                 // conversation radius from spinning a whole street around.
                 let to = d.pos - a.pos;
                 let range = to.length();
-                let focus = if range < 3.65 {
+                a.reachable = range <= 5.1 && t.sight(d.pos, lift, a.pos);
+                let focus = if !a.reachable {
+                    0.
+                } else if range < 3.65 {
                     1.
                 } else if range > 5.1 {
                     0.
@@ -457,7 +466,10 @@ impl Actors {
             if a.can_interact(s.me.combat > 0.) {
                 let distance = a.pos.distance(d.pos);
                 let score = if a.lootable { distance } else { distance + 5. };
-                if distance <= 4.75 && score < best && t.sight(d.pos, d.visible_lift(t), a.pos) {
+                if a.role != Role::Npc || a.itinerant {
+                    a.reachable = distance <= 5.1 && t.sight(d.pos, lift, a.pos);
+                }
+                if distance <= 4.75 && score < best && a.reachable {
                     best = score;
                     near = Some(a.id.clone())
                 }

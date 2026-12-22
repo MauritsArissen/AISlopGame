@@ -88,6 +88,7 @@ pub struct Site {
     pub stops: Vec<[f32; 2]>,
     pub station: String,
     pub town: String,
+    pub room: usize,
     pub guild: String,
     pub mirror: bool,
     pub trade: String,
@@ -130,6 +131,7 @@ impl Platform {
 }
 #[derive(Deserialize, Clone, Copy)]
 pub struct Room {
+    pub axis: glam::Vec2,
     pub id: usize,
     pub x: f32,
     pub z: f32,
@@ -139,7 +141,8 @@ pub struct Room {
 }
 impl Room {
     pub fn contains(self, point: glam::Vec2) -> bool {
-        (point.x - self.x).abs() * 2. < self.w && (point.y - self.z).abs() * 2. < self.d
+        let delta = self.axis.rotate(point - glam::vec2(self.x, self.z));
+        delta.x.abs() * 2. < self.w && delta.y.abs() * 2. < self.d
     }
 }
 #[derive(Deserialize)]
@@ -155,8 +158,13 @@ pub struct Building {
     pub z: f32,
     pub yaw: f32,
 }
+fn straight() -> glam::Vec2 {
+    glam::Vec2::X
+}
 #[derive(Deserialize)]
 pub struct Block {
+    #[serde(default = "straight")]
+    pub axis: glam::Vec2,
     #[serde(default)]
     pub room: usize,
     pub cutaway: bool,
@@ -407,6 +415,8 @@ pub struct Rules {
     pub zones: Vec<Zone>,
     pub districts: Vec<(String, f32, f32, f32, usize)>,
     pub buildings: Vec<Building>,
+    pub venues: Vec<String>,
+    pub arrival: [f32; 2],
     pub rooms: Vec<Room>,
     pub roofs: Vec<crate::terrain::roofs::Roof>,
     pub blocks: Vec<Block>,

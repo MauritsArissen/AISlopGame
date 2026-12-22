@@ -70,7 +70,7 @@ test('Riftweaver consumes personal stars, splashes neighbors, rewinds and echoes
 })
 test('Afterimage stuns foes and Event Horizon pulls them into the center',()=>{
  const {p,cast,tick,mob,enemy}=fight(1)
- const near=mob('guard',1,12),to=mob('guard',5,10)
+ const near=mob('guard',1,12),to=mob('guard',-5,10)
  cast(2);assert(near.stun>=2);assert(p.z>19)
  tick(.7);cast(3)
  assert(dist(to,enemy)<1.1);assert.equal(to.marks.get(p.id).count,2)

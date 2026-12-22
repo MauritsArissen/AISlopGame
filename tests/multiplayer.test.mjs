@@ -165,7 +165,8 @@ test('tools replicate once per gathering start or stop without broadcasting priv
  const {realm,add,tick,send,place,join}=fixture()
  const p=add('Angler'),friend=add('Wren')
  join(p,friend)
- const [x,z]=fishingNodes[6].bank
+ const index=fishingNodes.findIndex(n=>n.bank)
+ const [x,z]=fishingNodes[index].bank
  place(p,{x,z})
  const writer=new Replicator(),reader=new Snapshots()
  let view,packet
@@ -176,10 +177,10 @@ test('tools replicate once per gathering start or stop without broadcasting priv
  }
  realm.broadcast()
  assert.equal(view.work,null)
- send(p,'gather',{index:6})
+ send(p,'gather',{index})
  tick(.05);realm.broadcast()
  assert(p.gather)
- assert.deepEqual(view.work,[6,p.gather.duration,0])
+ assert.deepEqual(view.work,[index,p.gather.duration,0])
  assert(!('skills'in view||'gather'in view))
  assert(Math.abs(view.angle+Math.PI*.5)<.01)
  tick(.1);realm.broadcast()
@@ -188,7 +189,7 @@ test('tools replicate once per gathering start or stop without broadcasting priv
  tick(.1);realm.broadcast()
  assert.equal(view.work,null)
  send(p,'move',{x:0,z:0,angle:0,seq:2})
- send(p,'gather',{index:6})
+ send(p,'gather',{index})
  tick(.05);realm.broadcast()
  assert(view.work)
  tick(3);realm.broadcast()

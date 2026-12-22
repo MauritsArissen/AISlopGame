@@ -80,7 +80,9 @@ World geometry is partitioned into 24 metre tiles. The client keeps reusable rin
 
 ### Towns and buildings
 
-`shared/world/rooms.mjs` transforms local furniture placements and wall spans by the same quarter turn as the door. Actor positions, gathering stations, camera cutaways and the compiler use those coordinates. `streets.mjs` connects porches to existing roads. The stair and upper-floor surfaces in `terraces.mjs` are mirrored in `client/src/terrain.rs` so prediction and the server agree between terrain samples. The ceiling and each wall have their own draw visibility. Camera occlusion never removes a gameplay obstacle. The lighting pass ranks nearby lamps and fires and limits their influence across room boundaries.
+`shared/world/bellhaven/layout.mjs` defines the houses, streets and workplace addresses of the starting town. Every front door faces local +Z. One unit of yaw is a quarter turn and a house can use any fraction of a turn. `shared/world/plan.mjs` gives art, rooms, server collision and roofs the same basis. Cardinal footprints keep their cheap axis-aligned checks. For a rotated footprint, index its outer bounds, then transform the query into local space for the actual test. The client receives the same sine and cosine pair for wall tests, camera cutaways and indoor lighting.
+
+`shared/world/rooms.mjs` transforms local furniture placements and wall spans with the door. Actor positions, gathering stations and the compiler use those coordinates. `streets.mjs` connects porches to existing roads. The stair and upper-floor surfaces in `terraces.mjs` are mirrored in `client/src/terrain.rs` so prediction and the server agree between terrain samples. The ceiling and each wall have their own draw visibility. Camera occlusion never removes a gameplay obstacle. The lighting pass ranks nearby lamps and fires and limits their influence across room boundaries.
 
 ### Meshes, poses and pictures
 

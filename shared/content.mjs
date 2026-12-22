@@ -191,6 +191,21 @@ passes(item,recipes,quest)
 finds(item)
 provinceStories(quest)
 reachStories(quest)
+// The survey is optional. Its second stop always belongs to the player
+// taking it, including when two members of a party have different classes.
+const here='A Local Difficulty'
+quest('here','You Are Here',here,'mira','min',null,
+ 'My apprentice painted a red dot on every map. Same spot. Even the ones we sold abroad. Ask Nesta at the fruit stall where she thinks she is, then step inside your class school and ask your teacher. Bring the results to Min at the Tin Cup.',
+ [['talk','ness',1],['teacher','class',1]],35,8,'bread',
+ 'Both in Bellhaven? Wonderful. The last fellow said he was in a pickle. I drew a little jar.')
+quest('address','A Moving Address',here,'min','sol','here',
+ 'We need a moving dot. Hester on the crescent can embroider one. Edwin beside the well can carve a little arrow to go with it. Ask them both, then see Sol at the Dappled Mare, past the mill.',
+ [['talk','hester',1],['talk','edwin',1]],40,9,'thread',
+ 'I put the dot on my mare. Now it tells you exactly where the mare is. Was that the plan?')
+quest('eaten','The Vanishing West',here,'sol','mira','address',
+ 'She ate another map. The whole western bank, neatly along the river. Ask Ora at the blue sail house west of the bell where the ferry used to be. Then ask Hollis uphill at the Penny Press to print a replacement. Best break the news to Mira yourself.',
+ [['talk','foam',1],['talk','hollis',1]],50,12,'paper',
+ 'She left the desert untouched again. Too dry, I suppose. Here, have some paper. Keep it well above nose height.')
 for(const id of ['bud','lily','ore','fish','hide','ingot','shard','core','amethyst','amber','scale','claw','horn','silk','heart'])items[id].material=true
 export const gift=(q,c)=>q.gift==='class'?'star'+c:q.gift
 export const ready=(p,q)=>!!p.active[q.id]&&q.objectives.every((o,i)=>p.active[q.id][i]>=o[2])
@@ -203,6 +218,7 @@ export function objective([type,key]){
   case 'gather':return 'Gather '+items[key].name
   case 'craft':return 'Make '+items[key].name
   case 'visit':return 'Inspect '+landmarks.find(n=>n.id===key).name
+  case 'teacher':return 'Visit your class trainer'
   case 'talk':return 'Speak to '+npcs.find(n=>n.id===key).name
  }
 }
@@ -219,7 +235,7 @@ export function destinations(p,q,monsters,resources){
  for(let [i,[t,k,n]] of q.objectives.entries()){
   if(p.active[q.id][i]>=n||t==='search'&&!canSearch(p.active[q.id],q,k))continue
   const prey=t==='collect'?questDrops[k]:k
-  let choices=t==='talk'?npcs.filter(v=>v.id===k):t==='visit'?landmarks.filter(v=>v.id===k):
+  let choices=t==='teacher'?npcs.filter(v=>v.trainer===p.c):t==='talk'?npcs.filter(v=>v.id===k):t==='visit'?landmarks.filter(v=>v.id===k):
    t==='search'?landmarks.filter(v=>v.id===searches[k].site):
    t==='craft'?npcs.filter(v=>v.station===recipes[k][0]):t==='gather'?nodes.filter((v,j)=>v.kind===k&&!resources?.includes(j)):
    monsters?.filter(v=>v.type===prey&&(v.hp>0||t==='collect'&&p.loot?.[v.id]?.finds.includes(k)))||[]

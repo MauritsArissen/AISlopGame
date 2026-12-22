@@ -1,3 +1,4 @@
+import {byTree} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
@@ -42,7 +43,7 @@ test('a fan snapshots its direction, leaves a rear opening and respects cover',(
  }
  place(p,{x:0,z:-38})
  assert(!exposed(cast,p))
- assert(!exposed({x:-6,z:13,radius:6,fan:[1,0]},{x:-3,z:13}))
+ assert(!exposed({...byTree(-1),radius:6,fan:[1,0]},byTree(2)))
 })
 test('a wounded highland boss turns once for a second telegraph which can be interrupted',()=>{
  const {mob,add,place,tick}=fixture(),a=mob('hourglass',0,-36),p=add()

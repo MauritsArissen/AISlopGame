@@ -29,10 +29,13 @@ import {gallery} from './world/galleries.mjs'
 import {monument} from './world/monuments.mjs'
 import {floor,upper,wall,soffit} from './world/homes.mjs'
 import {furnishing} from './world/woodwork.mjs'
+import {courtyard} from './world/bellhaven/yards.mjs'
+import {carillon,firstBell,hand} from './world/bellhaven/carillon.mjs'
 import {structure,sails} from './world/structures.mjs'
 import {district,localTower,trim} from './world/skyline.mjs'
 import {trails} from './world/trails.mjs'
 import {landGrid} from './world/land-grid.mjs'
+import {localSurvey} from './world/bellhaven/chart.mjs'
 import {cartography} from './world/cartography.mjs'
 import {habitats} from './world/habitats.mjs'
 import {campsite} from './world/camps.mjs'
@@ -189,6 +192,15 @@ for(const spec of world.markets){
  const {id,x,z,q}=spec
  instance('market/'+id,'stall',x,z,world.ground(x,z),q*Math.PI/2,()=>stall(spec))
 }
+for(const [kind,x,z,,,,q] of world.furniture){
+ const name='grounds/'+kind
+ if(!index['mesh/'+name]){
+  const m=courtyard(kind)
+  if(!m)continue
+  mesh(name,m)
+ }
+ buildings.push({name,kind:'civic',x,z,y:world.ground(x,z),yaw:q*Math.PI/2})
+}
 for(const spec of world.civic){
  const {kind,town,x,z,q}=spec
  const build=['regatta','netrack','woodcarver','armour','playhouse'].includes(kind)?pageant:gardenArt
@@ -207,14 +219,14 @@ for(const spec of world.monuments){
 function interior(room){
  const {x,z,w,d,q,id,town,kind,roof,use}=room
  const y=world.ground(x,z),yaw=q*Math.PI/2
- const name=[town,kind,w,d].join('/')
+ const name=[town,kind,w,d,room.plot||'town'].join('/')
  instance('soffit/'+name,'ceiling',x,z,y,yaw,()=>soffit(room),{room:id})
  instance('floor/'+name,'floor',x,z,y,yaw,()=>floor(room),{room:id})
  instance('upper/'+name+'/'+roof+'/'+(use==='kitchen'?'hearth':'plain'),'upper',x,z,y,yaw,()=>upper(room),{room:id})
  for(let i=0;i<4;i++){
-  const angle=(q+i)*Math.PI/2,nx=Math.round(Math.sin(angle)),nz=Math.round(Math.cos(angle))
+  const angle=(q+i)*Math.PI/2,nx=Math.sin(angle),nz=Math.cos(angle)
   const depth=i%2?w:d,width=i%2?d:w
-  const side=[town,kind,width,i===0?use:'rear'].join('/')
+  const side=[town,kind,width,i===0?use:'rear',room.plot||'town'].join('/')
   instance('wall/'+side,'wall',x+nx*depth/2,z+nz*depth/2,y,angle,
    ()=>wall({...room,w:width},!i),{room:id,wall:[nx,nz]})
  }
@@ -225,6 +237,16 @@ function interior(room){
 }
 for(const spec of world.buildings){
  const [kind,x,z,q,w,d,roof]=spec
+ if(kind==='belfry'){
+  const yaw=q*Math.PI/2,y=world.ground(x,z)
+  instance('bells/crossing',kind,x,z,y,yaw,carillon)
+  instance('bells/voice','clapper',x,z,y+13.18,yaw,firstBell)
+  for(const s of [-1,1])for(const part of ['minute','hour']){
+   const dist=s*(part==='hour'?3.88:3.98)
+   instance('bells/'+part,part,x+Math.sin(yaw)*dist,z+Math.cos(yaw)*dist,y+16.635,yaw+(s<0?Math.PI:0),()=>hand(part==='hour'))
+  }
+  continue
+ }
  if(kind==='well')continue
  const room=world.roomAt(x,z)
  if(room){interior(room);continue}
@@ -249,6 +271,7 @@ function terrainGrid(){
  put('terrain',buffer,true)
  put('trails',trails(),true)
  put('art/chart',cartography(buffer),true)
+ put('art/bellhaven',localSurvey(),true)
 }
 terrainGrid()
 const {CLASSES,VERSION,slots,colors,qualities,levelCap,xpFor}=rules
@@ -282,7 +305,7 @@ const data={
   const pitch=stairs?t.rise/t.run:0
   return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}
  }),
- bounds:world.bounds,regions:world.regions,bridges:world.bridges,grades:world.grades,water,deep_water:world.deepWater,buildings,rooms:world.rooms.map(({id,x,z,q,w,d,ceiling})=>({id,x,z,w:q%2?d:w,d:q%2?w:d,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
+ venues:world.rooms.map(r=>r.title||''),arrival:[world.start.x,world.start.z],bounds:world.bounds,regions:world.regions,bridges:world.bridges,grades:world.grades,water,deep_water:world.deepWater,buildings,rooms:world.rooms.map(({id,x,z,w,d,axis,ceiling})=>({id,x,z,w,d,axis,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
  camps,couriers:world.couriers.map(({stops,...n})=>({...n,stops:stops.filter(([, ,wait])=>wait>=7).map(([x,z])=>[x,z])})),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}
 }

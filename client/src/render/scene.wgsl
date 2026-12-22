@@ -4,6 +4,7 @@ struct Lamp {
     position: vec4f, // world position and inverse squared range
     color: vec4f, // energy and ceiling height
     walls: vec4f, // horizontal centre and half extents of the enclosing room
+    axis: vec4f, // inverse rotation into local room coordinates
 }
 struct Scene {
     vp: mat4x4<f32>,
@@ -223,7 +224,8 @@ fn lamplight(pos:vec3f,n:vec3f,c:vec3f,d:f32)->vec3f{
         if(x>=1.){continue;}
         var amount=1.;
         if(lamp.walls.z>0.){
-            let edges=lamp.walls.zw-abs(pos.xz-lamp.walls.xy);
+            let relative = pos.xz - lamp.walls.xy;
+            let edges=lamp.walls.zw-abs(vec2f(dot(relative,lamp.axis.xy),dot(relative,lamp.axis.zw)));
             let edge=min(min(edges.x,edges.y),lamp.color.w-pos.y);
             amount=smoothstep(.04,.31,edge);
         }

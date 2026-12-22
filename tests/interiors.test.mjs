@@ -4,7 +4,8 @@ import {rooms,buildings,blocks,indoors,roomAt,move,solid,lineOfSight,ground,road
 import {localBox,localPoint} from '../shared/world/rooms.mjs'
 import {furnishing} from '../tools/art/world/woodwork.mjs'
 
-const overlaps=(a,b)=>Math.abs(a.x-b.x)*2<a.w+b.w-.05&&Math.abs(a.z-b.z)*2<a.d+b.d-.05
+import {separated} from '../shared/world/plan.mjs'
+const overlaps=(a,b)=>!separated(a,b,-.025)
 
 test('every residential building has a traversable furnished interior and solid rear wall',()=>{
  assert(rooms.length>=77)
@@ -47,7 +48,7 @@ test('interior furniture meshes occupy their reserved space',()=>{
   seen.add(key)
   const {v,idx}=furnishing(o.name,room.town)
   assert(v.every(Number.isFinite)&&idx.length>300,o.name)
-  const [w,d]=(o.turn+room.q)%2?[o.d,o.w]:[o.w,o.d]
+  const [w,d]=(o.turn+(o.axis?0:room.q))%2?[o.d,o.w]:[o.w,o.d]
   for(let i=0;i<v.length;i+=14){
    assert(Math.abs(v[i])<=w*.5+.17&&Math.abs(v[i+2])<=d*.5+.17,o.name)
   }

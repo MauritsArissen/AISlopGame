@@ -1,3 +1,6 @@
+import {workplace,counter} from './bellhaven/residents.mjs'
+import {furniture,barrels,fences,bellLamps} from './bellhaven/grounds.mjs'
+export {furniture,barrels,fences}
 export {buildings} from './buildings.mjs'
 import {overlooks} from './terraces.mjs'
 import {merchants} from './merchants.mjs'
@@ -6,17 +9,17 @@ import {frontiers} from './provinces.mjs'
 import {settlements,place,local} from './atlas.mjs'
 
 export const npcs=[
- {id:'orrin',name:'Keeper Orrin',role:'Bell keeper',x:-2.3,z:7,face:8,c:0,say:'When the great bell split, every shadow in the valley heard it. Listen.'},
- {id:'ness',name:'Nesta Reed',role:'Provisioner',x:3.78,z:2.22,face:9,c:3,shop:['potion','focus','bread','linen','breeches','tide','satchel','saddle'],say:'Bread for the road, or a bigger bag to carry it in?'},
- {id:'tor',name:'Tor Copperhand',role:'Smith & outfitter',x:5.74,z:7.81,face:10,c:0,station:'Smithing',shop:['grips','boots','mail','chausses','visor','jade','pack','lance','wand','bough','bow','knives','trident','maul'],say:'My forge is yours, if you bring your own copper.'},
- {id:'ama',name:'Mother Ama',role:'Apothecary',x:-5,z:-3,face:11,c:2,station:'Alchemy',shop:['potion','focus','bud','lily'],say:'A leaf knows how to close a wound. We only have to ask.'},
- {id:'ida',name:'Ida Venn',role:'Hunt captain',x:3,z:-13,face:16,c:3,say:'Wolves near the north road. Boars in the south. Mind your footing.'},
- {id:'lark',name:'Lark of the Ferry',role:'River warden',x:-60,z:4.7,face:17,c:2,say:'We used to count our crossings by the sound of the bells.'},
- {id:'pim',name:'Pim Barley',role:'Miller & cook',x:5,z:46,face:18,c:0,station:'Cooking',shop:['bread','fish','feast'],say:'Listen to the sails. Same creak as my knees.'},
+ {id:'orrin',name:'Keeper Orrin',role:'Bell keeper',x:-4.21,z:7.32,angle:.61,face:8,c:0,say:'When the great bell split, every shadow in the valley heard it. Listen.'},
+ {id:'ness',name:'Nesta Reed',role:'Provisioner',...counter('fruit'),face:9,c:3,shop:['potion','focus','bread','linen','breeches','tide','satchel','saddle'],say:'Bread for the road, or a bigger bag to carry it in?'},
+ {id:'tor',name:'Tor Copperhand',role:'Smith & outfitter',...workplace('tor'),face:10,c:0,station:'Smithing',shop:['grips','boots','mail','chausses','visor','jade','pack','lance','wand','bough','bow','knives','trident','maul'],say:'My forge is yours, if you bring your own copper.'},
+ {id:'ama',name:'Mother Ama',role:'Apothecary',...workplace('ama'),face:11,c:2,station:'Alchemy',shop:['potion','focus','bud','lily'],say:'A leaf knows how to close a wound. We only have to ask.'},
+ {id:'ida',name:'Ida Venn',role:'Hunt captain',x:2.41,z:-45.54,angle:-.81,face:16,c:3,say:'Wolves near the north road. Boars in the south. Mind your footing.'},
+ {id:'lark',name:'Lark of the Ferry',role:'River warden',x:-60,z:6.17,angle:2.17,face:17,c:2,say:'We used to count our crossings by the sound of the bells.'},
+ {id:'pim',name:'Pim Barley',role:'Miller & cook',...workplace('pim'),face:18,c:0,station:'Cooking',shop:['bread','fish','feast'],say:'Listen to the sails. Same creak as my knees.'},
  {id:'fenn',name:'Scholar Fenn',role:'Historian',...place('scholar'),face:19,c:1,say:'The Choir was built to keep one voice quiet. We have been singing the wrong song.'}
 ]
 export const landmarks=[
- {id:'stone',name:'Cracked mile bell',x:3,z:-33},
+ {id:'stone',name:'Cracked mile bell',x:9,z:-80.9},
  {id:'grave',name:'Ferryman’s marker',...place('grave',7,14)},
  {id:'ember',name:'Kiln of echoes',...place('kilnGate',-11,11)},
  {id:'seal',name:'Seal of the Choir',...place('choir',0,20)},
@@ -28,10 +31,11 @@ export const landmarks=[
 function keeper(id,name,role,x,z,face,c,say,shop=[],station='',angle=0){
  npcs.push({id,name,role,x,z,face,c,say,shop,station,angle})
 }
-keeper('mira','Mira Wren','Cartographer',-26.75,.53,20,1,
- 'The roads are marked in gold. Walk up to a waystone and listen to its note. After that it can always call you back.', ['tide','pack','atlas','focus'])
-keeper('sol','Sol Merrin','Stable master',14.7,18.75,21,3,
- 'A good horse can hear rain four valleys off. Mine can hear the lid come off the apple barrel.', ['saddle','bread','boots'],'',-1.6)
+npcs.push({id:'mira',name:'Mira Wren',role:'Cartographer',...counter('paper'),face:20,c:1,
+ say:
+ 'The roads are marked in gold. Walk up to a waystone and listen to its note. After that it can always call you back.',shop:['tide','pack','atlas','focus'],station:''})
+npcs.push({id:'sol',name:'Sol Merrin',role:'Stable master',...workplace('sol'),face:21,c:3,
+ say:'A good horse can hear rain four valleys off. Mine can hear the lid come off the apple barrel.',shop:['saddle','bread','boots'],station:''})
 keeper('wyn','Wyn Thistle','Apiarist',...local('cross',3.3,4.3),22,2,
  'The golden hives sleep through winter. When the keepers sound the warning bell, the whole orchard wakes.', ['bud','lily','potion','sap','caravan'],'Alchemy',-2.5)
 keeper('rook','Rook Fenner','Marsh watch',...local('marsh',-3.3,-4.4),23,3,
@@ -49,17 +53,16 @@ keeper('linn','Linn Moss','Grove tender',...local('veil',3.6,3.6),28,2,
 keeper('hart','Marshal Hart','Salt guard',...local('crown',-3.8,-3.7),29,0,
  'The sea gave us a crown. We have spent three generations looking for a way to give it back.', ['potion','feast','sap','fists','visor'],'Smithing',.85)
 // Trainers keep their own discipline on both sides of the network.
-for(const [id,name,c,x,z,face,angle,say] of [
- ['auden','Sir Auden',0,-3.45,-11.96,30,.81,'Sunwardens learn to take a blow. Our second lesson is how to give it back.'],
- ['sable','Sable Starling',1,5.8,-7.2,31,-1.1,'Time is easily folded. Getting the creases out takes practice.'],
- ['rowan','Rowan Softstep',2,-7.3,17.1,32,1.9,'A good healer knows a hundred roots. A great one knows who needs them.'],
- ['linnet','Linnet Gale',3,6.34,15.3,33,-1.64,'Loose an arrow into the wind. When it comes back, be somewhere else.'],
- ['pick','Pip Softlock',4,-7,4,105,1.57,'The key to any lock is timing. And a tiny, tiny crowbar.'],
- ['foam','Ora Seawick',5,4,18,106,-1.7,'Watch the tide between spells. The wave you hold back can save a life.'],
- ['rusk','Rusk Kilnborn',6,7,-12,107,-1.28,'Keep the hammer cold and the furnace hot. I used to teach it backwards.']
+for(const [id,name,c,face,say] of [
+ ['auden','Sir Auden',0,30,'Sunwardens learn to take a blow. Our second lesson is how to give it back.'],
+ ['sable','Sable Starling',1,31,'Time is easily folded. Getting the creases out takes practice.'],
+ ['rowan','Rowan Softstep',2,32,'A good healer knows a hundred roots. A great one knows who needs them.'],
+ ['linnet','Linnet Gale',3,33,'Loose an arrow into the wind. When it comes back, be somewhere else.'],
+ ['pick','Pip Softlock',4,105,'The key to any lock is timing. And a tiny, tiny crowbar.'],
+ ['foam','Ora Seawick',5,106,'Watch the tide between spells. The wave you hold back can save a life.'],
+ ['rusk','Rusk Kilnborn',6,107,'Keep the hammer cold and the furnace hot. I used to teach it backwards.']
 ]){
- keeper(id,name,['Sunwarden','Riftweaver','Thornkeeper','Stormstrider','Shadehand','Tidecaller','Forgeheart'][c]+' trainer',x,z,face,[0,1,2,3,3,2,0][c],say,[],'',angle)
- npcs.at(-1).trainer=c
+ npcs.push({id,name,role:['Sunwarden','Riftweaver','Thornkeeper','Stormstrider','Shadehand','Tidecaller','Forgeheart'][c]+' trainer',...workplace(id),face,c:[0,1,2,3,3,2,0][c],say,shop:[],station:'',trainer:c})
 }
 keeper('mott','Mott Halfpenny','Acting mayor',...local('penny',-5,2),34,0,
  'The council elected a goose. I stood for treasurer and lost to a button.', ['bread','focus'],'Cooking',1.8)
@@ -86,14 +89,14 @@ keeper('jax','Jax Copperpin','Jewel setter',...local('lion',3,-5),50,0,
  'I set stones all day. They keep trying to get back into the dunes.', ['amber','shard','heart'],'Jewelcrafting',-.56)
 keeper('kit','Kit Kipper','Smokehouse cook',...local('reed',-5,-4),51,2,
  'The tides bring whole banquets. I just keep the gulls out of the soup.', ['fish','bread','feast'],'Cooking',.76)
-keeper('hester','Hester Hem','Guild tailor',-3,21,52,1,
- 'A stitch at dawn saves a very cold afternoon.', ['linen','homespun','trousers'],'Tailoring',2.6)
-keeper('edwin','Edwin Elm','Joiner',-17,7,53,3,
- 'Follow the grain when you cut. It knows the way home.', ['bread','shoes'],'Woodworking',.72)
-keeper('beauregard','Beau Brass','Jewel setter',15,1,54,0,
- 'Bring me a stone and I can make the light stay in it.', ['jade','ingot'],'Jewelcrafting',-.85)
-keeper('laurel','Laurel Lace','Tanner',-10.6,-12.76,55,2,
- 'Strong leather, soft leather. I can even make you shoes that agree which way to go.', ['hide','grips'],'Leatherworking',1.31)
+npcs.push({id:'hester',name:'Hester Hem',role:'Guild tailor',...workplace('hester'),face:52,c:1,
+ say:'A stitch at dawn saves a very cold afternoon.',shop:['linen','homespun','trousers'],station:'Tailoring'})
+npcs.push({id:'edwin',name:'Edwin Elm',role:'Joiner',...workplace('edwin'),face:53,c:3,
+ say:'Follow the grain when you cut. It knows the way home.',shop:['bread','shoes'],station:'Woodworking'})
+npcs.push({id:'beauregard',name:'Beau Brass',role:'Jewel setter',...workplace('beauregard'),face:54,c:0,
+ say:'Bring me a stone and I can make the light stay in it.',shop:['jade','ingot'],station:'Jewelcrafting'})
+npcs.push({id:'laurel',name:'Laurel Lace',role:'Tanner',...workplace('laurel'),face:55,c:2,
+ say:'Strong leather, soft leather. I can even make you shoes that agree which way to go.',shop:['hide','grips'],station:'Leatherworking'})
 keeper('orca','Captain Oriel','Ice pilot',...local('sleet',-5,6),116,0,
  'When the great whales sing, the ice answers. Last night it answered in my voice.', ['potion','feast','saddle'],'',1.8)
 keeper('melt','Pella Wick','Lamplighter of the rookery',...local('firn',6,-5),117,2,
@@ -126,26 +129,9 @@ landmarks.push(...frontiers.map(([id,name,x,z,form])=>({id,name,x,z,form})))
 export const waystones=settlements.map(({id,x,z,name,stone})=>({
  id:'way_'+id,name,kind:id,x:x+stone[0],z:z+stone[1]
 }))
-// Static furniture footprints use the same positions as the art compiler.
-export const furniture=[
- ['table',-4.53,-8.84,2.1,2.36,1.08],
- ['anvil',4.72,7.764,.72,.72,.92],
- ['hearth',7.9,11,1.44,2.98,2.52],
- ['planter',-5.62,9.33,1.57,.79,.78],['planter',5.42,12.12,1.58,.81,.78],
- ['rack',6.24,9.35,1.4,.51,1.85],['wagon',-3.6,17.92,2.27,3.8,1.94],
- ['board',-4.4,15.36,1.77,.57,2.18],['trough',5.66,17.33,1.5,.87,.9],
- ['braziers',-2.98,-14.04,.66,.68,1.26],['braziers',2.98,-14.04,.66,.68,1.26],
- ['press',-5.45,-.76,1.44,1.55,1.82]
-]
-export const lamps=[[-3.63,10,1],[3.67,7,-1],[-3.43,-9,1],[3.7,-9,-1],[4.32,25,-1],[-4.158,26,1],[-20,6.1,1],[-20,-.35,1],[18,6.51,-1],[16,-.368,-1],[-3.8,43,1],[5.01,33,-1],[...local('penny',-6,6),1],[...local('penny',7,3),-1],[...local('rookery',-4,-7),1],[...local('rookery',7,1),-1],[...local('kettle',-6,5),1],[...local('kettle',7,-2),-1],[...local('moss',-5,-6),1],[...local('moss',6,6),-1]]
-// Each run starts at its first post, then steps along a cardinal axis.
+export const lamps=[...bellLamps,[...local('penny',-6,6),1],[...local('penny',7,3),-1],[...local('rookery',-4,-7),1],[...local('rookery',7,1),-1],[...local('kettle',-6,5),1],[...local('kettle',7,-2),-1],[...local('moss',-5,-6),1],[...local('moss',6,6),-1]]
 export const railSpacing=2.38
-export const fences=[
- [-5,-17,3,-1,0],[5,-17,5,1,0],[-29,6,2,-1,0],[24,-1.2,4,1,0],
- [-5,34,4,0,1],[3.4,40,3,0,1],[8,-26,4,0,1],[-13,-26,6,-1,0]
-]
 export function barrelShape(x,z){
  const scale=.9+.2*Math.sin(x*z)
  return {scale,h:.941*scale,w:.838*scale}
 }
-export const barrels=[[-5.66,-1.89],[10.49,5.3],[21.5,12.3],[11.68,5.35],[-6.57,7.23],[-6.778,8.059],[-17,2],[4.87,-7.76]]

@@ -7,16 +7,28 @@ use crate::{
 use egui::epaint::Vertex;
 use std::f32::consts::TAU;
 
+mod bellhaven;
+
 fn local(g: &Game, center: Pos2, p: glam::Vec2, scale: f32) -> Pos2 {
     let d = p - g.driver.pos;
     center + v(d.x, d.y) * scale
 }
 fn radar(ui: &Ink, g: &Game, at: Pos2, r: f32) {
-    let mut m = Mesh::with_texture(ui.art.chimevale.id());
+    let local_map = g.driver.pos.abs().max_element() < 81.;
+    let mut m = Mesh::with_texture(if local_map {
+        ui.art.bellhaven.id()
+    } else {
+        ui.art.chimevale.id()
+    });
     for i in 0..96 {
         let dir = Vec2::angled(TAU * (i as f32) / 96.);
         let world = ui.rules.bounds;
-        let p = (g.driver.pos + glam::vec2(dir.x, dir.y) * 29. - world.origin()) / world.span();
+        let at_world = g.driver.pos + glam::vec2(dir.x, dir.y) * 29.;
+        let p = if local_map {
+            bellhaven::coordinates(at_world)
+        } else {
+            (at_world - world.origin()) / world.span()
+        };
         let uv = pt(p.x, p.y);
         m.vertices.push(Vertex {
             pos: at + dir * r,
@@ -82,7 +94,9 @@ impl Hud {
             .districts
             .iter()
             .find(|(_, x, z, r, _)| g.driver.pos.distance_squared(glam::vec2(*x, *z)) < r * r);
-        let location = district.map_or(&z.0, |d| &d.0);
+        let location = bellhaven::venue(ui.rules, t.room(g.driver.pos))
+            .or_else(|| bellhaven::neighborhood(g.driver.pos))
+            .unwrap_or_else(|| district.map_or(z.0.as_str(), |d| d.0.as_str()));
         ui.title(title.center(), CENTER, location, 20., GOLD);
         for (r, c) in [(9., SHADE), (7., BRASS), (5., RIM), (3., SHADE)] {
             ui.p().circle_filled(p, radius + r, c);
@@ -189,7 +203,8 @@ impl Hud {
         if let Some(q) = g.tracked(ui.rules) {
             let mut lines = vec![];
             if let Some(counts) = p.active.get(&q.id).filter(|_| !q.ready(p)) {
-                for (i, label) in q.labels.iter().enumerate() {
+                for (i, _) in q.labels.iter().enumerate() {
+                    let label = q.objective_label(i, ui.rules, p);
                     let max = q.objectives[i].2;
                     lines.push((
                         format!("{}   {}/{}", label, counts[i], max),
@@ -275,7 +290,11 @@ impl Hud {
         ui.title(
             box_.center_top() + v(0., 32.),
             CENTER,
-            "The Everchime Atlas",
+            if self.town_map {
+                "Bellhaven"
+            } else {
+                "The Everchime Atlas"
+            },
             26.,
             GOLD,
         );
@@ -287,6 +306,18 @@ impl Hud {
         ) {
             self.open(g, Panel::None);
             return;
+        }
+        if ui.button(
+            box_at(box_.left() + 24., box_.top() + 16., 151., 33.),
+            if self.town_map {
+                "World atlas"
+            } else {
+                "Bellhaven"
+            },
+            false,
+            true,
+        ) {
+            self.town_map = !self.town_map;
         }
         let toggle = box_at(box_.right() - 224., box_.top() + 16., 151., 33.);
         if ui.button(
@@ -309,6 +340,10 @@ impl Hud {
             GOLD,
         );
         let map = Rect::from_center_size(box_.center() + v(0., 5.), sheet);
+        if self.town_map {
+            self.bellhaven(ui, g, map);
+            return;
+        }
         let res = ui.sense(map, true);
         let mut span = world.span().x;
         let clamp_view = |p: glam::Vec2, zoom: f32| {
@@ -344,6 +379,20 @@ impl Hud {
         let middle = (self.map_center - world.origin()) / world.span();
         let uv = Rect::from_center_size(pt(middle.x, middle.y), Vec2::splat(self.zoom.recip()));
         ui.p().image(ui.art.chimevale.id(), map, uv, Color::WHITE);
+        if self.zoom > 9. {
+            let square = Rect::from_min_max(
+                transform(glam::Vec2::splat(-112.)),
+                transform(glam::Vec2::splat(112.)),
+            );
+            if square.intersects(map) {
+                ui.p().with_clip_rect(map).image(
+                    ui.art.bellhaven.id(),
+                    square,
+                    UV,
+                    Color::from_white_alpha(((self.zoom - 9.) * 42.).min(255.) as u8),
+                );
+            }
+        }
         ui.border(map.expand(3.), 2., RIM);
         let scale_distance = [1000., 500., 200., 100., 50., 20., 10.]
             .into_iter()

@@ -38,7 +38,8 @@ test('the server caps distance, rejects spoofed directions, time and pre-warp in
 test('real jump height is replicated, caps double jumps and lets you land on a barrel',()=>{
  const {add,send,tick,place,realm,messages}=fixture()
  const p=add(),peer=add('Sparrow')
- place(p,{x:-18.18,z:2})
+ const barrel={x:-20.25,z:-.6}
+ place(p,{x:barrel.x-1.18,z:barrel.z})
  send(p,'move',{seq:1,angle:0,x:0,z:0,jump:true})
  tick(.35)
  assert(p.lift>1.44&&p.lift<1.47)
@@ -51,7 +52,7 @@ test('real jump height is replicated, caps double jumps and lets you land on a b
  send(p,'move',{seq:3,angle:1.57,x:0,z:0})
  tick(.5)
  assert(solid(p.x,p.z));assert.equal(p.jump,0)
- assert(Math.abs(p.lift-barrelShape(-17,2).h)<.01)
+ assert(Math.abs(p.lift-barrelShape(barrel.x,barrel.z).h)<.01)
  const back=realm.login(JSON.parse(serialize(p)),()=>{})
  assert.equal(back.x,p.x);assert.equal(back.z,p.z);assert.equal(back.lift,p.lift)
  realm.logout(back)
@@ -63,15 +64,15 @@ test('real jump height is replicated, caps double jumps and lets you land on a b
 
 test('split rails stop a walk but a well-timed running jump clears the top',()=>{
  const {tick,add,place,send}=fixture(),p=add()
- const start={x:6.4,z:-23}
+ const start={x:27.14,z:57.9}
  const run=(seq,x=1,jump=false)=>send(p,'move',{seq,x,z:0,jump,angle:Math.PI/2})
  place(p,start)
  run(1);tick(.35);run(2);tick(.3);run(3,0)
- assert(p.x<7.6)
+ assert(p.x<28.4)
  place(p,start)
  run(4,1,true);tick(.35);run(5);tick(.3);run(6,0)
  tick(.7)
- assert(p.x>9.6);assert.equal(p.lift,0)
+ assert(p.x>30.34);assert.equal(p.lift,0)
 })
 
 test('jumping avoids a low Raking Rush but never cancels a magical slam',()=>{

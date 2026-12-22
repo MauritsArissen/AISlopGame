@@ -19,6 +19,7 @@ struct Source {
     position: Vec4,
     color: Vec4,
     walls: Vec4,
+    axis: Vec4,
 }
 
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
@@ -77,6 +78,9 @@ impl Lighting {
                     position: point.extend(1. / (radius * radius)),
                     color: (tint * weight).extend(room.map_or(0., |r| r.ceiling)),
                     walls: bounds,
+                    axis: room.map_or(Vec4::ZERO, |r| {
+                        vec4(r.axis.x, -r.axis.y, r.axis.y, r.axis.x)
+                    }),
                 },
             ));
         };
@@ -189,6 +193,6 @@ mod tests {
             assert_eq!(list.bulbs[0].position.x, 35.);
             assert_eq!(list.bulbs[k - 1].position.x, (36 - k) as f32);
         }
-        assert_eq!(std::mem::size_of::<Lights>(), 16 + LIMIT * 48);
+        assert_eq!(std::mem::size_of::<Lights>(), 16 + LIMIT * 64);
     }
 }

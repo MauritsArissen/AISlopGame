@@ -138,6 +138,7 @@ impl World {
             g.options.quality,
             rules.water,
             &g.snapshot.depleted,
+            g.snapshot.time,
             t.interior(
                 g.driver.pos,
                 t.sample(g.driver.pos, true) + g.driver.visible_lift(t),

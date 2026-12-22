@@ -5,7 +5,7 @@ import {chart,point} from './geography.mjs'
 export const start={x:0,z:13},water=-.48
 const village=(id,name,u,v,r,h,stone)=>({id,name,...point(u,v),r,h:Math.round(h*128)/128,stone})
 export const settlements=[
- {id:'haven',name:'Bellhaven',x:0,z:0,r:37,h:0,stone:[4.64,-4.95]},
+ {id:'haven',name:'Bellhaven',x:0,z:0,r:76,h:0,stone:[5.55,-4.65]},
  village('cross','Honeycross',1312,822,30,7.4,[-4,-3.9]),
  village('marsh','Redfen Watch',765,512,32,3.2,[4,4]),
  village('frost','Greycliff',384,371,32,18.3,[4,-4]),
@@ -35,7 +35,7 @@ export const towns=Object.fromEntries(settlements.map(t=>[t.id,t]))
 // Open fields around old bells, enemy sanctuaries and gates in the wilds.
 const site=(u,v,h,r=13)=>({...point(u,v),h,r})
 export const sites={
- ferry:{x:-69,z:13,h:1,r:6},mill:{x:11,z:47,h:1.39,r:7},
+ ferry:{x:-69,z:13,h:1,r:6},mill:{x:11,z:47,h:0,r:7},
  grave:{x:-103,z:-48,h:2.4,r:8},
  kilnGate:{x:144,z:-88,h:9,r:16},choir:{x:12,z:-232,h:16.5,r:22},
  scholar:{x:23,z:-134,h:5.7,r:9},
@@ -68,8 +68,7 @@ export function place(id,x=0,z=0){
  return {x:p[0],z:p[1]}
 }
 export const landmarksGrades=[
- ...Object.values(sites).map(a=>({...a,apron:a.r>=16?31:23})),
- {x:-23,z:-21,r:5,h:0},{x:0,z:29.9,r:8,h:0,apron:6}
+ ...Object.values(sites).map(a=>({...a,apron:a.r>=16?31:23}))
 ]
 
 // The large map labels are the geographical regions. The numbers used by
@@ -84,7 +83,7 @@ export const regions=[
  ['Sunspun Expanse',...chart(1546,335),'14–18']
 ]
 export const districts=[
- ['Bellhaven',0,3,33,1],['Briarwood',...chart(1483,769),142,3],
+ ['Bellhaven',0,0,71,1],['Briarwood',...chart(1483,769),142,3],
  ['Ember Rise',...chart(1599,748),160,4],['Hushmead',...chart(1514,745),146,1],
  ['The Broken Choir',...chart(1540,691),168,5],['Gullwater',...chart(1577,834),168,1],
  ['Amberfields',...chart(1340,783),246,3],['Redfen March',...chart(762,470),270,6],

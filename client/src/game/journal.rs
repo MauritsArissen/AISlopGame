@@ -6,6 +6,14 @@ use crate::{
 use glam::Vec2;
 
 impl Quest {
+    pub fn objective_label(&self, i: usize, r: &Rules, p: &Hero) -> String {
+        if self.objectives[i].0 == "teacher"
+            && let Some(n) = r.npcs.iter().find(|n| n.trainer == Some(p.c))
+        {
+            return format!("Visit {}", n.name);
+        }
+        self.labels[i].clone()
+    }
     pub fn ready(&self, p: &Hero) -> bool {
         p.active.get(&self.id).is_some_and(|v| {
             self.objectives
@@ -62,6 +70,12 @@ impl Game {
             }
             let mut choices = Vec::new();
             match kind.as_str() {
+                "teacher" => choices.extend(
+                    r.npcs
+                        .iter()
+                        .filter(|n| n.trainer == Some(p.c))
+                        .map(|n| n.pos()),
+                ),
                 "talk" => choices.extend(r.npc(key).map(|n| n.pos())),
                 "search" => {
                     let clue = &r.searches[key];

@@ -252,8 +252,8 @@ mod tests {
                 .iter()
                 .find(|b| b.room == room.id && b.kind == "floor")
                 .unwrap();
-            let out = vec2(floor.yaw.sin(), floor.yaw.cos()).round();
-            let mid = vec2(room.x, room.z) + out * vec2(room.w, room.d) * 0.5;
+            let out = vec2(floor.yaw.sin(), floor.yaw.cos());
+            let mid = vec2(room.x, room.z) + out * room.d * 0.5;
             let angle = floor.yaw + std::f32::consts::PI;
             let mut f = Companion::new(&r.guilds[3], &r, &t, mid + out * 1.6, angle, false, 1.);
             for i in 0..140 {

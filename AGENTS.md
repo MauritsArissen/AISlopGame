@@ -17,3 +17,5 @@ Sculpt an original continuous silhouette and use weighted deformation across mov
 ## Build and verification
 
 Follow the current Rust workspace and shared simulation structure in [the architecture guide](docs/ARCHITECTURE.md). Keep server authority, native prediction, collision and art in agreement. Run local tests with `EVERCHIME_TEST_SILENT=1`. Gallery scenes run offscreen. Keep local account saves, signing material and build outputs out of Git.
+
+The owner's Windows desktop is in active use. Prefer the existing GitHub Actions runners for full builds, multi-client tests and packaging. Keep local verification lightweight, silent and sequential. Avoid running multiple builds, game sessions or world compilers on this machine while it is being used.

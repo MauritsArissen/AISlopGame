@@ -1,3 +1,4 @@
+import {localPoint} from '../shared/world/plan.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
@@ -53,7 +54,7 @@ test('returning players keep valid positions and escape new water, walls and ste
  // The centre is a valid floor in the current layout. A returning
  // account caught inside a newly placed wall still has to be relocated.
  assert.equal(dist(restore({x,z}),{x,z}),0)
- const wall={x:x-(q%2?d:w)*.5+.13,z}
+ const wall=localPoint({x,z,q},0,-d/2+.13)
  const ridge=Array.from({length:320},(_,i)=>({x:i-64,z:-281})).find(o=>steep(o.x,o.z)&&!solid(o.x,o.z))
  assert(ridge)
  for(const at of [{x:river(47),z:47},wall,ridge]){
@@ -164,4 +165,3 @@ test('tonics share a cooldown and feasts expire',()=>{
  send(p,'use',{id:'feast'});assert.equal(p.strength,initial+6)
  tick(300.1);assert.equal(p.strength,initial)
 })
-

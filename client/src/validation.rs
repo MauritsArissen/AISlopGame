@@ -196,7 +196,7 @@ impl<'a> Fixture<'a> {
     pub fn wait(
         &mut self,
         label: &str,
-        condition: impl Fn(&mut Game, &mut Game) -> bool,
+        mut condition: impl FnMut(&mut Game, &mut Game) -> bool,
     ) -> Result<()> {
         let start = Instant::now();
         loop {
@@ -321,6 +321,48 @@ impl<'a> Fixture<'a> {
         println!("Two-player party, private whisper and reply, and server movement confirmed.");
         Ok(())
     }
+    // Follow the same walk mesh as the player's gold trail. Keep sending
+    // real movement packets, including at the turns and as we cross a
+    // threshold. Check the last server acknowledgement before talking.
+    fn walk_to(&mut self, label: &str, goals: [Option<glam::Vec2>; 2]) -> Result<()> {
+        let starts = [self.a.driver.pos, self.b.driver.pos];
+        let mut walks = [Vec::new(), Vec::new()];
+        for (i, goal) in goals.iter().enumerate() {
+            if let Some(to) = goal {
+                let mut path =
+                    crate::terrain::trails::Trail::walk(&self.terrain.trails, starts[i], *to);
+                ensure!(
+                    path.last().is_some_and(|p| p.distance(*to) < 1.25),
+                    "{label}: no walking route from {:?} to {to:?}",
+                    starts[i]
+                );
+                path.reverse();
+                walks[i] = path;
+            }
+        }
+        self.wait(label, |a, b| {
+            let mut arrived = true;
+            for (g, walk) in [a, b].into_iter().zip(&mut walks) {
+                while walk
+                    .last()
+                    .is_some_and(|p| p.distance_squared(g.driver.pos) < 0.18 * 0.18)
+                {
+                    walk.pop();
+                }
+                if let Some(p) = walk.last() {
+                    let d = (*p - g.driver.pos).normalize_or_zero();
+                    g.controls.axis = glam::vec2(d.x, -d.y);
+                    arrived = false;
+                } else {
+                    g.controls.axis = glam::Vec2::ZERO;
+                    let me = &g.snapshot.me;
+                    arrived &= me.dx == 0. && me.dz == 0. && me.seq == g.driver.seq;
+                }
+            }
+            arrived
+        })
+    }
+
     fn loadout(&mut self) -> Result<()> {
         for hero in [&self.a.snapshot.me, &self.b.snapshot.me] {
             ensure!(
@@ -357,15 +399,14 @@ impl<'a> Fixture<'a> {
                     .get(&b.snapshot.me.id)
                     .is_some_and(|hero| equipped(&hero.gear))
         })?;
-        self.b.controls.axis.x = 1.;
-        self.wait("Line up with Sable", |_, b| b.driver.pos.x >= 1.68)?;
-        self.b.controls.axis.x = 0.;
-        self.b.controls.axis.y = 1.;
-        self.wait("Reach Sable", |_, b| b.driver.pos.y <= -7.08)?;
-        self.b.controls.axis.y = 0.;
-        self.wait("Stop by trainer", |_, b| {
-            b.snapshot.me.dz == 0. && b.snapshot.me.z <= -6.7
-        })?;
+        self.walk_to(
+            "Enter the House of Hours",
+            [None, Some(self.rules.npc("sable").unwrap().pos())],
+        )?;
+        ensure!(
+            self.terrain.room(self.b.driver.pos) != 0,
+            "Sable's class was outside"
+        );
         self.b.send(json!({"t":"learn","npc":"sable","id":6}));
         self.wait("Learn Astral Well", |_, b| {
             b.snapshot.me.learned.contains(&6)
@@ -392,9 +433,10 @@ impl<'a> Fixture<'a> {
         Ok(())
     }
     fn quest(&mut self, rig: &mut Option<CameraRig>) -> Result<()> {
-        self.a.controls.axis.y = 1.;
-        self.wait("Move to Orrin", |a, _| a.snapshot.me.z < 8.)?;
-        self.a.controls.axis.y = 0.;
+        self.walk_to(
+            "Move to Orrin",
+            [Some(self.rules.npc("orrin").unwrap().pos()), None],
+        )?;
         self.wait("Orrin proximity", |a, _| {
             a.near().is_some_and(|n| n.id == "orrin")
         })?;
@@ -416,21 +458,27 @@ impl<'a> Fixture<'a> {
         self.a.send(json!({"t":"talk","npc":"orrin"}));
         self.a.send(json!({"t":"accept","npc":"orrin","id":"toll"}));
         self.wait("Accept", |a, _| a.snapshot.me.active.contains_key("toll"))?;
-        self.a.controls.axis.y = 1.;
-        self.wait("Ida", |a, _| a.snapshot.me.z <= -12.)?;
-        self.a.controls.axis.y = 0.;
+        let auden = self.rules.npc("auden").unwrap().pos();
+        let ida = self.rules.npc("ida").unwrap().pos();
+        self.walk_to(
+            "Enter Sunwatch Hall and meet the hunt captain",
+            [Some(auden), Some(ida)],
+        )?;
+        ensure!(
+            self.terrain.room(self.a.driver.pos) != 0,
+            "Auden's class was outside"
+        );
         self.a.send(json!({"t":"learn","npc":"auden","id":2}));
         self.a.send(json!({"t":"bind","slot":2,"action":"s:2"}));
         self.wait("Train and bind Oathchain", |a, _| {
             a.snapshot.me.bar[2] == "s:2"
         })?;
+        self.walk_to("Leave Sunwatch Hall", [Some(ida), None])?;
         self.a.send(json!({"t":"talk","npc":"ida"}));
         self.a.send(json!({"t":"turnin","npc":"ida","id":"toll"}));
         self.a.send(json!({"t":"accept","npc":"ida","id":"wood"}));
         self.a.send(json!({"t":"use","id":"grips"}));
-        self.b.controls.axis.y = 1.;
-        self.wait("North gate", |_, b| b.driver.pos.y < -12.06)?;
-        self.b.controls.axis.y = 0.;
+
         self.wait("Quest reward", |a, _| {
             a.snapshot.me.gear.contains_key("hands") && a.snapshot.me.active.contains_key("wood")
         })?;
@@ -460,19 +508,10 @@ impl<'a> Fixture<'a> {
         })
     }
     pub fn fight(&mut self) -> Result<()> {
-        self.a.controls.axis.y = 1.;
-        self.b.controls.axis.y = 1.;
-        self.wait("North road", |a, b| {
-            a.driver.pos.y <= -23. && b.driver.pos.y <= -23.
-        })?;
-        self.a.controls.axis.y = 0.;
-        self.b.controls.axis.y = 0.;
-        self.wait("North road stop", |a, b| {
-            a.snapshot.me.dz == 0.
-                && b.snapshot.me.dz == 0.
-                && a.snapshot.me.z < -22.
-                && b.snapshot.me.z < -22.
-        })?;
+        self.walk_to(
+            "Through the Wolf Gate",
+            [Some(glam::vec2(4., -76.)), Some(glam::vec2(5., -76.))],
+        )?;
         self.a.tab(false);
         self.b.select(self.a.view.target.clone());
         self.approach_target("Approach the wolf for Oathchain", 12.)?;

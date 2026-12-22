@@ -91,6 +91,20 @@ const UNSET: u32 = u32::MAX;
 const COST: u32 = 0x00ff_ffff;
 const BUDGET: usize = 2100;
 impl Trail {
+    /// Resolve a short walk synchronously for the loopback play-through.
+    /// The HUD uses the same search incrementally across render frames.
+    pub(crate) fn walk(chart: &Chart, from: Vec2, to: Vec2) -> Vec<Vec2> {
+        let mut trail = Self::default();
+        trail.reset(chart, from, Some(to));
+        for _ in 0..64 {
+            if trail.open.is_empty() {
+                break;
+            }
+            trail.search(chart)
+        }
+        trail.path
+    }
+
     pub fn points(&self) -> &[Vec2] {
         &self.path[self.passed..]
     }

@@ -294,6 +294,17 @@ impl Game {
                 self.elapsed = 0.;
                 if self.mode != Mode::World {
                     self.mode = Mode::World;
+                    if self.snapshot.me.level == 1
+                        && self
+                            .driver
+                            .pos
+                            .distance_squared(glam::Vec2::from(r.arrival))
+                            < 0.1
+                    {
+                        // Frame the keeper, the market and the bell on first arrival.
+                        self.view.pitch = 0.094;
+                        self.view.distance = 8.25;
+                    }
                     self.busy = false;
                     self.error.clear();
                     self.log(
@@ -519,6 +530,7 @@ impl Game {
     }
     pub fn near(&self) -> Option<&Actor> {
         if let Some(a) = self.selected()
+            && a.reachable
             && a.can_interact(self.snapshot.me.combat > 0.)
             && a.pos.distance(self.driver.pos) <= 4.75
         {

@@ -17,7 +17,7 @@ export const markets=buildings.filter(a=>a[0]==='stall').map(([,x,z,q,w,d])=>{
  serial[town]=number+1
  const kind=stock[town]?.[number]
  if(!kind)throw Error('Missing market stock in '+town)
- const dx=Math.round(Math.sin(q*Math.PI/2)),dz=Math.round(Math.cos(q*Math.PI/2))
+ const dx=Math.sin(q*Math.PI/2),dz=Math.cos(q*Math.PI/2)
  const stand={x:x+dx*(d/2+1.068),z:z+dz*(d/2+1.068)}
  return {id:town+'-'+kind,town,x,z,q,w,d,kind,stand}
 })

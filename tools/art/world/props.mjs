@@ -54,19 +54,18 @@ export function bench(m,x,y,z,s){
   m.beam([-.885,.235,0],[.885,.235,0],.094,.088,wood)
  })
 }
-function innTable(m,x,z){
- m.at(T(x,ground(x,z),z),()=>{
+function innTable(m){
   bench(m,0,0,-.876,1);bench(m,0,0,.876,1)
   for(let i=-1;i<=1;i++)m.timber(0,.877,i*.31,2.302,.115,.297,oak)
   for(let f of [-1,1])for(let j of [-1,1])m.timber(.882*f,.46,j*.34,.132,.913,.121,wood)
   for(let i=0;i<4;i++)bottle(m,.36*i-.56,.948,sin(i*3)*.286,'753b2d')
- })
 }
 export function details(){
  let m=new Mesh()
- const [,x,z]=buildings.find(a=>a[0]==='well')
- m.at(chain(T(x,ground(x,z),z),Y(.76)),()=>well(m))
- for(const [kind,x,z] of furniture)if(kind==='table')m.at(chain(T(x,0,z),Y(PI*.5)),()=>innTable(m,0,0))
+ for(const [kind,x,z,q] of buildings)if(kind==='well')m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>well(m))
+ for(const [kind,x,z,,,,q] of furniture)if(kind==='table'||kind==='seat'){
+  m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>kind==='table'?innTable(m):bench(m,0,0,0,1))
+ }
  for(const [x,z] of barrels){
   cask(m,x,ground(x,z),z,barrelShape(x,z).scale)
  }
@@ -91,8 +90,8 @@ export function details(){
    }
   }
  }
- for(let [x,z] of [[-2.61,1.55],[3.71,18.3],[-36.4,6.12]]){
-  m.at(T(x,ground(x,z),z),()=>{
+ for(const [kind,x,z,,,,q] of furniture)if(kind==='sign'){
+  m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>{
    m.timber(0,.29,0,.291,.849,.285,wood)
    m.timber(0,1.038,0,.118,1.416,.13,wood)
    for(let f of [-1,1])m.at(Y(f<0?PI:0),()=>{
@@ -102,7 +101,7 @@ export function details(){
   })
  }
  // Anvil with a tapered horn, mounting stump and blacksmith's hammer.
- m.at(chain(T(4.72,0,7.764),Y(-.856)),()=>{
+ for(const [kind,x,z,,,,q] of furniture)if(kind==='anvil')m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>{
   m.loft([[0,.45],[.513,.35]],12,wood,7)
   m.loft([[.496,.524,.245],[.644,.291,.132],[.791,.342,.166],[.841,.52,.188],[.944,.528,.19]],8,iron,13,{power:.29})
   m.tube([[.364,.841,0,.104],[.646,.884,0,.076],[.991,.947,0,.008]],steel,13,9)

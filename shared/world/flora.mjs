@@ -49,7 +49,7 @@ function plant(x,z,s,pine,variant=Math.floor(rand()*4)){
 }
 // The pruned garden trees are smaller and intentionally closer to paths.
 for(const [x,z,s,v] of garden){
- if(streetEdge(x,z)>crownRadius(s,false,v)&&pathDistance(x,z)>2.78+crownRadius(s,false,v)&&!occupied(x,z,s*2.35)&&ground(x,z)>-.19&&!npcs.some(n=>hypot(n.x-x,n.z-z)<3.1))plant(x,z,s,false,v)
+ if(streetEdge(x,z)>crownRadius(s,false,v)&&pathDistance(x,z)>2.78+crownRadius(s,false,v)&&!occupied(x,z,crownRadius(s,false,v))&&rooted(x,z,s)&&ground(x,z)>-.19&&!npcs.some(n=>hypot(n.x-x,n.z-z)<3.1))plant(x,z,s,false,v)
 }
 // Dense oak cover follows the diagonal isthmus. Open grassland has
 // separate belts of orchard, windbreak and exposed hillside. Small ripples

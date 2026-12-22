@@ -1,8 +1,15 @@
 import {spellbooks} from '../shared/spellbook.mjs'
 import {Realm} from '../server/simulation/realm.mjs'
 import {newCharacter} from '../server/simulation/character.mjs'
-import {npcs,spawns} from '../shared/world.mjs'
+import {npcs,spawns,trees} from '../shared/world.mjs'
 import {spawn} from '../server/simulation/combat.mjs'
+
+// Both sides of the pollarded orchard tree are level and open. Use this
+// same trunk for friendly, hostile, area, loot and pursuit visibility.
+const orchard=trees.find(t=>t.x===-6&&t.z===57)
+export function byTree(dx,dz=0){
+ return {x:orchard.x+dx,z:orchard.z+dz}
+}
 
 export function fixture({population=false,mastered=false}={}){
  const realm=new Realm()
@@ -30,4 +37,3 @@ export function fixture({population=false,mastered=false}={}){
  const join=(p,q)=>{send(p,'invite',{id:q.id});send(q,'join',{id:p.id})}
  return {realm,add,mob,send,place,tick,messages,join}
 }
-

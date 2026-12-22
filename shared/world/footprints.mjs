@@ -1,3 +1,4 @@
+import {extent,localPoint,overlaps,footprint} from './plan.mjs'
 import {archCount,deckHeight} from './waterways.mjs'
 import {dressStreets} from './civic.mjs'
 import {linkStreets} from './streets.mjs'
@@ -10,37 +11,50 @@ import {buildings,furniture,barrels,barrelShape,lamps,fences,railSpacing} from '
 
 export const blocks=[]
 const grid=new Map()
-export function block(x,z,w,d=w,h=8,cutaway=false,room=0){
+export function block(x,z,w,d=w,h=8,cutaway=false,room=0,axis){
  const b={x,z,w,d,h,base:height(x,z),cutaway,...(room?{room}:{})}
+ if(axis)b.axis=axis
  blocks.push(b)
+ const [bw,bd]=extent(w,d,axis)
  // Shape insertion with a safety margin keeps walking, camera checks and
  // line-of-sight queries constant time for a local neighborhood.
- for(let i=Math.floor((b.x-b.w*.5-1)/8);i<=Math.floor((b.x+b.w*.5+1)/8);i++){
-  for(let j=Math.floor((b.z-b.d*.5-1)/8);j<=Math.floor((b.z+b.d*.5+1)/8);j++){
+ for(let i=Math.floor((b.x-bw*.5-1)/8);i<=Math.floor((b.x+bw*.5+1)/8);i++){
+  for(let j=Math.floor((b.z-bd*.5-1)/8);j<=Math.floor((b.z+bd*.5+1)/8);j++){
    const k=i*1024+j
    if(!grid.has(k))grid.set(k,[])
    grid.get(k).push(b)
   }
  }
 }
+export function rotatedBlock(x,z,q,w,d,h,cutaway=false){
+ const shape=footprint(x,z,q,w,d)
+ block(x,z,shape.w,shape.d,h,cutaway,0,shape.axis)
+}
 for(const [type,x,z,q,w,d] of buildings){
- const side=q%2!==0
+ if(type==='belfry'){
+  for(const s of [-1,1]){
+   const p=localPoint({x,z,q},4.75*s,0)
+   rotatedBlock(p.x,p.z,q,3.54,8.35,21)
+  }
+  continue
+ }
  if(type==='gate'||type==='ruin'){
   for(const s of [-1,1]){
    const off=s*(type==='gate'?5:w*.4),size=type==='gate'?4.83:2.44
-   block(x+(side?0:off),z+(side?off:0),size,size,type==='gate'?11:8)
+   const p=localPoint({x,z,q},off,0)
+   rotatedBlock(p.x,p.z,q,size,size,type==='gate'?11:8)
   }
   continue
  }
  const room=roomAt(x,z)
  if(room){
   const high=room.ceiling
-  for(const a of room.walls)block(a.x,a.z,a.w,a.d,high,false,room.id)
-  for(const a of room.furnishings)block(a.x,a.z,a.w,a.d,a.h,true)
+  for(const a of room.walls)block(a.x,a.z,a.w,a.d,high,false,room.id,a.axis)
+  for(const a of room.furnishings)block(a.x,a.z,a.w,a.d,a.h,true,0,a.axis)
   continue
  }
  const h={well:3.34,stall:2.85,tower:17,mill:11}
- block(x,z,side?d:w,side?w:d,h[type])
+ rotatedBlock(x,z,q,w,d,h[type])
 }
 for(const a of siege){
  if(a.kind==='portal')continue
@@ -49,11 +63,14 @@ for(const a of siege){
 for(const a of displays)block(a.x,a.z,a.w,a.d,a.h,true)
 for(const a of balustrades)block(a.x,a.z,a.w,a.d,a.h,true)
 for(const a of monuments)block(a.x,a.z,a.w,a.d,a.height)
-for(const [kind,x,z,w,d,h] of furniture){
+for(const [kind,x,z,w,d,h,q] of furniture){
  if(kind==='table'){
-  block(x,z,.92,2.302,.935,true)
-  for(const s of [-1,1])block(x+s*.876,z,.49,2.16,.557,true)
- }else block(x,z,w,d,h,true)
+  rotatedBlock(x,z,q,2.302,.92,.935,true)
+  for(const s of [-1,1]){
+   const p=localPoint({x,z,q},0,s*.876)
+   rotatedBlock(p.x,p.z,q,2.16,.49,.557,true)
+  }
+ }else rotatedBlock(x,z,q,w,d,h,true)
 }
 for(const [x,z] of barrels){
  const {w,h}=barrelShape(x,z)
@@ -63,7 +80,7 @@ for(const [x,z,n,dx,dz] of fences){
  for(let i=0;i<n;i++){
   const a=x+i*dx*railSpacing,b=z+i*dz*railSpacing
   block(a,b,.196,.192,1.22,true)
-  if(i+1<n)block(a+dx*railSpacing/2,b+dz*railSpacing/2,dx?railSpacing:.128,dz?railSpacing:.128,.983,true)
+  if(i+1<n)rotatedBlock(a+dx*railSpacing/2,b+dz*railSpacing/2,Math.atan2(-dz,dx)*2/Math.PI,railSpacing,.128,.983,true)
  }
 }
 // Short segments follow the actual deck, including diagonal viaducts.
@@ -85,18 +102,18 @@ const solidsAt=(x,z)=>grid.get(Math.floor(x/8)*1024+Math.floor(z/8))
 export function solidAtFoot(x,z,y,ignoreRoof=false){
  const roof=!ignoreRoof&&roofAt(x,z)
  if(roof&&y>=roof.bottom-.015&&y+.015<roof.top)return true
- return solidsAt(x,z)?.some(b=>Math.abs(x-b.x)<b.w*.5+.37&&Math.abs(z-b.z)<b.d*.5+.37&&
+ return solidsAt(x,z)?.some(b=>overlaps(b,x,z,.37)&&
    y+.015<b.base+b.h)??false
 }
 export function supportAt(x,z,floor,feet=floor){
  const roof=roofAt(x,z)
  let top=roof&&feet>=roof.bottom-.015?Math.max(floor,roof.top):floor
  const obstacles=solidsAt(x,z)
- if(obstacles)for(const b of obstacles)if((b.h<=1.55||feet+.015>=b.base+b.h)&&Math.abs(x-b.x)<b.w*.5+.37&&Math.abs(z-b.z)<b.d*.5+.37)top=Math.max(top,b.base+b.h)
+ if(obstacles)for(const b of obstacles)if((b.h<=1.55||feet+.015>=b.base+b.h)&&overlaps(b,x,z,.37))top=Math.max(top,b.base+b.h)
  return top
 }
 export function solid(x,z,r=.37){
- return grid.get(Math.floor(x/8)*1024+Math.floor(z/8))?.some(b=>Math.abs(x-b.x)<b.w*.5+r&&Math.abs(z-b.z)<b.d*.5+r)??false
+ return grid.get(Math.floor(x/8)*1024+Math.floor(z/8))?.some(b=>overlaps(b,x,z,r))??false
 }
 // The static layout is now complete. Reserve streets before any trees,
 // hunting camps or market activities are positioned.
@@ -114,13 +131,7 @@ export function blockedPath(a,x,z,r){
   previous=group
   if(!group)continue
   for(const b of group){
-   const u=b.x-a.x,v=b.z-a.z,w=b.w*.5+r,d=b.d*.5+r
-   if(dx===0&&Math.abs(u)>=w||dz===0&&Math.abs(v)>=d)continue
-   const nearX=dx===0?0:(u-Math.sign(dx)*w)/dx
-   const farX=dx===0?1:(u+Math.sign(dx)*w)/dx
-   const nearZ=dz===0?0:(v-Math.sign(dz)*d)/dz
-   const farZ=dz===0?1:(v+Math.sign(dz)*d)/dz
-   if(Math.max(0,nearX,nearZ)<Math.min(1,farX,farZ))return true
+   if(intersects(b,a.x,a.z,dx,dz,r,0,1,false))return true
   }
  }
  return false
@@ -130,7 +141,7 @@ export function occupied(x,z,r){
  for(let i=Math.floor((x-r)/8);i<=Math.floor((x+r)/8);i++){
   for(let j=Math.floor((z-r)/8);j<=Math.floor((z+r)/8);j++){
    const group=grid.get(i*1024+j)
-   if(group?.some(b=>Math.abs(x-b.x)<b.w*.5+r&&Math.abs(z-b.z)<b.d*.5+r))return true
+   if(group?.some(b=>overlaps(b,x,z,r)))return true
   }
  }
  return false
@@ -159,18 +170,41 @@ export function lineOfSight(a,b){
   if(!obstacles)continue
   for(const block of obstacles){
    let lo=0,hi=1
-   for(const [p,d,c,r] of [[a.x,dx,block.x,block.w*.5],[a.z,dz,block.z,block.d*.5],[y0,dy,block.base+block.h*.5,block.h*.5+.03]]){
-    if(Math.abs(d)<1e-8){
-     if(Math.abs(c-p)>r){hi=-1;break}
-    }else{
-     const u=(c-r-p)/d,v=(c+r-p)/d
-     lo=Math.max(lo,Math.min(u,v))
-     hi=Math.min(hi,Math.max(u,v))
-     if(hi<lo)break
-    }
+   const bottom=block.base-.03,top=block.base+block.h+.03
+   if(Math.abs(dy)<1e-8){
+    if(y0<bottom||y0>top)continue
+   }else{
+    const a=(bottom-y0)/dy,b=(top-y0)/dy
+    lo=Math.max(0,Math.min(a,b));hi=Math.min(1,Math.max(a,b))
+    if(hi<lo)continue
    }
-   if(lo<=hi)return false
+   if(intersects(block,a.x,a.z,dx,dz,0,lo,hi,true))return false
   }
  }
  return true
+}
+// Clip in the obstacle's basis. A swept foot may touch an edge but a
+// ray touching a jamb loses sight. Never project a whole diagonal on XZ.
+function intersects(b,x,z,dx,dz,r,lo,hi,closed){
+ const w=b.w*.5+r,d=b.d*.5+r
+ x-=b.x;z-=b.z
+ if(b.axis){
+  const [c,s]=b.axis,u=x*c-z*s,du=dx*c-dz*s
+  z=x*s+z*c;x=u
+  dz=dx*s+dz*c;dx=du
+ }
+ if(Math.abs(dx)<1e-8){
+  if(closed?Math.abs(x)>w:Math.abs(x)>=w)return false
+ }else{
+  const a=(-w-x)/dx,h=(w-x)/dx
+  lo=Math.max(lo,Math.min(a,h));hi=Math.min(hi,Math.max(a,h))
+  if(hi<lo)return false
+ }
+ if(Math.abs(dz)<1e-8){
+  if(closed?Math.abs(z)>d:Math.abs(z)>=d)return false
+ }else{
+  const a=(-d-z)/dz,h=(d-z)/dz
+  lo=Math.max(lo,Math.min(a,h));hi=Math.min(hi,Math.max(a,h))
+ }
+ return closed?lo<=hi:lo<hi
 }

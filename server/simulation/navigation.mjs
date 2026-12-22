@@ -21,15 +21,18 @@ function clear(a,x,z,planning=false){
 
 function corners(begin,end,reach){
  const first={x:begin.x,z:begin.z,i:0,j:0,cost:0,key:0,score:0}
- const pending=[first],seen=new Map([[0,0]])
+ const pending=[first],seen=new Map([[0,0]]),closed=new Set()
  // Bound work per blocked chase. Prefer direct progress, and smooth the
  // result so a creature needn't turn at every point on the grid.
- for(let budget=176;pending.length&&budget>0;budget--){
+ while(pending.length&&closed.size<208){
   let low=0
   for(let i=1;i<pending.length;i++)if(pending[i].score<pending[low].score)low=i
   const p=pending[low]
   pending[low]=pending.at(-1);pending.pop()
-  if(seen.get(p.key)!==p.cost)continue
+  // An oblique wall creates a lot of equal-cost approaches. Do not spend
+  // the expansion budget on stale queue entries or floating-point ties.
+  if(seen.get(p.key)!==p.cost||closed.has(p.key))continue
+  closed.add(p.key)
   if(p!==first&&(clear(p,end.x,end.z,true)||dist(p,end)<reach&&lineOfSight(p,end))){
    const path=[]
    for(let q=p;q.prev;q=q.prev)path.push({x:q.x,z:q.z})
@@ -45,7 +48,7 @@ function corners(begin,end,reach){
   for(const [di,dj] of offsets){
    const i=p.i+di,j=p.j+dj,key=i+j*512
    const cost=p.cost+(di*dj?Math.SQRT2:1)*grid
-   if((seen.get(key)??Infinity)<=cost)continue
+   if(closed.has(key)||(seen.get(key)??Infinity)<=cost+1e-8)continue
    const x=begin.x+grid*i,z=begin.z+grid*j
    if(!clear(p,x,z,true))continue
    const score=cost+1.23*Math.hypot(end.x-x,end.z-z)

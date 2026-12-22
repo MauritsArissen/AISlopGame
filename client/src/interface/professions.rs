@@ -98,6 +98,7 @@ impl Hud {
     pub(super) fn point_to(&mut self, g: &mut Game, at: glam::Vec2) {
         g.view.pin = Some(at);
         self.open(g, Panel::Map);
+        self.town_map = at.length_squared() < 74. * 74.;
         self.map_center = at;
         self.zoom = 3.2;
     }

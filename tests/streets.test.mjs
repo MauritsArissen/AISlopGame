@@ -1,3 +1,4 @@
+import {separated,footprint} from '../shared/world/plan.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildings,markets,rooms,streets,streetEdge,terraces,trees,waystones,move,dist,pathDistance,civic,solid} from '../shared/world.mjs'
@@ -28,9 +29,7 @@ test('every side lane is open in both directions after street dressing',()=>{
 test('no two public buildings or stalls intersect, even across a quarter turn',()=>{
  for(const [i,[k,x,z,q,w,d]] of buildings.entries()){
   for(const [h,a,b,f,s,t] of buildings.slice(i+1)){
-   const dx=Math.abs(x-a)-((q%2?d:w)+(f%2?t:s))*.5
-   const dz=Math.abs(z-b)-((q%2?w:d)+(f%2?s:t))*.5
-   assert(Math.max(dx,dz)>.18,[k,x,z,h,a,b].join(' '))
+   assert(separated(footprint(x,z,q,w,d),footprint(a,b,f,s,t),.18),[k,x,z,h,a,b].join(' '))
   }
  }
  assert.equal(new Set(markets.map(c=>c.id)).size,markets.length)

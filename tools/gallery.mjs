@@ -9,6 +9,7 @@ import {guilds,barding} from '../shared/catalog/guilds.mjs'
 import {local,towns} from '../shared/world/atlas.mjs'
 import {bridgePoint,stoneSpan,sunSpan,snow as snowBridge} from '../shared/world/waterways.mjs'
 import {chart} from '../shared/world/geography.mjs'
+import {localPoint} from '../shared/world/plan.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 
 const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
@@ -27,7 +28,8 @@ const add=(name,settings={})=>{
  f.realm.time=settings.time??93
  if(settings.npc){
   const n=npcs.find(n=>n.id===settings.npc)||f.realm.post.get(settings.npc)
-  f.place(p,{x:n.x-1.6,z:n.z+.8})
+  const door=n.room?rooms[n.room-1]:null
+  f.place(p,door?localPoint(door,0,.92):{x:n.x+Math.sin(n.angle??0)*1.7,z:n.z+Math.cos(n.angle??0)*1.7})
  }
  const events=f.messages(p)
  let target=null
@@ -98,6 +100,39 @@ add('partyroles',{c:3,world:false,point:[0,-28],distance:6.1,pitch:.16,age:.645,
 add('firstbook',{panel:'Book',novice:true,heroState:{level:1,coins:24}})
 add('postal',{c:3,panel:'Talk',npc:'flint'})
 add('quill',{panel:'Talk',npc:'nibs',heroState:{done:['vote']}})
+function interior(plot,angle=0,v=1.4){
+ const r=rooms.find(n=>n.plot===plot)
+ const {x,z}=localPoint(r,0,v)
+ return [x,z,r.q*Math.PI/2+angle]
+}
+for(const {plot} of rooms.filter(n=>n.plot)){
+ const [x,z,yaw]=interior(plot,.05,1.22)
+ add('room-'+plot,{world:false,c:2,point:[x,z],yaw,pitch:.193,distance:5.76})
+}
+// Bellhaven street walk. These are native realm views using real player
+// positions, room cutaways and camera collision at ordinary play distances.
+for(const [name,x,z,yaw,pitch,distance] of [
+ ['arrive',0,13,0,.244,7.08],['meetorrin',-1.92,9.3,.77,.15,4.21],
+ ['chiming',.3,15.2,-.01,-.16,7.98],['marketday',5.3,4,-1.47,.172,7.32],
+ ['clocksquare',1,4.5,-.05,-.135,7.65],['firstcup',-3,3,.999,-.056,6.53],
+ ['innlane',-6,1.34,.77,.048,7.25],['taproom',-13.89,-7.3,1.09,.29,5.81],
+ ['crownlane',.72,-25.5,.21,.03,8.6],['watchroad',-2,-44,1.47,.126,7.65],
+ ['windward',-.25,-53,-1.46,.11,7.36],['alarum',1.73,-37.4,-3.07,-.066,7.93],
+ ['eastfire',36,-9.41,-1.235,.096,7.45],['glass',29,12,1.12,.105,6.76],
+ ['tailors',11.9,17.1,-3.12,.18,7.26],['brook',-25.6,2.4,-1.19,.023,7.91],
+ ['crook',-9.17,10.45,1.982,.075,6.4],['quayside',-21.5,-12.37,.38,.04,5.4],
+ ['orchardway',-23.73,44.01,-2.16,.071,7.89],['milltrack',1.31,37.5,-2.52,.045,7.21],
+ ['saddlers',28.63,39.14,-2.5,.052,6.76],['copper',45.4,9.91,-2.81,.035,6.62],
+ ['highlane',27.44,-39,-.63,.02,8.25],['briarhouse',-4.1,50,1.72,.079,7.28],
+ ['lenshall',12.46,-6.14,-.47,.061,6.53],['hillside',-26.37,19.5,-.22,.056,8.75],
+ ['townhill',-2.85,-31.25,-3.1,-.06,9.21],['clocktower',.12,23.54,-.01,-.159,7.85],
+ ['zenith',0,0,.18,1.372,83]
+])add(name,{c:2,point:[x,z],yaw,pitch,distance,world:false})
+for(const [i,pitch] of [.026,.089,.129,.15].entries())add('visit'+i,{novice:true,pitch,distance:8.25,heroState:{level:1,coins:24,talents:Array(9).fill(0),xp:0,horse:false}})
+for(const [i,name] of ['townmap','schools','artisans'].entries())add(name,{c:2,point:[0,13],panel:'Map',town:true,directory:i,pin:i===1?[npcs.find(n=>n.id==='rowan').x,npcs.find(n=>n.id==='rowan').z]:null})
+add('here',{panel:'Talk',c:2,npc:'mira',info:'here',novice:true,heroState:{level:1,coins:24}})
+add('rounds',{c:5,novice:true,heroState:{level:1,coins:24,active:{here:[1,0]}}})
+add('dayone',{novice:true,heroState:{level:1,coins:24,talents:Array(9).fill(0),xp:0,horse:false}})
 add('harbor',{novice:true,heroState:{level:1,coins:24,talents:Array(9).fill(0),xp:0,horse:false,active:{toll:[0]}},point:[0,12]})
 add('leap',{c:3,style:1,point:[0,-28],gear:{weapon:'starter3'},distance:6.7,pitch:.31,yaw:1.75,
  setup:({send,tick,mob},p)=>{
@@ -296,11 +331,13 @@ add('materials',{panel:'Bags',page:2,item:'wax',heroState:{inventory:Object.from
 for(const [i,id] of ['postbag','rollpack','leafbag','creel','brocade','vaultcase'].entries()){
  add('porter'+i,{c:i%4,world:false,point:[0,-28],distance:3.861,yaw:.29,pitch:.19,gear:{bag:id}})
 }
-add('fishers',{c:3,world:false,point:[-29,-5],pitch:.266,age:1.074,distance:7.43,yaw:1.24,setup:({add,place,join,send},p)=>{
- const ally=add('Ysra',2);place(ally,{x:-29.3,z:-7.68});join(p,ally)
- send(p,'gather',{index:6});send(ally,'gather',{index:6})
+const pool=nodes.findIndex(n=>n.bank&&n.z===-5&&n.kind==='fish')
+const bank=nodes[pool].bank
+add('fishers',{c:3,world:false,point:bank,pitch:.266,age:1.074,distance:7.43,yaw:1.24,setup:({add,place,join,send},p)=>{
+ const ally=add('Ysra',2);place(ally,{x:bank[0],z:bank[1]-1.56});join(p,ally)
+ send(p,'gather',{index:pool});send(ally,'gather',{index:pool})
 }})
-add('fishing',{c:3,point:[-29,-5],yaw:1.7,distance:7.6,pitch:.29,setup:({send},p)=>({cast:()=>send(p,'gather',{index:6})})})
+add('fishing',{c:3,point:bank,yaw:1.7,distance:7.6,pitch:.29,setup:({send},p)=>({cast:()=>send(p,'gather',{index:pool})})})
 add('smith',{npc:'tor',point:[2,8],distance:4.9})
 for(const [name,c,slot,age] of [
  ['oathchain',0,2,.217],['sunrise',0,4,.48],['prism',1,1,.33],['horizon',1,3,.46],
@@ -518,14 +555,14 @@ for(const [name,x,z,yaw,pitch=.24,distance=7.6] of [
  ['leafmarket',...local('arbor',-12,-7),1.146,.146,6.5],
  ['sunspun',...local('silk',0,54),.025,.146,8.76],['silk',...local('silk',1,7),-.604,.099,7.7],['bazaar',...local('silk',-9,2),1.191,.191,7.97],
  ['lionglass',...local('lion',0,4),.71],['foxrun',...local('fox',-1,4),-.267],['reedwake',...local('reed',-1,-7),2.597],
- ['inside',-11.3,-5.7,1.98,.318,6.41],['loom',10.8,22.9,1.16,.428,5.78],
- ['tavern',...local('rose',-26,-16),1.07,.229,5.69],['library',-15.94,-16.23,-.771,.541,6.6],['hall',...local('rose',0,-25),.26,.259,7.08],
- ['baths',...local('silk',-19,-22),1.214,.238,7.1],['cottage',-12.5,11,1.235,.262,6.1],
- ['roomout',-6.1,-5.7,1.418,.113,6.8],['streetgate',...local('mill',-11,-3),.12,.187,8.3]
+ ['inside',...interior('cup',.14),.318,6.41],['loom',...interior('needle',.68),.352,5.78],
+ ['tavern',...local('rose',-26,-16),1.07,.229,5.69],['library',...interior('print',.31),.541,6.6],['hall',...local('rose',0,-25),.26,.259,7.08],
+ ['baths',...local('silk',-19,-22),1.214,.238,7.1],['cottage',...interior('boat',-.42),.262,6.1],
+ ['roomout',...interior('cup',0,6.72),.113,6.8],['streetgate',...local('mill',-11,-3),.12,.187,8.3]
 ])add(name,{world:false,c:2,point:[x,z],yaw,pitch,distance})
 for(const [name,x,z,yaw,pitch=.21,distance=6.75] of [
- ['evening',...local('rose',-26,-16),1.07,.229,5.69],['candle',-12.5,11,1.235,.262,6.1],
- ['inkwell',-15.94,-16.23,-.771,.35,5.6],['curfew',...local('rose',0,-25),.26,.259,7.08],
+ ['evening',...local('rose',-26,-16),1.07,.229,5.69],['candle',...interior('boat',-.42),.262,6.1],
+ ['inkwell',...interior('print',.31),.35,5.6],['curfew',...local('rose',0,-25),.26,.259,7.08],
  ['gatehouse',...local('rose',0,66),.12,.099,9.3],['duskmarket',...local('rose',5,14),.443,.136,8.6],
  ['lanternroad',...local('silk',0,25),.113,.161,8.17],['afterhours',0,8,-.138,.19,7.2],
  ['reednight',...local('reed',-1,-7),2.597],['moonpier',...local('arbor',0,0),-1.31,.068,8.85]

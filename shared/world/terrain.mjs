@@ -137,10 +137,13 @@ function rawHeight(x,z){
  for(const a of pads(x,z)){
   const d=hypot(x-a.x,z-a.z)
   if(d>=a.r+apron(a))continue
-  if(d<=a.r){dry=a.h;total=1;break}
+  // Three levels around the crossing. The inclines lie between plots,
+  // leaving shop floors and the pads beneath their thresholds level.
+  const level=a.id==='haven'?2.875*smooth(26,35,-z)+1.75*smooth(29,38,x)*smooth(32,23,-z)*smooth(31,27,z):a.h
+  if(d<=a.r){dry=level;total=1;break}
   const strength=smooth(a.r,a.r+apron(a),d)
   const weight=(1-strength)/strength
-  levels+=weight*a.h
+  levels+=weight*level
   total+=weight
  }
  if(total>1)dry=(dry+levels)/total

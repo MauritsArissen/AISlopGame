@@ -36,12 +36,26 @@ impl Cell {
 }
 #[derive(Clone, Copy)]
 struct Obstacle {
+    axis: Vec2,
     center: Vec2,
     half: Vec2,
     roof: f32,
     low: bool,
     cutaway: bool,
     room: usize,
+}
+impl Obstacle {
+    fn contains(&self, p: Vec2, margin: f32) -> bool {
+        self.axis
+            .rotate(p - self.center)
+            .abs()
+            .cmplt(self.half + Vec2::splat(margin))
+            .all()
+    }
+}
+fn projected(half: Vec2, axis: Vec2) -> Vec2 {
+    let a = axis.abs();
+    vec2(a.dot(half), a.y * half.x + a.x * half.y)
 }
 pub struct Terrain {
     pub bounds: Bounds,
@@ -65,14 +79,16 @@ impl Terrain {
         for b in &r.blocks {
             let o = Obstacle {
                 center: vec2(b.x, b.z),
+                axis: b.axis,
                 half: vec2(b.w, b.d) * 0.5,
                 roof: b.base + b.h,
                 low: b.h <= 1.55,
                 cutaway: b.cutaway,
                 room: b.room,
             };
-            let a = ((o.center - o.half - Vec2::ONE) / 8.).floor().as_ivec2();
-            let z = ((o.center + o.half + Vec2::ONE) / 8.).floor().as_ivec2();
+            let span = projected(o.half, o.axis);
+            let a = ((o.center - span - Vec2::ONE) / 8.).floor().as_ivec2();
+            let z = ((o.center + span + Vec2::ONE) / 8.).floor().as_ivec2();
             for x in a.x..=z.x {
                 for y in a.y..=z.y {
                     grid.entry((x, y)).or_default().push(o)
@@ -170,7 +186,7 @@ impl Terrain {
     pub fn blocked(&self, p: Vec2, r: f32, at_y: f32) -> bool {
         self.bucket(p)
             .iter()
-            .any(|o| at_y < o.roof && (p - o.center).abs().cmplt(o.half + Vec2::splat(r)).all())
+            .any(|o| at_y < o.roof && o.contains(p, r))
     }
     // Advisory preview for ground spells. The server independently checks
     // the precise intersection with terrain and each obstacle on cast.
@@ -230,7 +246,7 @@ impl Terrain {
                 !o.cutaway
                     && (interior == 0 || o.room != interior)
                     && at_y < o.roof
-                    && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.15)).all()
+                    && o.contains(p, 0.15)
             })
     }
     #[cfg(test)]
@@ -244,10 +260,7 @@ impl Terrain {
             .map_or(floor, |r| floor.max(r.top));
         self.bucket(p)
             .iter()
-            .filter(|o| {
-                (o.low || feet + 0.015 >= o.roof)
-                    && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.37)).all()
-            })
+            .filter(|o| (o.low || feet + 0.015 >= o.roof) && o.contains(p, 0.37))
             .fold(floor, |top, o| top.max(o.roof))
     }
     fn advance(&self, p: &mut Vec2, to: Vec2, feet: &mut f32) {
@@ -342,6 +355,38 @@ mod tests {
         t.step(&mut p, Vec2::splat(-0.15), f32::NEG_INFINITY);
         assert!(p.distance(Vec2::splat(-0.15)) < 0.001);
     }
+    #[test]
+    fn bellhaven_wall_sightlines_follow_the_angled_thresholds() {
+        let a = Assets::bundled().unwrap();
+        let r = Rules::read(&a).unwrap();
+        let t = Terrain::load(&a, &r).unwrap();
+        let mut count = 0;
+        for room in &t.rooms {
+            let at = vec2(room.x, room.z);
+            if at.length() > 76. {
+                continue;
+            }
+            count += 1;
+            let forward = vec2(room.axis.y, room.axis.x);
+            let approach = at + forward * (room.d * 0.5 + 1.6);
+            let side = at + forward.perp() * (room.w * 0.5 + 1.);
+            assert_eq!(t.room(at), room.id);
+            assert_eq!(t.room(approach), 0);
+            assert!(t.sight(approach, 0., at));
+            assert!(!t.sight(side, 0., at));
+            let mut p = approach;
+            t.step(&mut p, at - approach, f32::NEG_INFINITY);
+            assert!(
+                p.distance(at) < 0.01,
+                "Blocked on the way into room {}",
+                room.id
+            );
+            t.step(&mut p, approach - at, f32::NEG_INFINITY);
+            assert!(p.distance(approach) < 0.01);
+        }
+        assert_eq!(count, 20);
+    }
+
     #[test]
     fn stairs_rise_smoothly_without_opening_the_sides_of_the_walkway() {
         let a = Assets::bundled().unwrap();

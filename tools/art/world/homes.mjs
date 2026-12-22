@@ -1,6 +1,8 @@
 // House kit. A camera can lift the roof and the near wall without
 // replacing the room, rotating the player or entering another instance.
 import {roofPlan,domeProfile,roofPitch} from '../../../shared/world/roofs.mjs'
+import {schoolRoof} from './bellhaven/rooftops.mjs'
+import {livery,paintWindow,frontage} from './bellhaven/frontages.mjs'
 import {rug} from './rugs.mjs'
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
@@ -44,7 +46,7 @@ export function localStyle(id){
 export function floor(room){
  const m=new Mesh()
  const {w,d,door,town,kind}=room
- const {style,post,cloth}=localStyle(town)
+ const {style,post,cloth}=livery(room,localStyle(town))
  const hall=kind==='hall'
  const mason=hall||style==='dome'||style==='fort'||kind==='forge'||style==='terrace'
  const c=mason?(style==='dome'?'dbb78c':'9e8d85'):'b07248'
@@ -95,7 +97,7 @@ function hangingSign(m,x,h,style,cloth,use){
 
 export function wall(room,front){
  const {w,d,town,kind,use,ceiling:h,door}=room
- const {style,plaster,post,cloth,light}=localStyle(town)
+ const {style,plaster,post,cloth,light}=livery(room,localStyle(town))
  const hall=kind==='hall',arbor=style==='bower',fort=style==='fort',dome=style==='dome'
  const stone=fort||dome||style==='terrace',material=stone?4:5
  const depth=hall?.58:.34,r=front?door/2:0
@@ -136,7 +138,8 @@ export function wall(room,front){
    for(const y of [.516,lintel-.483])m.timber(u,y,-depth-.182,.161,.132,.188,iron,13)
    if(hall||kind==='inn')lamp(m,u,lintel-.34,.356,hall?1.29:.81)
   }
-  if(use!=='home'&&!hall)hangingSign(m,r+.38,h-.351,style,cloth,use)
+  if(room.plot)frontage(m,room,{style,plaster,post,cloth,light})
+  else if(use!=='home'&&!hall)hangingSign(m,r+.38,h-.351,style,cloth,use)
   if(hall){
    rose(m,0,h-.406,.196,.501,honey,cloth,town==='rose'?5:8)
    for(const s of sides)flag(m,s*(r+1.236),h-.683,.217,1.591,h*.651,cloth)
@@ -150,8 +153,9 @@ export function wall(room,front){
  const ow=min(hall?.931:.575,(open/n-.851)*.39)
  for(const x of xs){
   if(ow<.278)continue
-  const low=hall?2.153:1.168,b=hall?2.551:1.033
+  const low=hall?2.153:1.168,b=hall?2.551:1.033+(room.plot?max(0,h-4.1)*.719:0)
   casement(m,x,low,.022,ow,b,style,light)
+  if(room.plot)paintWindow(m,x,low,ow,b,room,{style,plaster,post,cloth,light},front)
   m.at(chain(T(x,low,-depth-.01),Y(PI)),()=>casement(m,0,0,0,ow,b,style,light,true))
  }
  return m
@@ -301,7 +305,7 @@ function roof(m,room,y,w,d,p){
     m.loop(0,y+rise*.372,.164,rise*.207,.151,gilt,12,16)
     rose(m,0,y+rise*.372,.177,rise*.19,cloth,gilt,8)
    }else{
-    casement(m,0,y+.383,.079,min(.578,w*.069),min(.889,rise*.233),style,light)
+    if(room.plot!=='cup')casement(m,0,y+.383,.079,min(.578,w*.069),min(.889,rise*.233),style,light)
     if(fort&&s>0)for(const k of sides)flag(m,k*w*.354,y+.069,.193,1.03,hall?4.219:1.409,cloth)
    }
   })
@@ -333,7 +337,7 @@ function roof(m,room,y,w,d,p){
 }
 
 export function upper(room){
- const m=new Mesh(),p=localStyle(room.town)
+ const m=new Mesh(),p=livery(room,localStyle(room.town))
  const {style,post,plaster,light}=p
  const inn=room.kind==='inn'
  const depth=inn?2.54:0
@@ -359,6 +363,7 @@ export function upper(room){
    }
   })
  }
+ if(schoolRoof(m,room,p))return m
  if(style==='dome'||style==='terrace')terrace(m,room,y,w,d,p)
  else if(style==='bower')bower(m,w,d,y,p)
  else roof(m,room,y,w,d,p)
@@ -370,7 +375,7 @@ export function upper(room){
 export function soffit(room){
  const m=new Mesh()
  const {town,w,d,ceiling:h,kind}=room
- const {style,post,plaster,cloth}=localStyle(town)
+ const {style,post,plaster,cloth}=livery(room,localStyle(town))
  const hall=kind==='hall',arbor=style==='bower',fort=style==='fort',dome=style==='dome'
  const stone=fort||dome,beam=stone?dye(plaster,.81):post
  const r=hall?.61:.339,a=w/2-r,b=d/2-r

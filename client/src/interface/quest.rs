@@ -19,7 +19,8 @@ impl Hud {
         let p = &g.snapshot.me;
         let active = p.active.get(&q.id);
         let mut y = start.y;
-        for (i, label) in q.labels.iter().enumerate() {
+        for i in 0..q.labels.len() {
+            let label = q.objective_label(i, ui.rules, p);
             let current = active.map_or(0, |v| v[i]);
             let total = q.objectives[i].2;
             let done = p.done.contains(&q.id) || current >= total;
@@ -40,7 +41,7 @@ impl Hud {
             } else if total > 1 {
                 format!("{label}    ×{total}")
             } else {
-                label.clone()
+                label
             };
             ui.label(
                 pt(start.x + 20., y),

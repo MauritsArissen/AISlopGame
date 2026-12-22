@@ -1,35 +1,28 @@
 // All house dimensions are measured in metres. The porch faces local +Z.
 // Render meshes, collision boxes and the camera use these same door jambs.
 import {settlements} from './terrain.mjs'
+import {elevation} from './bellhaven/houses.mjs'
 import {buildings} from './buildings.mjs'
 
-const sides=[[1,0],[0,1],[-1,0],[0,-1]]
-export function localPoint(room,u,v){
- const [c,s]=sides[(room.q+4)%4]
- return {x:room.x+u*c+v*s,z:room.z-u*s+v*c}
-}
-export function localBox(room,u,v,w,d){
- const side=room.q%2!==0
- return {...localPoint(room,u,v),w:side?d:w,d:side?w:d}
-}
-
+import {localPoint,localBox,overlaps,facing} from './plan.mjs'
+export {localPoint,localBox}
 const districts={
- haven:['home','library','kitchen','woodshop','tailor','apothecary','home','home','home'],
  cross:['kitchen','home','apothecary'],marsh:['home'],frost:['library','tailor'],
  kiln:['woodshop','home'],lantern:['kitchen','tailor'],tide:['home'],veil:['apothecary','library'],
  crown:['home','library'],penny:['kitchen'],rookery:['library','woodshop'],kettle:['home'],moss:['tailor']
 }
 const serial={}
 export const rooms=[]
-for(const [kind,x,z,q,w,d,roof,job] of buildings){
+for(const [kind,x,z,q,w,d,roof,job,plot,title] of buildings){
  if(!['house','inn','forge','hall'].includes(kind))continue
  const town=settlements.find(t=>Math.hypot(x-t.x,z-t.z)<t.r+4)?.id||'haven'
  const count=serial[town]||0
  const use=job||(kind==='inn'?'tavern':kind==='forge'?'foundry':districts[town]?.[count]||'home')
  if(kind==='house')serial[town]=count+1
  const door=kind==='hall'?5.2:w>=9?3.12:2.56
- const ceiling=kind==='hall'?7.6:kind==='inn'?4.15:kind==='forge'?3.94:3.72
- const room={id:rooms.length+1,x,z,q,w,d,kind,town,use,door,roof,ceiling}
+ const profile=elevation(plot)
+ const ceiling=profile.ceiling??(kind==='hall'?7.6:kind==='inn'?4.15:kind==='forge'?3.94:3.72)
+ const room={id:rooms.length+1,x,z,q,w,d,kind,town,use,plot,title,shape:profile.shape,pitch:profile.pitch,door,roof,ceiling,axis:facing(q)}
  const depth=kind==='hall'?.58:.34,a=w/2,b=d/2
  const walls=[],furnishings=[]
  const wall=(u,v,width,length)=>walls.push(localBox(room,u,v,width,length))
@@ -93,5 +86,5 @@ for(const [kind,x,z,q,w,d,roof,job] of buildings){
 }
 export const roomAt=(x,z)=>rooms.find(r=>r.x===x&&r.z===z)
 export function indoors(x,z,lift=0){
- return rooms.find(r=>lift<r.ceiling&&Math.abs(x-r.x)<(r.q%2?r.d:r.w)*.5&&Math.abs(z-r.z)<(r.q%2?r.w:r.d)*.5)
+ return rooms.find(r=>lift<r.ceiling&&overlaps(r,x,z))
 }

@@ -10,14 +10,26 @@ pub struct Assets {
 }
 impl Assets {
     pub fn bundled() -> Result<Self> {
-        #[cfg(not(debug_assertions))]
+        #[cfg(not(any(debug_assertions, test)))]
         let pak: &'static [u8] = include_bytes!(concat!(env!("OUT_DIR"), "/everchime.pak"));
-        #[cfg(debug_assertions)]
-        let pak: &'static [u8] = std::fs::read(
-            std::env::var_os("EVERCHIME_PREVIEW_PAK")
-                .unwrap_or_else(|| concat!(env!("OUT_DIR"), "/everchime.pak").into()),
-        )?
-        .leak();
+        // Keep a single copy shared across tests. The test binary runs on
+        // the build machine, so there's no reason for rustc to embed and
+        // re-link the entire art pack a second time for it.
+        #[cfg(any(debug_assertions, test))]
+        let pak: &'static [u8] = {
+            static PREVIEW: std::sync::OnceLock<std::io::Result<Vec<u8>>> =
+                std::sync::OnceLock::new();
+            PREVIEW
+                .get_or_init(|| {
+                    let path = concat!(env!("OUT_DIR"), "/everchime.pak");
+                    #[cfg(all(debug_assertions, not(test)))]
+                    let path =
+                        std::env::var_os("EVERCHIME_PREVIEW_PAK").unwrap_or_else(|| path.into());
+                    std::fs::read(path)
+                })
+                .as_deref()
+                .map_err(|e| anyhow::anyhow!("Cannot open the local art pack: {e}"))?
+        };
         ensure!(
             pak.len() >= 8 && &pak[..4] == b"EC03",
             "Unsupported asset file"
