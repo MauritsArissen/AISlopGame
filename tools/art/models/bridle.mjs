@@ -11,7 +11,7 @@ const socket='2a1624',saddle='773d26',strap='442728'
 
 // The muzzle strap and cheekpieces hug the actual skull in the cooked
 // body. Carry its jaw weights through the leather and the piping.
-export function bridle(m,sculpture,style){
+export function bridle(m,sculpture,style,loose=false){
  const {mane,clasp,royal,gem,coat,light}=style
  const ray=projector(sculpture,g=>['face','muzzle','nose','poll','throat','tip','ear'].includes(g))
  const cast=(p,d)=>ray(point(sculptFrame,p),point(sculptFrame,d,0))
@@ -32,16 +32,18 @@ export function bridle(m,sculpture,style){
     (u,v)=>shade(clasp,.47+.284*sin(v*PI)),metal,{closed,flip})
   }
  }
- tack(nose,'88422c','492128',true)
- tack(brow,clasp,strap,false)
+ if(!loose){
+  tack(nose,'88422c','492128',true)
+  tack(brow,clasp,strap,false)
+ }
  for(const s of sides){
   const cheek=(u,v)=>{
    const y=.141-.393*u+.129*u*u+.035*(v-.5)*u
    const z=-.038+.211*u+.243*u*u-.044*(v-.5)*(1-u)
    return cast([0,y,z],[s,0,0])
   }
-  tack(cheek,saddle,strap,false,-s)
-  for(const u of [.408,.547,.719,.821]){
+  if(!loose)tack(cheek,saddle,strap,false,-s)
+  if(!loose)for(const u of [.408,.547,.719,.821]){
    pin(m,cheek(u,.5),hit=>stud(m,...hit.offset(.019),.012,clasp))
   }
   const pad=(u,v)=>{
@@ -65,6 +67,10 @@ export function bridle(m,sculpture,style){
    })
    band(m,[[s*.122,-.106,.478,.29],[s*.141,-.114,.522],[s*.127,-.119,.57],
     [s*.089,-.113,.609],[0,-.106,.621]],.006,socket,ink)
+   if(loose){
+    if(style.id==='rosesteed')rosette(m,s)
+    continue
+   }
    // Keep the bit at the exact position used in the rider's hand solver.
    band(m,[[s*.128,-.122,.371],[s*.157,-.127,.426]],.019,saddle,leather)
    band(m,[[s*.138,.194,.051],[s*.193,.131,.074],[s*.226,.036,.078]],.027,royal,fabric)
@@ -77,7 +83,30 @@ export function bridle(m,sculpture,style){
    lock(m,spine,shade(mane,.913+.138*cos(x*74)),[0,1,.76],hair)
    lock(m,spine.map(([u,v,q,r])=>[u-.009,v+.019,q+.009,r*.162]),hue(style.tip,mane,.521),[0,1,.67],hair,true)
   }
+  if(loose)return
   jewel(m,0,.183,.222,.051,gem,1.31,gold)
   parade(m,style)
+ })
+}
+
+// Hester sewed the red dot on two long folds of ribbon. Edwin's little
+// carved pointer fits over its brass centre. Sol fastens it to the forelock.
+function rosette(m,s){
+ m.at(chain(T(s*.213,.067,.027),Y(s*1.392),X(-.193),S(s,1,1)),()=>{
+  band(m,[[.007,.014,-.018],[.012,.077,-.012],[-.009,.143,-.019],[-.036,.188,-.088]],.015,'943545',fabric)
+  for(const k of sides){
+   const spine=[[0,0,.008,.027],[.033*k,-.078,.029,.031],[.043*k,-.118,.01,.024],
+    [.053*k,-.163+.021*k,-.007,.017],[.078*k,-.176+.024*k,-.009,.001]]
+   lock(m,spine,'b42e39',[.28*k,.11,1],fabric)
+  }
+  for(const [z,r,a,b] of [[.009,.089,'fff5ca','df9b53'],[.02,.068,'ee353a','99223b']]){
+   const edge=Array.from({length:36},(_,i)=>{
+    const t=i*TAU/36,w=r*(1+.049*cos(12*t))
+    return [w*cos(t),w*sin(t)]
+   })
+   m.at(T(0,0,z),()=>m.relief(edge,.014,a,fabric))
+   band(m,edge.map(([x,y])=>[x,y,z+.004]).concat([[r*1.049,0,z+.004]]),.004,b,fabric,5)
+  }
+  m.at(T(.009,-.002,.036),()=>m.relief([[-.046,-.024],[-.006,.002],[-.02,.017],[.043,.028],[.008,-.023],[.004,-.007],[-.038,-.038]],.012,'ffd67e',leather))
  })
 }

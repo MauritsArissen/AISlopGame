@@ -13,7 +13,7 @@ import {costume,equipment} from './models/hero.mjs'
 import {wildlife} from './models/wild/index.mjs'
 import {companion} from './models/company.mjs'
 import {horseBind} from './models/destrier.mjs'
-import {charger} from './models/stable.mjs'
+import {charger,pasture} from './models/stable.mjs'
 import {workshop} from './models/workshop.mjs'
 import {pick,fishingRod,sickle} from './models/trades.mjs'
 import {orders} from './models/people/orders.mjs'
@@ -29,6 +29,7 @@ import {gallery} from './world/galleries.mjs'
 import {monument} from './world/monuments.mjs'
 import {floor,upper,wall,soffit} from './world/homes.mjs'
 import {furnishing} from './world/woodwork.mjs'
+import {landing} from './world/bellhaven/landing.mjs'
 import {courtyard} from './world/bellhaven/yards.mjs'
 import {carillon,firstBell,hand} from './world/bellhaven/carillon.mjs'
 import {structure,sails} from './world/structures.mjs'
@@ -39,7 +40,7 @@ import {localSurvey} from './world/bellhaven/chart.mjs'
 import {cartography} from './world/cartography.mjs'
 import {habitats} from './world/habitats.mjs'
 import {campsite} from './world/camps.mjs'
-import {market} from './world/market.mjs'
+import {market,marketProp} from './world/market.mjs'
 import {relic,waystone} from './world/relics.mjs'
 import {geometry} from './render/packing.mjs'
 import {resource} from './world/resources.mjs'
@@ -130,6 +131,7 @@ function rigAnimal(id,family){
 for(const [id,[,family]] of Object.entries(world.beasts))if(!orders[id])rigAnimal(id,family)
 rigAnimal('spirit',12)
 mesh('horse',charger())
+for(const coat of new Set(world.paddock.map(p=>p.coat)))mesh('pasture/'+coat,pasture(coat))
 for(const {id} of barding)mesh('horse/'+id,charger(id))
 put('bind/horse',Buffer.from(JSON.stringify(horseBind())),true)
 for(const type of Object.keys(orders)){
@@ -154,7 +156,6 @@ mesh('tool/pick',pick())
 mesh('tool/rod',fishingRod())
 mesh('tool/sickle',sickle())
 for(const [tool,m] of Object.entries(workshop()))mesh('tool/'+tool,m)
-mesh('town',details())
 mesh('market',market())
 mesh('crossing',crossing())
 mesh('waystone',waystone())
@@ -184,6 +185,7 @@ function instance(name,kind,x,z,y,yaw,build,extra={}){
  if(!index['mesh/'+name])mesh(name,build())
  buildings.push({name,kind,x,z,y,yaw,...extra})
 }
+details(instance)
 for(const spec of world.siege){
  const {kind,x,z,q,w,d,height}=spec
  instance(['stronghold',kind,w,d,height].join('/'),kind,x,z,world.ground(x,z),q*Math.PI/2,()=>stronghold(spec))
@@ -195,7 +197,7 @@ for(const spec of world.markets){
 for(const [kind,x,z,,,,q] of world.furniture){
  const name='grounds/'+kind
  if(!index['mesh/'+name]){
-  const m=courtyard(kind)
+  const m=courtyard(kind)??marketProp(kind)
   if(!m)continue
   mesh(name,m)
  }
@@ -208,6 +210,7 @@ for(const spec of world.civic){
  const mark=kind==='regatta'?Number(x>0):kind==='woodcarver'?Number(x<-410):''
  instance(['civic',district,kind,mark].join('/'),'civic',x,z,world.ground(x,z),q*Math.PI/2,()=>build(spec))
 }
+instance('quay/landing','quay',world.quay.x,world.quay.z,world.quay.level,0,landing)
 for(const spec of world.terraces){
  const {id,x0,x1,z0,z1,base}=spec
  instance('gallery/'+id,'gallery',(x0+x1)/2,(z0+z1)/2,base,0,()=>gallery(spec))
@@ -288,7 +291,7 @@ const camps=world.camps.map(({type,x,z,count})=>{
  return {...camp,boss:world.bosses.includes(type)}
 })
 const lights=[]
-for(const {name,x,y,z,yaw,kind,room} of [...buildings,{name:'town',x:0,y:0,z:0,yaw:0}]){
+for(const {name,x,y,z,yaw,kind,room} of buildings){
  const c=Math.cos(yaw),s=Math.sin(yaw)
  for(const {pos:[u,h,v],...lamp} of fixtures.get(name)??[]){
   const interior=kind==='furnishing'||kind==='ceiling'
@@ -302,6 +305,7 @@ const anvils=[
  ...world.rooms.flatMap(r=>r.furnishings.filter(p=>p.name==='anvil').map(p=>[p.x,p.z]))
 ]
 const data={
+ paddock:world.paddock.map(({x,z,q,size,coat})=>({x,z,yaw:q*Math.PI/2,size,mesh:'pasture/'+coat})),
  districts,lights,roofs:world.roofs,bell:[bellX,bellZ],anvils,
  version:VERSION,styles,paths:pathsByClass,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),

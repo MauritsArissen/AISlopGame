@@ -1,6 +1,7 @@
 // Solid terraces and the stair flights that reach them. Quarter-turns
 // measure ascent from south. The surface follows the nosing of each
 // tread, with no small vertical jumps for the camera to follow.
+import {landing} from './bellhaven/quay.mjs'
 import {towns,local,place} from './atlas.mjs'
 
 export const terraces=[],overlooks=[],balustrades=[]
@@ -68,3 +69,4 @@ export const platforms=terraces.flatMap(t=>{
   {t,...stairPoint(t,run/2),w:dx?run:span,d:dz?run:span,stairs:true}
  ]
 })
+platforms.push(...landing)

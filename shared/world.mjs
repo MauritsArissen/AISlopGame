@@ -8,6 +8,8 @@ export {terraces,displays,overlooks,balustrades,platforms,stairPoint} from './wo
 export {siege,monuments} from './world/capitals.mjs'
 export {markets} from './world/markets.mjs'
 export {couriers} from './world/post.mjs'
+export {quay} from './world/bellhaven/quay.mjs'
+export {paddock} from './world/bellhaven/grounds.mjs'
 export {walkers} from './world/bellhaven/walkers.mjs'
 export * from './world/ecology.mjs'
 export {trees,rocks} from './world/flora.mjs'

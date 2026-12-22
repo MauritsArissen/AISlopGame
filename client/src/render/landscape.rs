@@ -156,7 +156,6 @@ pub struct Landscape {
     rooms: Vec<crate::content::Room>,
     sails: Vec<Mat4>,
     carillon: Vec<(MeshId, Mat4, ClockPart)>,
-    town: MeshId,
     wheel: MeshId,
 }
 // Only materialize grass inside the current camera neighbourhood.
@@ -356,10 +355,10 @@ impl Landscape {
                 _ => [1.; 3],
             };
             // Eaves and window boxes can extend past a house's wall collider.
-            let inst = model(p, a.y, a.yaw, 1.).shade(tint);
+            let inst = model(p, a.y, a.yaw, a.scale.unwrap_or(1.)).shade(tint);
             // Roof volumes already retract the camera, and the active room
             // lifts its whole upper storey. Never dissolve a walkable surface.
-            let inst = if matches!(a.kind.as_str(), "upper" | "floor" | "bridge") {
+            let inst = if matches!(a.kind.as_str(), "upper" | "floor" | "bridge" | "quay") {
                 inst
             } else {
                 inst.cutaway()
@@ -442,7 +441,6 @@ impl Landscape {
             rooms: r.rooms.clone(),
             sails,
             carillon,
-            town: lib.id("town"),
             wheel: lib.id("sails"),
         }
     }
@@ -466,9 +464,6 @@ impl Landscape {
         let sight = SIGHT[quality];
         let grass = [18., 32., 43.][quality];
         let identity = Instance::at(Mat4::IDENTITY);
-        if eye.length_squared() < (sight + 70.).powi(2) {
-            b.add(self.town, identity.cutaway())
-        }
         // World space remains stationary. Even the far silhouette is
         // sampled from the very same mountains the player can visit.
         let center = ((eye - terrain.bounds.origin()) / TILE as f32)

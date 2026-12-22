@@ -148,6 +148,39 @@ impl World {
         );
         let eye = Frustum::new(cam.vp);
         let sun = (cam.params[3] > 0.5).then(|| Frustum::new(cam.sun_vp));
+        // The paddock is scenery. Reuse the mount's skinning palette and
+        // lighting without introducing targetable enemies or network actors.
+        let seconds = g.realm_seconds();
+        for (i, horse) in rules.paddock.iter().enumerate() {
+            let at = glam::vec2(horse.x, horse.z);
+            if at.distance_squared(cam.eye.truncate().xz()) > 76. * 76. {
+                continue;
+            }
+            let p = vec3(at.x, t.sample(at, true), at.y);
+            if !eye.sees_person(p) && !sun.as_ref().is_some_and(|s| s.sees_person(p)) {
+                continue;
+            }
+            let pose = crate::actors::graze(
+                seconds.rem_euclid(86400.) as f32,
+                seconds.rem_euclid(Game::HOUR) as f32,
+                i % 2 == 1,
+            );
+            let slot = r.library.skeleton(b, "horse", &pose);
+            let root = Mat4::from_translation(p) * ry(horse.yaw) * scale(horse.size);
+            let fade = foreground(cam.eye.truncate(), cam.forward, p, horse.size, true);
+            b.add(
+                r.library.id(&horse.mesh),
+                Instance::at(root).foreground(fade).skin(slot, 0.),
+            );
+            let foot = p + Vec3::Y * 0.047;
+            let u = root.x_axis.truncate() * 0.871;
+            let v = root.z_axis.truncate() * 1.41;
+            b.dynamic.quad(
+                [foot - u - v, foot + u - v, foot + u + v, foot - u + v],
+                [0.83, 0., 0.],
+                -5.,
+            );
+        }
         for a in g.actors.all.values() {
             let Some(look) = &a.look else { continue };
             let p = a.location();

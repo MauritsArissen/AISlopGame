@@ -116,6 +116,8 @@ for(const {plot} of rooms.filter(n=>n.plot)){
 // positions, room cutaways and camera collision at ordinary play distances.
 for(const [name,x,z,yaw,pitch,distance] of [
  ['arrive',0,13,0,.244,7.08],['meetorrin',-1.92,9.3,.77,.15,4.21],
+ ['eastbank',-31.21,-4.852,1.039,.213,6.011],['wherry',-38.125,-11.75,-1.852,.121,5.83],
+ ['thimble',26.95,57.287,-1.484,.162,5.328],['oats',32.785,56.871,1.134,.064,3.54],
  ['chiming',.3,15.2,-.01,-.16,7.98],['marketday',5.3,4,-1.47,.172,7.32],
  ['clocksquare',1,4.5,-.05,-.135,7.65],['firstcup',-3,3,.999,-.056,6.53],
  ['innlane',-6,1.34,.77,.048,7.25],['taproom',-13.89,-7.3,1.09,.29,5.81],

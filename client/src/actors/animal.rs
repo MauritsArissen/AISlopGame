@@ -135,6 +135,35 @@ fn step(b: &mut Pose, m: Motion, i: usize) {
         * rx(pitch * reach + spring * if rear { 0.384 } else { 0.583 });
 }
 pub fn gait(m: Motion) -> Pose {
+    horse(m, None)
+}
+
+/// The bell interrupts a mouthful. Each animal looks up after its own
+/// delay, then noses along the grass. The four stance targets stay fixed.
+pub fn graze(time: f32, hour: f32, second: bool) -> Pose {
+    let (offset, cycle, delay, side) = if second {
+        (7.18, 12.69, 0.73, 1.)
+    } else {
+        (1.37, 17.45, 0.19, -1.)
+    };
+    let t = time + offset;
+    let elapsed = hour - delay;
+    let startled = smooth(0., 0.89, elapsed) * (1. - smooth(2.94, 5.13, elapsed));
+    let bite = (t + 0.48 * (t * 0.78).sin()).rem_euclid(cycle);
+    let down = smooth(1.43, 3.94, bite) * (1. - smooth(cycle - 3.02, cycle - 1.17, bite));
+    let mouthful = 0.978 + 0.014 * (4.39 * t).sin() + 0.008 * (t * 8.).cos();
+    let dip = (0.069 + down * (mouthful - 0.069)) * (1. - startled);
+    let turn = side * (0.24 * startled + 0.103 * (t * 0.92).sin()) + 0.052 * (t * 1.91).cos();
+    horse(
+        Motion {
+            t,
+            ..Default::default()
+        },
+        Some((dip, turn)),
+    )
+}
+
+fn horse(m: Motion, feeding: Option<(f32, f32)>) -> Pose {
     let Motion {
         t, phase, speed, ..
     } = m;
@@ -147,6 +176,21 @@ pub fn gait(m: Motion) -> Pose {
         * ry(yaw)
         * rz(0.064 * (t * 1.18).sin() * idle)
         * rx(0.69 + 0.045 * (t * 2.7).sin() * idle + speed * 0.062 * (phase * 2.).sin());
+    if let Some((dip, turn)) = feeding {
+        // With the reins off, frames 20 and 21 bend the continuous crest.
+        // Lean from the withers, flex the poll and counter-rotate the nose.
+        b[20] = b[0]
+            * tr(0., 0.135 - 0.076 * dip, 0.48 + 0.109 * dip)
+            * ry(turn)
+            * rx(1.43 * dip)
+            * tr(0., -0.135, -0.48);
+        b[21] =
+            b[20] * tr(0., 0.514, 0.625 + 0.037 * dip) * rx(0.276 * dip) * tr(0., -0.514, -0.625);
+        b[1] = b[21]
+            * tr(0., 0.761, 0.808)
+            * rx(0.69 - 1.151 * dip + 0.027 * (t * 2.67).sin())
+            * rz(turn * 0.23);
+    }
     for i in 0..4 {
         step(&mut b, m, i);
     }
@@ -161,10 +205,12 @@ pub fn gait(m: Motion) -> Pose {
             * rx(-0.31 * twitch - 0.18 * speed)
             * tr(-side * 0.111, -0.217, 0.046);
     }
-    b[11] = b[1]
-        * tr(0., -0.064, 0.037)
-        * rx(0.026 * ((t * 2.181).sin() + 0.55 * (t * 3.73).sin() + 1.55) * (1. - speed))
-        * tr(0., 0.064, -0.037);
+    let jaw = if let Some((dip, _)) = feeding {
+        (0.019 + 0.027 * dip) * (1. + (t * 7.24 + 0.58 * t.sin()).sin())
+    } else {
+        0.026 * ((t * 2.181).sin() + 0.55 * (t * 3.73).sin() + 1.55) * (1. - speed)
+    };
+    b[11] = b[1] * tr(0., -0.064, 0.037) * rx(jaw) * tr(0., 0.064, -0.037);
     let cycle = (t + 0.187 * (t * 1.54).sin()).rem_euclid(5.347);
     let blink = if m.portrait {
         1.
@@ -203,6 +249,31 @@ pub fn gait(m: Motion) -> Pose {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pasture_bend_keeps_muzzle_above_grass_and_hooves_planted() {
+        for second in [false, true] {
+            let standing = graze(0., 0., second);
+            let mut lowest = 2_f32;
+            let mut last = None::<Vec3>;
+            for i in 0..=3000 {
+                let t = i as f32 / 30.;
+                let pose = graze(t, t % 50., second);
+                let nose = pose[1].transform_point3(vec3(0., -0.061, 0.625));
+                lowest = lowest.min(nose.y);
+                assert!(nose.y > 0.004 && nose.z > 0.74, "{t} {nose:?}");
+                if let Some(from) = last {
+                    assert!(from.distance(nose) < 0.133, "{t} {nose:?}");
+                }
+                last = Some(nose);
+                for i in 16..20 {
+                    assert_eq!(pose[i].w_axis, standing[i].w_axis);
+                }
+            }
+            assert!(lowest < 0.079);
+            assert!(graze(2., 2., second)[1].w_axis.y > 1.68);
+        }
+    }
+
     #[test]
     fn stable_hooves_through_plant_and_flight() {
         for trot in [0., 0.5, 1.] {

@@ -12,6 +12,11 @@ import {footprint,separated,overlaps,localPoint,onPlan} from '../shared/world/pl
 import {crownRadius} from '../shared/world/flora.mjs'
 import {lanes} from '../shared/world/bellhaven/layout.mjs'
 import {blockedPath} from '../shared/world/footprints.mjs'
+import {landing} from '../tools/art/world/bellhaven/landing.mjs'
+import {pasture} from '../tools/art/models/stable.mjs'
+import {paddock} from '../shared/world/bellhaven/grounds.mjs'
+import {aboard} from '../shared/world/bellhaven/quay.mjs'
+import {height,platformAt,water,landmarks} from '../shared/world.mjs'
 import {courtyard} from '../tools/art/world/bellhaven/yards.mjs'
 import {carillon,firstBell,hand} from '../tools/art/world/bellhaven/carillon.mjs'
 import {floor,upper,wall} from '../tools/art/world/homes.mjs'
@@ -157,7 +162,7 @@ test('each school and town landmark compiles to a finite mesh with valid indexed
   assert(mesh.v.length%14===0&&mesh.v.every(Number.isFinite))
   for(const i of mesh.idx)assert(Number.isInteger(i)&&i>=0&&i*14<mesh.v.length)
  }
- for(const m of [carillon(),firstBell(),hand(false),hand(true)])valid(m)
+ for(const m of [carillon(),firstBell(),hand(false),hand(true),landing()])valid(m)
  for(const r of houses){valid(upper(r));valid(wall(r,true));valid(wall(r,false,true));valid(floor(r))}
  for(const kind of new Set(furniture.map(f=>f[0]))){
   const m=courtyard(kind)
@@ -216,4 +221,68 @@ test('neighbours give directions in person and resume their round when the visit
  place(a,{x:219,z:44});tick(2)
  assert(!nearbyPost(realm,a).some(([id])=>id===runner.id))
  assert(dist(runner,spot)>1)
+})
+
+test('bare horses and their bent necks fit between the paddock rails and hay',()=>{
+ assert.equal(paddock.length,2)
+ const horses=[]
+ for(const horse of paddock){
+  const {x,z,q,coat,size:k}=horse
+  const p=localPoint(horse,0,.182*k),b=footprint(p.x,p.z,q,1.08*k,2.911*k)
+  for(const other of [...plans,...props,...horses])assert(separated(b,other,.178),coat+' crowds '+other.k)
+  horses.push(b)
+  assert(solid(x,z))
+  perimeter(b,a=>assert(Math.abs(ground(a.x,a.z)-height(x,z))<.003))
+  const m=pasture(coat),frames=new Set()
+  assert(m.v.every(Number.isFinite)&&m.idx.length>50000)
+  for(let i=12;i<m.v.length;i+=14){
+   let id=m.v[i]
+   if(m.v[i+1]>=0)frames.add(id)
+   else for(let j=0;j<4;j++)frames.add(id>>(5*j)&31)
+  }
+  for(const joint of [0,1,11,12,13,16,17,18,19,20,21,28,29])assert(frames.has(joint),coat+' joint '+joint)
+  for(const joint of [22,23])assert(!frames.has(joint),'Hanging reins on a loose horse')
+ }
+})
+
+test('cross the quay and gangway on foot both ways with a clear bank to fish from',()=>{
+ const path=[[-27,-5],[-33.542,-5],[-33.542,-8.589],[-38.125,-8.589],[-38.125,-11.751]]
+ const here={x:path[0][0],z:path[0][1]}
+ for(const [x,z] of path.slice(1).concat(path.slice(0,-1).reverse())){
+  move(here,x-here.x,z-here.z)
+  assert(dist(here,{x,z})<.001,'Blocked at '+JSON.stringify(here))
+  assert.equal(height(x,z),x===-27?0:.125)
+ }
+ for(const v of nodes.filter(v=>v.bank)){
+  assert(!platformAt(v.x,v.z),'Fishing pool under boards')
+ }
+ const pool=nodes.find(n=>n.bank&&dist(n,{x:-36.84,z:-5})<.1)
+ assert(pool&&height(pool.x,pool.z)<water)
+ const [x,z]=pool.bank
+ assert(!solid(x,z)&&height(x,z)===.125&&lineOfSight({x,z},pool))
+ // A wider route for the guide must fit too.
+ for(let x=-38;x<=-33;x++)assert(!solid(x,-9,.56))
+ for(let z=-12;z<=-9;z++)assert(!solid(-38,z,.56))
+})
+
+test('only a passenger on the wherry can read the ticket and follow the fare to Thimble',()=>{
+ const {add,place,send,messages}=fixture(),p=add()
+ const ticket=landmarks.find(n=>n.id==='passage')
+ assert(aboard(ticket.x,ticket.z))
+ p.done.push('here','address','eaten')
+ place(p,'mira')
+ send(p,'accept',{id:'fare',npc:'mira'})
+ const inspect=id=>send(p,'visit',{id})
+ place(p,{x:ticket.x,z:-9})
+ inspect('passage')
+ assert.match(messages(p).at(-1).text,/gangplank/)
+ assert(!ready(p,quests.fare))
+ place(p,ticket);inspect('passage')
+ assert.match(messages(p).at(-1).text,/horseshoe/)
+ assert(ready(p,quests.fare))
+ place(p,'lark');send(p,'turnin',{id:'fare',npc:'lark'})
+ send(p,'accept',{id:'stowaway',npc:'lark'})
+ place(p,landmarks.find(n=>n.id==='slippers'));inspect('slippers')
+ assert.deepEqual(p.active.stowaway,[0,1])
+ assert.match(messages(p).at(-1).text,/felt slippers/)
 })

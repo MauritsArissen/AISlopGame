@@ -1,6 +1,6 @@
 // Bellhaven courier charger. The athlete, harness and rider are three
 // legible silhouettes. Hooves, bit and saddle occupy the animation pivots.
-import {skinRange,paintWeights as mix} from '../render/cage.mjs'
+import {skinRange,encode,paintWeights as mix} from '../render/cage.mjs'
 import {sculptHorse,paintHorse} from './destrier.mjs'
 import {bridle} from './bridle.mjs'
 import {livery,drape} from './liveries.mjs'
@@ -112,7 +112,7 @@ function tack(m,style){
 }
 // Long, uneven locks run down the neck. Each root shares the neck's
 // head/withers weights, giving the crest a continuous bend.
-function maneLocks(m,{mane,tip}){
+function maneLocks(m,{mane,tip},loose=false){
  const start=m.v.length
  // Follow the curved crest from the withers to the poll. The grain
  // turns over it and sweeps towards the shoulder on the leading side.
@@ -123,6 +123,8 @@ function maneLocks(m,{mane,tip}){
   return [k*w,y+.087-.139*k*k,z-.033+.126*k*k]
  }
  surface(m,19,23,line,(u,t)=>shade(mane,.813+.12*sin(31*t+7*u)),hair,{flip:1})
+ const joint=t=>neck(Math.min(1,.044+1.01*Math.max(0,t)**1.56))
+ if(loose)skinRange(m,start,I(),([,y,z])=>joint((y-.374-.21*(z-.31))/.554))
  for(const s of sides)for(let j=0;j<16;j++){
   const t=(j+.21*s)/15,f=sin(j*3.47),[high,z]=ridge(t)
   const h=high+.031*f
@@ -142,11 +144,17 @@ function maneLocks(m,{mane,tip}){
    [s*(x+.052),h-.811*length,z+rake+.027*f,.493*w,.029],
    [s*(x+.021+drift),h-length,z+rake-.026+.043*f,.002,.001]
   ]
+  const strand=m.v.length
   lock(m,path,colour,[s*.913,.263,-.315],hair)
   const highLight=hue(colour,tip,.397+.179*cos(4.127*j))
   lock(m,path.map(([u,v,q,r,d],k)=>[u+s*d*.863,v+.016,q-.264*r-.016*d,r*.143,d*.214]),highLight,[s,0,-.18],hair)
+  if(loose)skinRange(m,strand,I(),()=>joint(t))
  }
- skinRange(m,start,I(),([,y,z])=>mix(0,1,Math.min(.988,Math.max(0,(y-.348)*1.62+(z-.324)*.47))))
+ if(loose)return
+ skinRange(m,start,I(),([,y,z])=>{
+  const share=Math.min(.988,Math.max(0,(y-.348)*1.62+(z-.324)*.47))
+  return mix(0,1,share)
+ })
 }
 function hueMane(j,mane){return shade(mane,.83+.14*(j%3)+.19*sin(j*4.112))}
 function tail(m,{mane,tip}){
@@ -180,5 +188,27 @@ export function charger(id){
  maneLocks(m,style);tail(m,style);feathering(m,style)
  m.part(0,()=>tack(m,style))
  bridle(m,body,style)
+ return m
+}
+
+// Loose horses have neither saddle nor reins. Reassign two rein frames
+// to the base and middle of the neck to follow the poll down to the grass.
+function neck(share){
+ const t=Math.min(1,Math.pow(share/.9,.69)),s=1-t
+ return {0:s*s*s,20:3*t*s*s,21:3*t*t*s,1:t*t*t}
+}
+export function pasture(id){
+ const body=sculptHorse(),m=new Mesh(),style=livery(id)
+ for(const v of body.v){
+  const w=v.weights
+  if(!w[0]||!w[1])continue
+  const sum=w[0]+w[1],curve=neck(w[1]/sum)
+  delete w[0];delete w[1]
+  for(const [j,t] of Object.entries(curve))w[j]=t*sum
+  v.binding=encode(w)
+ }
+ body.draw(m,(group,v)=>paintHorse(group,v,style))
+ maneLocks(m,style,true);tail(m,style);feathering(m,style)
+ bridle(m,body,style,true)
  return m
 }

@@ -88,6 +88,8 @@ World geometry is partitioned into 24 metre tiles. The client keeps reusable rin
 
 `shared/world/bellhaven/walkers.mjs` maps delivery stops to door positions. `server/simulation/post.mjs` advances the local rounds and postal routes separately. Both send nearby positions in the existing post stream. A local guide has direction links and no postal inventory. Use the same ID for the route, appearance and direction target. The belfry and its spatial sound use the interpolated realm clock. The client discards missed strikes after a pause.
 
+`shared/world/bellhaven/quay.mjs` defines the landing in metres from the fishing edge. Platforms carry the surface to both simulations and the navigation grid. The art, the inked map and the boarding check share the same deck plan. Mark clues that already have a physical model as embedded, so the exporter leaves out the generic stone plinth. Street props use local terrain instances. A mesh key must include every input that changes its shape or material. Position, yaw and uniform scale belong to the instance.
+
 ### Meshes, poses and pictures
 
 `tools/art/render/cage.mjs` validates connected surfaces before subdivision. Each animated vertex has up to four influences. `client/src/actors` builds a 30-joint pose. World and studio passes use the same poses, inverse binds and equipment visibility. The shader supports both rigid attachments and weighted vertices. `tools/art/render/packing.mjs` separates vertex byte lanes and stores local triangle index deltas at 16 or 32 bits. `render/mesh/decode.rs` reverses this layout when loading the EC03 pack. Keep the shader, layout, pack reader and the [motion checks](art/MODELING.md) in sync.

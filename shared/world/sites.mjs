@@ -124,7 +124,12 @@ landmarks.push(
  {id:'moth',name:'The midnight cup',...place('thorn',6,-15),form:'flower'},
  {id:'crown',name:'The drowned throne',...place('queen',-7,-15),form:'bell'}
 )
-landmarks.push(...overlooks)
+landmarks.push(...overlooks,
+ {id:'passage',embedded:true,name:'Punched ferry ticket',x:-38.125,z:-11.75,
+  clue:'Twelve trips east. One passenger. The name is Thimble and the signature is a horseshoe.'},
+ {id:'slippers',embedded:true,name:'Thimble’s hay rack',x:32.785,z:56.871,
+  clue:'No fish scales in the hay. Just four enormous felt slippers, each neatly stamped LEFT.'}
+)
 landmarks.push(...frontiers.map(([id,name,x,z,form])=>({id,name,x,z,form})))
 export const waystones=settlements.map(({id,x,z,name,stone})=>({
  id:'way_'+id,name,kind:id,x:x+stone[0],z:z+stone[1]

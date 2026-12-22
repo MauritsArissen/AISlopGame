@@ -1,6 +1,6 @@
 // Local growing conditions group materials into recognisable habitats.
 // Keep early ingredients available on both sides of the old sea crossing.
-import {zone,ground,foothold,approachable,bridgeAt,water,river,shoreline,rng,pathDistance,dist,settlements} from './terrain.mjs'
+import {zone,ground,platformAt,foothold,approachable,bridgeAt,water,river,shoreline,rng,pathDistance,dist,settlements} from './terrain.mjs'
 import {inArena} from './highroads.mjs'
 import {lakes,streams,lakeRadius} from './waterways.mjs'
 import {coasts} from './coasts.mjs'
@@ -59,7 +59,7 @@ export function resources(spawns){
  for(let i=0;i<35000;i++)patch(bounds.west+rand()*width,bounds.north+rand()*depth)
 
  function pool(kind,x,z,u,v){
-  if(bridgeAt(x,z,5)||bridgeAt(u,v,2.4)||ground(x,z)>water-.221||ground(x,z)<-1.42||ground(u,v)<=water+.152||occupied(u,v,1.3)||solid(x,z))return
+  if(platformAt(x,z,1.5)||platformAt(u,v,1.5)||bridgeAt(x,z,5)||bridgeAt(u,v,2.4)||ground(x,z)>water-.221||ground(x,z)<-1.42||ground(u,v)<=water+.152||occupied(u,v,1.3)||solid(x,z))return
   if(!approachable(u,v)||!lineOfSight({x:u,z:v},{x,z}))return
   if(!near(x,z).some(a=>dist(a,{x,z})<4.2||dist(a,{x:u,z:v})<3.4))add(kind,x,z,{bank:[u,v]})
  }

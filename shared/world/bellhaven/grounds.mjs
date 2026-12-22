@@ -78,3 +78,10 @@ export const fences=[
  rail(-25.83,-51.8,5,-.96),rail(9.4,-65.68,6,-.09),
  rail(8.6,41.11,3,-.17),rail(15.09,45.31,2,-.69)
 ]
+
+// Stock stand on the level common behind the Dappled Mare. The same
+// bearing and scale position each coat and its body in the split rails.
+export const paddock=[
+ {coat:'rosesteed',x:30.82,z:56.72,q:-.155,size:1.155},
+ {coat:'chestnut',x:34.481,z:59.078,q:-.313,size:1.036}
+]

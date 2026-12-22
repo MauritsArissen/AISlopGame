@@ -150,6 +150,8 @@ impl Room {
 #[derive(Deserialize)]
 pub struct Building {
     #[serde(default)]
+    pub scale: Option<f32>,
+    #[serde(default)]
     pub room: usize,
     #[serde(default)]
     pub wall: [f32; 2],
@@ -386,7 +388,16 @@ impl Bridge {
     }
 }
 #[derive(Deserialize)]
+pub struct StableHorse {
+    pub mesh: String,
+    pub x: f32,
+    pub z: f32,
+    pub yaw: f32,
+    pub size: f32,
+}
+#[derive(Deserialize)]
 pub struct Rules {
+    pub paddock: Vec<StableHorse>,
     pub lights: Vec<Lamp>,
     pub bell: [f32; 2],
     pub anvils: Vec<[f32; 2]>,

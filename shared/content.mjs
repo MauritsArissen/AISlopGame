@@ -206,6 +206,15 @@ quest('eaten','The Vanishing West',here,'sol','mira','address',
  'She ate another map. The whole western bank, neatly along the river. Ask Ora at the blue sail house west of the bell where the ferry used to be. Then ask Hollis uphill at the Penny Press to print a replacement. Best break the news to Mira yourself.',
  [['talk','foam',1],['talk','hollis',1]],50,12,'paper',
  'She left the desert untouched again. Too dry, I suppose. Here, have some paper. Keep it well above nose height.')
+const farebook='A Question of Fares'
+quest('fare','One Way Only',farebook,'mira','lark','eaten',
+ 'I found my red dot on a ferry ticket. I pinned it to the mast for safekeeping. Board the little boat at the landing just north of the west bridge and read the name to Lark across the river.',
+ [['visit','passage',1]],45,12,'bread',
+ 'Thimble! Sol’s mare. Twelve trips east, and I’ve never taken her west. No hoofbeats on the bridge at night, either. How does she get back?')
+quest('stowaway','A Horse of the Sea',farebook,'lark','sol','fare',
+ 'My lookout reports two large ears among the silverfin. Catch one of those fish for comparison. Look for its scales in Thimble’s hay rack behind the Dappled Mare, then ask Sol how his horse crosses the river.',
+ [['gather','fish',1],['visit','slippers',1]],55,16,'caravan',
+ 'She walks back in her slippers. We had a complaint about the noise at midnight. From the bridge, mind you. The neighbours sleep like logs.')
 for(const id of ['bud','lily','ore','fish','hide','ingot','shard','core','amethyst','amber','scale','claw','horn','silk','heart'])items[id].material=true
 export const gift=(q,c)=>q.gift==='class'?'star'+c:q.gift
 export const ready=(p,q)=>!!p.active[q.id]&&q.objectives.every((o,i)=>p.active[q.id][i]>=o[2])

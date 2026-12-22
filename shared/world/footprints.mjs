@@ -1,5 +1,7 @@
 import {extent,localPoint,overlaps,footprint} from './plan.mjs'
 import {archCount,deckHeight} from './waterways.mjs'
+import {quay,fixtures} from './bellhaven/quay.mjs'
+import {paddock} from './bellhaven/grounds.mjs'
 import {dressStreets} from './civic.mjs'
 import {linkStreets} from './streets.mjs'
 import {balustrades,displays} from './terraces.mjs'
@@ -71,6 +73,16 @@ for(const [kind,x,z,w,d,h,q] of furniture){
    rotatedBlock(p.x,p.z,q,2.16,.49,.557,true)
   }
  }else rotatedBlock(x,z,q,w,d,h,true)
+}
+for(const [u,v,w,d,h,q=0] of fixtures){
+ const x=quay.x+u,z=quay.z+v
+ rotatedBlock(x,z,q,w,d,h+quay.level-height(x,z),true)
+}
+for(const horse of paddock){
+ const {x,z,q,size:k}=horse
+ rotatedBlock(x,z,q,.669*k,1.58*k,1.296*k,true)
+ const nose=localPoint(horse,0,1.009*k)
+ rotatedBlock(nose.x,nose.z,q,.374*k,.604*k,1.218*k,true)
 }
 for(const [x,z] of barrels){
  const {w,h}=barrelShape(x,z)

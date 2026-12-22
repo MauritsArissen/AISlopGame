@@ -394,7 +394,9 @@ mod tests {
         let a = Assets::bundled().unwrap();
         let r = Rules::read(&a).unwrap();
         let t = Terrain::load(&a, &r).unwrap();
-        assert_eq!(t.platforms.len(), 10);
+        // Five overlooks with stairs and the ramp, pier, gangway and
+        // stepped-width hull in Bellhaven.
+        assert_eq!(t.platforms.len(), 17);
         for s in &t.platforms {
             let gradient = vec2(s.dx, s.dz);
             let span = vec2(s.w, s.d);
@@ -416,11 +418,47 @@ mod tests {
                 t.step(&mut here, delta, f32::NEG_INFINITY);
                 assert!(here.distance(goal) < 0.01, "Blocked on {p:?}");
             }
+            if gradient.length() * span.max_element() < 1.46 {
+                // A jump can clear the low ferry ramp from the side.
+                continue;
+            }
             let edge = p + direction.perp() * (span * 0.5 + Vec2::ONE);
             here = edge;
             let peak = t.sample(here, true) + 1.46;
             t.step(&mut here, p - edge, peak);
             assert!((here - p).length() > span.min_element() / 2.);
+        }
+    }
+
+    #[test]
+    fn walk_from_the_quays_to_the_wherry_and_back() {
+        let a = Assets::bundled().unwrap();
+        let r = Rules::read(&a).unwrap();
+        let t = Terrain::load(&a, &r).unwrap();
+        let path = [
+            vec2(-27., -5.),
+            vec2(-33.542, -5.),
+            vec2(-33.542, -8.589),
+            vec2(-38.125, -8.589),
+            vec2(-38.125, -11.751),
+        ];
+        let mut here = path[0];
+        for &goal in path.iter().skip(1).chain(path.iter().rev().skip(1)) {
+            let delta = goal - here;
+            t.step(&mut here, delta, f32::NEG_INFINITY);
+            assert!(
+                here.distance(goal) < 0.001,
+                "Stopped at {here:?}, wanted {goal:?}"
+            );
+            let deck = if goal == path[0] { 0. } else { 0.125 };
+            assert!((t.sample(here, true) - deck).abs() < 0.001);
+        }
+        let fish = vec2(-36.84, -5.);
+        assert!(t.sample(fish, true) < r.water - 0.1);
+        assert!(t.blocked(vec2(-36.946, -11.8125), 0.1, 0.125));
+        for horse in &r.paddock {
+            let at = vec2(horse.x, horse.z);
+            assert!(t.blocked(at, 0.25, t.sample(at, true)));
         }
     }
 

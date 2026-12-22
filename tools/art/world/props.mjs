@@ -60,64 +60,72 @@ function innTable(m){
   for(let f of [-1,1])for(let j of [-1,1])m.timber(.882*f,.46,j*.34,.132,.913,.121,wood)
   for(let i=0;i<4;i++)bottle(m,.36*i-.56,.948,sin(i*3)*.286,'753b2d')
 }
-export function details(){
- let m=new Mesh()
- for(const [kind,x,z,q] of buildings)if(kind==='well')m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>well(m))
- for(const [kind,x,z,,,,q] of furniture)if(kind==='table'||kind==='seat'){
-  m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>kind==='table'?innTable(m):bench(m,0,0,0,1))
- }
- for(const [x,z] of barrels){
-  cask(m,x,ground(x,z),z,barrelShape(x,z).scale)
- }
- for(const [x,z,s] of lamps){
-  m.at(T(x,ground(x,z),z),()=>{
-   m.timber(0,1.81,0,.168,4.436,.184,wood)
-   m.timber(0,.335,0,.49,.886,.494,stone,4)
-   m.timber(s*.57,3.716,0,1.761,.131,.166,wood)
-   m.beam([0,2.934,0],[s*.782,3.703,0],.114,.137,oak)
-   lamp(m,s*1.202,3.176,0,1.051)
-   flag(m,0,2.994,.173,.759,1.703,z>15?'992c2e':'234f92')
-  })
- }
- // Roads are bordered by split rails and wayside fences.
- for(const [x,z,n,dx,dz] of fences){
-  for(let i=0;i<n;i++){
-   let a=x+dx*i*railSpacing,b=z+dz*i*railSpacing,h=ground(a,b)
-   m.timber(a,h+.48,b,.196,1.48,.192,wood)
-   if(i<n-1){
-    const u=a+dx*railSpacing,v=b+dz*railSpacing
-    for(let y of [.423,.931])m.beam([a,h+y,b],[u,ground(u,v)+y,v],.128,.104,oak)
-   }
+function streetlamp(m,s,cloth){
+ m.timber(0,1.81,0,.168,4.436,.184,wood)
+ m.timber(0,.335,0,.49,.886,.494,stone,4)
+ m.timber(s*.57,3.716,0,1.761,.131,.166,wood)
+ m.beam([0,2.934,0],[s*.782,3.703,0],.114,.137,oak)
+ lamp(m,s*1.202,3.176,0,1.051)
+ flag(m,0,2.994,.173,.759,1.703,cloth)
+}
+function fence(m,levels){
+ for(const [i,h] of levels.entries()){
+  const x=i*railSpacing
+  m.timber(x,h+.48,0,.196,1.48,.192,wood)
+  if(i+1<levels.length)for(const y of [.423,.931]){
+   m.beam([x,h+y,0],[x+railSpacing,levels[i+1]+y,0],.128,.104,oak)
   }
  }
- for(const [kind,x,z,,,,q] of furniture)if(kind==='sign'){
-  m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>{
-   m.timber(0,.29,0,.291,.849,.285,wood)
-   m.timber(0,1.038,0,.118,1.416,.13,wood)
-   for(let f of [-1,1])m.at(Y(f<0?PI:0),()=>{
-    m.relief([[-.738,1.741,.121],[.426,1.741,.121],[.734,1.592,.121],[.405,1.431,.121],[-.738,1.431,.121]],.21,oak,6)
-    emblem(m,0,1.593,.143,.121,gilt,edge)
-   })
-  })
- }
- // Anvil with a tapered horn, mounting stump and blacksmith's hammer.
- for(const [kind,x,z,,,,q] of furniture)if(kind==='anvil')m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>{
-  m.loft([[0,.45],[.513,.35]],12,wood,7)
-  m.loft([[.496,.524,.245],[.644,.291,.132],[.791,.342,.166],[.841,.52,.188],[.944,.528,.19]],8,iron,13,{power:.29})
-  m.tube([[.364,.841,0,.104],[.646,.884,0,.076],[.991,.947,0,.008]],steel,13,9)
-  m.timber(.065,.974,-.021,.441,.051,.137,'f78439',-2)
+}
+function sign(m){
+ m.timber(0,.29,0,.291,.849,.285,wood)
+ m.timber(0,1.038,0,.118,1.416,.13,wood)
+ for(const f of [-1,1])m.at(Y(f<0?PI:0),()=>{
+  m.relief([[-.738,1.741,.121],[.426,1.741,.121],[.734,1.592,.121],[.405,1.431,.121],[-.738,1.431,.121]],.21,oak,6)
+  emblem(m,0,1.593,.143,.121,gilt,edge)
  })
- for(let l of landmarks.filter(a=>!a.form)){
-  m.at(T(l.x,ground(l.x,l.z),l.z),()=>{
-   if(l.id==='wreck'){
-    m.timber(0,.361,0,1.48,.776,.863,oak)
-    for(let x of [-.582,0,.582])m.timber(x,.386,0,.103,.803,.886,gilt,12)
-    return
-   }
-   m.loft([[-.38,.788],[.157,.88],[.341,.71],[1.317,.458],[1.416,.672],[1.542,.705]],8,stone,4)
-   if(l.id==='stone')bell(m,0,2.108,0,.82)
-   else gem(m,0,2.041,0,.34,l.id==='ember'?'ff7715':'8deeff',1.64)
-  })
+}
+function anvil(m){
+ m.loft([[0,.45],[.513,.35]],12,wood,7)
+ m.loft([[.496,.524,.245],[.644,.291,.132],[.791,.342,.166],[.841,.52,.188],[.944,.528,.19]],8,iron,13,{power:.29})
+ m.tube([[.364,.841,0,.104],[.646,.884,0,.076],[.991,.947,0,.008]],steel,13,9)
+ m.timber(.065,.974,-.021,.441,.051,.137,'f78439',-2)
+}
+function marker(m,id){
+ if(id==='wreck'){
+  m.timber(0,.361,0,1.48,.776,.863,oak)
+  for(const x of [-.582,0,.582])m.timber(x,.386,0,.103,.803,.886,gilt,12)
+  return
  }
- return m
+ m.loft([[-.38,.788],[.157,.88],[.341,.71],[1.317,.458],[1.416,.672],[1.542,.705]],8,stone,4)
+ if(id==='stone')bell(m,0,2.108,0,.82)
+ else gem(m,0,2.041,0,.34,id==='ember'?'ff7715':'8deeff',1.64)
+}
+
+// Store repeated objects once. A lamp or marker belongs to the terrain
+// cell where it stands, even for an address many kilometres from town.
+export function details(instance){
+ function place(key,draw,x,z,yaw=0,extra={}){
+  instance('streets/'+key,'civic',x,z,ground(x,z),yaw,()=>{
+   const m=new Mesh()
+   draw(m)
+   return m
+  },extra)
+ }
+ for(const [kind,x,z,q] of buildings)if(kind==='well')place('well',well,x,z,q*PI/2)
+ const props={table:innTable,seat:m=>bench(m,0,0,0,1),anvil,sign}
+ for(const [kind,x,z,,,,q] of furniture)if(props[kind])place(kind,props[kind],x,z,q*PI/2)
+ for(const [x,z] of barrels)place('barrel',m=>cask(m,0,0,0),x,z,0,{scale:barrelShape(x,z).scale})
+ for(const [x,z,s] of lamps){
+  const cloth=z>15?'992c2e':'234f92'
+  place('lamp/'+cloth+'/'+s,m=>streetlamp(m,s,cloth),x,z)
+ }
+ for(const [x,z,n,dx,dz] of fences){
+  const levels=Array.from({length:n},(_,i)=>ground(x+dx*i*railSpacing,z+dz*i*railSpacing)-ground(x,z))
+  place('rail/'+levels.map(h=>Math.round(h*4096)).join('_'),m=>fence(m,levels),x,z,Math.atan2(-dz,dx))
+ }
+ for(const {form,overlook,embedded,x,z,id} of landmarks){
+  if(form||overlook||embedded)continue
+  place('marker/'+id,m=>marker(m,id),x,z)
+ }
 }

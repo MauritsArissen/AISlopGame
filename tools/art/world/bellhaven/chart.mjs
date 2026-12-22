@@ -2,6 +2,7 @@
 // pixels per metre. Derived from the roads, stoops, bank and real doors.
 // A transparent margin lets the atlas crossfade into the local survey.
 import {buildings,ground,bridgeAt,trees,rocks,fences,railSpacing,pathDistance,streetEdge,water,smooth,roomAt,rng,river} from '../../../../shared/world.mjs'
+import {quay,pontoon,ramp,gangway,posts,hull,mast} from '../../../../shared/world/bellhaven/quay.mjs'
 import {facing} from '../../../../shared/world/plan.mjs'
 const {abs,min,max,hypot,floor,ceil,round,sin,cos,PI}=Math
 export const extent=112,scale=8,size=extent*scale*2
@@ -81,6 +82,22 @@ export function localSurvey(){
    for(let i=-a.half;i<=a.half;i+=2.5)spot(a.x+i,h,.314,gold)
   }
  }
+ // Outline the walkable landing. Trace the hull separately so the
+ // passage from the ramp to the gangplank stays legible at map scale.
+ const xy=(u,v)=>[quay.x+u,quay.z+v]
+ for(const [a,b,x,z] of [...pontoon,ramp,gangway]){
+  fill([xy(a,b),xy(x,b),xy(x,z),xy(a,z)],sienna)
+  for(let v=b+.166;v<=z;v+=.347)line(xy(a+.094,v),xy(x-.094,v),.099,ink(0xe4b978))
+ }
+ for(const [x,z] of posts)spot(...xy(x,z),.196,coal)
+ const rim=k=>[...Array.from({length:26},(_,j)=>{
+  const t=(j>=13?19-j:j-6)/6
+  return xy(hull.x+hull.half*t*k,hull.z+(j<13?1:-1)*k*hull.beam*(1-abs(t)**3.65))
+ })]
+ fill(rim(1),ink(0x144043))
+ fill(rim(.83),ink(0xc78145))
+ line(xy(mast.x,mast.z),xy(mast.x-2.713,mast.z+.154),.128,cream)
+ spot(...xy(mast.x,mast.z),.212,gold)
  for(const [x,z,n,dx,dz] of fences){
   const p=t=>[x+t*dx*railSpacing,z+t*dz*railSpacing]
   line(p(0),p(n-1),.124,coal)

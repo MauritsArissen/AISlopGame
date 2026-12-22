@@ -1,4 +1,4 @@
-# Everchime v0.9.1
+# Everchime v0.9.2
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -26,6 +26,8 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 6. Press **O** to invite another player. Up to five heroes can travel together. Nearby party members share kill credit. Everyone collects their own loot. Move clear of red boss telegraphs. Return to your trainer at level 7 to learn the heroic skill bound to **G**.
 
 **Lost in Bellhaven?** Press **M** and pick a name from the directory. You can also stop a [resident on an errand](0.9.1.md) with **F** or a right-click. Under **Ask for directions**, choose **My class trainer** to mark your teacher, or ask about a place on their route. Right-click on the map to clear the pin. The great bell sounds every in-game hour.
+
+**Fishing in town** is easiest from the landing just north of the west bridge. Stop on the open edge of the boards and right-click the ripples. Walk around the drying net to board the boat. For [Thimble’s story](0.9.2.md), start with Mira Wren at the map stall.
 
 ## Controls
 

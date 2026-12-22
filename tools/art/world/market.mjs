@@ -4,7 +4,7 @@ import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {emblem,gem,gilt,edge,dark,leather,iron} from '../models/regalia.mjs'
 import {bell,flag,lamp,wood,oak,stone,steel} from './structures.mjs'
 import {bottle,cask} from './props.mjs'
-import {ground,furniture} from '../../../shared/world.mjs'
+import {ground} from '../../../shared/world.mjs'
 const {sin,cos,abs}=Math
 
 function wheel(m,r){
@@ -129,12 +129,15 @@ function garland(m,x,z,endX,endZ,h,sag,palette){
   }
  }
 }
+const props={rack,board:notices,wagon,planter,trough,press,braziers:brazier}
+export function marketProp(kind){
+ if(!(kind in props))return null
+ const m=new Mesh()
+ props[kind](m)
+ return m
+}
 export function market(){
  const m=new Mesh()
- const props={rack,board:notices,wagon,planter,trough,press,braziers:brazier}
- for(const [kind,x,z,,,,q] of furniture)if(props[kind]){
-  m.at(chain(T(x,ground(x,z),z),Y(q*PI/2)),()=>props[kind](m))
- }
  for(const [a,b,h,sag,palette] of flags){
   garland(m,...a,...b,h,sag,palette)
   for(const [x,z] of [a,b])m.at(T(x,ground(x,z),z),()=>{

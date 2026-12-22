@@ -3,7 +3,7 @@ mod bench;
 pub mod combat;
 mod limb;
 mod scabbard;
-pub use animal::{HORSE_SCALE, reins};
+pub use animal::{HORSE_SCALE, graze, reins};
 pub mod pose;
 pub mod stride;
 pub mod trades;

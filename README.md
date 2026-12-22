@@ -1,6 +1,6 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have two specializations, ten abilities with four ranks, two saved talent builds and a shared action bar. Form a party of up to five, follow 125 quests, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have two specializations, ten abilities with four ranks, two saved talent builds and a shared action bar. Form a party of up to five, follow 127 quests, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
 
 [![Bellhaven from the south road](snapshots/0.9.0/dayone.png)](docs/0.9.0.md)
 
@@ -10,7 +10,11 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [Screenshots](snapshots/0.9.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [Screenshots](snapshots/0.9.0/) · [Releasing](docs/RELEASING.md)
+
+## A Question of Fares in 0.9.2
+
+Board the [fishing boat](snapshots/0.9.2/landing.png) beside the west bridge and find out why a certain [grey mare](snapshots/0.9.2/thimble.png) only buys one-way tickets. Mira offers [two more errands](docs/0.9.2.md) after **The Vanishing West**.
 
 ## Bellhaven on foot in 0.9.1
 
@@ -86,7 +90,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.9.1
+node tools/check-version.mjs v0.9.2
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check
