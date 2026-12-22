@@ -234,7 +234,11 @@ impl Renderer {
                 depth_stencil: Some(DepthStencilState {
                     format: DEPTH,
                     depth_write_enabled: !sky && blend.is_none(),
-                    depth_compare: CompareFunction::LessEqual,
+                    depth_compare: if shadow {
+                        CompareFunction::LessEqual
+                    } else {
+                        CompareFunction::GreaterEqual
+                    },
                     stencil: Default::default(),
                     bias: if shadow {
                         DepthBiasState {
@@ -348,7 +352,10 @@ impl Renderer {
                 color_attachments: &[Some(target.attachment(Color::TRANSPARENT))],
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                     view: &target.depth,
-                    depth_ops: Some(ops),
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(0.),
+                        ..ops
+                    }),
                     stencil_ops: None,
                 }),
                 ..Default::default()

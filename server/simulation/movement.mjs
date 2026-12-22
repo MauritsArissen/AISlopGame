@@ -1,4 +1,4 @@
-import {move,speed,height,maxGrade,steep} from '../../shared/world.mjs'
+import {move,speed,height,maxGrade,steep,roofAt} from '../../shared/world.mjs'
 import {supportAt} from '../../shared/world/footprints.mjs'
 
 // A standing jump lasts .75 s on level terrain and peaks at 1.46 m.
@@ -17,11 +17,12 @@ function advance(p,dx,dz,dt){
  const raised=p.jump>0||p.lift>0
  const x=p.x,z=p.z,altitude=height(x,z)+p.lift
  const feet=raised?altitude:undefined
- move(p,dx*step,dz*step,feet)
- const clearance=altitude-height(p.x,p.z)
+ const end=move(p,dx*step,dz*step,feet)
+ const projected=p.jump?altitude:end??altitude
+ const clearance=projected-height(p.x,p.z)
  if(raised||clearance>Math.hypot(p.x-x,p.z-z)*maxGrade+.00001){
   p.lift=Math.max(0,clearance)
-  if(p.lift>.001&&!p.jump&&supportAt(p.x,p.z,height(p.x,p.z))<altitude-.01)p.jump=.07
+  if(p.lift>.001&&!p.jump&&supportAt(p.x,p.z,height(p.x,p.z),projected)<projected-.01)p.jump=.07
  }
 }
 function valid(sample){
@@ -61,8 +62,12 @@ export function simulate(p,dt){
  // A connection can use only one of these two input models.
  if(!p.timed)advance(p,p.dx,p.dz,dt)
  if(!p.lift&&!p.jump&&!p.vy)return
- const floor=height(p.x,p.z),support=supportAt(p.x,p.z,floor)
- const feet=floor+p.lift+p.vy*dt-gravity*dt*dt*.5
+ const floor=height(p.x,p.z),start=floor+p.lift,support=supportAt(p.x,p.z,floor,start)
+ let feet=start+p.vy*dt-gravity*dt*dt*.5
+ const roof=roofAt(p.x,p.z)
+ if(roof&&start<roof.bottom-.015&&feet>roof.bottom-1.89&&p.vy>0){
+  feet=Math.max(start,roof.bottom-1.89);p.vy=0
+ }
  p.vy-=gravity*dt
  if(feet<=support+.0001&&p.vy<=0){
   land(p);p.lift=support-floor

@@ -21,7 +21,7 @@ export function visitInn(p,m){
   return
  }
  const npc=hosts.get(m.npc)
- if(!npc||indoors(p.x,p.z)?.id!==npc.room||dist(p,npc)>=4.8||!lineOfSight(p,npc))return p.fail('Stand by the innkeeper inside the inn.')
+ if(!npc||indoors(p.x,p.z,p.lift)?.id!==npc.room||dist(p,npc)>=4.8||!lineOfSight(p,npc))return p.fail('Stand by the innkeeper inside the inn.')
  if(p.combat||p.gather||p.mounted)return p.fail('Finish what you’re doing and dismount first.')
  if(m.t==='lodging'){
   if(typeof m.bind!=='boolean'||(!m.bind&&p.lodging!==npc.id))return
@@ -41,7 +41,7 @@ export function visitInn(p,m){
 }
 
 export function hospitality(p,realm,dt){
- if(p.combat||p.dx||p.dz||!p.hp||p.buffs.rested||indoors(p.x,p.z)?.use!=='tavern'){
+ if(p.combat||p.dx||p.dz||!p.hp||p.buffs.rested||indoors(p.x,p.z,p.lift)?.use!=='tavern'){
   p.restTime=0;return
  }
  p.restTime=(p.restTime||0)+dt

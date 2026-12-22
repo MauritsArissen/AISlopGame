@@ -50,6 +50,8 @@ pub struct Actor {
     pub motion: Motion,
     pub lootable: bool,
     pub flash: f32,
+    pub impact: f32,
+    pub collapse: f32,
     pub fall: f32,
     pub barrier: f32,
     stamp: u64,
@@ -158,6 +160,8 @@ impl Actors {
             },
             lootable: false,
             flash: 0.,
+            impact: 0.,
+            collapse: 0.,
             fall: 0.,
             barrier: 0.,
             stamp: 0,
@@ -393,8 +397,12 @@ impl Actors {
                 if matches!(a.role, Role::Player | Role::Npc) {
                     let lateral = vec2(a.angle.cos(), -a.angle.sin()) * 0.17;
                     for (i, p) in [a.pos - lateral, a.pos + lateral].iter().enumerate() {
-                        let ground = if v.jump > 0. || a.lift > 0. {
+                        let ground = if v.jump > 0. {
                             0.
+                        } else if a.lift > 0. {
+                            t.roof(*p)
+                                .filter(|r| a.y + a.lift >= r.bottom)
+                                .map_or(0., |r| (r.top - a.y - a.lift).clamp(-0.117, 0.117))
                         } else {
                             (t.sample(*p, true) - t.sample(a.pos, true)).clamp(-0.117, 0.117)
                         };
@@ -415,8 +423,12 @@ impl Actors {
                         let x = if i % 2 == 0 { -0.17 } else { 0.17 };
                         let z = if i >= 2 { -0.56 } else { 0.41 };
                         let p = a.pos + vec2(x * cs + z * sn, z * cs - x * sn) * k;
-                        let ground = if v.jump > 0. || a.lift > 0. {
+                        let ground = if v.jump > 0. {
                             0.
+                        } else if a.lift > 0. {
+                            t.roof(p)
+                                .filter(|r| a.y + a.lift >= r.bottom)
+                                .map_or(0., |r| ((r.top - a.y - a.lift) / k).clamp(-0.23, 0.23))
                         } else {
                             ((t.sample(p, true) - floor) / k).clamp(-0.23, 0.23)
                         };
@@ -424,11 +436,19 @@ impl Actors {
                     }
                 }
                 if let Some(friend) = &mut a.companion {
-                    friend.follow(t, a.pos, a.angle, v.mounted, dt);
+                    friend.follow(t, a.pos, a.angle, v.mounted, dt, a.lift);
                 }
-                v.cast = (v.cast - dt * 1.68).max(0.);
-                a.flash = (a.flash - dt * 3.2).max(0.);
-                a.fall = (a.fall + if !a.active() { dt * 1.7 } else { -dt * 3. }).clamp(0., 1.);
+                v.cast = (v.cast - dt / crate::actors::combat::DURATION).max(0.);
+                a.flash = (a.flash - (dt - a.impact).max(0.) * 3.2).max(0.);
+                a.impact = (a.impact - dt).max(0.);
+                a.collapse = (a.collapse - dt).max(0.);
+                a.fall = (a.fall
+                    + if !a.active() && a.collapse == 0. {
+                        dt * 1.7
+                    } else {
+                        -dt * 3.
+                    })
+                .clamp(0., 1.);
                 a.y = t.sample(a.pos, true);
             }
             if a.can_interact(s.me.combat > 0.) {

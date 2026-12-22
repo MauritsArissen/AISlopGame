@@ -34,7 +34,7 @@ export class Mesh{
   if(d)this.tri(i,k,this.vertex(d,n,[0,0],col,tex,wind))
  }
  // Horizontal contour loft. A ring holds y, radii, centre offset and twist.
- loft(rows,sides,col,tex=-1,{power=1,phase=0,smooth=true,u=1,v=1,cap=true,warp,shade}={}){
+ loft(rows,sides,col,tex=-1,{power=1,phase=0,smooth=true,u=1,v=1,cap=true,warp,shade,courses}={}){
   const rings=rows.map(([y,w,d=w,x=0,z=0,a=0],j)=>{
    let result=[]
    const curve=t=>Math.sign(t)*Math.pow(Math.abs(t),power)
@@ -46,7 +46,31 @@ export class Mesh{
    return result
   })
   let last=rows.length-1,base=this.v.length/stride
-  if(smooth){
+  if(courses){
+   // Cut stone on a battered wall. Match the mortar across the seam,
+   // keeping a common course height even over short projecting bands.
+   const [across,up]=courses
+   const widths=rings.map(line=>line.map((p,i)=>Math.hypot(...sub(line[(i+1)%sides],p))))
+   const longest=widths[rows.slice(1).reduce((j,row,i)=>Math.abs(row[0]-rows[i][0])>Math.abs(rows[j+1][0]-rows[j][0])?i:j,0)]
+   function sum(a,b){return a+b}
+   const repeat=2*Math.max(1,Math.round(longest.reduce(sum)*across/2))
+   const seam=[0],scale=repeat/longest.reduce(sum)
+   for(const width of longest)seam.push(seam.at(-1)+width*scale)
+   let y=0
+   for(let j=0;j<last;j++){
+    const next=y-Math.hypot(...sub(rings[j+1][0],rings[j][0]))*up
+    for(let i=0;i<sides;i++){
+     const k=(i+1)%sides,a=rings[j][i],b=rings[j][k],c=rings[j+1][k],d=rings[j+1][i]
+     const n=norm(cross(sub(b,a),sub(c,a))),tone=shade?shade(col,j,i):col
+     const p=this.vertex(a,n,[seam[i],y],tone,tex)
+     this.vertex(b,n,[seam[i+1],y],tone,tex)
+     this.vertex(c,n,[seam[i+1],next],tone,tex)
+     this.vertex(d,n,[seam[i],next],tone,tex)
+     this.tri(p,p+1,p+2);this.tri(p,p+2,p+3)
+    }
+    y=next
+   }
+  }else if(smooth){
    for(let j=0;j<=last;j++)for(let i=0;i<=sides;i++){
     const line=rings[j],k=i%sides
     let across=sub(line[(i+1)%sides],line[(i+sides-1)%sides])

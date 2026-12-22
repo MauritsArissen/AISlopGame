@@ -1,6 +1,8 @@
 // Public world contract for simulation, fixtures and the offline art compiler.
 export * from './world/terrain.mjs'
 export * from './world/sites.mjs'
+export {roofs,roofAt} from './world/roofs.mjs'
+import {roofAt} from './world/roofs.mjs'
 export {rooms,roomAt,indoors} from './world/rooms.mjs'
 export {terraces,displays,overlooks,balustrades,platforms,stairPoint} from './world/terraces.mjs'
 export {siege,monuments} from './world/capitals.mjs'
@@ -20,12 +22,29 @@ export function walkable(x,z,u,v,feet=-Infinity){
  return next<=base+Math.hypot(u-x,v-z)*maxGrade+.00001&&!steep((x+u)*.5,(z+v)*.5)
 }
 export function move(o,dx,dz,feet){
- const collides=feet===undefined?solid:(x,z)=>solidAtFoot(x,z,feet)
+ // Step along a roof only from an already supported position. A
+ // vertical gable or a chimney cannot pull somebody up from the street.
+ const step=(x,z)=>{
+  if(o.x===x&&o.z===z)return
+  if(feet===undefined){
+   if(solid(x,z))return
+  }else if(solidAtFoot(x,z,feet,true))return
+  if(!walkable(o.x,o.z,x,z,feet))return
+  if(feet!==undefined){
+   const b=roofAt(x,z)
+   if(b&&feet>=b.bottom-.015){
+    const a=roofAt(o.x,o.z)
+    if(a&&Math.abs(feet-a.top)<.021&&Math.abs(b.top-a.top)<=Math.hypot(x-o.x,z-o.z)*1.85+.015)feet=b.top
+    else if(feet+.015<b.top)return
+   }
+  }
+  o.x=x;o.z=z
+ }
  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.28))
  for(let i=0;i<n;i++){
-  let x=clamp(o.x+dx/n,-limit,limit),z=clamp(o.z+dz/n,-limit,limit)
-  if(x!==o.x&&!collides(x,o.z)&&walkable(o.x,o.z,x,o.z,feet))o.x=x
-  if(z!==o.z&&!collides(o.x,z)&&walkable(o.x,o.z,o.x,z,feet))o.z=z
+  step(clamp(o.x+dx/n,-limit,limit),o.z)
+  step(o.x,clamp(o.z+dz/n,-limit,limit))
  }
+ return feet
 }
 export const speed=p=>(p.mounted?10.2:5.7)*(1+.05*p.talents[2]+(p.haste>0?.55:p.buffs?.tailwind?.15:0))*(p.buffs?.chill?.75:1)*(height(p.x,p.z)<water?.62:1)

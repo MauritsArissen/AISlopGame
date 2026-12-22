@@ -72,7 +72,7 @@ impl World {
         let (s, c) = view.yaw.sin_cos();
         let (up, fwd) = view.pitch.sin_cos();
         let dir = vec3(s * fwd, up, c * fwd);
-        let interior = t.room(g.driver.pos);
+        let interior = t.interior(g.driver.pos, floor + lift);
         let mut dist = if interior == 0 {
             view.distance
         } else {
@@ -135,7 +135,10 @@ impl World {
             g.options.quality,
             rules.water,
             &g.snapshot.depleted,
-            t.room(g.driver.pos),
+            t.interior(
+                g.driver.pos,
+                t.sample(g.driver.pos, true) + g.driver.visible_lift(t),
+            ),
         );
         for a in g.actors.all.values() {
             let Some(look) = &a.look else { continue };
@@ -175,7 +178,7 @@ impl World {
             if a.id == g.snapshot.me.id && self.arm < 1.6 {
                 continue;
             }
-            let yaw = ry(a.angle);
+            let yaw = ry(crate::actors::combat::facing(a.angle, a.motion));
             let size = look.size(rules);
             let fade = if a.id == g.snapshot.me.id {
                 None
@@ -251,16 +254,16 @@ impl World {
                 b,
                 Instance::at(root).foreground(fade),
                 &pose,
-                a.flash,
+                if a.impact > 0. { 0. } else { a.flash },
                 display,
             );
             let support = if a.lift > 0. {
-                t.support(a.pos, a.y)
+                t.support_below(a.pos, a.y, p.y)
             } else {
                 a.y
             };
             let raised = support > a.y + 0.05;
-            let floor = vec3(p.x, support + if raised { 0.012 } else { 0.039 }, p.z);
+            let floor = vec3(p.x, support + if raised { 0.021 } else { 0.054 }, p.z);
             let height = (p.y - support).max(0.);
             let weight = 0.84 / (1. + height * 1.35);
             let w = if raised {
@@ -268,7 +271,17 @@ impl World {
             } else {
                 1.07 * look.size(rules) + height * 0.15
             };
-            let (u, v) = (Vec3::X * w, Vec3::Z * w * 0.87);
+            let (mut u, mut v) = (Vec3::X * w, Vec3::Z * w * 0.87);
+            // Tilt the contact shadow with the tiles, stopping at gutters
+            // and chimney edges instead of projecting onto the street.
+            if raised
+                && let Some(roof) = t.roof(a.pos)
+                && (roof.top - support).abs() < 0.03
+            {
+                let sample = |x, z| t.roof(a.pos + glam::vec2(x, z)).map_or(support, |r| r.top);
+                u.y = ((sample(u.x, 0.) - sample(-u.x, 0.)) * 0.5).clamp(-1.85 * w, 1.85 * w);
+                v.y = ((sample(0., v.z) - sample(0., -v.z)) * 0.5).clamp(-1.85 * w, 1.85 * w);
+            }
             b.dynamic.quad(
                 [floor - u - v, floor + u - v, floor + u + v, floor - u + v],
                 [weight, 0., 0.],

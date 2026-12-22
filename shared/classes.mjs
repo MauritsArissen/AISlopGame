@@ -1,4 +1,4 @@
-export const VERSION='0.5.0'
+export const VERSION='0.5.1'
 export const CLASSES=[
  {name:'Sunwarden',role:'Tank',weapon:'Sunlance',color:'#ffbe4a',maxHp:185,armor:12,power:16,
   intro:'Bind foes to your shield. Every blow it turns aside becomes fire for your next lance.',

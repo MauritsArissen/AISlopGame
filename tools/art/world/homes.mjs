@@ -1,37 +1,39 @@
 // House kit. A camera can lift the roof and the near wall without
 // replacing the room, rotating the player or entering another instance.
+import {roofPlan,domeProfile,roofPitch} from '../../../shared/world/roofs.mjs'
+import {rug} from './rugs.mjs'
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {flag,bell,lamp,spire} from './structures.mjs'
 import {slab,rose,casement,arcade,span,sides,oak,walnut,heart,honey,gilt,iron,steel,chalk,linen} from './joinery.mjs'
 const {abs,min,max,cos,sin,ceil,round}=Math
 
-// Form, plaster / stone, structural timber, local cloth, pane, roof tint,
-// height to half-span. Related ports carry a common livery in different cuts.
+// Form, plaster / stone, structural timber, local cloth, pane, roof tint.
+// Related ports carry a common livery in different cuts.
 const towns={
- haven:['gable','ffedc8','764735','28487f','ffad31','f7e9ef',.94],
- cross:['straw','f7d484','82512b','ac451c','ffb732','e4ad55',.79],
- marsh:['steep','e4b390','402636','9a2330','fc952a','d28469',1.31],
- frost:['snow','cedeeb','394961','2e5a84','ffeab0','9fc2ef',1.4],
- kiln:['terrace','dc9a75','583038','bf4820','ffa538','df7761',.58],
- lantern:['harbour','fbf0d7','226077','218677','f5bc54','60b9ad',.77],
- tide:['straw','c7e4dc','694134','195876','ffe0a6','bda073',.74],
- veil:['bower','d6bcc5','623346','68477f','ed92fd','684a99',.92],
- crown:['fort','babac3','584451','9f333a','e6fbff','8dbada',.9],
- penny:['straw','f9e4ad','944725','b7332a','fcd880','eba34a',1.14],
- rookery:['harbour','c7d8d0','384153','207687','ffc883','5788b0',.83],
- kettle:['snow','c8c0b9','604243','3a699d','ffc440','cfdee4',1.2],
- moss:['bower','dcb479','643a2c','872642','adf0cc','bf5366',.81],
- rose:['fort','e6d2b7','503340','a51936','ffbf61','a0475d',.87],
- arbor:['bower','b9bb78','5c352b','236054','bfe56d','449878',1.34],
- silk:['dome','f2d1a1','9f5134','087c7c','ffd865','278588',.72],
- fox:['bower','f1c384','693825','7e3425','ffa34a','cd5425',.86],
- lion:['dome','d89961','773242','245f8e','ffb14f','4454a3',.87],
- reed:['harbour','f3cf96','855338','1f6789','ffd572','75ac9b',.86]
+ haven:['gable','ffedc8','764735','28487f','ffad31','f7e9ef'],
+ cross:['straw','f7d484','82512b','ac451c','ffb732','e4ad55'],
+ marsh:['steep','e4b390','402636','9a2330','fc952a','d28469'],
+ frost:['snow','cedeeb','394961','2e5a84','ffeab0','9fc2ef'],
+ kiln:['terrace','dc9a75','583038','bf4820','ffa538','df7761'],
+ lantern:['harbour','fbf0d7','226077','218677','f5bc54','60b9ad'],
+ tide:['straw','c7e4dc','694134','195876','ffe0a6','bda073'],
+ veil:['bower','d6bcc5','623346','68477f','ed92fd','684a99'],
+ crown:['fort','babac3','584451','9f333a','e6fbff','8dbada'],
+ penny:['straw','f9e4ad','944725','b7332a','fcd880','eba34a'],
+ rookery:['harbour','c7d8d0','384153','207687','ffc883','5788b0'],
+ kettle:['snow','c8c0b9','604243','3a699d','ffc440','cfdee4'],
+ moss:['bower','dcb479','643a2c','872642','adf0cc','bf5366'],
+ rose:['fort','e6d2b7','503340','a51936','ffbf61','a0475d'],
+ arbor:['bower','b9bb78','5c352b','236054','bfe56d','449878'],
+ silk:['dome','f2d1a1','9f5134','087c7c','ffd865','278588'],
+ fox:['bower','f1c384','693825','7e3425','ffa34a','cd5425'],
+ lion:['dome','d89961','773242','245f8e','ffb14f','4454a3'],
+ reed:['harbour','f3cf96','855338','1f6789','ffd572','75ac9b']
 }
 export function localStyle(id){
- const [style,plaster,post,cloth,light,tile,pitch]=towns[id]
- return {style,plaster,post,cloth,light,tile,pitch}
+ const [style,plaster,post,cloth,light,tile]=towns[id]
+ return {style,plaster,post,cloth,light,tile,pitch:roofPitch[id]}
 }
 
 export function floor(room){
@@ -55,18 +57,7 @@ export function floor(room){
   }
  }
  const runner=hall?2.16:min(w*.193,1.31),length=d*.364
- for(const [k,hue] of [[1,post],[.98,honey],[.922,cloth],[.84,linen],[.805,cloth]]){
-  const u=runner*k,y=.042-k*.015,l=length-(runner-u)
-  m.face([-u,y,l],[u,y,l],[u,y,-l],[-u,y,-l],hue,15,u*.87,l*.84)
- }
- for(let i=0;i<5;i++){
-  const z=(i-2)*length*.361,k=runner*(i===2?.282:.163)
-  for(const s of sides){
-   const u=s*runner*.571,h=.046
-   m.face([u-k,h,z],[u,h,z+k],[u+k,h,z],[u,h,z-k],honey,15)
-  }
- }
- m.at(chain(T(0,.044,0),X(-PI*.5),S(1,1,.079)),()=>rose(m,0,0,0,runner*.596,'e5b55c',cloth,town==='rose'?5:8))
+ m.at(T(0,.018,0),()=>rug(m,runner,length,cloth,post,town==='rose'?5:8))
  // Low stone worn into the threshold. No step to catch the camera or feet.
  m.timber(0,-.116,d*.5-.146,door+.34,.307,.786,mason?chalk:post,mason?4:6,.22)
  return m
@@ -165,7 +156,7 @@ export function wall(room,front){
 // Hammered ribs run over eight courses of turquoise or lapis tile. The
 // lantern at the crown doubles as an astronomical instrument in Sunsilk.
 export function dome(m,r,h,tile,large=false){
- const profile=[[0,.94],[.037,1],[.09,1.016],[.164,1.008],[.312,.926],[.456,.792],[.598,.596],[.712,.371],[.773,.245],[.854,.168],[.933,.097],[1,.029]]
+ const profile=domeProfile
  m.loft(profile.map(([y,w])=>[y*h,w*r]),20,tile,9,{u:r*2.9,v:h*.61,shade:(c,j)=>dye(c,j<2?.65:1+j*.031)})
  for(let j=0;j<10;j++)m.at(Y(j*TAU/10),()=>{
   m.tube(profile.map(([y,w])=>[0,h*y,r*w+.028,.056*r**.356*(1-.519*y)]),gilt,12,6)
@@ -260,10 +251,8 @@ function roof(m,room,y,w,d,p){
  const {style,post,tile,plaster,cloth,light}=p
  const hall=room.kind==='hall',snow=style==='snow',fort=style==='fort'
  const straw=style==='straw',sail=style==='harbour'
- const a=w/2+(straw?.835:.558),b=d/2+(snow?.921:.591)
- const rise=min(hall?8.69:6.62,w*.5*p.pitch)
+ const {a,b,rise,curve}=roofPlan(room)
  const mat=straw?15:fort?9:room.roof
- const curve=(s,t,u)=>[s*a*t,y+rise*(1-(1+(sail?.184:.36))*t+(sail?.184:.36)*t*t)+.175*u*u+.177*t**4+(sail?.53*u**6:0),b*u]
  const c=snow?'eff4ff':straw?'a46839':post
  for(const s of sides){
   for(let i=0;i<9;i++){

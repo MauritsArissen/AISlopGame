@@ -10,7 +10,13 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [Screenshots](snapshots/0.5.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [Screenshots](snapshots/0.5.1/) · [Releasing](docs/RELEASING.md)
+
+## Crownfast rooftops and combat in 0.5.1
+
+Climb to the West signal bell in Crownfast. Face the red cottage roof inside the wall and take a running jump over the rail. Walk the tiles up to the ridge for a view across the city.
+
+[Watch the short combat preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.1/Everchime-0.5.1.mp4) · [See the jump and the new weapon poses](docs/0.5.1.md)
 
 ## On the road in 0.5.0
 
@@ -46,7 +52,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.5.0
+node tools/check-version.mjs v0.5.1
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

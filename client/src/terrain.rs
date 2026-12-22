@@ -7,6 +7,7 @@ use crate::{
 use anyhow::{Result, ensure};
 use glam::{Vec2, Vec3, vec2, vec3};
 use std::collections::HashMap;
+pub mod roofs;
 pub mod trails;
 pub const MAX_GRADE: f32 = 0.94;
 
@@ -48,6 +49,7 @@ pub struct Terrain {
     bridges: Vec<(f32, f32, bool)>,
     platforms: Vec<Platform>,
     rooms: Vec<Room>,
+    covers: roofs::Covers,
     grid: HashMap<(i32, i32), Vec<Obstacle>>,
 }
 impl Terrain {
@@ -81,6 +83,7 @@ impl Terrain {
             bridges: r.bridges.clone(),
             platforms: r.platforms.clone(),
             rooms: r.rooms.clone(),
+            covers: roofs::Covers::new(&r.roofs),
             trails: trails::Chart::load(a, r.limit as i32)?,
             grid,
             cells: bytes
@@ -175,14 +178,20 @@ impl Terrain {
     // Advisory preview for ground spells. The server independently checks
     // the precise intersection with terrain and each obstacle on cast.
     pub fn sight(&self, from: Vec2, lift: f32, to: Vec2) -> bool {
-        let n = (from.distance(to) / 0.12).ceil().max(1.) as u32;
         let y0 = self.sample(from, true) + lift + 1.34;
         let y1 = self.sample(to, true) + 1.34;
+        let n = (from.distance(to) / 0.12)
+            .max((y0 - y1).abs() / 0.4)
+            .ceil()
+            .max(1.) as u32;
         for i in 0..=n {
             let k = i as f32 / n as f32;
             let p = from.lerp(to, k);
             let y = y0 + (y1 - y0) * k;
-            if self.sample(p, true) > y - 0.06 || self.blocked(p, 0., y - 0.03) {
+            if self.sample(p, true) > y - 0.06
+                || self.blocked(p, 0., y - 0.03)
+                || self.roof_blocks(p, y, 0)
+            {
                 return false;
             }
         }
@@ -202,11 +211,12 @@ impl Terrain {
     pub fn visible(&self, eye: Vec3, point: Vec3, interior: usize) -> bool {
         // Only look through a cut wall into the same building. A nameplate
         // across the street can still be occluded by the far wall.
-        let interior = if interior != 0 && self.room(vec2(point.x, point.z)) == interior {
-            interior
-        } else {
-            0
-        };
+        let interior =
+            if interior != 0 && self.interior(vec2(point.x, point.z), point.y) == interior {
+                interior
+            } else {
+                0
+            };
         let n = (eye.distance(point) / 0.42).ceil() as u32;
         for i in 1..n {
             let at = eye.lerp(point, i as f32 / n as f32);
@@ -218,46 +228,66 @@ impl Terrain {
         true
     }
     pub fn blocks_camera(&self, p: Vec2, at_y: f32, interior: usize) -> bool {
-        self.bucket(p).iter().any(|o| {
-            !o.cutaway
-                && (interior == 0 || o.room != interior)
-                && at_y < o.roof
-                && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.15)).all()
-        })
+        self.roof_blocks(p, at_y, interior)
+            || self.bucket(p).iter().any(|o| {
+                !o.cutaway
+                    && (interior == 0 || o.room != interior)
+                    && at_y < o.roof
+                    && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.15)).all()
+            })
     }
+    #[cfg(test)]
     pub fn support(&self, p: Vec2, floor: f32) -> f32 {
+        self.support_below(p, floor, floor)
+    }
+    pub fn support_below(&self, p: Vec2, floor: f32, feet: f32) -> f32 {
+        let floor = self
+            .roof(p)
+            .filter(|r| feet >= r.bottom - 0.015)
+            .map_or(floor, |r| floor.max(r.top));
         self.bucket(p)
             .iter()
-            .filter(|o| o.low && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.37)).all())
+            .filter(|o| {
+                (o.low || feet + 0.015 >= o.roof)
+                    && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.37)).all()
+            })
             .fold(floor, |top, o| top.max(o.roof))
     }
-    fn stops_player(&self, p: Vec2, feet: f32) -> bool {
-        self.bucket(p).iter().any(|o| {
-            (!o.low || feet + 0.015 < o.roof)
-                && (p - o.center).abs().cmplt(o.half + Vec2::splat(0.37)).all()
-        })
+    fn advance(&self, p: &mut Vec2, to: Vec2, feet: &mut f32) {
+        if *p == to || self.blocked(to, 0.37, *feet + 0.015) {
+            return;
+        }
+        let base = self.sample(*p, true);
+        let next = self.sample(to, true);
+        let distance = p.distance(to);
+        if next > base.max(*feet) + 0.00001
+            && (next > base + distance * MAX_GRADE + 0.00001 || self.steep((*p + to) * 0.5))
+        {
+            return;
+        }
+        if feet.is_finite()
+            && let Some(b) = self.roof(to)
+            && *feet >= b.bottom - 0.015
+        {
+            let follow = self.roof(*p).is_some_and(|a| {
+                (a.top - *feet).abs() < 0.021 && (a.top - b.top).abs() <= distance * 1.85 + 0.015
+            });
+            if follow {
+                *feet = b.top
+            } else if *feet + 0.015 < b.top {
+                return;
+            }
+        }
+        *p = to
     }
-    pub fn step(&self, p: &mut Vec2, delta: Vec2, feet: f32) {
+    pub fn step(&self, p: &mut Vec2, delta: Vec2, mut feet: f32) -> f32 {
         let steps = (delta.length() / 0.28).ceil().max(1.);
         for _ in 0..steps as usize {
             let q = (*p + delta / steps).clamp(Vec2::splat(-self.limit), Vec2::splat(self.limit));
-            let permitted = |from: Vec2, to: Vec2| {
-                if self.stops_player(to, feet) {
-                    return false;
-                }
-                let base = self.sample(from, true);
-                let next = self.sample(to, true);
-                next <= base.max(feet) + 0.00001
-                    || (next <= base + from.distance(to) * MAX_GRADE + 0.00001
-                        && !self.steep((from + to) * 0.5))
-            };
-            if q.x != p.x && permitted(*p, vec2(q.x, p.y)) {
-                p.x = q.x
-            }
-            if q.y != p.y && permitted(*p, vec2(p.x, q.y)) {
-                p.y = q.y
-            }
+            self.advance(p, vec2(q.x, p.y), &mut feet);
+            self.advance(p, vec2(p.x, q.y), &mut feet);
         }
+        feet
     }
 }
 
@@ -270,6 +300,7 @@ impl Terrain {
             bridges: Vec::new(),
             platforms: Vec::new(),
             rooms: Vec::new(),
+            covers: Default::default(),
             trails: Default::default(),
             cells: vec![bytemuck::Zeroable::zeroed(); 49 * 49],
             grid: HashMap::new(),

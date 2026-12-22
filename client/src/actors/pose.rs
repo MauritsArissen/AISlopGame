@@ -87,6 +87,8 @@ pub struct Motion {
     pub gaze: f32,
     pub cast: f32,
     pub spell: usize,
+    pub bearing: Option<f32>,
+    pub elevation: f32,
     pub jump: f32,
     pub land: f32,
     pub mounted: bool,
@@ -100,7 +102,6 @@ struct Action {
     weight: f32,
     roll: f32,
     ride: f32,
-    aim: f32,
     ready: f32,
     thrust: f32,
     pull: f32,
@@ -124,7 +125,6 @@ impl Action {
             weight,
             roll,
             ride,
-            aim,
             ready,
             thrust,
             pull,
@@ -321,38 +321,78 @@ impl Action {
             yaw = side * (0.28 * ready + 0.5 * strength);
             pitch += strength * 1.14;
         } else if class == 3 {
-            x = lerp(x, if lead { -0.794 } else { 0.065 }, aim);
-            y = lerp(y, if lead { 0.507 } else { 0.511 }, aim);
-            z = lerp(z, if lead { 0.363 } else { 0.321 }, aim);
-            tilt *= 1. - aim;
-            yaw = lerp(yaw, if lead { -2.931 } else { -1.409 }, aim);
-            pitch = lerp(pitch, if lead { 0. } else { 1.481 }, aim);
-        } else if class == 0 || class == 4 && !mage {
             if lead {
-                let raise = slot >= 3;
-                x += 0.188 * thrust;
-                y += if raise { 0.621 } else { 0.18 } * thrust;
-                z += if raise { 0.047 } else { 0.301 } * thrust;
-                pitch += if raise { -0.317 } else { 0.895 } * thrust + 0.39 * ready - 0.421 * pull;
-                tilt += pull * 0.439;
+                x = -0.462 * width - 0.029 * travel;
+                y += 0.053;
+                z += 0.069;
+            } else if matches!(slot, 3 | 8) {
+                x -= 0.207 * thrust;
+                y += 0.51 * thrust;
+                z += 0.193 * thrust;
+            }
+        } else if class == 0 || class == 4 && !mage {
+            let block = matches!(slot, 1 | 8);
+            let banner = matches!(slot, 3..=6);
+            if lead {
+                if block {
+                    y += 0.12 * thrust;
+                    z -= 0.098 * thrust;
+                    tilt += 0.298 * thrust;
+                } else if banner {
+                    y += 0.647 * thrust;
+                    z += 0.168 * thrust;
+                    tilt += 0.326 * pull;
+                    pitch -= 0.29 * thrust;
+                } else {
+                    // Withdraw the butt outside the elbow before driving
+                    // the point forward along the line of the shoulder.
+                    x -= 0.059 * pull + 0.082 * thrust;
+                    y += 0.159 * pull + 0.198 * thrust;
+                    z -= 0.108 * pull;
+                    z += 0.215 * thrust;
+                    pitch = lerp(pitch + 0.39 * ready + 0.677 * pull, 1.426, thrust);
+                    yaw -= 0.358 * thrust;
+                    tilt += 0.232 * pull;
+                }
             } else {
-                let block = slot == 1 || slot == 2;
-                x -= if block { 0.304 } else { 0.085 } * thrust;
-                y += 0.138 * ready + if block { 0.291 } else { 0.149 } * thrust;
-                z += 0.115 * ready + 0.168 * thrust;
-                yaw -= 0.365 * ready + if block { 0.823 } else { 0.34 } * thrust;
+                x -= if block { 0.193 } else { 0.036 } * thrust;
+                y += 0.104 * ready + if block { 0.295 } else { 0.114 } * thrust;
+                z += 0.086 * ready + if block { 0.228 } else { 0.064 } * thrust;
+                yaw = lerp(
+                    yaw - 0.306 * ready,
+                    if block { -0.479 } else { -0.246 },
+                    thrust,
+                );
+            }
+        } else if class == 2 {
+            let bloom = matches!(slot, 1 | 4 | 5 | 7 | 8);
+            if lead {
+                x += 0.101 * pull - 0.045 * thrust;
+                y += 0.194 * pull + if bloom { 0.589 } else { 0.236 } * thrust;
+                z += 0.157 * thrust;
+                tilt += 0.636 * pull - if bloom { 0.07 } else { 0.193 } * thrust;
+                pitch += if bloom { -0.162 } else { 0.963 } * thrust - 0.276 * pull;
+            } else {
+                x -= 0.165 * thrust;
+                y += 0.17 * pull + if bloom { 0.411 } else { 0.273 } * thrust;
+                z += 0.339 * thrust;
+                pitch -= 0.683 * thrust;
+                yaw += 0.621 * thrust;
             }
         } else if lead {
-            y += if slot == 4 || slot == 2 { 0.598 } else { 0.372 } * thrust;
-            z += 0.243 * thrust;
-            tilt += 0.296 * thrust;
-            pitch += thrust * if slot == 4 { -0.24 } else { 0.482 } - 0.525 * pull;
+            let circle = matches!(slot, 2 | 4..=6 | 8 | 9);
+            x += 0.049 * pull + 0.106 * thrust;
+            y += 0.29 * pull + if circle { 0.567 } else { 0.263 } * thrust;
+            z += 0.246 * thrust + 0.035 * pull;
+            tilt += 0.387 * pull + 0.092 * thrust;
+            pitch += if circle { -0.139 } else { 1.043 } * thrust - 0.428 * pull;
+            yaw -= 0.236 * thrust;
         } else {
-            x -= 0.243 * thrust;
-            y += 0.309 * thrust + 0.067 * ready;
-            z += 0.26 * thrust;
-            tilt -= 0.44 * thrust;
-            pitch += 0.28 * thrust;
+            x -= 0.136 * pull + 0.087 * thrust;
+            y += 0.236 * pull + 0.14 * thrust + 0.067 * ready;
+            z += 0.145 * thrust;
+            tilt -= 0.268 * thrust;
+            pitch -= 0.47 * pull + 0.197 * thrust;
         }
         Hand {
             p: vec3(x, y, z),
@@ -388,9 +428,17 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     let progress = if cast > 0. { 1. - cast } else { 0. };
     let weight = (t * 0.86).sin();
     let roll = (t * 1.51).sin();
-    let pull = smooth(0., 0.18, progress) * (1. - smooth(0.2, 0.48, progress));
-    let thrust = smooth(0.107, 0.421, progress) * (1. - smooth(0.57, 0.987, progress));
-    let aim = smooth(0.01, 0.29, progress) * (1. - smooth(0.749, 0.998, progress));
+    let archery = super::combat::Archery::new(m);
+    let shooting = class == 3 && job.is_empty() && !unarmed && !mounted && m.work.is_none();
+    let aim = if shooting {
+        archery.raise
+    } else {
+        super::combat::ease(0.01, 0.29, 0.749, 0.998, progress)
+    };
+    let release = super::combat::release(class, m.spell);
+    let pull = super::combat::ease(0., 0.17, 0.196, release, progress)
+        * if shooting { 1. - aim } else { 1. };
+    let thrust = super::combat::ease(0.171, release, 0.513, 0.98, progress);
     let ready = if fighting { 0.76 } else { 0. };
     let ride = mounted as u8 as f32;
     let travel = if mounted {
@@ -416,6 +464,8 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     let bob = -0.084 * m.windup + 0.004 * breath
         - 0.085 * landing
         - 0.024 * ready
+        - 0.061 * pull
+        - if class == 0 { 0.035 * thrust } else { 0. }
         - 0.074 * work
         - m.work.map(|task| task.crouch()).unwrap_or_default()
         + if caster {
@@ -436,9 +486,11 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         -0.067
     };
     let turn = match class {
-        3 => 0.692 * aim - 0.176 * thrust,
+        3 if shooting => 0.88 * aim - 0.084 * archery.recoil,
+        0 if matches!(m.spell, 1 | 8) => -0.314 * thrust + 0.14 * pull,
+        2 => -0.255 * pull + 0.451 * thrust,
         0 => 0.349 * thrust - 0.3 * pull,
-        _ => 0.283 * thrust,
+        _ => 0.283 * thrust - 0.248 * pull,
     };
     b[0] = hips
         * ry(-0.122 * wave - 0.083 * idle + yaw * 0.61 + turn * 0.35 + job_turn * 0.44)
@@ -471,7 +523,8 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             + 0.157 * work
             + 0.07 * air
             + look
-            + 0.045 * thrust)
+            + 0.045 * thrust
+            - (m.elevation + 0.182) * aim)
         * rz(0.027 * roll)
         * scale(if class == 4 { 0.973 } else { 0.902 });
     let action = Action {
@@ -480,14 +533,13 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         weight,
         roll,
         ride,
-        aim,
         ready,
         thrust,
         pull,
         air,
         stride,
         travel,
-        slot: m.spell % 5,
+        slot: m.spell,
         time: t,
     };
     for i in 0..2 {
@@ -515,7 +567,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         // more bent elbow for a sprint and hold the weapon upright.
         if !mounted && m.work.is_none() && m.slow > 0. {
             let ease = m.slow * travel * (1. - aim);
-            if unarmed || i == 1 && job.is_empty() && class != 0 {
+            if unarmed || i == 1 && job.is_empty() && class > 1 {
                 hand.p = hand.p.lerp(
                     vec3(
                         side * (0.061 * model.width + 0.333),
@@ -530,11 +582,16 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
                 hand.pitch -= ease * 0.226;
             }
         }
-        let handle = ry(hand.yaw) * rz(hand.tilt) * rx(hand.pitch);
+        let mut handle = ry(hand.yaw) * rz(hand.tilt) * rx(hand.pitch);
+        let bow_grip = if shooting {
+            archery.hands(i, b[1].inverse() * hips, &mut hand.p, &mut handle)
+        } else {
+            None
+        };
         let shaft = if class == 4 {
             i == 0
         } else if job.is_empty() {
-            !unarmed && (i == 0 || class == 0)
+            !unarmed && (i == 0 || class <= 1)
         } else {
             i == 0
                 && matches!(
@@ -548,7 +605,9 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         } else {
             hand.p + vec3(0., -0.069, 0.029)
         };
-        let mut grasp = if m.work.is_some() {
+        let mut grasp = if bow_grip.is_some() {
+            bow_grip
+        } else if m.work.is_some() {
             Some(rx(-1.039))
         } else if mounted {
             Some(ry(-side * 0.273) * rx(-1.175))
@@ -652,6 +711,10 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         // opens the free hand on release and the rider holds the reins.
         let curl = if mounted || m.work.is_some() {
             0.98
+        } else if shooting && i == 1 {
+            0.39 + 0.56 * archery.raise - 0.78 * archery.recoil
+        } else if shaft {
+            1.
         } else if i == 1 && !unarmed && class != 0 && job.is_empty() {
             0.479 + 0.162 * travel - 0.387 * thrust
         } else if resting {
@@ -717,24 +780,8 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         * rx(0.04 * idle + 0.211 * travel + 0.09 * wave)
         * rz(0.043 * (t * 2.).sin() + 0.116 * wave)
         * tr(0., -0.302, 0.194);
-    if class == 3 && job.is_empty() {
-        let home = b[20].transform_point3(vec3(-0.275, 0., 0.));
-        let hand = b[21].transform_point3(Vec3::ZERO);
-        let draw = aim * (1. - smooth(0.459, 0.55, progress));
-        b[22] = Mat4::from_translation(home.lerp(hand, draw));
-        if aim > 0. {
-            let rest = b[20].transform_point3(vec3(0., 0.049, -0.038));
-            let y = (rest - hand).normalize();
-            let x = y.cross(Vec3::Y).normalize_or_zero();
-            let draw_pose = Mat4::from_cols(
-                x.extend(0.),
-                (1.888 * y).extend(0.),
-                x.cross(y).extend(0.),
-                hand.extend(1.),
-            );
-            let hide = smooth(0.441, 0.493, progress) * (1. - smooth(0.793, 0.976, progress));
-            b[21] = (b[21] * (1. - aim) + draw_pose * aim) * scale(1. - hide);
-        }
+    if shooting {
+        archery.string(&mut b);
     }
     b
 }

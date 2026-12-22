@@ -1,6 +1,6 @@
 import {appearance,readAppearance} from '../../shared/appearance.mjs'
 import {supportAt,solidAtFoot} from '../../shared/world/footprints.mjs'
-import {start,height,solid,limit,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
+import {roofAt,start,height,solid,limit,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
 import {CLASSES,levelCap,xpFor} from '../../shared/classes.mjs'
 import {startingBar,spellbooks,talentTrees} from '../../shared/spellbook.mjs'
 import {validLodging} from './inns.mjs'
@@ -20,6 +20,8 @@ export const saveFields=Object.keys(newCharacter('',0,0))
 const timers=['tonic','food','home','combat','rescue','dead','gcd','chatCd','inviteCd','special','waypoint','thornHeal']
 export function serialize(p,now=Date.now()){
  const state=Object.fromEntries(saveFields.map(k=>[k,p[k]]))
+ const roof=p.lift>0&&roofAt(p.x,p.z)
+ if(roof&&height(p.x,p.z)+p.lift>=roof.top-.015)state.rooftop=roof.room
  if(p.cd){
   // Timers continue to elapse offline. Network connections, targets and
   // groups deliberately never enter a save file.
@@ -32,12 +34,13 @@ export function serialize(p,now=Date.now()){
 // The passes changed coastlines, summits and buildings. Keep valid save
 // positions, including a player standing on a barrel or a bridge. For a
 // stranded returner look for the closest patch of open, level ground first.
-function arrive(p,legacy){
+function arrive(p,legacy,rooftop){
  const {x,z}=p
  const inside=(x,z)=>Math.abs(x)<=limit&&Math.abs(z)<=limit
  const safe=(x,z)=>height(x,z)>water&&(bridge(x,z)||foothold(x,z)&&!steep(x,z))
  if(inside(x,z)){
-  const floor=height(x,z),support=supportAt(x,z,floor)
+  const floor=height(x,z),roof=roofAt(x,z)
+  const support=supportAt(x,z,floor,roof&&roof.room===rooftop?roof.top:floor)
   if(!solidAtFoot(x,z,support)&&(!legacy||safe(x,z))){
    p.lift=support-floor
    return
@@ -53,7 +56,7 @@ function arrive(p,legacy){
  Object.assign(p,start,{relocated:true})
 }
 export function attach(saved,id,send,now=Date.now()){
- const {recovery,...fields}=saved
+ const {recovery,rooftop,...fields}=saved
  const p={...newCharacter(saved.name,saved.c,saved.style),...fields,id,send,dx:0,dz:0,moveTime:0,seq:0,moveBudget:.12,lift:0,vy:0,group:null,invitation:null,mounted:false,
   haste:0,guard:0,barrier:0,charge:0,echoes:0,jump:0,gather:null,pet:null,buffs:{},anchor:null,loot:{}}
  // Before the trainer patch every hero had a bar full of unearned spells.
@@ -70,9 +73,9 @@ export function attach(saved,id,send,now=Date.now()){
  for(let key of timers)p[key]=remaining(recovery?.[key])
  for(const [id,value] of Object.entries(recovery?.buffs||{}))if(remaining(value))p.buffs[id]=remaining(value)
  p.fed=remaining(p.fed)
- arrive(p,saved.mapRevision!==5||!Array.isArray(saved.learned))
+ arrive(p,saved.mapRevision!==5||!Array.isArray(saved.learned),rooftop)
  p.mapRevision=5
- if(away>=8&&p.hp&&indoors(p.x,p.z)?.use==='tavern')p.buffs.rested=900
+ if(away>=8&&p.hp&&indoors(p.x,p.z,p.lift)?.use==='tavern')p.buffs.rested=900
  p.tell=(text,kind='info',sound)=>send({t:'notice',text,kind,sound})
  p.fail=text=>{p.tell(text,'error')}
  p.refresh=()=>{Object.assign(p,stats(p));p.hp=Math.min(p.maxHp,p.hp)}

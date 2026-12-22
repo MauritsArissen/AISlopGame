@@ -125,6 +125,19 @@ fn animated_bones_stay_finite() {
                         ..rest
                     },
                 );
+                if id.starts_with("armed") {
+                    for (label, spell) in [("ward", 1), ("rally", 4)] {
+                        add(
+                            label,
+                            Motion {
+                                cast: 1. - time,
+                                fighting: true,
+                                spell,
+                                ..rest
+                            },
+                        );
+                    }
+                }
                 if !hero {
                     add(
                         "ready",
@@ -175,6 +188,77 @@ fn animated_bones_stay_finite() {
     }
     if let Some(file) = path {
         std::fs::write(file, serde_json::to_vec(&map).unwrap()).unwrap();
+    }
+}
+
+#[test]
+fn a_drawn_arrow_tracks_the_bow_hand_and_string_until_release() {
+    use super::combat::{self, DURATION, LOOSE};
+    use glam::{Vec3, vec3};
+    let r = Rules::read(&Assets::bundled().unwrap()).unwrap();
+    for style in 0..2 {
+        let mut hero = Look::hero(3, style);
+        hero.gear.insert("weapon".into(), "bow".into());
+        let pose = |phase: f32, elevation: f32| {
+            hero.animate(
+                &r,
+                Motion {
+                    cast: 1. - phase,
+                    elevation,
+                    fighting: true,
+                    ..Default::default()
+                },
+            )
+        };
+        let idle = pose(0., 0.);
+        assert!(idle[20].x_axis.z > 0.88);
+        assert!(idle[21].determinant().abs() < 1e-6);
+        for elevation in [-0.38, 0., 0.38] {
+            let at = pose(LOOSE - 0.01, elevation);
+            let nock = at[22].w_axis.truncate();
+            let hand = at[8].transform_point3(palm_center(1));
+            let axis = vec3(0., elevation.sin(), elevation.cos());
+            assert!(hand.distance(nock) < 0.001);
+            assert!(at[20].x_axis.truncate().normalize().dot(axis) > 0.996);
+            assert!(at[21].y_axis.truncate().normalize().dot(axis) > 0.975);
+            assert!(at[21].transform_point3(-Vec3::Y * 0.191).distance(nock) < 0.001);
+            let after = pose(LOOSE + 0.12, elevation);
+            assert!(after[21].determinant().abs() < 1e-6);
+            assert!(
+                after[20]
+                    .transform_point3(-Vec3::X * 0.211)
+                    .distance(after[22].w_axis.truncate())
+                    < 0.001
+            );
+        }
+    }
+    for k in [15, 16, 17, 19, 23, 36, 37, 39] {
+        assert_eq!(combat::launch(k), LOOSE * DURATION);
+    }
+    for k in [18, 38] {
+        assert!(!combat::shot(k));
+    }
+}
+
+#[test]
+fn gestures_preserve_advanced_spell_slots_and_turn_by_the_short_arc() {
+    use super::combat;
+    for class in 0..4 {
+        for slot in 0..10 {
+            let k = match slot {
+                0..=4 => 5 * class + slot,
+                5 => 20 + class,
+                _ => 24 + class * 4 + slot - 6,
+            };
+            assert_eq!(combat::slot(k), slot);
+            let m = Motion {
+                bearing: Some(-3.1),
+                cast: 1. - combat::launch(k) / combat::DURATION,
+                ..Default::default()
+            };
+            assert!((combat::facing(3.1, m) - 3.1 - 0.083185).abs() < 0.001);
+            assert_eq!(combat::facing(3.1, Motion { cast: 0., ..m }), 3.1);
+        }
     }
 }
 

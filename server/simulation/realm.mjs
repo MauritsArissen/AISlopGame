@@ -57,7 +57,8 @@ export class Realm{
   for(const a of this.mobs){a.threat.delete(p.id);a.contributors.delete(p.id);a.marks.delete(p.id)}
  }
  fx(type,source,target,extra={}){
-  const packet={t:'fx',type,a:source.id,b:target.id,x:target.x,z:target.z,...extra}
+  const packet={t:'fx',type,a:source.id,b:target.id,x:target.x,z:target.z,
+   ...(source.lift?{sourceLift:source.lift}:{}),...(target.lift?{targetLift:target.lift}:{}),...extra}
   for(let p of this.players.values())if(dist(p,target)<47||p===source)p.send(packet)
  }
  command(p,m){

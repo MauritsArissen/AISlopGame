@@ -478,8 +478,19 @@ impl Audio {
             match kind {
                 "cast" => {
                     let k = n(&m["k"]) as usize;
+                    if crate::actors::combat::shot(k) {
+                        self.take("foley/leather-", 1, 4, 0.31 * gain, pan);
+                    }
                     if let Some(spell) = SPELLS.get(k) {
-                        self.one(&format!("magic/{spell}"), gain * 1.14, pan)
+                        let speed = 0.974 + 0.052 * self.random();
+                        self.play(
+                            &format!("magic/{spell}"),
+                            3,
+                            gain * 1.14,
+                            pan,
+                            fx.delay,
+                            speed,
+                        )
                     } else if let Some(pair) = [
                         ("dawn", "toll"),
                         ("afterimage", "midnight"),
@@ -504,13 +515,20 @@ impl Audio {
                     ]
                     .get(k.saturating_sub(20))
                     {
-                        self.play(&format!("magic/{}", pair.0), 3, gain * 0.81, pan, 0., 0.91);
+                        self.play(
+                            &format!("magic/{}", pair.0),
+                            3,
+                            gain * 0.81,
+                            pan,
+                            fx.delay,
+                            0.91,
+                        );
                         self.play(
                             &format!("magic/{}", pair.1),
                             3,
                             gain * 0.72,
                             pan * 0.66,
-                            0.22,
+                            fx.delay + 0.22,
                             1.09,
                         );
                     }
@@ -539,7 +557,7 @@ impl Audio {
                         3,
                         gain * if crit { 0.68 } else { 0.45 },
                         pan,
-                        0.121,
+                        fx.delay,
                         1.,
                     );
                     if crit {
@@ -548,7 +566,7 @@ impl Audio {
                             3,
                             gain * 0.48,
                             pan,
-                            0.127,
+                            fx.delay + 0.006,
                             1.,
                         )
                     }
@@ -560,10 +578,17 @@ impl Audio {
                         self.one("foley/ring", gain * 0.68, pan)
                     }
                 }
-                "death" if self.gate("fall", 0.172) => {
-                    self.play("effects/dropLeather", 3, gain * 0.51, pan, 0.28, 0.67)
+                "death" if self.gate("fall", 0.172) => self.play(
+                    "effects/dropLeather",
+                    3,
+                    gain * 0.51,
+                    pan,
+                    fx.delay + 0.28,
+                    0.67,
+                ),
+                "heal" if self.gate("heal", 0.74) => {
+                    self.play("magic/heal", 3, gain * 0.38, pan, fx.delay, 1.)
                 }
-                "heal" if self.gate("heal", 0.74) => self.one("magic/heal", gain * 0.38, pan),
                 "arc" if self.gate("arc", 0.054) => self.take("foley/ice-", 1, 3, gain * 0.59, pan),
                 "slam" if self.gate("slam", 0.2) => self.one("foley/slam", gain * 0.91, pan),
                 "storm" if self.gate("storm", 0.26) => self.one("magic/storm", gain * 0.73, pan),
@@ -609,7 +634,7 @@ impl Audio {
                 3,
                 gain * if ending { 0.63 } else { 0.46 },
                 pan,
-                0.,
+                fx.delay,
                 if matches!(skin, "dire" | "king" | "alpha") {
                     0.8
                 } else {

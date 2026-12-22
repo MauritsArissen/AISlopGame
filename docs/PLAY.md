@@ -1,4 +1,4 @@
-# Everchime v0.5.0
+# Everchime v0.5.1
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 

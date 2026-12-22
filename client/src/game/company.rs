@@ -72,7 +72,7 @@ impl Companion {
             },
             look,
         };
-        a.settle(t, owner, angle, mounted);
+        a.settle(t, owner, angle, mounted, t.sample(owner, true));
         a
     }
     pub fn location(&self) -> Vec3 {
@@ -83,21 +83,20 @@ impl Companion {
         };
         vec3(self.pos.x, self.y + fly, self.pos.y)
     }
-    fn settle(&mut self, t: &Terrain, owner: Vec2, angle: f32, mounted: bool) {
+    fn settle(&mut self, t: &Terrain, owner: Vec2, angle: f32, mounted: bool, base: f32) {
         self.last = owner;
-        self.pos = self.beside(t, owner, angle, mounted);
+        self.pos = self.beside(t, owner, angle, mounted, base);
         self.angle = angle;
         self.route.clear();
-        self.floor = t.sample(self.pos, true);
+        self.floor = t.support_below(self.pos, t.sample(self.pos, true), base);
         self.y = self.floor;
         self.vy = 0.;
         self.velocity = 0.;
         self.delay = 0.;
         self.motion.speed = 0.;
     }
-    fn beside(&mut self, t: &Terrain, owner: Vec2, angle: f32, mounted: bool) -> Vec2 {
+    fn beside(&mut self, t: &Terrain, owner: Vec2, angle: f32, mounted: bool, base: f32) -> Vec2 {
         let (s, c) = angle.sin_cos();
-        let base = t.sample(owner, true);
         let mut best = owner;
         let mut score = 0.;
         // In tight turns take the unoccupied side. Never step down from
@@ -115,7 +114,7 @@ impl Companion {
             let mut here = owner;
             t.step(&mut here, target - owner, base);
             let d = here.distance(owner);
-            if (t.sample(here, true) - base).abs() > 0.72 {
+            if (t.support_below(here, t.sample(here, true), base) - base).abs() > 0.72 {
                 continue;
             }
             if d > score {
@@ -131,12 +130,24 @@ impl Companion {
         }
         best
     }
-    pub fn follow(&mut self, t: &Terrain, owner: Vec2, angle: f32, mounted: bool, dt: f32) {
+    pub fn follow(
+        &mut self,
+        t: &Terrain,
+        owner: Vec2,
+        angle: f32,
+        mounted: bool,
+        dt: f32,
+        lift: f32,
+    ) {
+        let ground = t.sample(owner, true);
+        let roof = t.roof(owner).filter(|r| ground + lift >= r.top - 0.03);
+        let base = roof.map_or(ground, |r| r.top);
         if self.last.distance_squared(owner) > 36.
             || self.pos.distance_squared(owner) > 144.
+            || roof.is_some_and(|r| self.y < r.bottom - 0.03)
             || self.delay > 1.45
         {
-            self.settle(t, owner, angle, mounted);
+            self.settle(t, owner, angle, mounted, base);
         }
         if dt <= 0. {
             return;
@@ -150,7 +161,7 @@ impl Companion {
             self.route.push_back(self.last);
             self.last = owner;
         }
-        let target = self.beside(t, owner, angle, mounted);
+        let target = self.beside(t, owner, angle, mounted, base);
         let mut to = target - self.pos;
         let range = to.length();
         // Keep a short track of the owner's footsteps. Use it through
@@ -180,7 +191,7 @@ impl Companion {
         self.velocity += (speed - self.velocity) * (1. - (-dt * 13.).exp());
         let delta = to.normalize_or_zero() * (self.velocity * dt).min(d);
         let old = self.pos;
-        t.step(&mut self.pos, delta, self.y);
+        self.y = t.step(&mut self.pos, delta, self.y);
         let moved = self.pos.distance(old);
         if d > 0.41 && moved < dt * 0.144 {
             self.delay += dt;
@@ -199,7 +210,8 @@ impl Companion {
             1. - (-dt * if d > 0.15 { 13. } else { 3.4 }).exp(),
         );
         self.floor = t.sample(self.pos, true);
-        let support = t.support(self.pos, self.floor);
+        self.floor = t.support_below(self.pos, self.floor, self.y);
+        let support = self.floor;
         // Follow over low hedges and benches. Gravity is independent of
         // the rider's vertical animation.
         if self.delay > 0.15 && self.y <= support + 0.01 && self.vy <= 0. {
@@ -217,7 +229,9 @@ impl Companion {
             let x = if i % 2 == 0 { -0.16 } else { 0.16 };
             let z = if i >= 2 { -0.48 } else { 0.39 };
             let spot = self.pos + vec2(x * c + z * s, z * c - x * s) * self.scale;
-            let step = ((t.sample(spot, true) - self.floor) / self.scale).clamp(-0.16, 0.16);
+            let step = ((t.support_below(spot, t.sample(spot, true), self.floor) - self.floor)
+                / self.scale)
+                .clamp(-0.16, 0.16);
             self.motion.hooves[i] += (step - self.motion.hooves[i]) * (1. - (-dt * 12.).exp());
         }
     }
@@ -245,7 +259,7 @@ mod tests {
             for i in 0..140 {
                 let owner = mid + out * (1.6 - (i as f32 * 0.073).min(3.47));
                 let prev = f.pos;
-                f.follow(&t, owner, angle, false, 1. / 60.);
+                f.follow(&t, owner, angle, false, 1. / 60., 0.);
                 assert!(f.pos.distance(prev) < 0.17, "jump at door {}", room.id);
                 assert!(
                     !t.blocked(f.pos, 0.30, f.y + 0.02),
@@ -254,6 +268,26 @@ mod tests {
                 );
             }
             assert!(room.contains(f.pos), "left outside {}", room.id);
+        }
+    }
+    #[test]
+    fn friends_share_the_rooftop_above_a_cottage() {
+        let assets = Assets::bundled().unwrap();
+        let r = Rules::read(&assets).unwrap();
+        let t = Terrain::load(&assets, &r).unwrap();
+        let owner = vec2(20., -417.);
+        let deck = t.roof(owner).unwrap();
+        let mut f = Companion::new(&r.guilds[3], &r, &t, owner, 0., false, 1.);
+        for _ in 0..60 {
+            f.follow(
+                &t,
+                owner,
+                0.,
+                false,
+                1. / 60.,
+                deck.top - t.sample(owner, true),
+            );
+            assert!((f.y - t.roof(f.pos).unwrap().top).abs() < 0.03);
         }
     }
     #[test]
@@ -266,17 +300,17 @@ mod tests {
             assert!(f.pos.distance(owner) > 0.8);
             for _ in 0..120 {
                 owner.y += 0.083;
-                f.follow(&t, owner, 0., false, 1. / 60.);
+                f.follow(&t, owner, 0., false, 1. / 60., 0.);
                 assert!(f.pos.distance(owner) < 2.);
             }
             assert!(f.motion.speed > 0.94);
             for _ in 0..150 {
-                f.follow(&t, owner, 2.4, false, 1. / 60.);
+                f.follow(&t, owner, 2.4, false, 1. / 60., 0.);
             }
             assert!(f.motion.speed < 0.01);
             assert!((0.82..1.24).contains(&f.pos.distance(owner)));
             owner = vec2(12., -17.);
-            f.follow(&t, owner, 0., true, 0.016);
+            f.follow(&t, owner, 0., true, 0.016, 0.);
             assert!(f.pos.distance(owner) < 1.9);
             assert!(f.look.animate(&r, f.motion).iter().all(|m| m.is_finite()));
         }

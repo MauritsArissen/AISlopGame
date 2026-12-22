@@ -434,7 +434,7 @@ struct SkyOut {
 }
 @vertex fn sky_vs(@builtin(vertex_index) id:u32)->SkyOut{
     let xy=vec2f(select(-1.,3.,id==1),select(-1.,3.,id==2));
-    return SkyOut(vec4f(xy,1.,1.),xy);
+    return SkyOut(vec4f(xy,0.,1.),xy);
 }
 fn hash(p:vec2f)->f32{
     var v=fract(p.xyx*vec3f(.1031,.103,.0973));

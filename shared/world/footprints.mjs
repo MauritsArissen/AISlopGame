@@ -2,6 +2,7 @@ import {dressStreets} from './civic.mjs'
 import {linkStreets} from './streets.mjs'
 import {balustrades,displays} from './terraces.mjs'
 import {siege,monuments} from './capitals.mjs'
+import {roofAt} from './roofs.mjs'
 import {roomAt} from './rooms.mjs'
 import {height,bridges} from './terrain.mjs'
 import {buildings,furniture,barrels,barrelShape,lamps,fences,railSpacing} from './sites.mjs'
@@ -32,7 +33,7 @@ for(const [type,x,z,q,w,d] of buildings){
  }
  const room=roomAt(x,z)
  if(room){
-  const high=type==='hall'?14:type==='inn'?10:7.8
+  const high=room.ceiling
   for(const a of room.walls)block(a.x,a.z,a.w,a.d,high,false,room.id)
   for(const a of room.furnishings)block(a.x,a.z,a.w,a.d,a.h,true)
   continue
@@ -71,16 +72,19 @@ for(const b of bridges)for(const side of [-2.513,2.513])for(let i=-16;i<16;i++){
  block(b.x+(b.alongZ?side:offset),b.z+(b.alongZ?offset:side),b.alongZ?.14:.625,b.alongZ?.625:.14,1.103,true)
 }
 for(const [x,z] of lamps)block(x,z,.38,.38,4,true)
-// Feet can clear low fences, benches and barrels. Tall structures remain solid.
+// Keep normal ground navigation separate from three-dimensional movement.
 const solidsAt=(x,z)=>grid.get(Math.floor(x/8)*1024+Math.floor(z/8))
-export function solidAtFoot(x,z,y){
+export function solidAtFoot(x,z,y,ignoreRoof=false){
+ const roof=!ignoreRoof&&roofAt(x,z)
+ if(roof&&y>=roof.bottom-.015&&y+.015<roof.top)return true
  return solidsAt(x,z)?.some(b=>Math.abs(x-b.x)<b.w*.5+.37&&Math.abs(z-b.z)<b.d*.5+.37&&
-   (b.h>1.55||y+.015<b.base+b.h))??false
+   y+.015<b.base+b.h)??false
 }
-export function supportAt(x,z,floor){
- let top=floor
+export function supportAt(x,z,floor,feet=floor){
+ const roof=roofAt(x,z)
+ let top=roof&&feet>=roof.bottom-.015?Math.max(floor,roof.top):floor
  const obstacles=solidsAt(x,z)
- if(obstacles)for(const b of obstacles)if(b.h<=1.55&&Math.abs(x-b.x)<b.w*.5+.37&&Math.abs(z-b.z)<b.d*.5+.37)top=Math.max(top,b.base+b.h)
+ if(obstacles)for(const b of obstacles)if((b.h<=1.55||feet+.015>=b.base+b.h)&&Math.abs(x-b.x)<b.w*.5+.37&&Math.abs(z-b.z)<b.d*.5+.37)top=Math.max(top,b.base+b.h)
  return top
 }
 export function solid(x,z,r=.37){
@@ -129,14 +133,17 @@ export function lineOfSight(a,b){
  const dx=b.x-a.x,dz=b.z-a.z
  const span=Math.hypot(dx,dz)
  if(!Number.isFinite(span))return false
- if(span<.001)return true
+ if(span<.001&&Math.abs((a.lift||0)-(b.lift||0))<.001)return true
  const y0=height(a.x,a.z)+(a.lift||0)+(a.face<=13&&a.home?.type ? .85:1.34)
  const dy=height(b.x,b.z)+(b.lift||0)+(b.face<=13&&b.home?.type ? .85:1.34)-y0
  let old=-Infinity
- const steps=Math.ceil(span/.48)
+ const steps=Math.max(1,Math.ceil(span/.48),Math.ceil(Math.abs(dy)/.4))
  for(let i=0;i<=steps;i++){
   const t=i/steps,x=a.x+dx*t,z=a.z+dz*t
-  if(height(x,z)>y0+dy*t-.06)return false
+  const y=y0+dy*t
+  if(height(x,z)>y-.06)return false
+  const roof=roofAt(x,z)
+  if(roof&&y>=roof.bottom-.03&&y<=roof.top+.03)return false
   const key=Math.floor(x/8)*1024+Math.floor(z/8)
   if(key===old)continue
   old=key

@@ -165,7 +165,13 @@ function apprentice(m,a){
  m.loft([[-.168,.039],[.16,.038]],12,boot,leather)
  for(let i=0;i<6;i++)ring(m,[[-.156+i*.05,.039],[-.123+i*.05,.041]],i%2?'94512c':'ad693b',leather,{sides:10,warp:([x,y,z])=>[x,y+.39*x,z]})
 }
+function shieldGrip(m){
+ // A real hand bar behind the face, attached at the two riveted lugs.
+ m.tube([[.004,-.126,.098,.021],[0,-.106,0,.026],[0,.106,0,.026],[.004,.126,.098,.021]],boot,leather,8)
+ for(const s of [-1,1])m.loft([[s*.082,.033],[s*.105,.036]],8,'aa8553',metal)
+}
 function buckler(m){
+ shieldGrip(m)
  m.at(chain(T(.047,.031,.138),Y(.64),Z(-.07)),()=>{
   const edge=Array.from({length:21},(_,i)=>[.31*sin(TAU*i/20),.327*cos(TAU*i/20),.024])
   patch(m,edge.slice(0,20),'704124',leather,.056)
@@ -236,6 +242,7 @@ export function mainHand(m,a){
 }
 
 function shield(m,a){
+ shieldGrip(m)
  const [cloth,deep,trim,light,steel,accent]=a.palette
  m.at(chain(T(.036,.049,.153),Y(.64),Z(-.07),S(.826)),()=>{
   const motif=[[0,.577],[.177,.512],[.392,.467],[.414,.199],[.351,-.089],[.244,-.372],[0,-.617],[-.244,-.372],[-.351,-.089],[-.414,.199],[-.392,.467],[-.177,.512]]
@@ -270,6 +277,7 @@ export function offHand(m,a){
  }
  if(a.c===0)shield(m,a)
  if(a.c===1){
+  m.tube([[-.039,-.115,.071,.016],[0,-.062,0,.021],[0,.062,0,.021],[-.039,.115,.071,.016]],belt,leather,8)
   m.at(chain(T(0,.013,.101),Y(.56),Z(-.15)),()=>{
    m.timber(0,0,0,.236,.311,.073,'f1deb3',fabric)
    for(let s of [-1,1])m.timber(0,0,s*.044,.258,.334,.021,deep,leather)

@@ -58,7 +58,7 @@ impl Lighting {
     pub fn nearby(&mut self, camera: &Camera, g: &Game, r: &Rules, t: &Terrain) -> Lights {
         let focus = camera.eye.truncate() + camera.forward.truncate() * camera.forward.w;
         let night = camera.params[1];
-        let active = t.room(focus.xz());
+        let active = t.interior(focus.xz(), focus.y);
         self.candidates.clear();
         let mut offer = |point: Vec3, tint: Vec3, radius: f32, room: Option<&Room>| {
             let d = focus.distance_squared(point);
@@ -98,7 +98,11 @@ impl Lighting {
             };
             offer(p, Vec3::from(l.tone) * flutter * daylight, l.reach, room)
         }
-        let room_at = |pos: Vec3| t.room(pos.xz()).checked_sub(1).map(|i| &r.rooms[i]);
+        let room_at = |pos: Vec3| {
+            t.interior(pos.xz(), pos.y)
+                .checked_sub(1)
+                .map(|i| &r.rooms[i])
+        };
         for fx in g.effects.iter().rev().take(36) {
             if let Some((pos, tone, reach)) = effects::spell_light(fx, t) {
                 offer(pos, tone, reach, room_at(pos))

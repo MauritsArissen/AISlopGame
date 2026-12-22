@@ -579,6 +579,35 @@ for(const [title,point,yaw] of [
  add(title, {...opts,hidden:true})
  add('party-'+title,opts)
 }
+// Review the exact release frame from both sides of the bow and the path over the west rail.
+for(const [title,point,yaw,pitch,distance,lift=0] of [
+ ['bellcarpet',[3.97,.41],-.83,.665,5.7],
+ ['runner',[49,-472],.81,.68,9.5],
+ ['southgate',[47,-386],-.067,-.148,8.8],
+ ['westwalk',[18,-409],2.981,.53,8.05],
+ ['cottage-floor',[20,-417],1.26,.391,6.533]
+])add(title,{point,yaw,pitch,distance,world:false,hidden:true,heroState:{lift}})
+for(const [name,count,yaw] of [['vault',9,1.31],['eaves',22,1.26],['tiles',28,-.38]]){
+ add(name,{point:[20,-408.85],heroState:{talents:Array(9).fill(0)},gear:{weapon:'star3'},c:3,world:false,hidden:true,
+  yaw,pitch:.328,distance:6.533,setup:({send,tick},p)=>{
+   for(let i=1;i<=count;i++){
+    send(p,'move',{seq:i,x:0,z:-1,angle:Math.PI,jump:i===1})
+    tick(.05)
+   }
+  }})
+}
+for(const [action,c,slot] of [['pin',3,0],['weave',1,0],['pike',0,0],['thorn',2,0],['ward',0,1],['mend',2,1]]){
+ for(const [index,age] of [0,.101,.192,.25,.298,.36,.48,.61].entries()){
+  for(const [suffix,yaw] of [['',1.415],['front',2.72],['rear',.578]]){
+   add(action+index+suffix,{c,style:1,gear:{weapon:'star'+c,feet:'boots',pants:'chausses',shirt:'tide'},point:[0,-28],world:false,hidden:true,
+    yaw,pitch:.091,distance:suffix==='rear'?4.44:3.58,age,heroState:{angle:Math.PI},
+    setup:({send,mob},p)=>{
+     const target=mob('wolf',0,-31.91)
+     return {target,cast:()=>{if(age)send(p,'cast',{slot,target:target.id})}}
+    }})
+  }
+ }
+}
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))
 if(!list.length||missing.length)throw Error('Unknown gallery views: '+missing.join(' '))

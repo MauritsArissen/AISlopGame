@@ -298,7 +298,14 @@ impl Landscape {
                 _ => [1.; 3],
             };
             // Eaves and window boxes can extend past a house's wall collider.
-            let inst = model(p, a.y, a.yaw, 1.).shade(tint).cutaway();
+            let inst = model(p, a.y, a.yaw, 1.).shade(tint);
+            // Roof volumes already retract the camera, and the active room
+            // lifts its whole upper storey. Never dissolve a walkable surface.
+            let inst = if matches!(a.kind.as_str(), "upper" | "floor") {
+                inst
+            } else {
+                inst.cutaway()
+            };
             if a.kind == "mill" {
                 sails.push(inst.world * Mat4::from_translation(vec3(0., 6.38, 4.27)))
             }

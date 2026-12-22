@@ -170,7 +170,7 @@ impl Brush<'_> {
         }
     }
     pub fn art(&mut self, fx: &Effect, k: usize, a: Vec3, q: Vec3) {
-        let t = fx.age;
+        let t = fx.age - fx.delay;
         if t >= 1. {
             return;
         }

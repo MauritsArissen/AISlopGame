@@ -57,7 +57,7 @@ impl Slice {
     }
     fn replay(self, t: &Terrain, pos: &mut Vec2) {
         if self.delta != Vec2::ZERO {
-            t.step(pos, self.delta, self.feet.unwrap_or(f32::NEG_INFINITY))
+            t.step(pos, self.delta, self.feet.unwrap_or(f32::NEG_INFINITY));
         }
     }
 }
@@ -173,7 +173,7 @@ impl Driver {
                 self.lift = if self.pending.is_empty() && self.partial.dt == 0. {
                     s.lift
                 } else if self.lift > 0. || s.lift > 0. {
-                    (t.support(predicted, floor) - floor).max(0.)
+                    (t.support_below(predicted, floor, floor + self.lift) - floor).max(0.)
                 } else {
                     0.
                 };
@@ -227,9 +227,17 @@ impl Driver {
     }
     fn vertical(&mut self, ground: f32, feet: f32, t: &Terrain, dt: f32) {
         self.land_weight = (self.land_weight - dt * 5.7).max(0.);
-        let y = feet + self.velocity * dt - GRAVITY * dt * dt * 0.5;
+        let mut y = feet + self.velocity * dt - GRAVITY * dt * dt * 0.5;
+        if self.velocity > 0.
+            && let Some(roof) = t.roof(self.simulated)
+            && feet < roof.bottom - 0.015
+            && y > roof.bottom - 1.89
+        {
+            y = feet.max(roof.bottom - 1.89);
+            self.velocity = 0.;
+        }
         self.velocity -= GRAVITY * dt;
-        let support = t.support(self.simulated, ground);
+        let support = t.support_below(self.simulated, ground, feet);
         if y <= support + 0.0001 && self.velocity <= 0. {
             if self.air > 0. {
                 self.landed_seq = self.jump_seq;
@@ -277,11 +285,14 @@ impl Driver {
             self.partial.axis_time += axis * dt;
             self.partial.delta += delta;
             self.partial.feet = feet;
-            t.step(
+            let projected = t.step(
                 &mut self.simulated,
                 delta,
                 feet.unwrap_or(f32::NEG_INFINITY),
             );
+            if self.air <= 0. && feet.is_some() {
+                feet = Some(projected)
+            }
         }
         if walking && !raised {
             let altitude = t.sample(previous, true);

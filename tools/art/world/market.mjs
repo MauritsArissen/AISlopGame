@@ -1,3 +1,4 @@
+import {rug} from './rugs.mjs'
 import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {emblem,gem,gilt,edge,dark,leather,iron} from '../models/regalia.mjs'
@@ -144,12 +145,13 @@ export function market(){
   m.at(chain(T(x,0,z),Y(rot),S(.86)),()=>planter(m))
  }
  // Narrow carpet beneath the street market, a sun compass inlaid in stone.
- for(const [x,z,c] of [[4.837,-.52,'973641'],[-4.32,-6.95,'294b7a']]){
-  m.timber(x,.015,z,2.71,.024,4.929,c,15)
-  for(const s of [-1,1]){
-   m.timber(x+s*1.25,.032,z,.064,.013,4.836,edge,12)
-   for(let i=0;i<21;i++)m.timber(x+(.121*i-1.21),.029,z+s*2.48,.052,.034,.18,'e1c28d',5)
-  }
+ for(const [x,z,c] of [[4.985,-.52,'973641'],[-4.32,-6.95,'294b7a']]){
+  m.at(T(x,ground(x,z),z),()=>{
+   rug(m,1.355,2.46,c,dark)
+   for(const s of [-1,1])for(let i=0;i<21;i++){
+    m.timber(.121*i-1.21,.009,s*2.502,.052,.016,.124,'e1c28d',5)
+   }
+  })
  }
  m.at(chain(T(0,.025,3),X(-PI*.5)),()=>{
   for(const r of [1.32,1.48,3.54,3.692])m.loop(0,0,0,r,.024,r===1.32?'dbb873':'9c753e',12,48)

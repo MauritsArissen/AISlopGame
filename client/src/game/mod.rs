@@ -2,6 +2,7 @@ pub mod actions;
 pub mod actors;
 pub mod chat;
 mod company;
+mod effect;
 pub mod journal;
 pub mod movement;
 mod playback;
@@ -59,6 +60,8 @@ pub struct Effect {
     pub age: f32,
     pub from: Vec2,
     pub to: Vec2,
+    origin: Option<glam::Vec3>,
+    pub delay: f32,
 }
 pub struct Game {
     pub options: crate::options::Options,
@@ -385,21 +388,32 @@ impl Game {
                 if let Some(a) = self.actors.all.get_mut(s(&m["a"])) {
                     if matches!(kind, "cast" | "hurt" | "slam") {
                         a.motion.cast = 1.;
-                        // Pose by casting gesture. The newer spell families use
-                        // four-column sheets, so their indices are not five-wide.
-                        a.motion.spell = match n(&m["k"]) as usize {
-                            k @ 0..=19 => k % 5,
-                            20..=23 => 4,
-                            k @ 24..=39 => [4, 0, 1, 2][(k - 24) % 4],
-                            _ => 0,
-                        }
+                        let delta = from - a.pos;
+                        let aimed = kind == "cast" && delta.length_squared() > 0.001;
+                        a.motion.spell = crate::actors::combat::slot(n(&m["k"]) as usize);
+                        a.motion.bearing = aimed.then(|| delta.x.atan2(delta.y));
+                        a.motion.elevation = if aimed {
+                            let height = t.sample(from, true) + n(&m["targetLift"]) + 1.03
+                                - a.location().y
+                                - 1.5;
+                            height.atan2(delta.length()).clamp(-0.49, 0.49)
+                        } else {
+                            0.
+                        };
                     }
                     from = a.pos;
                 }
                 if m["from"].is_object() {
                     from = vec2(n(&m["from"]["x"]), n(&m["from"]["z"]))
                 }
+                let delay = self.effect_delay(&m);
                 if let Some(b) = self.actors.all.get_mut(s(&m["b"])) {
+                    if matches!(kind, "hit" | "heal" | "hurt") {
+                        b.impact = delay;
+                    }
+                    if kind == "death" {
+                        b.collapse = delay;
+                    }
                     if kind == "hit" || kind == "hurt" {
                         b.flash = 0.46
                     } else if kind == "heal" {
@@ -413,6 +427,8 @@ impl Game {
                         age: 0.,
                         from,
                         to,
+                        origin: None,
+                        delay,
                     })
                 }
             }
@@ -426,7 +442,7 @@ impl Game {
         for fx in &mut self.effects {
             fx.age += dt
         }
-        self.effects.retain(|fx| fx.age < 1.6);
+        self.effects.retain(|fx| fx.age - fx.delay < 1.6);
         self.bubbles.retain(|v| v.2 > self.time);
         if self.invitation.as_ref().is_some_and(|v| v.2 < self.time) {
             self.invitation = None
@@ -467,6 +483,7 @@ impl Game {
         self.pickups
             .retain(|(_, _, start)| self.time - start < 0.92);
         self.actors.tick(&self.snapshot, &self.driver, t, step);
+        self.cast_origins(r, dt);
         if self.view.auto
             && !self
                 .selected()

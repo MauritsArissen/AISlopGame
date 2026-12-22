@@ -1,5 +1,6 @@
 mod animal;
 mod bench;
+pub mod combat;
 mod limb;
 mod scabbard;
 pub use animal::{HORSE_SCALE, reins};

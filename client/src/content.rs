@@ -325,6 +325,7 @@ pub struct Rules {
     pub zones: Vec<Zone>,
     pub buildings: Vec<Building>,
     pub rooms: Vec<Room>,
+    pub roofs: Vec<crate::terrain::roofs::Roof>,
     pub blocks: Vec<Block>,
     pub trees: Vec<Scatter>,
     pub rocks: Vec<Scatter>,

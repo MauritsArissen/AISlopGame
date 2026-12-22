@@ -92,6 +92,61 @@ fn prediction_replays_only_unconfirmed_movement_and_stops_cleanly() {
     }
 }
 #[test]
+fn predicted_running_jump_clears_the_west_rail_and_walks_the_cottage_pitch() {
+    let a = crate::assets::Assets::bundled().unwrap();
+    let r = crate::content::Rules::read(&a).unwrap();
+    let t = Terrain::load(&a, &r).unwrap();
+    let p = hero();
+    for fps in [30, 60, 144] {
+        let mut d = Driver::default();
+        d.sync(
+            Sample {
+                x: 20.,
+                z: -408.85,
+                ..Default::default()
+            },
+            &t,
+        );
+        for i in 0..fps * 2 {
+            d.step(
+                Controls {
+                    axis: Vec2::Y,
+                    jump: i == 0,
+                    ..Default::default()
+                },
+                0.,
+                1. / fps as f32,
+                &p,
+                &t,
+            );
+            let floor = t.sample(d.pos, true);
+            if i >= fps * 6 / 5 {
+                let roof = t.roof(d.pos).unwrap();
+                assert_eq!(d.air, 0., "{fps} Hz frame {i}");
+                assert!((d.lift + floor - roof.top).abs() < 0.003);
+                assert_eq!(t.interior(d.pos, floor + d.lift), 0);
+                assert_eq!(t.interior(d.pos, floor), roof.room);
+            }
+        }
+        assert!((d.pos.y + 420.25).abs() < 0.01, "{fps} Hz {:?}", d.pos);
+        assert!(t.roof_blocks(d.pos, t.roof(d.pos).unwrap().bottom, 0));
+        for _ in 0..fps * 2 {
+            d.step(
+                Controls {
+                    axis: Vec2::NEG_X,
+                    ..Default::default()
+                },
+                0.,
+                1. / fps as f32,
+                &p,
+                &t,
+            );
+        }
+        assert_eq!(d.lift, 0.);
+        assert_eq!(d.air, 0.);
+    }
+}
+#[test]
 fn jumping_reaches_a_physical_apex_then_lands() {
     let t = Terrain::level_ground();
     let mut d = Driver::default();

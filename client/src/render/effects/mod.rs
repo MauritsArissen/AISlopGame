@@ -19,8 +19,8 @@ pub(super) fn spell_light(fx: &crate::game::Effect, t: &Terrain) -> Option<(Vec3
         actors::pose::smooth,
         net::replication::{n, s},
     };
-    let age = fx.age;
-    if !(0. ..0.74).contains(&age) {
+    let age = fx.age - fx.delay;
+    if age >= 0.74 {
         return None;
     }
     let k = n(&fx.data["k"]) as usize;
@@ -37,15 +37,17 @@ pub(super) fn spell_light(fx: &crate::game::Effect, t: &Terrain) -> Option<(Vec3
         "level" => SUN,
         _ => return None,
     };
-    let start = t.point(fx.from) + Vec3::Y * 1.47;
-    let end = t.point(fx.to) + Vec3::Y * 1.03;
-    let travel = match k {
-        0 => 4.8,
-        5 | 10 | 15 => 3.9,
-        _ => 0.,
-    };
-    let position = if travel > 0. && s(&fx.data["type"]) == "cast" {
-        start.lerp(end, (age * travel).min(1.))
+    let start = fx.start(t);
+    if age < 0. {
+        if s(&fx.data["type"]) != "cast" {
+            return None;
+        }
+        return Some((start, color * (0.53 * smooth(0., fx.delay, fx.age)), 1.84));
+    }
+    let end = fx.end(t) + Vec3::Y * 1.03;
+    let flight = crate::actors::combat::flight(k);
+    let position = if flight > 0. && s(&fx.data["type"]) == "cast" {
+        start.lerp(end, (age / flight).min(1.))
     } else {
         end
     };
@@ -117,6 +119,7 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, water: f32) {
         }
         if a.hp <= 0.
             && g.driver.pos.distance(a.pos) < 31.
+            && !g.actors.all.get(&a.id).is_some_and(|a| a.collapse > 0.)
             && let Some(drop) = p.loot.get(&a.id)
         {
             let color = if drop.finds.is_empty() {

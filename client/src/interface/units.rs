@@ -540,7 +540,10 @@ impl Hud {
             if !terrain.visible(
                 cam.eye.truncate(),
                 pos + Vec3::Y * (height * 0.78),
-                terrain.room(g.driver.pos),
+                terrain.interior(
+                    g.driver.pos,
+                    terrain.sample(g.driver.pos, true) + g.driver.visible_lift(terrain),
+                ),
             ) {
                 continue;
             }
@@ -720,7 +723,8 @@ impl Hud {
         }
         for fx in &g.effects {
             let k = s(&fx.data["type"]);
-            if fx.age > 1.17 || !matches!(k, "hit" | "hurt" | "heal") {
+            let age = fx.age - fx.delay;
+            if !(0. ..=1.17).contains(&age) || !matches!(k, "hit" | "hurt" | "heal") {
                 continue;
             }
             let target = s(&fx.data["b"]);
@@ -742,7 +746,7 @@ impl Hud {
                 };
                 let dx = if k == "hurt" { -1. } else { 1. };
                 let size = if fx.data["crit"] == true { 36. } else { 24. };
-                let pos = pt + v(dx * (29. + 41. * fx.age), -fx.age * 93.);
+                let pos = pt + v(dx * (29. + 41. * age), -age * 93.);
                 outlined(
                     ui,
                     pos,

@@ -96,14 +96,74 @@ impl Brush<'_> {
             self.flare(b, 0.99 * fade((t - 0.235) * 3.), color * 0.59)
         }
     }
+    fn charge(&mut self, at: Vec3, k: usize, u: f32) {
+        let color = match k {
+            0..=4 | 20 => SUN,
+            5..=9 | 21 => MOON,
+            10..=14 | 22 => LEAF,
+            15..=19 | 23 => SKY,
+            _ => super::arts::tint(k),
+        };
+        let draw = crate::actors::combat::shot(k);
+        let radius = if draw { 0.146 } else { 0.337 };
+        let heat = u * u;
+        self.flare(at, radius * (0.39 + heat), color * heat);
+        for i in 0..3 {
+            let angle = i as f32 * TAU / 3. + 2.97 * u;
+            let r = radius * (1. - 0.79 * u);
+            let d = self.right * angle.cos() + self.up * angle.sin();
+            self.gem(at + r * d, d, 0.053 * pulse(u), 0.018 * pulse(u), color);
+            if !draw {
+                self.looped(
+                    at,
+                    self.right * r,
+                    self.up * r,
+                    0.013 * pulse(u),
+                    color * u,
+                    angle - 0.94,
+                    0.94,
+                );
+            }
+        }
+    }
+    fn arrow(&mut self, a: Vec3, b: Vec3, t: f32) {
+        let u = t / 0.235;
+        if u >= 1. {
+            return;
+        }
+        let height = (b - a).length().min(9.) * 0.024;
+        let head = a.lerp(b, u) + Vec3::Y * height * pulse(u);
+        let tangent = (b - a + Vec3::Y * height * PI * (u * PI).cos()).normalize_or_zero();
+        let tail = head - tangent * 0.924;
+        self.strip(tail, head, 0.012, 0.009, vec3(0.47, 0.264, 0.137), false);
+        self.strip(tail, tail + tangent * 0.167, 0.038, 0.012, SILVER, false);
+        self.gem(head, tangent, 0.111, 0.039, FOAM);
+        self.ray(tail, head, 0.022, SKY * 0.6);
+        self.flare(head, 0.219, SKY * 0.74);
+    }
     pub fn event(&mut self, fx: &Effect) {
-        let t = fx.age;
+        let delay = fx.delay;
+        let t = fx.age - delay;
         let m = &fx.data;
         let k = n(&m["k"]) as usize;
-        let p = self.t.point(fx.from);
-        let q = self.t.point(fx.to);
-        let a = p + Vec3::Y * 1.47;
+        let p = self.t.point(fx.from) + Vec3::Y * n(&m["sourceLift"]);
+        let q = fx.end(self.t);
+        let a = fx.start(self.t);
+        if t < 0. {
+            if s(&m["type"]) == "cast" {
+                self.charge(a, k, fx.age / delay);
+            }
+            return;
+        }
         let b = q + Vec3::Y * 1.03;
+        if s(&m["type"]) == "cast" && crate::actors::combat::shot(k) {
+            let h = match k {
+                17 | 19 | 36 => 0.25,
+                37 | 39 => 1.18,
+                _ => 1.03,
+            };
+            self.arrow(a, q + Vec3::Y * h, t);
+        }
         let elapsed = fade(t);
         if (24..40).contains(&k) {
             self.art(fx, k, a, q);
@@ -298,8 +358,12 @@ impl Brush<'_> {
                     self.ring(p, 8. * t.sqrt(), 0.14 * elapsed, LEAF * elapsed, 1.);
                     self.lily(p, t, PINK);
                 }
-                15 => self.bolt(a, b, t, SKY, self.up * 0.22, 0.049),
-                16 => {
+                15 if t >= 0.235 => {
+                    self.sparks(b, SKY, 1.34, (t - 0.235) * 1.62, 13);
+                    self.flare(b, 0.84 * fade((t - 0.235) * 3.), SKY * 0.54)
+                }
+                16 if t >= 0.235 => {
+                    let t = t - 0.235;
                     self.arc(
                         a,
                         b,
@@ -311,7 +375,8 @@ impl Brush<'_> {
                     );
                     self.sparks(b, SKY, 1.73, t, 22)
                 }
-                17 | 19 => {
+                17 | 19 if t >= 0.235 => {
+                    let t = t - 0.235;
                     let r = if k == 17 { 3.91 } else { 6.92 };
                     self.rune(q, r * pulse(t).sqrt(), SKY, t);
                     if k == 19 {

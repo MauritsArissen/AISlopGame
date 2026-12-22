@@ -32,7 +32,9 @@ impl Camera {
         let up = right.cross(forward);
         let k = (fov * 0.5).tan();
         let aspect = target.aspect();
-        let vp = Mat4::perspective_rh(fov, aspect, 0.06, 365.) * view;
+        // Floating-point reversed depth preserves the gap between a rug and
+        // its floor even across a long plaza. Shadow depth stays orthographic.
+        let vp = Mat4::perspective_infinite_reverse_rh(fov, aspect, 0.06) * view;
         let sun = vec3(-0.52, 0.81, 0.39).normalize();
         // Snap the light camera in shadow texels to keep fine details stable.
         let center = (aim * 8.).round() / 8.;

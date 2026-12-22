@@ -82,6 +82,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
                 mob.angle = f("angle");
             }
         }
+        g.cast_origins(r, age);
         let hud = &mut rig.display.ui.hud;
         *hud = Default::default();
         hud.open(&mut g, panel(s(&v["panel"])));

@@ -5,11 +5,12 @@ import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {flag,lamp} from './structures.mjs'
 import {rose,casement,arcade,span,sides,honey,gilt,iron} from './joinery.mjs'
 const {cos,sin,abs,round,ceil}=Math
+const courses=[.349,.62]
 const marble='ddcbbb',parapet='b39785',wine='891531',battleship='51425b'
 
 function cap(m,x,y,z,w,d){
  m.loft([[0,.51,.5],[.23,.469,.443],[.859,.463,.442],[.866,.504,.508],[.989,.504,.513],[1.121,.434,.449]]
-   .map(([h,a,b])=>[y+h,w*a,d*b,x,z]),8,marble,4,{power:.213,phase:PI/8,smooth:false,u:1.946,v:.583,shade:(c,j)=>dye(c,j===2?.66:1)})
+   .map(([h,a,b])=>[y+h,w*a,d*b,x,z]),8,marble,4,{power:.213,phase:PI/8,courses,shade:(c,j)=>dye(c,j===2?.66:1)})
 }
 function curtain(m,w,d,h){
  const y=h-1.071
@@ -29,7 +30,7 @@ function curtain(m,w,d,h){
     flag(m,x,y-.973,a+.161,1.547,4.76,wine)
     rose(m,x,y-4.1,a+.482,.348,gilt,wine)
    }else{
-    m.loft([[-.86,.842,.377,x,a-.167],[.363,.766,.348,x,a-.147],[2.113,.491,.254,x,a-.186],[y-1.84,.438,.25,x,a-.186],[y-.429,.73,.363,x,a-.147]],8,parapet,4,{power:.227,smooth:false,u:1.226,v:4})
+    m.loft([[-.86,.842,.377,x,a-.167],[.363,.766,.348,x,a-.147],[2.113,.491,.254,x,a-.186],[y-1.84,.438,.25,x,a-.186],[y-.429,.73,.363,x,a-.147]],8,parapet,4,{power:.227,courses})
     for(const t of [1.476,y-1.446])m.timber(x,t,a-.146,1.35,.24,.733,marble,4)
     if(s===1)m.relief([[x-.065,3.8,a+.143],[x+.075,3.8,a+.143],[x+.069,5.6,a+.143],[x,5.817,a+.143],[x-.069,5.6,a+.143]],.158,battleship,4)
    }
@@ -62,15 +63,15 @@ function tower(m,kind,r,h){
  const keep=kind==='spire',bastion=kind==='bastion'
  const y=keep?h-7:h-1.192
  const rows=[[-1.22,1],[.691,1],[1.733,.923],[2.04,.93],[2.194,.94],[2.476,.879],[y-2.139,.839],[y-1.391,.923],[y-1.116,1.037],[y-.491,1.085],[y-.137,1.011],[y,1.08]]
- m.loft(rows.map(([b,a])=>[b,a*r]),16,marble,4,{u:r*2.35,v:y*.518,smooth:false,
+ m.loft(rows.map(([b,a])=>[b,a*r]),16,marble,4,{courses,
    shade:(c,j)=>dye(c,[.68,.78,.91,.86,.92,1,.86,.76,.98,.85,.77][j])})
  for(const [b,radius] of [[1.836,.946],[2.296,.944],[y-1.199,1.069],[y-.296,1.096]]){
-  m.loft([[b-.138,r*radius-.079],[b,r*radius+.043],[b+.173,r*radius+.082]],16,parapet,4,{u:r*2.65,v:.277,smooth:false})
+  m.loft([[b-.138,r*radius-.079],[b,r*radius+.043],[b+.173,r*radius+.082]],16,parapet,4,{courses})
  }
  const n=bastion?12:10
  for(let i=0;i<n;i++)m.at(Y(i*TAU/n),()=>{
   if(!keep)cap(m,0,y,1.001*r,r*.427,.717)
-  m.loft([[y-2.002,.154,.094,0,.868*r],[y-1.788,.254,.178,0,.891*r],[y-1.361,.292,.307,0,.973*r],[y-1.19,.326,.298,0,.994*r]],6,parapet,4,{power:.52,smooth:false})
+  m.loft([[y-2.002,.154,.094,0,.868*r],[y-1.788,.254,.178,0,.891*r],[y-1.361,.292,.307,0,.973*r],[y-1.19,.326,.298,0,.994*r]],6,parapet,4,{power:.52,courses})
  })
  for(let j=0;j<8;j++)m.at(Y(j*PI/4),()=>{
   if(j%2){
@@ -85,13 +86,13 @@ function tower(m,kind,r,h){
   m.at(T(0,y-.026,0),()=>conical(m,r*1.249,h-y,wine))
   pennant(m,h-.061,4.465)
   for(let i=0;i<4;i++)m.at(chain(Y(i*PI/2+PI/4),T(0,y-4.726,r*.892)),()=>{
-   m.loft([[-.214,.139],[.949,.746],[1.36,.846],[4.087,.746],[4.361,.938]],10,marble,4,{u:2.1,v:2})
+   m.loft([[-.214,.139],[.949,.746],[1.36,.846],[4.087,.746],[4.361,.938]],10,marble,4,{courses})
    casement(m,0,2.117,.761,.217,.917,'fort','fcd577')
    m.at(T(0,4.28,0),()=>conical(m,.949,3.028))
   })
  }else if(bastion){
   m.at(T(0,y-.06,0),()=>{
-   m.loft([[0,r*.527],[2.693,r*.486],[2.94,r*.581]],12,marble,4,{u:4,v:2})
+   m.loft([[0,r*.527],[2.693,r*.486],[2.94,r*.581]],12,marble,4,{courses})
    for(let j=0;j<6;j++)m.at(Y(j*PI/3),()=>casement(m,0,.552,r*.509,.354,1.108,'fort','ffb947'))
    m.at(T(0,2.86,0),()=>conical(m,r*.634,6.682,battleship))
   })
@@ -110,7 +111,7 @@ function gate(m,w,d,h){
   for(let j=-2;j<=2;j++)cap(m,j*1.815,h-1.081,z-.143,1.213,.883)
   for(let j=-3;j<=3;j++){
    const x=j*1.303
-   m.loft([[h-2.254,.147,.117,x,z],[h-1.384,.318,.424,x,z],[h-1.214,.372,.43,x,z]],6,parapet,4,{power:.302})
+   m.loft([[h-2.254,.147,.117,x,z],[h-1.384,.318,.424,x,z],[h-1.214,.372,.43,x,z]],6,parapet,4,{power:.302,courses})
   }
   m.timber(0,h-1.163,z,w+.261,.208,1.133,parapet,4)
   // Portcullis teeth are visibly stowed above riding height.

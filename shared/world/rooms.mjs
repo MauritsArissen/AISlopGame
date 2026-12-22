@@ -92,6 +92,6 @@ for(const [kind,x,z,q,w,d,roof,job] of buildings){
  rooms.push(room)
 }
 export const roomAt=(x,z)=>rooms.find(r=>r.x===x&&r.z===z)
-export function indoors(x,z){
- return rooms.find(r=>Math.abs(x-r.x)<(r.q%2?r.d:r.w)*.5&&Math.abs(z-r.z)<(r.q%2?r.w:r.d)*.5)
+export function indoors(x,z,lift=0){
+ return rooms.find(r=>lift<r.ceiling&&Math.abs(x-r.x)<(r.q%2?r.d:r.w)*.5&&Math.abs(z-r.z)<(r.q%2?r.w:r.d)*.5)
 }
