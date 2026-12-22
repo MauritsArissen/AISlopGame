@@ -12,6 +12,10 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
 - [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [Screenshots](snapshots/0.5.1/) · [Releasing](docs/RELEASING.md)
 
+## Rendering in 0.5.4
+
+Furniture now stays visible through open doors at building distance. See [measurements for Bellhaven and Crownfast](docs/0.5.4.md).
+
 ## New classes in 0.5.3
 
 Try [Shadehand](snapshots/0.5.3/calling4.png) for paired knives and flanking, [Tidecaller](snapshots/0.5.3/lessons5.png) for healing and water magic, or [Forgeheart](snapshots/0.5.3/arms62.png) for frontline defence. Each has two starting spells, eight trainer lessons, a talent tree and seven weapons.
@@ -60,7 +64,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.5.3
+node tools/check-version.mjs v0.5.4
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

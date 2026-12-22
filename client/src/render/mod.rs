@@ -9,6 +9,7 @@ pub mod mesh;
 mod photo;
 pub mod pipeline;
 pub mod studio;
+mod visibility;
 mod world;
 
 use self::{

@@ -6,7 +6,7 @@ use glam::{Mat4, Vec3, Vec4, vec3};
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Camera {
     pub vp: Mat4,
-    sun_vp: Mat4,
+    pub(super) sun_vp: Mat4,
     pub eye: Vec4,
     light: Vec4,
     pub right: Vec4,

@@ -17,7 +17,7 @@ struct Decoration {
 enum Section {
     Outside,
     Floor,
-    Furnishing,
+    Furnishing(Vec2),
     Wall(Vec2),
     Upper,
     Ceiling,
@@ -38,22 +38,26 @@ impl Structure {
         rooms: &[crate::content::Room],
     ) -> bool {
         let delta = vec2(eye.x, eye.z) - self.pos;
-        let dist = delta.length_squared();
-        if dist > sight * sight {
-            return false;
-        }
         if self.room == 0 {
-            return true;
+            return delta.length_squared() <= sight * sight;
         }
-        // Keep the doorway dressed even on approach. Interiors on the far
-        // side of town cost nothing beyond their normal exterior meshes.
+        // Submit a room as a unit at its exterior draw distance. Desks,
+        // rugs and the floor supporting them must never pop independently.
         if self.room != active {
-            return match self.section {
-                Section::Furnishing => dist < 34. * 34.,
-                Section::Floor => dist < 52. * 52.,
-                Section::Ceiling => dist < 25. * 25.,
-                _ => true,
-            };
+            let room = rooms[self.room - 1];
+            let to_house = vec2(eye.x, eye.z) - vec2(room.x, room.z);
+            if to_house.length_squared() > sight * sight {
+                return false;
+            }
+            // The window panes and rear walls are opaque. The sole opening
+            // is on the local +Z wall. Keep the whole interior while the
+            // camera crosses the threshold or looks through it at any range.
+            if let Section::Furnishing(front) = self.section {
+                let inside = room.contains(vec2(eye.x, eye.z));
+                let depth = vec2(room.w, room.d).dot(front.abs()) * 0.5;
+                return inside || to_house.dot(front) >= depth - 1.;
+            }
+            return true;
         }
         let r = rooms[active - 1];
         match self.section {
@@ -78,6 +82,7 @@ struct Chunk {
 }
 pub struct Landscape {
     chunks: Vec<Chunk>,
+    side: i32,
     buildings: Vec<Structure>,
     rooms: Vec<crate::content::Room>,
     sails: Vec<Mat4>,
@@ -284,6 +289,12 @@ impl Landscape {
         }
         let mut buildings = vec![];
         let mut sails = vec![];
+        let mut fronts = vec![Vec2::ZERO; r.rooms.len() + 1];
+        for a in &r.buildings {
+            if a.kind == "floor" {
+                fronts[a.room] = vec2(a.yaw.sin(), a.yaw.cos()).round();
+            }
+        }
         for a in &r.buildings {
             let p = vec2(a.x, a.z);
             let id = lib.id(&a.name);
@@ -314,7 +325,7 @@ impl Landscape {
                 "ceiling" => Section::Ceiling,
                 "wall" => Section::Wall(Vec2::from_array(a.wall)),
                 "upper" => Section::Upper,
-                "furnishing" => Section::Furnishing,
+                "furnishing" => Section::Furnishing(fronts[a.room]),
                 _ => Section::Outside,
             };
             buildings.push(Structure {
@@ -350,6 +361,7 @@ impl Landscape {
             .collect();
         Self {
             chunks,
+            side: n * 2 / TILE,
             rooms: r.rooms.clone(),
             buildings,
             sails,
@@ -381,35 +393,41 @@ impl Landscape {
             self.mountains,
             Instance::at(Mat4::from_translation(vec3(eye.x * 0.93, 0., eye.y * 0.93))),
         );
-        for patch in &self.chunks {
-            let delta = patch.center - eye;
-            let d = delta.length();
-            if d > sight + 28. || d > 45. && delta.dot(dir) < -22. {
-                continue;
-            }
-            b.add(patch.ground, identity);
-            if d <= sight + 14. {
-                for a in &patch.flora {
-                    let delta = a.pos - eye;
-                    let range = delta.length();
-                    if range > sight || (range > 39. && delta.dot(dir) < -6.) {
-                        continue;
-                    }
-                    b.add(
-                        if range < if quality == 0 { 27. } else { 46. } {
-                            a.near
-                        } else {
-                            a.far
-                        },
-                        a.inst,
-                    );
+        // Visit a camera-sized window, even on a continent-sized grid.
+        let center = (eye / TILE as f32).floor().as_ivec2() + glam::IVec2::splat(self.side / 2);
+        let reach = ((sight + 28.) / TILE as f32).ceil() as i32;
+        for row in (center.y - reach).max(0)..(center.y + reach + 1).min(self.side) {
+            for col in (center.x - reach).max(0)..(center.x + reach + 1).min(self.side) {
+                let patch = &self.chunks[(row * self.side + col) as usize];
+                let delta = patch.center - eye;
+                let d = delta.length();
+                if d > sight + 28. || d > 45. && delta.dot(dir) < -22. {
+                    continue;
                 }
-            }
-            if d < grass + 18. {
-                for a in &patch.cover {
-                    let delta = a.pos - eye;
-                    if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
-                        b.add(a.near, a.inst)
+                b.add(patch.ground, identity);
+                if d <= sight + 14. {
+                    for a in &patch.flora {
+                        let delta = a.pos - eye;
+                        let range = delta.length();
+                        if range > sight || (range > 39. && delta.dot(dir) < -6.) {
+                            continue;
+                        }
+                        b.add(
+                            if range < if quality == 0 { 27. } else { 46. } {
+                                a.near
+                            } else {
+                                a.far
+                            },
+                            a.inst,
+                        );
+                    }
+                }
+                if d < grass + 18. {
+                    for a in &patch.cover {
+                        let delta = a.pos - eye;
+                        if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
+                            b.add(a.near, a.inst)
+                        }
                     }
                 }
             }
@@ -448,5 +466,41 @@ impl Landscape {
         let v = Vec3::Z * 198.;
         b.dynamic
             .quad([p - u + v, p + u + v, p + u - v, p - u - v], [1.; 3], -4.);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn interiors_reach_the_same_distance_as_the_doorway() {
+        let rooms = [crate::content::Room {
+            id: 1,
+            x: 0.,
+            z: 0.,
+            w: 10.,
+            d: 8.,
+            ceiling: 4.,
+        }];
+        for section in [
+            Section::Furnishing(Vec2::Y),
+            Section::Floor,
+            Section::Ceiling,
+            Section::Wall(Vec2::Y),
+        ] {
+            let part = Structure {
+                pos: vec2(0., -3.),
+                mesh: 0,
+                inst: Instance::at(Mat4::IDENTITY),
+                section,
+                room: 1,
+            };
+            for sight in [96., 127., 165.] {
+                for z in [24., 26., 33., 36., 54., sight - 1.] {
+                    assert!(part.visible(vec3(0., 2., z), sight, 0, &rooms));
+                }
+                assert!(!part.visible(vec3(0., 2., sight + 1.), sight, 0, &rooms));
+            }
+        }
     }
 }

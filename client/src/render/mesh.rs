@@ -62,6 +62,7 @@ impl Instance {
     }
 }
 pub struct Mesh {
+    pub(super) bounds: super::visibility::Bounds,
     pub vertices: Buffer,
     pub indices: Buffer,
     pub format: wgpu::IndexFormat,
@@ -70,6 +71,7 @@ pub struct Mesh {
 impl Mesh {
     fn upload(g: &Gpu, name: &str, v: &[u8], i: &[u8], n: u32, format: wgpu::IndexFormat) -> Self {
         Self {
+            bounds: super::visibility::Bounds::from_vertices(v),
             vertices: g.buffer(name, BufferUsages::VERTEX, v),
             indices: g.buffer(name, BufferUsages::INDEX, i),
             n,
@@ -180,6 +182,7 @@ impl Library {
 #[derive(Default)]
 pub struct Batch {
     pub groups: Vec<Vec<Instance>>,
+    pub used: Vec<MeshId>,
     pub bones: Vec<Mat4>,
     pub dynamic: Geometry,
     pub glow: Geometry,
@@ -187,8 +190,8 @@ pub struct Batch {
 impl Batch {
     pub fn reset(&mut self, count: usize) {
         self.groups.resize_with(count, Vec::new);
-        for list in &mut self.groups {
-            list.clear()
+        for i in self.used.drain(..) {
+            self.groups[i].clear()
         }
         self.bones.clear();
         self.bones.push(Mat4::IDENTITY);
@@ -201,6 +204,9 @@ impl Batch {
         start
     }
     pub fn add(&mut self, id: MeshId, instance: Instance) {
+        if self.groups[id].is_empty() {
+            self.used.push(id);
+        }
         self.groups[id].push(instance)
     }
 }

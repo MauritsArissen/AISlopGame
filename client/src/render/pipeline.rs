@@ -110,6 +110,9 @@ pub struct Renderer {
     joints: Buffer,
     list: Vec<mesh::Instance>,
     ranges: Vec<(usize, Range<u32>)>,
+    casters: Vec<(usize, Range<u32>)>,
+    shared: Vec<mesh::Instance>,
+    shadow_only: Vec<mesh::Instance>,
     common: BindGroup,
     light: BindGroup,
     shadow: TextureView,
@@ -296,11 +299,14 @@ impl Renderer {
             sparks: Scratch::new(g),
             list: vec![],
             ranges: vec![],
+            casters: vec![],
+            shared: vec![],
+            shadow_only: vec![],
         })
     }
 
-    fn geometry(&self, pass: &mut RenderPass<'_>) {
-        for (id, range) in &self.ranges {
+    fn geometry(&self, pass: &mut RenderPass<'_>, ranges: &[(usize, Range<u32>)]) {
+        for (id, range) in ranges {
             let mesh = &self.library.meshes[*id];
             pass.set_vertex_buffer(0, mesh.vertices.slice(..));
             pass.set_index_buffer(mesh.indices.slice(..), mesh.format);
@@ -313,13 +319,34 @@ impl Renderer {
         self.list.clear();
         self.ranges.clear();
         self.list.push(mesh::Instance::at(glam::Mat4::IDENTITY));
-        for (id, list) in b.groups.iter().enumerate() {
-            if list.is_empty() {
-                continue;
-            }
+        self.casters.clear();
+        let eye = super::visibility::Frustum::new(camera.vp);
+        let sun = super::visibility::Frustum::new(camera.sun_vp);
+        // Keep one upload per instance. The two draw ranges overlap for
+        // objects seen by both cameras. Offscreen casters still cast shadows.
+        for &id in &b.used {
             let first = self.list.len() as u32;
-            self.list.extend_from_slice(list);
-            self.ranges.push((id, first..self.list.len() as u32));
+            let bounds = self.library.meshes[id].bounds;
+            for inst in &b.groups[id] {
+                let placed = bounds.placed(inst);
+                match (studio || eye.sees(placed), shadows && sun.sees(placed)) {
+                    (true, false) => self.list.push(*inst),
+                    (true, true) => self.shared.push(*inst),
+                    (false, true) => self.shadow_only.push(*inst),
+                    _ => {}
+                }
+            }
+            let shadow_start = self.list.len() as u32;
+            self.list.append(&mut self.shared);
+            let end = self.list.len() as u32;
+            if end > first {
+                self.ranges.push((id, first..end));
+            }
+            self.list.append(&mut self.shadow_only);
+            let shadow_end = self.list.len() as u32;
+            if shadow_end > shadow_start {
+                self.casters.push((id, shadow_start..shadow_end));
+            }
         }
         g.q.write_buffer(&self.globals, 0, bytes_of(&camera));
         g.q.write_buffer(&self.joints, 0, cast_slice(&b.bones));
@@ -344,7 +371,7 @@ impl Renderer {
             });
             pass.set_pipeline(&self.depth);
             pass.set_bind_group(0, &self.common, &[]);
-            self.geometry(&mut pass);
+            self.geometry(&mut pass, &self.casters);
         }
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
@@ -362,12 +389,13 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.common, &[]);
             pass.set_bind_group(1, &self.light, &[]);
+            pass.set_pipeline(&self.objects);
+            self.geometry(&mut pass, &self.ranges);
+            // Reverse depth zero shades only unobstructed sky samples.
             if !studio {
                 pass.set_pipeline(&self.sky);
                 pass.draw(0..3, 0..1)
             }
-            pass.set_pipeline(&self.objects);
-            self.geometry(&mut pass);
             pass.set_pipeline(&self.overlay);
             self.fx.draw(&mut pass);
             pass.set_pipeline(&self.glow);
