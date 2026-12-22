@@ -231,9 +231,9 @@ impl<'a> Fixture<'a> {
             a.mode == Mode::Heroes && b.mode == Mode::Heroes
         })?;
         self.a
-            .enter("Aelwyn", &crate::actors::Look::hero(0, 0), true, "");
+            .enter("Aelwyn", &crate::actors::Look::hero(0, 0), 0, true, "");
         self.b
-            .enter("Liora", &crate::actors::Look::hero(1, 0), true, "");
+            .enter("Liora", &crate::actors::Look::hero(1, 0), 0, true, "");
         self.wait("World entry", |a, b| {
             a.mode == Mode::World && b.mode == Mode::World && a.population == 2 && b.population == 2
         })?;

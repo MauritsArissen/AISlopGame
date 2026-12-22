@@ -3,7 +3,7 @@ import {supportAt,solidAtFoot} from '../../shared/world/footprints.mjs'
 import {towns} from '../../shared/world/atlas.mjs'
 import {roofAt,start,height,solid,inside,deepWater,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
 import {CLASSES,levelCap,xpFor} from '../../shared/classes.mjs'
-import {startingBar,spellbooks,talentTrees} from '../../shared/spellbook.mjs'
+import {startingBar,spellbooks,talentTrees,pathFor} from '../../shared/spellbook.mjs'
 import {validLodging} from './inns.mjs'
 import {restoreGuilds} from './guilds.mjs'
 import {normalize} from './loadout.mjs'
@@ -16,7 +16,7 @@ export function newCharacter(name,c,style){
  return {name,c,style,appearance:appearance(c,style),...start,angle:Math.PI,level:1,xp:0,coins:24,hp:CLASSES[c].maxHp,energy:manaPool(CLASSES[c].intellect),
   inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:6,
   lodging:'',tools:{},workMarks:{},deliveries:{},companion:'',barding:'',
-  active:{},done:[],attuned:['way_haven'],learned:[0,1],bar:startingBar(),talents:talentTrees[c].map(()=>0),horse:false,fed:0,bank:{},kills:0}
+  active:{},done:[],attuned:['way_haven'],learned:[0,1],ranks:[1,1,...Array(8).fill(0)],spec:0,reserveTalents:Array(9).fill(0),bar:startingBar(),talents:talentTrees[c].map(()=>0),horse:false,fed:0,bank:{},kills:0}
 }
 export const saveFields=Object.keys(newCharacter('',0,0))
 const timers=['tonic','food','home','combat','rescue','dead','gcd','chatCd','inviteCd','special','waypoint','thornHeal']
@@ -112,7 +112,8 @@ export function xp(p,n){
   p.level++
   if(p.level===levelCap)p.xp=0
   p.refresh();p.hp=p.maxHp;p.energy=p.maxMana
-  const spell=spellbooks[p.c].find(a=>a.level===p.level)
-  p.tell('Level '+p.level+(spell?'  •  '+spell.name+' available at your trainer':'')+'  •  +1 talent point (N)','level')
+  const lessons=pathFor(p).spells.filter(s=>s.ranks[p.ranks[s.id]]?.level===p.level)
+  const notice=lessons.map(s=>s.name+' '+s.ranks[p.ranks[s.id]].label).join(', ')
+  p.tell('Level '+p.level+(notice?'  •  Trainer offers '+notice:'')+'  •  +1 talent point (N)','level')
  }
 }

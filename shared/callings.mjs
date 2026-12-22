@@ -1,7 +1,7 @@
 // The first five lessons, heroic and four advanced arts share the same
 // order as the book. Each row declares its own targeting rule.
 export const callings=[
- {name:'Shadehand',role:'Melee rogue',weapon:'Hooked Knives',color:'#f49aba',maxHp:144,armor:6,strength:5,agility:12,intellect:5,
+ {name:'Shadehand',role:'DPS',weapon:'Hooked Knives',color:'#f49aba',maxHp:144,armor:6,strength:5,agility:12,intellect:5,
   intro:'Pick three locks on a foe with your knives. Spend the keys in a single ambush, or keep them for a killing blow.',
   lessons:[
    ['Latchpick',1.04,4,4,'enemy','Strike for 105% physical and cut a key on the target. Striking from behind cuts two. Limit three.'],
@@ -16,7 +16,7 @@ export const callings=[
    ['Heart on a String',16,19,4,'enemy','Spend keys to strike for 140% physical plus 88% per key. Heal for half the damage.']
   ],talents:[['Pocket Sand','Smoke Vial immediately grants 8 mana.'],['Second Cut','Fox Mask leaves a key on surviving targets.'],['Quick Return','Return Address interrupts the target for 1s.']]
  },
- {name:'Tidecaller',role:'Healing and tides',weapon:'Tidefork',color:'#63ded4',maxHp:135,armor:4,strength:3,agility:5,intellect:9,
+ {name:'Tidecaller',role:'Healer',weapon:'Tidefork',color:'#63ded4',maxHp:135,armor:4,strength:3,agility:5,intellect:9,
   intro:'Build a tide with each wave. Spend it to mend a friend or let it break against the whole shoreline.',
   lessons:[
    ['Bluewater',1.3,4,23,'enemy','Send a wave for 110% spell damage and gather one tide. Limit three.'],
@@ -31,7 +31,7 @@ export const callings=[
    ['Winter Breaker',19,21,22,'enemy','Shatter your tide for 145% spell damage plus 70% per tide. Freeze nearby foes for 2s.',4]
   ],talents:[['Safe Harbour','Pearl Diver restores 6 mana to the recipient.'],['Undercurrent','Silver Run reaches a fourth enemy.'],['Low Water','Winter Breaker retains one tide.']]
  },
- {name:'Forgeheart',role:'Heat and defence',weapon:'Kiln Maul',color:'#ff9755',maxHp:195,armor:13,strength:8,agility:4,intellect:5,
+ {name:'Forgeheart',role:'Tank',weapon:'Kiln Maul',color:'#ff9755',maxHp:195,armor:13,strength:8,agility:4,intellect:5,
   intro:'Meet blows with hot iron. Stock the furnace, then turn its heat into protection or a devastating impact.',
   lessons:[
    ['Rivet Driver',1.41,4,4,'enemy','Drive a rivet for 125% physical. Build one heat, up to three, and generate extra threat.'],

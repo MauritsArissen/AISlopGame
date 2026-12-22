@@ -96,12 +96,14 @@ test('delta stream reconstructs joins, departures, pets, nested gear, movement, 
   const sorted=x=>({...x,monsters:[...x.monsters].sort((a,b)=>a[0].localeCompare(b[0]))})
   assert.deepEqual(sorted(restored),sorted(copy(state)))
   for(const u of restored.users){
-   for(const secret of ['inventory','active','key','bank','coins','cd','skills','talents','bar','loot','learned'])assert(!Object.hasOwn(u,secret))
+   for(const secret of ['inventory','active','key','bank','coins','cd','skills','talents','reserveTalents','ranks','bar','loot','learned'])assert(!Object.hasOwn(u,secret))
   }
  }
  let other
  for(let frame=0;frame<305;frame++){
   if(frame===2){other=add('Sparrow');join(p,other)}
+  if(frame===3){send(other,'specialize',{id:1});assert.equal(other.spec,1)}
+  if(frame===4){send(other,'specialize',{id:0});assert.equal(other.spec,0)}
   if(frame===3){other.gear.chest='robe';p.inventory.bud=3;p.active.toll=[1];realm.depleted.set(0,2)}
   if(frame===6)send(p,'cast',{slot:2,target:mob('wolf',0,10).id})
   if(frame===18)send(p,'cast',{slot:6,x:0,z:13})

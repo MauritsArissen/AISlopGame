@@ -75,7 +75,30 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
         .layout_no_wrap(a.name.clone(), serif(18. * scale), label)
         .size()
         .x;
-    let name_size = 18. * ((w - 10.) / width.max(1.)).min(1.);
+    let path = if a.role == Role::Player && a.id == g.snapshot.me.id {
+        Some(g.snapshot.me.path(ui.rules))
+    } else {
+        g.snapshot
+            .users
+            .get(&a.id)
+            .map(|p| &ui.rules.paths[p.c][p.spec.min(1)])
+    };
+    let reserve = if path.is_some() { 53. * scale } else { 0. };
+    let name_size = 18. * ((w - 10. - reserve) / width.max(1.)).min(1.);
+    if let Some(path) = path {
+        let tone = match path.role.as_str() {
+            "Tank" => AQUA,
+            "Healer" => GREEN,
+            _ => GOLD,
+        };
+        ui.label(
+            pt(frame.right() - 9. * scale, start - 13. * scale),
+            RIGHT,
+            &path.role,
+            13.2 * scale,
+            tone,
+        );
+    }
     ui.title(
         pt(x + 5., start - 13. * scale),
         LEFT,
@@ -148,7 +171,15 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
                 line.push("Stunned".into())
             }
             if state.marks > 0 {
-                line.push(format!("{} marks", state.marks))
+                line.push(format!(
+                    "{} {}",
+                    state.marks,
+                    if g.snapshot.me.c == 4 {
+                        "keys"
+                    } else {
+                        "stars"
+                    }
+                ))
             }
             if line.is_empty() {
                 if let Some(target) = g.snapshot.users.get(&state.victim) {
@@ -183,7 +214,11 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             rect,
             &a.name,
             if a.role == Role::Player {
-                "Click to target. Right-click for player options.".to_owned()
+                format!(
+                    "{}Click to target. Right-click for player options.",
+                    path.map(|a| format!("{}  ·  {}\n", a.name, a.role))
+                        .unwrap_or_default()
+                )
             } else {
                 format!("{:.0} m away", a.pos.distance(g.driver.pos))
             },
@@ -372,13 +407,11 @@ impl Hud {
                     true,
                 )
             }
-            if foe.marks > 0 {
+            if foe.marks > 0 && matches!(me.c, 1 | 4) {
                 let (sprite, name) = if me.c == 1 {
                     (5, "Stars")
-                } else if me.c == 4 {
-                    (10, "Keys")
                 } else {
-                    (15, "Static")
+                    (10, "Keys")
                 };
                 draw(
                     if me.c == 4 { "callings" } else { "spells" },

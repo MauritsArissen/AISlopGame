@@ -188,12 +188,29 @@ pub struct Rig {
     pub job: String,
 }
 #[derive(Deserialize)]
+pub struct Specialization {
+    pub name: String,
+    pub role: String,
+    pub note: String,
+    pub spells: Vec<Spell>,
+    pub tree: Vec<Talent>,
+}
+#[derive(Deserialize)]
+pub struct SpellRank {
+    pub text: String,
+    pub level: u32,
+    pub price: u32,
+    pub label: String,
+    pub benefit: String,
+    pub tempo: f32,
+}
+#[derive(Deserialize)]
 pub struct Spell {
+    pub ranks: [SpellRank; 4],
     pub id: usize,
     pub name: String,
     pub text: String,
     pub cd: f32,
-    pub price: u32,
     pub cost: u32,
     pub range: f32,
     pub radius: f32,
@@ -220,12 +237,24 @@ impl Spell {
         };
         format!("{label}{reach}{area}")
     }
-    pub fn cooldown(&self, quick: u32) -> f32 {
-        if matches!(self.id, 7 | 8) {
-            self.cd * (1. - 0.06 * quick as f32)
+    pub fn rank(&self, rank: usize) -> &SpellRank {
+        &self.ranks[rank.clamp(1, 4) - 1]
+    }
+    pub fn title(&self, rank: usize) -> String {
+        format!("{}  {}", self.name, self.rank(rank).label)
+    }
+    pub fn cooldown(&self, p: &crate::net::replication::Hero) -> f32 {
+        let quick = if p.spec == 1 {
+            matches!(self.id, 2 | 3)
         } else {
-            self.cd
-        }
+            matches!(self.id, 7 | 8)
+        };
+        let haste = if quick {
+            1. - 0.06 * p.talents[5] as f32
+        } else {
+            1.
+        };
+        self.cd * self.rank(p.rank(self.id)).tempo * haste
     }
 }
 #[derive(Deserialize)]
@@ -348,8 +377,7 @@ impl Bridge {
 pub struct Rules {
     pub lights: Vec<Lamp>,
     pub styles: Styles,
-    pub spellbooks: Vec<Vec<Spell>>,
-    pub trees_of_talents: Vec<Vec<Talent>>,
+    pub paths: Vec<[Specialization; 2]>,
     pub version: String,
     pub actor_fields: Vec<String>,
     pub classes: Vec<Class>,
@@ -406,13 +434,16 @@ impl Rules {
         );
         ensure!(
             data.classes.len() == 7
-                && data.spellbooks.len() == data.classes.len()
-                && data.trees_of_talents.len() == data.classes.len()
-                && data
-                    .spellbooks
-                    .iter()
-                    .all(|book| book.len() == 10 && book.iter().enumerate().all(|(i, s)| i == s.id))
-                && data.trees_of_talents.iter().all(|tree| tree.len() == 9),
+                && data.paths.len() == data.classes.len()
+                && data.paths.iter().flatten().all(|path| matches!(
+                    path.role.as_str(),
+                    "Healer" | "Tank" | "DPS"
+                ) && path.tree.len() == 9
+                    && path.spells.len() == 10
+                    && path.spells.iter().enumerate().all(|(i, s)| i == s.id
+                        && s.ranks[0].level == s.level
+                        && s.ranks.last().unwrap().level <= data.cap
+                        && s.ranks.windows(2).all(|pair| pair[0].level < pair[1].level))),
             "Incomplete spell or talent definitions"
         );
         ensure!(

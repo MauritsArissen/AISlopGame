@@ -376,9 +376,7 @@ impl Hud {
             .iter()
             .position(|k| held(*k))
             .and_then(|key| g.snapshot.me.bound_spell(key))
-            .filter(|&id| {
-                !matches!(id, 5 | 6) && r.spellbooks[g.snapshot.me.c][id].aim != "ground"
-            });
+            .filter(|&id| !matches!(id, 5 | 6) && g.snapshot.me.path(r).spells[id].aim != "ground");
     }
     pub fn orbit(&mut self, g: &mut Game, x: f32, y: f32) {
         if x == 0. && y == 0. {

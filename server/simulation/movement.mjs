@@ -18,6 +18,7 @@ function advance(p,dx,dz,dt){
  const x=p.x,z=p.z,altitude=height(x,z)+p.lift
  const feet=raised?altitude:undefined
  const end=move(p,dx*step,dz*step,feet)
+ if(p.c===3&&!p.mounted&&Math.hypot(p.x-x,p.z-z)>.002)p.stride=.24
  const projected=p.jump?altitude:end??altitude
  const clearance=projected-height(p.x,p.z)
  if(raised||clearance>Math.hypot(p.x-x,p.z-z)*maxGrade+.00001){
@@ -56,6 +57,7 @@ export function input(p,m){
 }
 
 export function simulate(p,dt){
+ if(p.stride)p.stride=Math.max(0,p.stride-dt)
  p.moveBudget=Math.min(.25,p.moveBudget+dt)
  if((p.moveTime-=dt)<=0)p.dx=p.dz=0
  // Server-ticked intent is available for the test harness and simple bots.
@@ -77,6 +79,7 @@ export function simulate(p,dt){
  }
 }
 export function teleport(p){
+ p.stride=0
  p.warp++;p.dx=p.dz=p.moveTime=0
  land(p)
 }

@@ -71,9 +71,10 @@ impl Hud {
                 at + v(71., 12.),
                 LEFT,
                 format!(
-                    "Level {} {}   ·   {:.0} m",
+                    "{} {} · {} · {:.0} m",
                     peer.level,
                     ui.rules.classes[peer.c].name,
+                    ui.rules.paths[peer.c][peer.spec.min(1)].role,
                     g.driver.pos.distance(peer.pos())
                 ),
                 15.,

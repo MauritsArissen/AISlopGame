@@ -156,6 +156,11 @@ impl Brush<'_> {
             return;
         }
         let b = q + Vec3::Y * 1.03;
+        if s(&m["type"]) == "cast" && m["spec"] == 1 && matches!(k, 1 | 6 | 11 | 16 | 41 | 51 | 61)
+        {
+            self.path_cast(k, a, p, q, t, (n(&m["rank"]) as usize).clamp(1, 4));
+            return;
+        }
         if s(&m["type"]) == "cast" && crate::actors::combat::shot(k) {
             let h = match k {
                 17 | 19 | 36 => 0.25,

@@ -1,4 +1,4 @@
-# Everchime v0.7.0
+# Everchime v0.8.0
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -62,7 +62,11 @@ Open **K** and drag spells onto keys **1–9**. Open **B** to drag usable items 
 
 The bar starts with two spells. Learn the other eight from your trainer in Bellhaven. Two lessons are free at level 1. Later lessons open at levels 2, 3, 4, 5, 7 and 8. They cost three copper per required level. Learning a spell leaves your shortcuts alone. Drag the new spell onto a key to use it. If you played before 0.4.0, your equipment and talents carry over. Visit your trainer for the extra spells, including those you previously received automatically.
 
-Your first level-up also grants a talent point. Open **N** to spend one point per level. Two ranks in a talent open the next one in that branch. Refund all your points for free outside combat.
+Each hero has [two specializations](0.8.0.md). Pick one in the class guide or press **N** and click the other path outside combat. Each gets one talent point per level from level 2. Invest two points in a talent to unlock its child. Refund points for the active build free of charge. Switching ends active personal spells. Both builds share equipment, shortcuts, spell ranks and cooldowns.
+
+Every spell has three paid upgrades. At level 4 your first attack and your ground spell can reach rank II. Right-click a learned skill in **K** to find your trainer. An upgrade takes effect on all your shortcuts immediately. The trainer shows the price and the spellbook shows how the numbers change.
+
+A Stormstrider catches Tailwind by shooting Skyneedle while running. Try Forked Sky before the wind dies down or use a snare to set up a stationary shot. A Kitekeeper uses the same wind to send their healing kite to a second ally.
 
 ## Choose a target
 

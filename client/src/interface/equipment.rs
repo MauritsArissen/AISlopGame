@@ -577,7 +577,12 @@ impl Hud {
         ui.title(
             left.right_top() + v(-25., 35.),
             RIGHT,
-            format!("Level {}  ·  {}", p.level, r.classes[p.c].name),
+            format!(
+                "{}  ·  {}  ·  {}",
+                p.level,
+                r.classes[p.c].name,
+                p.path(r).role
+            ),
             16.,
             hex(&r.classes[p.c].color),
         );

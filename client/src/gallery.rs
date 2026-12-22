@@ -153,6 +153,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
             *ui = Default::default();
             ui.creating = true;
             ui.class = class as usize;
+            ui.spec = num("spec", 0.) as usize;
             ui.style = num("style", 0.) as usize;
             ui.customizing = v["customizing"] == true;
             ui.looks[ui.class + ui.style * 7] = serde_json::from_value(v["design"].clone()).ok();

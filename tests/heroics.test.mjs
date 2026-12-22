@@ -73,7 +73,7 @@ test('Thunderhawk tracks movement and stops dealing damage through cover',()=>{
  place(p,{x:-3,z:13})
  const e=mob('guard',-3,10)
  e.root=9;cast(5,e);tick(.2)
- const hp=e.hp;assert(e.marks.get(p.id))
+ const hp=e.hp;assert(p.buffs.tailwind);assert(!e.marks.has(p.id))
  e.x=-6;e.z=13;tick(1)
  assert.equal(e.hp,hp)
  e.x=-3;e.z=7;tick(1.05)
@@ -96,7 +96,7 @@ test('class combos refresh, echo, heal and grant the next shot without focus',()
  }
  {
   const {p,cast,mob,tick}=trial(3);const e=mob('king',0,8)
-  p.dx=1;const normal=speed(p);cast(0,e);assert(speed(p)>normal)
+  p.dx=1;p.moveTime=.2;tick(.05);const normal=speed(p);cast(0,e);assert(speed(p)>normal)
   tick(.7);cast(3);tick(.7);p.energy=0;cast(1,e)
   assert(!p.buffs.quiver&&p.cd[1]>0);assert.equal(p.energy,0)
  }

@@ -2,6 +2,7 @@ mod ambience;
 mod arts;
 mod brush;
 mod casts;
+mod paths;
 mod telegraph;
 use self::brush::*;
 use super::{camera::Camera, mesh::Batch};

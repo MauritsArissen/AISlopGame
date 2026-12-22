@@ -21,6 +21,16 @@ pub(super) struct PendingCast {
 }
 
 impl Hero {
+    pub fn path<'a>(&self, r: &'a Rules) -> &'a crate::content::Specialization {
+        &r.paths[self.c][self.spec.min(1)]
+    }
+    pub fn rank(&self, id: usize) -> usize {
+        if self.learned.contains(&id) {
+            self.ranks[id].clamp(1, 4)
+        } else {
+            0
+        }
+    }
     pub fn bound_spell(&self, key: usize) -> Option<usize> {
         let id = self
             .bar
@@ -104,7 +114,7 @@ impl Game {
             || !p.learned.contains(&q.id)
             || p.silenced(q.id)
             || !self.online
-            || (r.spellbooks[p.c][q.id].aim == "enemy" && !self.has_enemy())
+            || (p.path(r).spells[q.id].aim == "enemy" && !self.has_enemy())
         {
             self.queued = None;
             return;
@@ -148,7 +158,7 @@ impl Game {
         self.cancel_cast();
         self.next_cast = self.time + 0.22;
         let p = &self.snapshot.me;
-        let Some(spell) = r.spellbooks[p.c].get(id) else {
+        let Some(spell) = p.path(r).spells.get(id) else {
             return;
         };
         let problem = if p.level < spell.level {

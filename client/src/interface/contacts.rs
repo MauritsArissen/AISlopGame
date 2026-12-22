@@ -137,6 +137,7 @@ impl Hud {
         };
         let rules = ui.rules;
         let class = &rules.classes[peer.c];
+        let path = &rules.paths[peer.c][peer.spec.min(1)];
         ui.title(
             r.min + v(26., 34.),
             LEFT,
@@ -147,7 +148,10 @@ impl Hud {
         ui.title(
             r.right_top() - v(75., -34.),
             RIGHT,
-            format!("Level {}  ·  {}", peer.level, class.name),
+            format!(
+                "{}  ·  {}  ·  {} {}",
+                peer.level, class.name, path.name, path.role
+            ),
             17.,
             hex(&class.color),
         );

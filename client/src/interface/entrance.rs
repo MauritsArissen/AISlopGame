@@ -13,6 +13,7 @@ pub struct Entrance {
     pub selected: Option<usize>,
     pub creating: bool,
     pub class: usize,
+    pub spec: usize,
     pub style: usize,
     pub customizing: bool,
     pub full: bool,
@@ -32,6 +33,7 @@ impl Default for Entrance {
             selected: None,
             creating: false,
             class: 0,
+            spec: 0,
             style: 0,
             customizing: false,
             full: false,
@@ -314,9 +316,12 @@ impl Entrance {
                     &Look::hero(i, self.style),
                     self.class == i,
                     &class.name,
-                    &class.role,
+                    &format!("{}   ·   {}", class.role, ui.rules.paths[i][1].role),
                     hex(&class.color),
                 ) {
+                    if self.class != i {
+                        self.spec = 0;
+                    }
                     self.class = i;
                     self.legacy = false;
                     self.angle = -0.125;
@@ -359,7 +364,8 @@ impl Entrance {
             for (i, hero) in g.heroes.iter().enumerate() {
                 let class = &ui.rules.classes[hero.c];
                 let row = box_at(left, y + 226. + i as f32 * 74., 347., 67.);
-                let sub = format!("Level {}  ·  {}", hero.level, class.name);
+                let path = &ui.rules.paths[hero.c][hero.spec.min(1)];
+                let sub = format!("{}  ·  {}  ·  {}", hero.level, class.name, path.role);
                 if self.choice_row(
                     ui,
                     row,
@@ -420,17 +426,30 @@ impl Entrance {
             }
         } else {
             ui.title(pt(right, y + 246.), LEFT, &class.name, 37., GOLD);
+            let spec = if create {
+                self.spec
+            } else {
+                g.heroes[self.selected.unwrap_or_default()].spec.min(1)
+            };
+            let paths = &ui.rules.paths[chosen.class];
+            let path = &paths[spec];
             ui.label(
                 pt(right, y + 286.),
                 LEFT,
-                class.weapon.to_uppercase(),
+                format!("{}   ·   {} {}", class.weapon, path.name, path.role),
                 15.,
                 hex(&class.color),
             );
-            ui.wrap(pt(right, y + 307.), 331., &class.intro, serif(16.), PALE);
+            ui.wrap(
+                pt(right, y + 307.),
+                331.,
+                if spec == 0 { &class.intro } else { &path.note },
+                serif(16.),
+                PALE,
+            );
             ui.rule(right, y + 395., 331.);
             ui.label(pt(right, y + 421.), LEFT, "STARTING SPELLS", 13., GOLD);
-            let book = &ui.rules.spellbooks[chosen.class];
+            let book = &path.spells;
             ui.label(pt(right, y + 563.), LEFT, "FREE LESSONS", 13., GOLD);
             if let Some(npc) = ui
                 .rules
@@ -448,12 +467,19 @@ impl Entrance {
                 if ability.aim == "ground" {
                     ui.label(pt(right + 327., r.center().y), RIGHT, "Area", 13., GOLD);
                 }
-                ui.ability_tip(box_at(r.min.x, r.min.y, 332., 40.), chosen.class, i);
+                ui.ability_tip(box_at(r.min.x, r.min.y, 332., 40.), chosen.class, spec, i);
+            }
+            for (i, p) in paths.iter().enumerate() {
+                let rect = box_at(right + i as f32 * 170., y + 692., 161., 39.);
+                if ui.button(rect, &p.name, i == spec, create) {
+                    self.spec = i;
+                }
+                ui.hint(rect, &format!("{}  ·  {}", p.name, p.role), &p.note, GOLD);
             }
             ui.label(
-                pt(right, y + 707.),
+                pt(right, y + 752.),
                 LEFT,
-                "K  ·  Spellbook       N  ·  Talents",
+                "Switch paths freely in Talents  ·  N",
                 14.,
                 PALE,
             );
@@ -545,7 +571,13 @@ impl Entrance {
             can,
         ) || enter && can
         {
-            g.enter(&text, &chosen, create && !self.legacy, &self.claim);
+            g.enter(
+                &text,
+                &chosen,
+                self.spec,
+                create && !self.legacy,
+                &self.claim,
+            );
             self.claim.clear()
         }
         if !g.error.is_empty() {

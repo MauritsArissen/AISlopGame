@@ -466,11 +466,11 @@ impl Ink<'_> {
         self.title(rect.min + v(pad, 24.), LEFT, name, 17., c);
         self.p().galley(rect.min + v(pad, 41.), g, PALE);
     }
-    pub fn ability_tip(&mut self, rect: Rect, c: usize, i: usize) {
+    pub fn ability_tip(&mut self, rect: Rect, c: usize, spec: usize, i: usize) {
         if !self.under(rect) {
             return;
         }
-        let spell = &self.rules.spellbooks[c][i];
+        let spell = &self.rules.paths[c][spec].spells[i];
         self.hint(
             rect,
             &spell.name,

@@ -91,11 +91,11 @@ test('Thornkeeper healing, pet, roots and party revival respect group range',()=
  assert(ally.hp>0);assert.equal(ally.dead,0);assert.equal(other.hp,0)
  tick(16);assert.equal(p.pet,null)
 })
-test('Stormstrider consumes marks, chains twice, roots, resets and pulses five times',()=>{
+test('Stormstrider rides Tailwind, chains without marks, roots, resets and pulses five times',()=>{
  const {p,cast,tick,mob,enemy,messages}=fight(3)
  const a=mob('guard',1,10),b=mob('guard',-1,10)
- p.dx=.7;p.energy=60
- cast(0);assert.equal(p.energy,58);assert(enemy.marks.has(p.id))
+ p.dx=.7;p.moveTime=.2;tick(.05);p.energy=60
+ cast(0);assert.equal(p.energy,58);assert(p.buffs.tailwind);assert(!enemy.marks.has(p.id))
  tick(.7);cast(1);assert(!enemy.marks.has(p.id))
  assert(a.hp<a.maxHp&&b.hp<b.maxHp)
  tick(.7);cast(2);assert(enemy.root&&a.root&&b.root)

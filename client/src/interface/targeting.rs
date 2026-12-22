@@ -46,7 +46,7 @@ impl Hud {
         let Some(at) = intersect(cam, mouse, ui.screen, t) else {
             return;
         };
-        let spell = &ui.rules.spellbooks[g.snapshot.me.c][id];
+        let spell = &g.snapshot.me.path(ui.rules).spells[id];
         let distance = at.distance(g.driver.pos);
         let valid = distance <= spell.range
             && t.bounds.contains(at)

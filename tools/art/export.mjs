@@ -46,7 +46,7 @@ import {details,crossing} from './world/props.mjs'
 import * as world from '../../shared/world.mjs'
 import * as rules from '../../shared/classes.mjs'
 import * as content from '../../shared/content.mjs'
-import {spellbooks,talentTrees} from '../../shared/spellbook.mjs'
+import {pathsByClass} from '../../shared/spellbook.mjs'
 import {bonuses} from '../../shared/catalog/vestments.mjs'
 import {guilds,barding} from '../../shared/catalog/guilds.mjs'
 import {actorFields} from '../../shared/protocol.mjs'
@@ -275,7 +275,7 @@ for(const {name,x,y,z,yaw,kind,room} of [...buildings,{name:'town',x:0,y:0,z:0,y
 import {districts} from '../../shared/world/highroads.mjs'
 const data={
  districts,lights,roofs:world.roofs,
- version:VERSION,styles,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
+ version:VERSION,styles,paths:pathsByClass,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
  slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,bonuses,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,chance_drops:content.chanceDrops,
  platforms:world.platforms.map(({t,x,z,w,d,stairs})=>{

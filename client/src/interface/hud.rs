@@ -99,7 +99,7 @@ impl Hud {
         if self.panel == Panel::None {
             self.danger(ui, g, t);
             if let Some(id) = g.view.aiming {
-                let spell = &r.spellbooks[g.snapshot.me.c][id];
+                let spell = &g.snapshot.me.path(r).spells[id];
                 let banner = center(x, y - 165., 529., 52.);
                 ui.p().rect_filled(banner, 4., alpha(SHADE, 213));
                 ui.border(banner, 1., RIM);

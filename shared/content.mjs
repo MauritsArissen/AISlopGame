@@ -236,6 +236,10 @@ export function destinations(p,q,monsters,resources){
 export function stats(p){
  const cl=CLASSES[p.c],l=p.level-1,bonus=setBonus(p.gear)
  let hp=cl.maxHp+l*18+p.talents[0]*28+bonus.hp,armor=cl.armor+l+p.talents[0]*4+bonus.armor,capacity=16
+ if(p.spec===1){
+  if(p.c===4){hp+=42;armor+=9}
+  if(p.c===0||p.c===6){hp-=27;armor-=6}
+ }
  let strength=cl.strength+l,agility=cl.agility+l,intellect=cl.intellect+2*l
  let training=p.talents[1]*4+(p.fed>0?6:0)+bonus.power
  for(const [slot,id] of Object.entries(p.gear)){

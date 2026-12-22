@@ -4,7 +4,7 @@ import {dist,spawns} from '../../shared/world.mjs'
 import {manaRate} from '../../shared/attributes.mjs'
 import {peerFields} from '../../shared/protocol.mjs'
 import {attach,saveFields} from './character.mjs'
-import {train,bind,learn} from './loadout.mjs'
+import {train,bind,learn,specialize} from './loadout.mjs'
 import {claim} from './loot.mjs'
 import {economy} from './economy.mjs'
 import {visitInn,hearth,hospitality} from './inns.mjs'
@@ -82,6 +82,7 @@ export class Realm{
     if(p.combat||p.home)return p.fail('Cannot return yet.')
     home(p);p.home=p.gear.charm==='mariner'?45:p.gear.charm==='hour'?30:90;this.fx('home',p,p);return
    case 'loot':return claim(this,p,m)
+   case 'specialize':return specialize(this,p,m)
    case 'learn':return learn(p,m)
    case 'talent':case 'respec':return train(p,m)
    case 'cast':return cast(this,p,m)

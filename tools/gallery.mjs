@@ -62,6 +62,39 @@ add('postwalk',{world:false,c:2,yaw:1.24,pitch:.16,distance:5.61,setup:({realm,p
  return {target:t,cast:()=>tick(.19)}
 },age:.172})
 add('trainer',{panel:'Talk',npc:'auden',novice:true,heroState:{level:2,coins:31}})
+for(let c=0;c<7;c++)for(let spec=0;spec<2;spec++){
+ const study={c,spec,style:c%2,world:false,heroState:{spec,level:15,ranks:[4,4,3,3,3,3,2,2,1,1],talents:[2,3,2,2,2,0,1,1,0]}}
+ add('path'+c+spec,{...study,panel:'Book',page:1})
+ add('guide'+c+spec,{...study,panel:'Book'})
+ add('choice'+c+spec,{...study,creation:c})
+}
+add('ranks',{c:5,spec:1,panel:'Talk',npc:npcs.find(n=>n.trainer===5).id,world:false,heroState:{spec:1,level:13,ranks:[3,3,2,2,1,1,1,1,1,1]}})
+for(const [c,name] of ['sunmirror','reprise','strangler','rescuekite','parry','wave','vent'].entries()){
+ for(const [suffix,age] of [['',.684],['-early',.51],['-late',.832]]){
+  add(name+suffix,{c,style:c%2,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:6.4,pitch:.286,yaw:c===6?.49:.224,
+   heroState:{level:18,spec:1,ranks:Array(10).fill(4)},setup:({add,mob,join,place,send,realm},p)=>{
+    const ally=c===1||c===3,close=[0,4,6].includes(c)
+    const target=ally?add('Marin',0):mob('guard',close?1.6:1.04,close?-30.4:-34.5)
+    if(ally){place(target,{x:1.3,z:-33.4});target.angle=3.0;join(p,target);target.hp=15}
+    if(c===1)mob('guard',-3.1,-33).marks.set(p.id,{count:3,time:6})
+    if(c===3)grant(realm,p,'tailwind',4)
+    if(c===4)target.marks.set(p.id,{count:3,time:6})
+    if([5,6].includes(c))p.charge=3
+    return {target,cast:()=>send(p,'cast',{slot:1,target:target.id})}
+   }
+  })
+ }
+}
+add('partyroles',{c:3,world:false,point:[0,-28],distance:6.1,pitch:.16,age:.645,gear:{weapon:'star3'},heroState:{spec:1},setup:({add,place,join,send,realm},p)=>{
+ const friends=[['Marin',0,0,-1.85,-32],['Liora',1,0,1.9,-31],['Kit',4,1,.2,-33]]
+ const crew=friends.map(([name,c,spec,x,z])=>{
+  const q=add(name,c,c%2);q.spec=spec;q.level=12;q.gear.weapon='star'+q.c;place(q,{x,z});q.refresh()
+  q.hp=q.maxHp*.55;q.angle=Math.PI*.94;p.inviteCd=0;join(p,q)
+  return q
+ })
+ grant(realm,p,'tailwind',4)
+ return {target:crew[0],cast:()=>send(p,'cast',{slot:1,target:crew[0].id})}
+}})
 add('firstbook',{panel:'Book',novice:true,heroState:{level:1,coins:24}})
 add('postal',{c:3,panel:'Talk',npc:'flint'})
 add('quill',{panel:'Talk',npc:'nibs',heroState:{done:['vote']}})
@@ -277,7 +310,8 @@ for(const [name,c,slot,age] of [
   setup:({realm,mob,send},p)=>{
    const target=mob('guard',1.45,-35.2)
    mob('wolf',4.2,-34.2);mob('boar',-1.5,-35.9)
-   target.marks.set(p.id,{count:3,time:6})
+   if(c===1)target.marks.set(p.id,{count:3,time:6})
+   if(c===3)grant(realm,p,'tailwind',4)
    return {target,cast:()=>{
     send(p,'cast',{slot,target:target.id})
     if(slot===4||slot===5)realm.tick(.05)

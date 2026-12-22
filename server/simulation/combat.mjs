@@ -3,9 +3,11 @@ import {teleport} from './movement.mjs'
 import {dist,move,beasts,bosses,solid,inside,lineOfSight} from '../../shared/world.mjs'
 import {windup,resolveAttack} from './encounters.mjs'
 import {approach,chase,homeward,wander} from './navigation.mjs'
-import {spellbooks} from '../../shared/spellbook.mjs'
+import {pathFor} from '../../shared/spellbook.mjs'
+import {castValues} from '../../shared/ranks.mjs'
+import {discipline} from './disciplines.mjs'
 import {grant,rewind} from './buffs.mjs'
-import {focus,hit,heal,hurt,around,stun,mark,pull,taunt,members,location,shield,wounded} from './impact.mjs'
+import {focus,hit,heal,hurt,around,taunt,members,location,patients} from './impact.mjs'
 import {calling,tideTick} from './callings.mjs'
 import {art,artTick} from './arts.mjs'
 
@@ -15,62 +17,69 @@ export function spawn(s,i){
  return {...s,id:'e'+i,name,face,level,maxHp,hp:maxHp,damage,home:s,boss:bosses.includes(s.type),angle:i*2.4,
   cd:1,root:0,stun:0,taunt:0,recover:0,threat:new Map(),contributors:new Set(),marks:new Map(),victim:null,cast:null,next:5,walk:false,route:null,returning:false,blocked:0}
 }
-function pulse(r,p,kind,center,times,target){
- r.pulses.push({p,kind,center,times,target,delay:0})
-}
 export function pulses(r,dt){
  r.pulses=r.pulses.filter(s=>{
-  const {p,kind,center,target}=s
+  const {p,kind,center,target,scale=1}=s
   if(!p.hp||!r.players.has(p.id))return false
   if(kind>=40)return tideTick(r,s,dt)
   if(kind>=24)return artTick(r,s,dt)
   if((s.delay-=dt)>0)return true
   s.delay+=1
   if(kind===23){
-   if(!target.hp||dist(p,target)>32)return false
+   if(!target.hp||dist(p,target)>32||p.spec===1&&!members(p).includes(target))return false
    if(lineOfSight(p,target)){
     r.fx('dive',p,target,{turn:s.times})
-    mark(target,p);hit(r,p,target,1.35)
-    const neighbor=around(r,target,6).find(e=>e!==target)
-    if(neighbor){mark(neighbor,p);r.fx('arc',target,neighbor);hit(r,p,neighbor,.55)}
+    if(p.spec===1){
+     heal(r,p,target,p.healingPower*1.4*scale)
+     const ally=patients(p,target,6,target)[0]
+     if(ally){r.fx('arc',target,ally);heal(r,p,ally,p.healingPower*.7*scale)}
+    }else{
+     grant(r,p,'tailwind',4)
+     hit(r,p,target,1.35*scale)
+     const neighbor=around(r,target,6).find(e=>e!==target)
+     if(neighbor){r.fx('arc',target,neighbor);hit(r,p,neighbor,.55*scale)}
+    }
    }
   }else if(kind===19){
    r.fx('storm',p,center)
-   for(let a of around(r,center,7)){mark(a,p);hit(r,p,a,1.05)}
+   for(const a of around(r,center,7)){
+    if(s.times===5)a.root=Math.max(a.root,3)
+    hit(r,p,a,1.05*scale)
+   }
   }else if(kind===11){
-   if(members(p).includes(target)&&dist(p,target)<=25&&lineOfSight(p,target))heal(r,p,target,p.healingPower*.45)
+   if(members(p).includes(target)&&dist(p,target)<=25&&lineOfSight(p,target))heal(r,p,target,p.healingPower*.45*scale)
   }else{
    r.fx('bloom',p,p,{kind})
-   for(let f of members(p))if(dist(p,f)<13&&lineOfSight(p,f))heal(r,p,f,p.healingPower*(kind===4?.57:.8),kind===14)
+   for(let f of members(p))if(dist(p,f)<13&&lineOfSight(p,f))heal(r,p,f,p.healingPower*scale*(kind===4?.57:.8),kind===14)
   }
   return --s.times>0
  })
 }
-function heroic(r,p,to,k,from,cd){
+function heroic(r,p,to,from,{k,cd,scale,duration}){
  p.special=cd
  switch(k){
   case 20:{
    const d=dist(p,to)
    if(d>1.3){move(p,(to.x-p.x)*(1-1.3/d),(to.z-p.z)*(1-1.3/d));teleport(p)}
-   grant(r,p,'relay',8);grant(r,to,'relay',8)
+   grant(r,p,'relay',8+duration);grant(r,to,'relay',8+duration)
+   if(p.spec===1){p.charge=3;break}
    for(let foe of around(r,p,6))if(foe.threat.size)taunt(foe,p,6)
    break
   }
-  case 21:p.anchor={...from,hp:p.hp,energy:p.energy};grant(r,p,'borrowed',7);break
-  case 22:grant(r,to,'seed',12);break
-  case 23:grant(r,p,'hawk',3);pulse(r,p,k,null,3,to);break
+  case 21:p.anchor={...from,hp:p.hp,energy:p.energy};grant(r,p,'borrowed',7+duration);break
+  case 22:grant(r,to,'seed',12+duration);break
+  case 23:grant(r,p,'hawk',3);r.pulses.push({p,kind:k,target:to,times:3,delay:0,scale});break
  }
 }
 export function cast(r,p,m){
- const i=m.slot
- if(!Number.isInteger(i)||i<0||i>=spellbooks[p.c].length||p.gcd>0)return
+ const i=m.slot,book=pathFor(p).spells
+ if(!Number.isInteger(i)||i<0||i>=book.length||p.gcd>0)return
  if(!p.learned.includes(i))return p.fail('Visit your class trainer in Bellhaven to learn this spell.')
  if(p.buffs.silence&&i!==0&&!((p.c===2||p.c===5)&&i===7))return p.fail('Hushed. Use your basic attack.')
  if(i===5&&p.c===1&&rewind(r,p))return
  if(i===5?p.special>0:p.cd[i]>0)return
- const spell=spellbooks[p.c][i]
- const {k,level,range,aim}=spell
- const cd=spell.cd*(i===7||i===8?1-.06*p.talents[5]:1)
+ const spell=castValues(book[i],p)
+ const {k,level,range,aim,cd}=spell
  const cost=k===16&&p.buffs.quiver?0:spell.cost
  if(p.level<level)return p.fail('Requires level '+level+'.')
  if(p.energy<cost)return p.fail('Not enough mana.')
@@ -92,74 +101,11 @@ export function cast(r,p,m){
  if(i===0&&p.gear.ring==='quillband')focus(p,1)
  if(p!==a)p.angle=Math.atan2(a.x-p.x,a.z-p.z)
  const from=location(p)
- r.fx('cast',p,a,{k,from,...(aim==='ground'?{radius:spell.radius}:{})})
+ r.fx('cast',p,a,{k,from,...(p.spec?{spec:p.spec,rank:spell.rank}:{}),...(aim==='ground'?{radius:spell.radius}:{})})
  if(k>=40)return calling(r,p,a,spell)
- if(i===5)return heroic(r,p,a,k,from,cd)
+ if(i===5)return heroic(r,p,a,from,spell)
  if(i>=6)return art(r,p,a,spell)
- switch(k){
-  case 0:
-   if(p.charge>=2)for(const member of members(p))if(dist(p,member)<=14&&lineOfSight(p,member))grant(r,member,'corona',6)
-   hit(r,p,a,1.25+p.charge*.4);heal(r,p,p,p.healingPower*p.charge*.5);p.charge=p.talents[7]&&p.charge>=2?1:0
-   break
-  case 1:p.barrier=p.physical*3.5;p.guard=7;break
-  case 2:
-   if(a.boss)p.charge=Math.min(3,p.charge+1)
-   else pull(a,p,1.8)
-   if(p.talents[8])p.cd[1]=Math.max(0,p.cd[1]-4)
-   taunt(a,p,5);hit(r,p,a,.9);break
-  case 3:for(let e of around(r,p,8)){if(e.cast)p.cd[1]=0;taunt(e,p,6);stun(e,1);hit(r,p,e,1.6)}break
-  case 4:p.charge=3;grant(r,p,'sunrise',9);pulse(r,p,k,p,9);break
-  case 5:
-   mark(a,p);hit(r,p,a,1.05)
-   if(a.hp&&(p.echoes||p.buffs.refraction)){
-    if(p.echoes){p.echoes--;if(!p.echoes){delete p.buffs.midnight;delete p.buffs.parallax}}
-    else delete p.buffs.refraction
-    r.fx('echo',p,a,{k});mark(a,p);hit(r,p,a,1.05)
-   }
-   break
-  case 6:{
-   let n=a.marks.get(p.id)?.count||0
-   a.marks.delete(p.id)
-   if(n===3){grant(r,p,'refraction',8);p.cd[2]=0}
-   for(let e of around(r,a,5))hit(r,p,e,(.9+1.1*n)*(a===e?1:.5))
-   if(p.talents[7]&&a.hp)mark(a,p)
-   break
-  }
-  case 7:case 18:{
-   const d=k===7?7:6
-   if(p.talents[6])shield(p,(p.c===1?p.spellPower:p.physical)*1.5,5)
-   if(k===7&&p.talents[8])p.cd[1]=0
-   if(k===7){grant(r,p,'refraction',6);for(let e of around(r,p,5))stun(e,2)}
-   else{p.haste=6;p.cd[1]=0;grant(r,p,'quiver',5)}
-   move(p,-Math.sin(p.angle)*d,-Math.cos(p.angle)*d);teleport(p);break
-  }
-  case 8:for(let e of around(r,a,7)){pull(e,a,1);mark(e,p,2);hit(r,p,e,1.45)}break
-  case 9:delete p.buffs.parallax;p.echoes=3;grant(r,p,'midnight',14);p.cd=p.cd.map((v,id)=>id===4?v:0);heal(r,p,p,p.maxHp*.3);break
-  case 10:{
-   const f=wounded(p)
-   const hp=a.hp
-   hit(r,p,a,1.05);heal(r,p,f,(hp-a.hp)*(p.talents[7]&&a.root?.6:.3))
-   for(let v of members(p))if(v.buffs.petals&&dist(p,v)<=20&&lineOfSight(p,v))heal(r,p,v,(hp-a.hp)*.24)
-   if(p.pet)p.pet.target=a.id
-   break
-  }
-  case 11:if(p.talents[6])grant(r,a,'bark',4);heal(r,p,a,p.healingPower*1.8);grant(r,a,'petals',8);pulse(r,p,k,null,4,a);break
-  case 12:p.pet={...location(p),target:a.id,time:16,cd:0,angle:p.angle,id:'w'+p.id,hp:p.spellPower*5};break
-  case 13:for(let e of around(r,a,6)){e.root=5;hit(r,p,e,1.25);focus(p,8)}
-   if(p.pet){grant(r,p,'wild',6);if(p.talents[8])p.pet.time+=6}break
-  case 14:pulse(r,p,k,p,7);break
-  case 15:mark(a,p);hit(r,p,a,1);if(p.dx||p.dz){if(p.talents[8])p.cd[6]=Math.max(0,p.cd[6]-2);focus(p,2);grant(r,p,'tailwind',4)}break
-  case 16:{
-   let charged=a.marks.delete(p.id)
-   delete p.buffs.quiver
-   hit(r,p,a,charged?3.4:1.7)
-   if(charged&&p.talents[7]&&a.hp)mark(a,p)
-   if(charged)for(let e of around(r,a,8).filter(e=>e!==a).slice(0,p.buffs.tailwind?3:2)){r.fx('arc',a,e);hit(r,p,e,1.7)}
-   break
-  }
-  case 17:for(let e of around(r,a,4)){e.root=4;mark(e,p);hit(r,p,e,.8)}break
-  case 19:pulse(r,p,k,location(a),5);break
- }
+ return discipline(r,p,a,spell)
 }
 export function petTick(r,p,dt){
  const w=p.pet
@@ -173,7 +119,7 @@ export function petTick(r,p,dt){
  w.angle=Math.atan2(to.x-w.x,to.z-w.z)
  w.walk=false
  if(d>1.45||!lineOfSight(w,to))approach(w,to,10*dt,r.time)
- else if(a&&w.cd<=0){w.cd=p.buffs.wild?.5:1;r.fx('fang',w,a);hit(r,p,a,.59)}
+ else if(a&&w.cd<=0){w.cd=p.buffs.wild?.5:1;r.fx('fang',w,a);hit(r,p,a,(w.scale||1)*(p.spec===1?(a.root?1.35:.8):.59))}
 }
 function reset(a,respawn=false){
  a.victim=null;a.marks.clear();a.threat.clear();a.contributors.clear()

@@ -218,6 +218,8 @@ fn first_session_through_native_interface() {
     p.click(1177., 542.);
     p.until(|g| g.mode == Mode::Heroes);
     p.click(249., 365.);
+    p.click(1425., 709.);
+    assert_eq!(p.ui.entrance.spec, 1);
     p.click(878., 769.);
     p.click(1420., 171.);
     assert!(p.ui.entrance.customizing);
@@ -234,6 +236,8 @@ fn first_session_through_native_interface() {
     p.click(933., 834.);
     p.until(|g| g.mode == Mode::World);
     assert_eq!(p.game.snapshot.me.name, "Ivory");
+    assert_eq!(p.game.snapshot.me.spec, 1);
+    assert_eq!(p.game.snapshot.me.path(&p.r).spells[1].aim, "ally");
     assert_eq!(p.game.snapshot.me.c, 1);
     assert_eq!(p.game.snapshot.me.style, 1);
     assert_eq!(p.game.snapshot.me.look().appearance, Some(design));
@@ -290,6 +294,10 @@ fn first_session_through_native_interface() {
     p.until(|g| g.snapshot.me.bar[8] == "s:2");
     p.press(Key::N);
     assert_eq!(p.ui.hud.page, 1);
+    p.click(412., 236.);
+    p.until(|g| g.snapshot.me.spec == 0);
+    assert_eq!(p.game.snapshot.me.path(&p.r).spells[1].aim, "enemy");
+    assert_eq!(p.game.snapshot.me.bar[8], "s:2");
     p.press(Key::Escape);
     p.drag((977., 820.), (795., 820.));
     p.until(|g| g.snapshot.me.bar[5] == "s:2" && g.snapshot.me.bar[8].is_empty());
@@ -471,7 +479,7 @@ fn multiplayer_frame_actions_and_custom_layout() {
     p.game.login("UiChecks", "local-secret-ui".into(), true);
     p.until(|g| g.mode == Mode::Heroes);
     p.game
-        .enter("Marin", &crate::actors::Look::hero(0, 0), true, "");
+        .enter("Marin", &crate::actors::Look::hero(0, 0), 0, true, "");
     p.until(|g| g.mode == Mode::World);
     let me = p.game.snapshot.me.id.clone();
     p.press(Key::B);
@@ -528,7 +536,7 @@ fn multiplayer_frame_actions_and_custom_layout() {
     p.peer
         .as_mut()
         .unwrap()
-        .enter("Liora", &crate::actors::Look::hero(1, 1), true, "");
+        .enter("Liora", &crate::actors::Look::hero(1, 1), 0, true, "");
     p.wait_peer(|g| g.mode == Mode::World);
     let other = p.peer.as_ref().unwrap().snapshot.me.id.clone();
     p.until(|g| g.actors.all.contains_key(&other));
