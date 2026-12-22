@@ -130,7 +130,14 @@ impl Studio {
                 focus.y -= 0.075;
                 (focus, focus + vec3(0., 0.055, 2.25), 0.435)
             } else if req.full {
-                (vec3(0., 1.16, 0.), vec3(0., 1.36, 5.49), 0.481)
+                let tall =
+                    look.gear.contains_key("head") && !look.appearance.is_some_and(|p| p.hide);
+                let height = if tall { 1.222 } else { 1.16 };
+                (
+                    vec3(0., height, 0.),
+                    vec3(0., height + 0.20, 5.49),
+                    if tall { 0.502 } else { 0.481 },
+                )
             } else {
                 let focus = rotation.transform_point3(look.joint(r, &pose));
                 (

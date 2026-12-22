@@ -1,10 +1,10 @@
 import {guildItems} from './catalog/guilds.mjs'
-import {vestments,setBonus} from './catalog/vestments.mjs'
-import {weapons} from './catalog/armory.mjs'
+import {vestments,setBonus,fieldOutfits} from './catalog/vestments.mjs'
+import {weapons,fieldArm} from './catalog/armory.mjs'
 import {provisions,sustenance} from './catalog/provisions.mjs'
 import {workbench} from './catalog/workbench.mjs'
 import {heirlooms} from './catalog/heirlooms.mjs'
-import {castoffs} from './catalog/castoffs.mjs'
+import {castoffs,junkDrops} from './catalog/castoffs.mjs'
 import {materials,trades} from './catalog/harvest.mjs'
 export {trades}
 import {passes,questDrops as passDrops} from './passes.mjs'
@@ -23,6 +23,21 @@ export const guaranteedDrops=Object.fromEntries(Object.entries(beasts).map(([typ
  const material=stats[6],bonus=guaranteedPrize(type)
  const byproducts=stats[1]===18?['fleece']:[]
  return [type,[...new Set([material,...byproducts,...(bonus?[bonus]:[])])]]
+}))
+// Use the very same reward pools for the guide and the actual loot roll.
+// A fixed boss prize replaces the extra random prize, never the salvage.
+function prizes(type){
+ const fixed=guaranteedPrize(type)
+ if(fixed)return [[1,fixed]]
+ return [...(beasts[type][2]>=7?[[.12,'amethyst']]:[[.025,'signet'],[.075,'jade']]),[.135,'potion'],[1,beasts[type][6]]]
+}
+const pools=Object.fromEntries(Object.keys(beasts).map(type=>[type,prizes(type)]))
+export const bonusPrize=(type,roll)=>pools[type].find(([end])=>roll<end)[1]
+export const chanceDrops=Object.fromEntries(Object.keys(beasts).map(type=>{
+ const level=beasts[type][2],boss=bosses.includes(type)
+ const extras=[...pools[type].map(r=>r[1]),...(junkDrops[type]||[])]
+ if(level>=3)extras.push(...fieldOutfits(level,boss),...CLASSES.map((_,c)=>fieldArm(c,level,boss)))
+ return [type,[...new Set(extras.filter(id=>!guaranteedDrops[type].includes(id)))]]
 }))
 export const items={}
 function item(id,name,icon,q,price,details={}){

@@ -9,7 +9,7 @@ use serde_json::json;
 fn compatible(item: &Item, p: &Hero) -> bool {
     item.c.is_none_or(|c| c == p.c)
 }
-fn usable(item: &Item) -> bool {
+pub(super) fn usable(item: &Item) -> bool {
     !item.slot.is_empty()
         || item.heal > 0.
         || item.focus > 0
@@ -17,7 +17,7 @@ fn usable(item: &Item) -> bool {
         || !item.buff.is_empty()
         || !item.tool.is_empty()
 }
-fn item_kind(item: &Item) -> &str {
+pub(super) fn item_kind(item: &Item) -> &str {
     if !item.slot.is_empty() {
         slot_name(&item.slot)
     } else if item.junk {
@@ -40,7 +40,7 @@ fn item_kind(item: &Item) -> &str {
         "Reagent"
     }
 }
-fn bonus(item: &Item) -> String {
+pub(super) fn bonus(item: &Item) -> String {
     let mut details = vec![];
     for (n, title) in [
         (item.power, "power"),
@@ -133,6 +133,25 @@ impl Hud {
         ui.panel(right);
         let a = right.min;
         ui.title(a + v(25., 34.), LEFT, title, 24., GOLD);
+        if !vendor
+            && ui.button(
+                box_at(a.x + 129., a.y + 17., 149., 35.),
+                "Item guide  [I]",
+                false,
+                true,
+            )
+        {
+            let id = if self.item.is_empty() {
+                p.gear.get(&self.selected_slot).cloned().unwrap_or_default()
+            } else {
+                self.item.clone()
+            };
+            self.open(g, Panel::Guide);
+            if r.items.contains_key(&id) {
+                self.guide.jump(id)
+            }
+            return;
+        }
         ui.label(
             right.right_top() + v(-75., 34.),
             RIGHT,
@@ -542,13 +561,13 @@ impl Hud {
             .get(id)
             .filter(|it| !it.slot.is_empty() && compatible(it, p));
         let mut look = p.look();
-        let blank = Item::default();
-        let mut old = &blank;
-        let new = trying.unwrap_or(&blank);
-        if let Some(it) = trying
-            && let Some(prev) = look.gear.insert(it.slot.clone(), id.into())
-        {
-            old = &r.items[&prev]
+        if let Some(it) = trying {
+            look.gear.insert(it.slot.clone(), id.into());
+        }
+        let old = r.outfit(&p.gear);
+        let new = r.outfit(&look.gear);
+        if trying.is_some_and(|it| it.slot == "shirt") {
+            look.gear.remove("chest");
         }
         ui.panel(left);
         let a = left.min;
@@ -678,10 +697,10 @@ impl Hud {
         }
         ui.rule(a.x + 12., a.y + 542., left.width() - 24.);
         for (i, (label, current, before, after)) in [
-            ("Health", p.max_hp as u32, old.hp, new.hp),
-            ("Power", p.power, old.power, new.power),
-            ("Armor", p.armor, old.armor, new.armor),
-            ("Bag slots", p.capacity as u32, old.slots, new.slots),
+            ("Health", p.max_hp as u32, old[0], new[0]),
+            ("Power", p.power, old[1], new[1]),
+            ("Armor", p.armor, old[2], new[2]),
+            ("Bag slots", p.capacity as u32, old[3], new[3]),
         ]
         .into_iter()
         .enumerate()

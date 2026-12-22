@@ -3,7 +3,7 @@ import {beasts,dist,lineOfSight} from '../../shared/world.mjs'
 import {fieldWardrobe} from '../../shared/catalog/vestments.mjs'
 import {fieldArm} from '../../shared/catalog/armory.mjs'
 import {junkDrops} from '../../shared/catalog/castoffs.mjs'
-import {items,questDrops,guaranteedPrize,guaranteedDrops} from '../../shared/content.mjs'
+import {items,questDrops,bonusPrize,guaranteedDrops} from '../../shared/content.mjs'
 import {levelCap} from '../../shared/classes.mjs'
 import {xp} from './character.mjs'
 import {advance,needsFind} from './quests.mjs'
@@ -12,12 +12,11 @@ import {add} from './inventory.mjs'
 // A find is bound to the current objective, does not fill a bag slot and
 // cannot be sold. The client can request a body, never its contents.
 export function reward(p,a,now){
- const [, , , , ,base,drop]=beasts[a.type]
+ const base=beasts[a.type][5]
  const gap=p.level-a.level
  const exp=p.level===levelCap?0:Math.round(base*(p.buffs.rested?1.25:1)*(p.buffs.solcake?1.1:1)*(p.gear.charm==='compass'?1.1:1)*(gap<=1?1:gap===2?.7:gap===3?.4:gap===4?.15:.04))
  p.kills++;xp(p,exp);advance(p,'kill',a.type)
- const rare=Math.random()
- const prize=guaranteedPrize(a.type)??(a.level>=7&&rare<.12?'amethyst':rare<.025?'signet':rare<.075?'jade':rare<.135?'potion':drop)
+ const prize=bonusPrize(a.type,Math.random())
  const goods=Object.fromEntries([...guaranteedDrops[a.type],prize].map(id=>[id,1]))
  if(a.level>=3&&Math.random()<(a.boss?.248:.021))goods[fieldArm(p.c,a.level,a.boss)]=1
  else if(a.level>=3&&Math.random()<(a.boss?.314:.039))goods[fieldWardrobe(a.level,a.boss)]=1

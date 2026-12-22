@@ -428,7 +428,10 @@ impl Hud {
         } else {
             quests.sort_by_key(|q| (!q.ready(p), q.id != "toll", &q.chain));
         }
-        if !quests.iter().any(|q| q.id == self.info) {
+        if let Some(position) = quests.iter().position(|q| q.id == self.info) {
+            self.offset = position / 8;
+        } else {
+            self.offset = 0;
             self.info = quests.first().map_or_else(String::new, |q| q.id.clone())
         }
         let old_page = self.offset;

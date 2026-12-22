@@ -16,6 +16,7 @@ pub enum Panel {
     Book,
     Trades,
     Guild,
+    Guide,
     Social,
     Map,
     Menu,
@@ -36,6 +37,7 @@ impl Panel {
             Self::Book => "Spellbook & talents",
             Self::Trades => "Professions",
             Self::Guild => "Guild orders",
+            Self::Guide => "Item guide",
             Self::Social => "Fellow travelers",
             Self::Map => "The Chimevale",
             Self::Menu => "Game menu",
@@ -88,6 +90,7 @@ impl Hud {
         }
         self.unit_menu = None;
         self.panel = p;
+        self.guide.focused = false;
         self.reflection = None;
         self.drag_binding = None;
         self.refund = false;
@@ -232,6 +235,14 @@ impl Hud {
             self.auto_run = false;
             return;
         }
+        if self.panel == Panel::Guide && self.guide.focused {
+            if keys.contains(&Key::Escape) || keys.contains(&Key::Enter) {
+                ui.ui.memory_mut(|m| m.stop_text_input());
+                self.guide.focused = false;
+            }
+            g.controls = Controls::default();
+            return;
+        }
         if self.chatting {
             if keys.contains(&Key::Escape) {
                 self.chatting = false;
@@ -290,6 +301,7 @@ impl Hud {
                 }
                 Key::K if self.panel == Panel::Book && self.page == 1 => self.page = 0,
                 Key::U => self.toggle(g, Panel::Guild),
+                Key::I => self.toggle(g, Panel::Guide),
                 Key::G => g.spell(r, 5, false),
                 Key::F11 => g.options.fullscreen = !g.options.fullscreen,
                 Key::T => {

@@ -201,7 +201,13 @@ impl Hud {
         let rules = ui.rules;
         let me = &g.snapshot.me;
         if !me.skills.contains_key(&self.info)
-            && !rules.items.get(&self.info).is_some_and(|it| it.material)
+            && !rules.items.get(&self.info).is_some_and(|it| {
+                it.material
+                    || rules
+                        .recipes
+                        .values()
+                        .any(|row| row.2.contains_key(&self.info))
+            })
         {
             self.info = "Smithing".into();
         }

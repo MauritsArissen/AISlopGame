@@ -237,6 +237,23 @@ fn first_session_through_native_interface() {
     assert_eq!(p.game.snapshot.me.c, 1);
     assert_eq!(p.game.snapshot.me.style, 1);
     assert_eq!(p.game.snapshot.me.look().appearance, Some(design));
+    p.press(Key::I);
+    assert_eq!(p.ui.hud.panel, Panel::Guide);
+    p.click(507., 146.);
+    p.text("Order of the Rose");
+    assert_eq!(p.ui.hud.guide.selected, "rosenchest");
+    p.press(Key::B);
+    assert_eq!(p.ui.hud.panel, Panel::Guide);
+    p.click(1274., 440.);
+    assert_eq!(p.ui.hud.guide.tab, 2);
+    p.click(1260., 490.);
+    assert!(p.ui.hud.guide.entire);
+    assert!(!p.game.snapshot.me.gear.contains_key("chest"));
+    p.click(917., 440.);
+    p.click(1012., 491.);
+    assert_eq!(p.ui.hud.panel, Panel::Trades);
+    assert_eq!(p.ui.hud.item, "rosenchest");
+    p.press(Key::Escape);
     p.press(Key::Num1);
     p.press(Key::T);
     assert_eq!(p.game.view.target, None);
@@ -348,6 +365,10 @@ fn first_session_through_native_interface() {
     assert_eq!(p.game.view.target, me);
     p.press(Key::P);
     assert_eq!(p.ui.hud.panel, Panel::Trades);
+    assert_eq!(p.ui.hud.item, "rosenchest");
+    p.click(507., 627.); // Return to the first page of Smithing.
+    assert_eq!(p.ui.hud.info, "Smithing");
+    assert_eq!(p.ui.hud.offset, 0);
     // The pin consumes bronze. Its ingredient points back to the first
     // smithing recipe, which in turn points to a real seam on the map.
     p.click(756., 456.);

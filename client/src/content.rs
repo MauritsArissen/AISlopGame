@@ -298,11 +298,13 @@ pub struct Rules {
     pub trades: BTreeMap<String, String>,
     pub guilds: Vec<Guild>,
     pub barding: Vec<Barding>,
+    pub bonuses: BTreeMap<String, [u32; 3]>,
     pub recipes: BTreeMap<String, Recipe>,
     pub quests: BTreeMap<String, Quest>,
     pub quest_drops: HashMap<String, String>,
     pub searches: HashMap<String, Search>,
     pub guaranteed_drops: HashMap<String, Vec<String>>,
+    pub chance_drops: HashMap<String, Vec<String>>,
     pub extent: f32,
     pub radius: i32,
     pub bridges: Vec<(f32, f32, bool)>,
@@ -353,6 +355,32 @@ impl Rules {
             "Invalid character presets"
         );
         Ok(data)
+    }
+    // Only equipment changes in a preview. Class, talents and active
+    // food or tonic effects cancel when comparing the two loadouts.
+    pub fn outfit(&self, gear: &Gear) -> [u32; 4] {
+        let mut values = [0; 4];
+        let mut counts = BTreeMap::<&str, usize>::new();
+        for (slot, id) in gear {
+            let Some(it) = self.items.get(id).filter(|it| &it.slot == slot) else {
+                continue;
+            };
+            for (i, v) in [it.hp, it.power, it.armor, it.slots]
+                .into_iter()
+                .enumerate()
+            {
+                values[i] += v;
+            }
+            if !it.set.is_empty() {
+                *counts.entry(&it.set).or_default() += 1;
+            }
+        }
+        for (key, n) in counts {
+            for (i, v) in self.bonuses[key].iter().take(n / 2).enumerate() {
+                values[i] += v
+            }
+        }
+        values
     }
     pub fn npc(&self, id: &str) -> Option<&Site> {
         self.npcs.iter().chain(&self.couriers).find(|n| n.id == id)

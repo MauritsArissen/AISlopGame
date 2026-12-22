@@ -47,3 +47,8 @@ These are discrete samples of the underlying body. Inspect clothing overlays, ha
 Use [drape.mjs](../../tools/art/render/drape.mjs) to project a local piece of leather, cloth or decoration onto the finished skin. A contact interpolates the normal and four-joint weights of the triangle it hits. Keep narrow bands above the skin and use a single pin for a clasp or gem. [The bridle](../../tools/art/models/bridle.mjs) and [waterfowl collars](../../tools/art/models/wild/waterfowl.mjs) show both methods.
 
 Include `horse` and at least one player in the same Blender motion check to test the moving surfaces against each other. The checker uses the in-game scale and pairs each riding pose with the corresponding gallop, trot or jump. The reports cover the continuous skin and base clothes. Inspect outer armor, saddle leather and hair separately in `rein0`, `horse2` and `fence4`. Check the seat and soles against the actual padding and tread, with the ball of the foot through the stirrup bow. A rein uses two moving frames blended along one strap from hand through bend to bit.
+
+
+## Reviewing an item sheet
+
+Set `EVERCHIME_ICON_PROOF` to an absolute path for a PNG in a writable directory and run `cargo test --locked -p everchime -- every_item` from the workspace. The test decodes the client pack, checks for reused paintings and produces a contact sheet of the actual 32-pixel crops including starter dyes. Run `node --test tests/art.test.mjs tests/catalog.test.mjs` to check atlas addresses and acquisition paths. Open the sheet next to [harvest.png](../../client/assets/icons/harvest.png), then press **I** in the game to inspect each new item at full size. Review the matching model on the Try on tab for wearable items.

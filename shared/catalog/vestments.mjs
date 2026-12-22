@@ -52,7 +52,7 @@ const collections=[
   ['Firewalkers',smith,{steel:4,horseshoe:3,goldleaf:5,plume:3}]
  ]]
 ]
-const bonuses={}
+export const bonuses={}
 export const wear={}
 const names=[]
 for(const [i,[set,label,level,q,rank,values,parts]] of collections.entries()){
@@ -92,7 +92,11 @@ export function setBonus(gear){
  }
  return result
 }
-export function fieldWardrobe(level,boss){
+export function fieldOutfits(level,boss){
  const tier=Math.min(boss?4:3,Math.max(0,Math.floor(level/3)-1))
- return names[tier][Math.floor(Math.random()*6)]
+ return names[tier]
+}
+export function fieldWardrobe(level,boss){
+ const pool=fieldOutfits(level,boss)
+ return pool[Math.floor(Math.random()*pool.length)]
 }

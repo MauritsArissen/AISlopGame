@@ -1,19 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {items,quests,questDrops,recipes,gift,guaranteedDrops,searches} from '../shared/content.mjs'
+import {items,quests,questDrops,recipes,gift,guaranteedDrops,guaranteedPrize,chanceDrops,bonusPrize,searches} from '../shared/content.mjs'
 import {guilds,barding} from '../shared/catalog/guilds.mjs'
 import {junkDrops} from '../shared/catalog/castoffs.mjs'
-import {npcs,nodes,spawns,couriers,landmarks} from '../shared/world.mjs'
-import {setBonus,wear} from '../shared/catalog/vestments.mjs'
-import {armory} from '../shared/catalog/armory.mjs'
+import {npcs,nodes,spawns,couriers,landmarks,beasts,bosses} from '../shared/world.mjs'
+import {setBonus,wear,fieldOutfits} from '../shared/catalog/vestments.mjs'
+import {armory,fieldArm} from '../shared/catalog/armory.mjs'
 import {buffs,levelCap} from '../shared/classes.mjs'
 import {fixture} from './fixture.mjs'
 
 test('all items can be acquired through the deployed world, every ingredient has a recipe',()=>{
  const all=Object.values(quests)
- const sources=new Set(['trousers','homespun','shoes','starter0','starter1','starter2','starter3','signet','amber'])
+ const sources=new Set(['trousers','homespun','shoes','starter0','starter1','starter2','starter3','amber'])
  for(const source of [...npcs,...couriers])for(const id of source.shop??[])sources.add(id)
- for(const m of spawns)for(const id of [...guaranteedDrops[m.type],...junkDrops[m.type]||[]])sources.add(id)
+ for(const m of spawns)for(const id of [...guaranteedDrops[m.type],...chanceDrops[m.type]])sources.add(id)
  for(const n of nodes)sources.add(n.kind)
  for(const q of all){
   for(let c=0;c<4;c++)sources.add(gift(q,c))
@@ -97,5 +97,27 @@ test('wardrobe bonuses are added at 2/4/6 pieces, removed on swap, and cannot do
   send(p,'unequip',{id:'head'})
   assert.equal(p.armor,guard-parts[0].armor)
   assert.deepEqual(setBonus({chest:parts[0].id,head:parts[0].id}),{hp:0,power:0,armor:0})
+ }
+})
+
+
+test('item guide distinguishes every guaranteed trophy from possible rolls, gear and salvage',()=>{
+ for(const type of new Set(spawns.map(m=>m.type))){
+  const [,,level,,,,material]=beasts[type],boss=bosses.includes(type)
+  const fixed=guaranteedPrize(type),guaranteed=guaranteedDrops[type]
+  const rolls=new Set(Array.from({length:1000},(_,i)=>bonusPrize(type,i/1000)))
+  const expected=fixed?[fixed]:[material,'potion',...(level>=7?['amethyst']:['signet','jade'])]
+  assert.deepEqual(rolls,new Set(expected),type)
+  const candidates=new Set([...rolls,...junkDrops[type]??[]])
+  if(level>=3){
+   for(const c of [0,1,2,3])candidates.add(fieldArm(c,level,boss))
+   for(const arm of fieldOutfits(level,boss))candidates.add(arm)
+  }
+  for(const id of guaranteed)candidates.delete(id)
+  const chances=chanceDrops[type]
+  assert.equal(chances.length,candidates.size,type)
+  assert.deepEqual(new Set(chances),candidates,type)
+  assert(guaranteed.includes(material)&&(!fixed||guaranteed.includes(fixed)),type)
+  for(const id of chances)assert(items[id]&&!items[id].quest,type+' '+id)
  }
 })

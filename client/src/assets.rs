@@ -131,6 +131,8 @@ mod art_checks {
         let rules = Rules::read(&assets)?;
         let manifest: HashMap<String, usize> = serde_json::from_slice(&assets.get("item-art")?)?;
         let mut seen: Vec<(String, Vec<u8>)> = vec![];
+        let proof = std::env::var_os("EVERCHIME_ICON_PROOF");
+        let mut gallery = std::collections::BTreeMap::new();
         // Compare an interior crop after averaging into a small thumbnail.
         // This also catches a pasted copy shifted a pixel by the atlas grid.
         for (name, side) in manifest {
@@ -176,6 +178,24 @@ mod art_checks {
                         }
                     }
                     let owner = format!("{id} ({name}/{n})");
+                    if proof.is_some() {
+                        let side_px = (d * 0.924).floor() as u32;
+                        let start = |i: usize| ((i as f32 + 0.038) * d).round() as u32;
+                        let crop = image::imageops::crop_imm(
+                            &image,
+                            start(n % side),
+                            start(n / side),
+                            side_px,
+                            side_px,
+                        );
+                        let thumbnail = image::imageops::resize(
+                            &*crop,
+                            32,
+                            32,
+                            image::imageops::FilterType::Lanczos3,
+                        );
+                        gallery.insert((name.clone(), n), thumbnail);
+                    }
                     assert!(
                         pixels.iter().max().unwrap() - pixels.iter().min().unwrap() > 60,
                         "Empty painting on {owner}"
@@ -196,6 +216,26 @@ mod art_checks {
             }
         }
         assert_eq!(seen.len(), rules.items.len() + rules.classes.len() - 1);
+        if let Some(path) = proof {
+            let columns = 24;
+            let rows = (gallery.len() as u32).div_ceil(columns);
+            let mut sheet = image::RgbaImage::from_pixel(
+                36 * columns + 12,
+                36 * rows + 12,
+                image::Rgba([12, 17, 28, 255]),
+            );
+            for (i, tile) in gallery.values().enumerate() {
+                let x = i as u32 % columns;
+                let y = i as u32 / columns;
+                image::imageops::replace(
+                    &mut sheet,
+                    tile,
+                    8 + (x * 36) as i64,
+                    8 + (y * 36) as i64,
+                );
+            }
+            sheet.save(path)?;
+        }
         Ok(())
     }
 }

@@ -24,6 +24,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         "Map" => Panel::Map,
         "Trades" => Panel::Trades,
         "Guild" => Panel::Guild,
+        "Guide" => Panel::Guide,
         "Mirror" => Panel::Mirror,
         "Menu" => Panel::Menu,
         "Bags" => Panel::Bags,
@@ -108,6 +109,13 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         }
         hud.npc = s(&v["npc"]).to_owned();
         hud.item = s(&v["item"]).to_owned();
+        hud.view_guide(
+            s(&v["item"]),
+            s(&v["term"]),
+            num("group", 0.) as usize,
+            num("tab", 0.) as usize,
+            v["set"] == true,
+        );
         hud.preview = hud.item.clone();
         hud.info = s(&v["info"]).to_owned();
         if v["station"].is_string() {

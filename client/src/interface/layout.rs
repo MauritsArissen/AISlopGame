@@ -63,6 +63,7 @@ pub(super) fn pane(ui: &mut Ink, options: &mut Options, key: usize, base: Rect, 
 pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Rect) -> Rect {
     let (key, grip) = match panel {
         Panel::Journal => (5, 254.),
+        Panel::Guide => (5, 183.),
         Panel::Book => (6, 722.),
         Panel::Trades | Panel::Guild => (7, 334.),
         Panel::Social => (8, 800.),

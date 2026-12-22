@@ -43,6 +43,7 @@ import * as world from '../../shared/world.mjs'
 import * as rules from '../../shared/classes.mjs'
 import * as content from '../../shared/content.mjs'
 import {spellbooks,talentTrees} from '../../shared/spellbook.mjs'
+import {bonuses} from '../../shared/catalog/vestments.mjs'
 import {guilds,barding} from '../../shared/catalog/guilds.mjs'
 import {actorFields} from '../../shared/protocol.mjs'
 
@@ -267,7 +268,7 @@ const camps=world.camps.map(({type,x,z,count})=>{
 const data={
  version:VERSION,styles,spellbooks,trees_of_talents:talentTrees,classes:CLASSES.map(({skills,...info})=>info),
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
- slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,
+ slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,bonuses,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,chance_drops:content.chanceDrops,
  platforms:world.platforms.map(({t,x,z,w,d,stairs})=>{
   const pitch=stairs?t.rise/t.run:0
   return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}

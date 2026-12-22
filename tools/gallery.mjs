@@ -378,6 +378,15 @@ for (const [name,opts] of [
 }
 import {styles as stylesOfHeroes} from '../shared/appearance.mjs'
 const reflection={...stylesOfHeroes.presets[2],cut:12,hair:5,marks:6,iris:2,skin:3}
+for(const [name,item,group,tab=0,term=''] of [
+ ['guide','sapphire',0],['foundryguide','goldleaf',4],['wearable','rosenchest',2,2],
+ ['questguide','fogcall',6],['tamer','clack',7],['salvage','fork',8],
+ ['weapontry','polarwand',1,2],['lookup','goldleaf',0,0,'Gold'],
+ ['useguide','ingot',0,1],['guideempty','',0,0,'Nothing matches this']
+])add(name,{item,group,tab,term,world:false,panel:'Guide',c:0})
+add('fullrose',{item:'rosenhead',group:2,tab:2,set:true,panel:'Guide',world:false,c:0})
+add('fullnight',{item:'nighthead',group:2,tab:2,set:true,panel:'Guide',world:false,c:1})
+add('gearlook',{item:'rosenhead',gear:{chest:'rosenchest'},heroState:{inventory:{rosenhead:1}},panel:'Bags',world:false,c:0})
 add('reflection',{c:2,npc:'min',panel:'Mirror',world:false,reflection,gear:{weapon:'starter2'}})
 add('newlook',{c:2,npc:'min',panel:'Talk',world:false,heroState:{appearance:reflection}})
 add('silks',{c:2,npc:'rima',panel:'Mirror',page:1,gear:{weapon:'star2',head:'silkenhead',chest:'silkenchest',feet:'silkenfeet',pants:'silkenpants'},reflection})

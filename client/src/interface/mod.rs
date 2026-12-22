@@ -10,6 +10,7 @@ mod book;
 mod commons;
 mod contacts;
 mod equipment;
+mod guide;
 mod guild;
 pub(crate) mod hud;
 mod layout;

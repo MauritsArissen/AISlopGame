@@ -222,6 +222,7 @@ impl Hud {
             ("F1 – F5", "Target self or party"),
             ("R  ·  H  ·  G", "Ride · Recall · Heroic"),
             ("C  B  J", "Gear, bags, quests"),
+            ("I  ·  U", "Item guide · Guild orders"),
             ("P O M", "Professions, social, map"),
             ("Enter", "Chat   ·   /r reply"),
             ("Esc", "Close or clear target"),
