@@ -1,7 +1,7 @@
 use super::{hud::Hud, skin::*};
 use crate::{
     content::Rules,
-    game::{Game, actors::Role, movement::Controls},
+    game::{Game, actions::SLOTS, actors::Role, movement::Controls},
 };
 use egui::{Event, Key, PointerButton};
 use serde_json::json;
@@ -56,14 +56,14 @@ impl Panel {
 pub const PANELS: [(Panel, Key, &str); 8] = [
     (Panel::Hero, Key::C, "C"),
     (Panel::Bags, Key::B, "B"),
-    (Panel::Journal, Key::J, "J"),
-    (Panel::Book, Key::K, "K"),
-    (Panel::Trades, Key::P, "P"),
+    (Panel::Journal, Key::L, "L"),
+    (Panel::Book, Key::P, "P"),
+    (Panel::Trades, Key::K, "K"),
     (Panel::Social, Key::O, "O"),
     (Panel::Map, Key::M, "M"),
     (Panel::Menu, Key::Escape, "Esc"),
 ];
-const ACTIONS: [Key; 11] = [
+const ACTIONS: [Key; SLOTS + 2] = [
     Key::Num1,
     Key::Num2,
     Key::Num3,
@@ -73,14 +73,23 @@ const ACTIONS: [Key; 11] = [
     Key::Num7,
     Key::Num8,
     Key::Num9,
+    Key::Num0,
+    Key::Minus,
+    Key::Equals,
     Key::R,
     Key::H,
 ];
 impl Hud {
     pub fn toggle(&mut self, g: &mut Game, p: Panel) {
+        if p == Panel::Bags {
+            return self.show_bag(g, !self.bag);
+        }
         self.open(g, if self.panel == p { Panel::None } else { p })
     }
     pub fn open(&mut self, g: &mut Game, p: Panel) {
+        if p == Panel::Bags {
+            return self.show_bag(g, true);
+        }
         if self.panel == Panel::Trades && g.snapshot.me.skills.contains_key(&self.info) {
             self.last_craft = (self.info.clone(), self.item.clone(), self.offset);
         }
@@ -94,8 +103,18 @@ impl Hud {
         self.reflection = None;
         self.drag_binding = None;
         self.refund = false;
-        if p != Panel::None {
-            g.cancel_cast()
+        self.fork = None;
+        if self.covers() {
+            g.cancel_cast();
+            self.auto_run = false
+        }
+        // Trading takes a bag. It goes away with the merchant.
+        let trading = matches!(p, Panel::Shop | Panel::Vault);
+        if trading && !self.bag {
+            self.bag = true;
+            self.lent = true
+        } else if !trading && std::mem::take(&mut self.lent) {
+            self.bag = false
         }
         self.item.clear();
         self.preview.clear();
@@ -111,7 +130,6 @@ impl Hud {
         }
         self.chatting = false;
         self.focus_chat = false;
-        self.auto_run = false;
         self.sell = false;
         self.turn = -0.16;
         if p == Panel::Map {
@@ -125,7 +143,7 @@ impl Hud {
         g.sound.push(
             match p {
                 Panel::None => "close",
-                Panel::Bags | Panel::Hero | Panel::Vault => "bag",
+                Panel::Hero | Panel::Vault => "bag",
                 Panel::Shop => "shop",
                 _ => "open",
             }
@@ -271,7 +289,10 @@ impl Hud {
                         ui.ui.ctx().stop_dragging();
                     } else if g.view.aiming.is_some() || g.queued_spell().is_some() {
                         g.cancel_cast()
-                    } else if self.panel != Panel::None {
+                    } else if g.snapshot.me.casting.is_some() {
+                        g.stop_cast()
+                    } else if self.panel != Panel::None || self.bag {
+                        self.bag = false;
                         self.open(g, Panel::None)
                     } else if g.snapshot.me.gather.is_some() {
                         g.send(json!({"t":"stopWork"}))
@@ -282,7 +303,7 @@ impl Hud {
                     }
                 }
                 Key::Enter => {
-                    if self.panel != Panel::None {
+                    if self.covers() {
                         self.open(g, Panel::None)
                     }
                     self.unit_menu = None;
@@ -307,11 +328,12 @@ impl Hud {
                         self.page = 1
                     }
                 }
-                Key::K if self.panel == Panel::Book && self.page == 1 => self.page = 0,
+                Key::P if self.panel == Panel::Book && self.page == 1 => self.page = 0,
+                Key::J => self.toggle(g, Panel::Journal),
                 Key::U => self.toggle(g, Panel::Guild),
                 Key::I => self.toggle(g, Panel::Guide),
-                Key::G => g.spell(r, 5, false),
                 Key::F10 => {
+                    self.bag = false;
                     self.open(g, Panel::None);
                     g.cancel_aim();
                     self.hidden = !self.hidden;
@@ -326,7 +348,13 @@ impl Hud {
                         g.notify("error", "Select a living enemy first.")
                     }
                 }
-                Key::Z => self.auto_run = !self.auto_run,
+                Key::Backtick | Key::F13 => self.auto_run = !self.auto_run,
+                Key::Z => {
+                    let id = &g.snapshot.me.id;
+                    if let Some(me) = g.actors.all.get_mut(id) {
+                        me.sheathe();
+                    }
+                }
                 Key::V if !ui.ui.input(|i| i.modifiers.command) => self.walking = !self.walking,
                 Key::F1 => g.select(Some(g.snapshot.me.id.clone())),
                 Key::F2 | Key::F3 | Key::F4 | Key::F5 => {
@@ -350,7 +378,7 @@ impl Hud {
                     }
                     if let Some(slot) = ACTIONS.iter().position(|key| *key == k) {
                         g.hotkey(r, slot);
-                        if g.view.aiming.is_some() && self.panel != Panel::None {
+                        if g.view.aiming.is_some() && self.covers() {
                             self.open(g, Panel::None)
                         }
                     }
@@ -361,16 +389,38 @@ impl Hud {
             g.controls = Controls::default();
             return;
         }
-        if held(Key::W) || held(Key::S) {
+        let (left, right) = ui.ui.input(|i| {
+            (
+                self.drag_world && i.pointer.button_down(PointerButton::Primary),
+                self.drag_world && i.pointer.button_down(PointerButton::Secondary),
+            )
+        });
+        let forward = held(Key::W) || held(Key::ArrowUp) || left && right;
+        let backward = held(Key::S) || held(Key::ArrowDown);
+        if forward || backward {
             self.auto_run = false
         }
+        // A quick right click still opens, loots and attacks. Holding the
+        // button hands the character to the mouse.
+        self.right_held = if right {
+            self.right_held + ui.ui.input(|i| i.stable_dt)
+        } else {
+            0.
+        };
+        g.view.held = left || right;
+        g.controls.steer = right && (self.orbit_moved || left || self.right_held > 0.16);
         let key = |k| held(k) as u8 as f32;
         g.controls.axis = glam::vec2(
-            key(Key::D) - key(Key::A),
+            key(Key::D) - key(Key::A)
+                + if g.controls.steer {
+                    key(Key::E) - key(Key::Q)
+                } else {
+                    0.
+                },
             if self.auto_run {
                 1.
             } else {
-                key(Key::W) - key(Key::S)
+                f32::from(forward) - f32::from(backward)
             },
         );
         // The wire already carries an analogue stick vector. Normalize
@@ -378,12 +428,22 @@ impl Hud {
         if self.walking {
             g.controls.axis = g.controls.axis.clamp_length_max(1.) * 0.275;
         }
-        g.controls.turn = key(Key::Q) - key(Key::E);
-        g.controls.repeat = ACTIONS[..9]
+        // Half a turn every second and a bit, as if looking around.
+        g.controls.turn = if g.controls.steer {
+            0.
+        } else {
+            2.8 * (key(Key::Q) + key(Key::ArrowLeft) - key(Key::E) - key(Key::ArrowRight))
+                .clamp(-1., 1.)
+        };
+        g.controls.repeat = ACTIONS[..SLOTS]
             .iter()
             .position(|k| held(*k))
-            .and_then(|key| g.snapshot.me.bound_spell(key))
-            .filter(|&id| !matches!(id, 5 | 6) && g.snapshot.me.path(r).spells[id].aim != "ground");
+            .and_then(|key| g.snapshot.me.bound_spell(r, key))
+            .filter(|&id| {
+                // Holding a key must never undo or misplace a spell.
+                let spell = &g.snapshot.me.path(r).spells[id];
+                spell.aim != "ground" && spell.key != "borrowed"
+            });
     }
     pub fn orbit(&mut self, g: &mut Game, x: f32, y: f32) {
         if x == 0. && y == 0. {
@@ -422,7 +482,7 @@ impl Hud {
             if right {
                 g.cancel_aim()
             } else if !ui.busy && left {
-                g.confirm_ground()
+                g.confirm_ground(ui.rules)
             }
             return;
         }

@@ -60,6 +60,29 @@ export class Creature {
   const [x,y,z]=this.joints[id]
   this.m.part(id,()=>this.m.at(T(-x,-y,-z),()=>fn(this.m)))
  }
+ // Measure the refined skin, so hair, plates and nostrils can lie on it.
+ // Every ray stays in one slice across the body. The last crossing counts.
+ survey(levels=1,sculpt){
+  const s=this.c.finish(levels,sculpt),slices=new Map(),step=.04
+  for(const {vertices:f} of s.faces)for(let i=2;i<f.length;i++){
+   const t=[f[0],f[i-1],f[i]].map(k=>s.v[k].pos),z=t.map(p=>p[2])
+   for(let k=Math.floor(Math.min(...z)/step);k<=Math.floor(Math.max(...z)/step);k++){if(!slices.has(k))slices.set(k,[]);slices.get(k).push(t)}
+  }
+  this.skin=([x,y,z],turn)=>{
+   const u=sin(turn),v=cos(turn);let far=0
+   for(const [a,b,c] of slices.get(Math.floor(z/step))||[]){
+    // Cut the triangle at this depth, then cross the cut with the ray.
+    const cut=[]
+    for(const [p,q] of [[a,b],[b,c],[c,a]])if((p[2]>z)!==(q[2]>z)){const k=(z-p[2])/(q[2]-p[2]);cut.push([p[0]+(q[0]-p[0])*k-x,p[1]+(q[1]-p[1])*k-y])}
+    if(cut.length<2)continue
+    const [[ax,ay],[bx,by]]=cut,da=ax*v-ay*u,db=bx*v-by*u
+    if(da*db>0||da===db)continue
+    const k=da/(da-db);far=Math.max(far,(ax+(bx-ax)*k)*u+(ay+(by-ay)*k)*v)
+   }
+   return [x+u*far,y+v*far,z]
+  }
+  this.top=(x,z,floor=.1)=>this.skin([x,floor,z],0)[1]
+ }
  finish(paint,levels=1,sculpt){
   const sculpture=this.c.finish(levels,sculpt)
   if(this.soft)feather(sculpture,this.soft,.252,.199)
@@ -90,6 +113,24 @@ export function tuft(m,path,c,front=[0,0,1]){
  lock(m,path.map(([x,y,z,w])=>[x,y,z,w,w*.414]),c,front,hair)
 }
 
+// Fur in clumps. Each one is rooted under the skin and follows it down and
+// back, so only the edges and the hooked tips break the outline.
+export function pelt(a,{from,to,rows,turn,across,core,length,width,lift=[-.03,.012,.016,.03],droop=.12,joint=()=>0,color,skip}){
+ for(let j=0;j<rows;j++){
+  const z=from+(to-from)*j/Math.max(1,rows-1)
+  a.attach(joint(z),m=>{
+   for(let i=0;i<across;i++){
+    const wild=sin(j*12.99+i*78.23)*.5,t0=((i+(j%2)*.5)/(across-.5)*2-1)*turn+wild*.12,l=length*(1+.45*wild)
+    if(skip?.(t0,z))continue
+    const path=[0,.34,.72,1].map((k,n)=>{
+     const t=t0*(1+droop*k)+.06*wild*k,zz=z-l*k,[x,y]=a.skin([0,typeof core==='function'?core(zz):core,zz],t)
+     return [x+sin(t)*lift[n],y+cos(t)*lift[n],zz,width*[.62,1,.74,.03][n]*(1+.3*wild),width*[.3,.36,.26,.02][n]]
+    })
+    lock(m,path,color(j,i,t0,wild),[sin(t0),cos(t0),0],hair)
+   }
+  })
+ }
+}
 
 // A cleft at the upper lip, a saddle across the bridge and two curled,
 // recessed nostrils. These follow the receding sides of the snout.

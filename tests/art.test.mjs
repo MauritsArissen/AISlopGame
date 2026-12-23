@@ -58,7 +58,7 @@ test('blended influences survive the f32 vertex buffer and WGSL unpack',()=>{
  assert.throws(()=>hole.finish(),/open/)
 })
 
-function closed(surface,bind,required){
+function closed(surface,bind,required,rigid=false){
  const {corners,edges}=surface.topology()
  assert.equal(corners.length-edges.size+surface.faces.length,2)
  const active=new Set()
@@ -73,7 +73,7 @@ function closed(surface,bind,required){
    assert(j<bind.length)
   }
  }
- assert(blends>surface.v.length*.3)
+ assert(rigid||blends>surface.v.length*.3)
  for(const joint of required)assert(active.has(joint),'unused joint '+joint)
  for(const inv of bind)assert(inv.every(Number.isFinite))
 }
@@ -88,6 +88,7 @@ test('all player and horse bodies are continuous from the face to the toes',()=>
 
 test('every wild animal and miniature has a continuous weighted body and a working skeleton',()=>{
  const pack=[0,1,2,4,7,10,13,14,16,17,18,19]
+ const paws=Array.from({length:15},(_,j)=>j).concat(17)
  const required={
   12:pack,13:pack,
   16:[0,1,2,3,4,5,6,7,8,9,10,11,12,14,23,24],
@@ -99,13 +100,20 @@ test('every wild animal and miniature has a continuous weighted body and a worki
   22:[1,2,3,4,5,6,7,23,24],
   23:[1,4,7,10,13,16,19],
   24:[1,3,4,8,12,16,18,19],
-  25:[1,2,3,7,10,14,15,16,19]
+  25:[1,2,3,7,10,14,15,16,19],
+  26:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,17],
+  27:[0,1,18],
+  28:[...paws,15,16,18,19],29:[...paws,15,16,18,19],30:[...paws,15,16,18,19],
+  31:[...paws,15,16],32:[...paws,15,16,21],33:[...paws,18,19],
+  34:[0,1,2,3,4,5,6,7,14,17]
  }
+ // The drowned and the forsworn are bare bones in armour. Bone doesn't bend.
+ const bones=['squire','oarsman','halfgone']
  for(const [id,[,family]] of Object.entries({...beasts,spirit:['',12]})){
   if([14,15].includes(family)){assert(orders[id]);continue}
   for(const young of (['wolf','boar','ram'].includes(id)?[false,true]:[false])){
    const {sculpture,mesh,joints,bind}=wildlife(id,family,young)
-   closed(sculpture,bind,required[family])
+   closed(sculpture,bind,bones.includes(id)?[0,1]:required[family],bones.includes(id))
    assert.equal(joints.length,bind.length)
    assert(bind.length<=30&&joints.flat().every(Number.isFinite))
    assert(mesh.idx.length>500&&mesh.v.every(Number.isFinite))

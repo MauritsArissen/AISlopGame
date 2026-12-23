@@ -8,6 +8,7 @@ pub(super) const TARGET: usize = 1;
 pub(super) const PARTY: usize = 2;
 pub(super) const GEAR: usize = 3;
 pub(super) const BAG: usize = 4;
+pub(super) const GOODS: usize = 15;
 const MARGIN: f32 = 12.;
 const BASE: [(f32, f32, f32, f32); 3] = [
     (24., 25., 271., 130.),
@@ -58,6 +59,10 @@ pub(super) fn pane(ui: &mut Ink, options: &mut Options, key: usize, base: Rect, 
         place(screen, options, key, rect.translate(delta));
         return resolve(screen, options, key, base);
     }
+    // Whatever lies below the window keeps its notes to itself.
+    if ui.under(rect) {
+        ui.tip = None
+    }
     rect
 }
 pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Rect) -> Rect {
@@ -76,32 +81,11 @@ pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Re
     };
     pane(ui, options, key, base, grip)
 }
-pub(super) fn equipment(ui: &mut Ink, options: &mut Options, withdraw: bool) -> (Rect, Rect) {
-    let (x, y) = (ui.screen.center().x, ui.screen.center().y - 313.);
-    let left = box_at(x - 577., y, 551., 622.);
-    let right = box_at(x - 8., y, 581., 622.);
-    let old_left = options.anchors[GEAR];
-    let mut hero = pane(ui, options, GEAR, left, 550.);
-    let mut bag = pane(ui, options, BAG, right, if withdraw { 190. } else { 581. });
-    // The preview and bag are independently draggable. Keep both sets of
-    // item slots reachable when they meet or the desktop shrinks.
-    if hero.expand(8.).intersects(bag) {
-        let s = ui.screen;
-        let wanted = if options.anchors[GEAR] != old_left {
-            hero.right() + 9.
-        } else {
-            bag.left()
-        };
-        let divider = wanted.clamp(
-            s.left() + MARGIN + hero.width() + 9.,
-            s.right() - MARGIN - bag.width(),
-        );
-        hero = hero.translate(v(divider - 9. - hero.right(), 0.));
-        bag = bag.translate(v(divider - bag.left(), 0.));
-        place(s, options, GEAR, hero);
-        place(s, options, BAG, bag);
-    }
-    (hero, bag)
+/// Windows open on the left, like a book taken from a shelf. The hero, the
+/// minimap and the bag stay in view.
+pub(super) fn side(screen: Rect, w: f32, h: f32) -> Rect {
+    let y = (screen.bottom() - 112. - h).clamp(24., 166.);
+    box_at(24., y, w, h)
 }
 fn frame_rects(screen: Rect, options: &Options) -> [Rect; 3] {
     std::array::from_fn(|i| {

@@ -7,6 +7,7 @@ import {createHash,randomBytes} from 'node:crypto'
 import {CLASSES} from '../../shared/classes.mjs'
 import {stats} from '../../shared/content.mjs'
 import {newCharacter,serialize} from '../simulation/character.mjs'
+import {modernize} from '../simulation/heritage.mjs'
 const hash=s=>createHash('sha256').update(s).digest('hex')
 
 export class HeroStore{
@@ -24,7 +25,7 @@ export class HeroStore{
  }
  roster(username){
   return this.list.all(username).map(row=>{
-   const {name,c,style,level,gear,spec,appearance:look}=JSON.parse(row.state)
+   const {name,c,style,level,gear,spec,appearance:look}=modernize(JSON.parse(row.state))
    return {name,c,style,level,gear,spec:spec===1?1:0,appearance:readAppearance(look)||appearance(c,style)}
   })
  }

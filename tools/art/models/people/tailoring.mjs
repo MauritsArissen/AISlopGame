@@ -33,8 +33,8 @@ function chestplate(m,a){
  ]
  // Tapered ridged breastplate with a separate border and abdominal lames.
  for(let i=0;i<3;i++){
-  const y=.035+i*.067,w=.207+i*.019,d=.146+i*.009
-  const warp=([x,y,z],t,j)=>[x,y-.03*max(0,cos(t))**3+.014*sin(t)**2,z+.02*max(0,cos(t))**4]
+  const y=.035+i*.067,w=.221+i*.013,d=.168+i*.005
+  const warp=([x,y,z],t,j)=>[x,y-.03*max(0,cos(t))**3+.014*sin(t)**2,z-.01+.02*max(0,cos(t))**4]
   ring(m,[[y,w+.007,d],[y+.021,w+.018,d+.014],[y+.084,w+.005,d-.003]],shade(steel,.79+i*.081),metal,{warp})
   ring(m,[[y+.007,w+.014,d+.013],[y+.02,w+.022,d+.018]],i===2?trim:shade(steel,1.26),metal,{warp})
  }
@@ -143,10 +143,10 @@ export function torso(m,a){
 }
 export function waist(m,a){
  const [cloth,deep,trim,light,steel,accent]=a.palette
- const w=a.fine?.221:a.job==='smith'||a.job==='miller'?.29:.247
+ const w=.237
  const lean=([x,y,z])=>[x,y-.113*x,z]
- ring(m,[[-.073,w+.012,.174],[-.017,w+.012,.173],[.057,w,.166],[.084,w*.93,.168]],belt,leather,{warp:lean})
- for(let y of [-.072,.061])ring(m,[[y,w+.02,.18],[y+.016,w+.019,.179]],y>0?trim:'a35a2e',y>0?metal:leather,{warp:lean})
+ ring(m,[[-.073,w+.012,.178,0,-.006],[-.017,w+.012,.177,0,-.006],[.057,w,.169,0,-.005],[.084,w*.93,.167]],belt,leather,{warp:lean})
+ for(let y of [-.072,.061])ring(m,[[y,w+.02,.184,0,-.006],[y+.016,w+.019,.183,0,-.006]],y>0?trim:'a35a2e',y>0?metal:leather,{warp:lean})
  m.at(chain(T(0,0,.189),Z(-.07)),()=>{
   if(a.plate){
    patch(m,[[0,-.107],[-.105,-.039],[-.1,.074],[0,.093],[.1,.074],[.102,-.039]],trim)

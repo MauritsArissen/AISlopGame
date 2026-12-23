@@ -12,11 +12,23 @@ Build one welded body. Draw the spine, pelvis, shoulder girdle, skull and major 
 
 Set the weight shift and planted contacts first. Time the stride by distance traveled. Include anticipation, compression, stride recovery and follow-through. Turn the head slightly ahead of a reach. Make a hand close on its handle. Keep the hip on the saddle and boot against stirrup. Let motion travel from the base to the ends of the mane and tail. Give each species its own contact rhythm, threat pose and recovery.
 
+## Clothes and hair
+
+`body.mjs` holds the approved proportions. A man's shoulders are about twice as wide as his head, the waist is firm rather than narrow and the thighs together are wider than the waist. Change them only with new pictures from the front, the side and behind.
+
+Cut clothes on the body that wears them. [atelier.mjs](../../tools/art/models/people/atelier.mjs) makes a block, a calm copy of the body without its muscles, and a pattern says which side of a line the cloth is on. [dress.mjs](../../tools/art/models/people/dress.mjs) dresses the townsfolk and [regalia.mjs](../../tools/art/models/people/regalia.mjs) the player. Rigid pieces are drawn once on a dummy, and [fitting.mjs](../../tools/art/models/people/fitting.mjs) carries them to each of the bodies. Every slot leaves room for the next: a shirt lies within two centimetres of the skin, trousers slip into boots and gloves close over cuffs. End a sleeve with a hem that turns inward, so no edge floats around the arm.
+
+[helms.mjs](../../tools/art/models/people/helms.mjs) grows each helmet from the crown to an edge around the face. [hair.mjs](../../tools/art/models/people/hair.mjs) runs every lock along the skull at a chosen height. Keep the whole hairstyle within a third of the size of the head.
+
+`node tools/art/check-fit.mjs` sends short rays from the skin and counts the points that come out through a garment. Add `--worst` for a list by piece. Look at `hero-<class><style><tier>` in the gallery, with `-back`, `-face`, `-run0`, `-strafe0` or `-ride` behind it, and at `folk-<name>` for a resident.
+
 ## Furniture, buildings and landscape
 
 Show what holds a piece together. A stool needs a shaped seat, tenons, a stretcher at foot height and wear along the grain. A loom needs a warp under tension, heddles, a moving shuttle, a woven edge and a place for its operator. Taper and splay legs. Chamfer or roll an exposed edge and let grain follow the cut. Carve a local motif through a rail, or repeat it in woven trim. Avoid unmodified box seats, superimposed cylinders, sphere joints, straight extrusions of a whole building and identically scaled props.
 
 Block out doors, working room and camera lines before adding details. Distinguish towns through material, silhouette, plan, landmarks and the industry visible in the street. Carry each building's purpose through the doorway. Give the player a walking path around a table and room to turn. Match collision to what the player sees.
+
+[masonry.mjs](../../tools/art/world/masonry.mjs) is the builder's kit for houses. It sets separate stones, planks, shingles and bundles of straw, each with its own size, lean and stain, and paints the shade beneath them. [outbuildings/kit.mjs](../../tools/art/world/outbuildings/kit.mjs) adds boards, gables, logs, wheels, sacks and turf for barns, workshops and lairs. Use the same block size, plank width and bevel as the houses next door, so a landmark is neither plainer nor busier than its surroundings. Give each place one thing that exists nowhere else.
 
 ## Acceptance
 
@@ -24,6 +36,8 @@ Block out doors, working room and camera lines before adding details. Distinguis
 - Check for unintended surface intersections in the bind pose. In Blender, inspect the triangulated body with the non-manifold selection and intersection analysis. Check motion separately, including hands against clothes, weapon grips, saddle and bridle.
 - Render the native gallery with the camera at actual gameplay height. Review silhouettes in clear light and shadow, face close-ups, running and mounted turns, spells, gathering, work stations and terrain contact. Use the smallest target HUD size for icon review.
 - Keep shared assets and use instancing. Inspect the size of the cooked pack, the frame time in a populated town and a long view across the landscape. The platform build must run without access to an art service or a local modeling application.
+
+New creatures start from a builder that already closes the skin and paints the joints. [fourfoot.mjs](../../tools/art/models/wild/fourfoot.mjs) takes the upper and lower line of a heavy animal, [brute.mjs](../../tools/art/models/wild/brute.mjs) an upright monster and [poultry.mjs](../../tools/art/models/wild/poultry.mjs) a bird. The species brings the outline, skull, ears, hide and belongings. Compare it with a photograph of the real animal from the side before adding detail.
 
 The subdivision and weight authoring code lives in [cage.mjs](../../tools/art/render/cage.mjs). See [body.mjs](../../tools/art/models/people/body.mjs) and [destrier.mjs](../../tools/art/models/destrier.mjs) for full character and horse surfaces. [weights.mjs](../../tools/art/render/weights.mjs) blends painted influences through the volume at limb sockets. Keep the two sides separate below the pelvis. Taper the sampling radius before a knuckle, eye, ear tip, shoe or other detail that must move independently.
 

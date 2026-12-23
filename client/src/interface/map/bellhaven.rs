@@ -305,7 +305,7 @@ impl Hud {
             arrow(
                 ui,
                 player,
-                v(-g.view.yaw.sin(), -g.view.yaw.cos()),
+                v(g.driver.angle.sin(), g.driver.angle.cos()),
                 11.,
                 Color::WHITE,
             );

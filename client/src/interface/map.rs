@@ -175,7 +175,7 @@ impl Hud {
         arrow(
             ui,
             p,
-            v(-g.view.yaw.sin(), -g.view.yaw.cos()),
+            v(g.driver.angle.sin(), g.driver.angle.cos()),
             10.,
             Color::WHITE,
         );
@@ -232,7 +232,7 @@ impl Hud {
             ui.gradient(area, alpha(SHADE, 109), alpha(SHADE, 158), true);
             let a = area.min;
             ui.title(a + v(15., 20.), LEFT, "Quests", 20., GOLD);
-            ui.label(area.right_top() + v(-12., 20.), RIGHT, "[J]", 14., PALE);
+            ui.label(area.right_top() + v(-12., 20.), RIGHT, "[L]", 14., PALE);
             ui.rule(a.x + 2., a.y + 41., area.width() - 4.);
             ui.title(a + v(15., 63.), LEFT, &q.title, 17., GOLD);
             let mut y = a.y + 78.;
@@ -699,7 +699,13 @@ impl Hud {
         }
         let pos = transform(g.driver.pos);
         if inside.contains(pos) {
-            arrow(ui, pos, v(-g.view.yaw.sin(), -g.view.yaw.cos()), 10., WHITE);
+            arrow(
+                ui,
+                pos,
+                v(g.driver.angle.sin(), g.driver.angle.cos()),
+                10.,
+                WHITE,
+            );
         }
         ui.label(box_.center_bottom()-v(0.,24.),CENTER,"Scroll to zoom   ·   Drag to pan   ·   Click to pin a destination   ·   Right-click to clear",16.,PALE);
     }

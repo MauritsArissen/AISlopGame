@@ -2,6 +2,7 @@
 // Grouping by visual identity keeps the townsfolk independent of combat classes.
 import {locals,patrons,provincialPost,publicans} from './locals.mjs'
 import {orders} from './orders.mjs'
+import {newcomers,strollers} from './newcomers.mjs'
 import {homespun} from './travel.mjs'
 const gold=['264975','162b47','dfa650','ffcf54','8eacc0','b74335']
 const violet=['6f3a98','302153','dab670','be84fa','807eb1','342452']
@@ -97,9 +98,29 @@ profiles[122]=['874435','272137','6ba18d','coils',1.11,1.022,['315575','233441',
 profiles[123]=['d08b67','ddd6c9','5f9787','wreath',.966,1.015,['315181','253443','ffc660','ffcd64','9b916d','f99b3a'],{job:'keeper',carry:'lamp',age:.931,glasses:true,fine:true}]
 profiles[124]=['94503f','1e2231','93c7ad','trails',.946,1.021,['802653','522739','d3a469','ecda80','585485','5cb0b0'],{job:'vendor',carry:'silk',elf:true,smile:.931}]
 profiles[125]=['de8764','7c462d','56823d','braid',.97,.944,['576e38','254643','dea452','ffbe51','8397a1','d38c57'],{job:'herbalist',carry:'mint',fine:true,freckles:true,smile:.781}]
-const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>({
- id,skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,...traits
-}))
+profiles.push(...newcomers,...strollers)
+// What the hands do on a quiet day. Tools stay in the hand for `hip`, `belt`,
+// `hang` and `read`. The others leave both hands free.
+const stands={
+ keeper:['hang','belt','hang'],vendor:['hip','fold','hip'],smith:['hip','fold','belt'],
+ herbalist:['hang','hip'],captain:['hang','hip','easy','belt'],ferry:['belt','fold','hang'],
+ miller:['hip','fold'],scholar:['read','behind','clasp'],courier:['hip','easy','belt']
+}
+// Skin under an open sky. Pull strong dyes towards the tones of real people
+// and leave the lilac of the starborn alone.
+function natural(skin){
+ const [r,g,b]=[0,2,4].map(i=>parseInt(skin.slice(i,i+2),16))
+ if(b>g)return skin
+ const l=.3*r+.55*g+.15*b,dark=1-l/255
+ const goal=[l*(1.2+.12*dark),l*(.965-.02*dark),l*(.83-.16*dark)]
+ return [r,g,b].map((v,i)=>Math.round(Math.min(255,v+(goal[i]-v)*.62)).toString(16).padStart(2,'0')).join('')
+}
+const actors=profiles.map(([skin,hair,iris,cut,width,stature,palette,traits],id)=>{
+ const list=stands[traits.job]
+ return {id,folk:id>7,skin:id>7?natural(skin):skin,hair,iris,cut,width:width*.86,stature,palette,brow:-.1,smile:0,age:0,
+  stand:!list?'':traits.carry?'hang':traits.crown?'clasp':list[id%list.length],...traits}
+})
+export const busy=a=>!!a.carry||a.job!=='courier'&&!['fold','clasp','behind','easy'].includes(a.stand)
 export const identity=o=>o.c===4?orders[o.type]:actors[o.npc??(o.c+(o.style||0)*4)]||actors[0]
 import {dyed} from './finery.mjs'
 import {wear} from '../../../../shared/catalog/vestments.mjs'

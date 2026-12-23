@@ -27,6 +27,7 @@ fn prediction_replays_only_unconfirmed_movement_and_stops_cleanly() {
             let packet = d.step(
                 Controls {
                     axis,
+                    steer: true,
                     ..Default::default()
                 },
                 0.,
@@ -54,6 +55,7 @@ fn prediction_replays_only_unconfirmed_movement_and_stops_cleanly() {
                     p.z += 5.7 * seconds * h[3].as_f64().unwrap() as f32;
                     p.seq = seq;
                 }
+                p.angle = packet["angle"].as_f64().unwrap() as f32;
                 elapsed += 0.05;
                 acks.push_back((frame + fps / 7, Sample::from_hero(&p, elapsed)));
             }
@@ -118,6 +120,7 @@ fn predicted_running_jump_clears_the_west_rail_and_walks_the_cottage_pitch() {
             d.step(
                 Controls {
                     axis: Vec2::Y,
+                    steer: true,
                     jump: i == 0,
                     ..Default::default()
                 },
@@ -205,11 +208,12 @@ fn late_bridge_ack_does_not_change_the_jump_or_the_camera() {
     for frame in 1..=144 {
         let packet = driver.step(
             Controls {
-                axis: if frame <= 65 { -Vec2::Y } else { Vec2::ZERO },
+                axis: if frame <= 65 { Vec2::Y } else { Vec2::ZERO },
+                steer: true,
                 jump: frame == 1,
                 ..Default::default()
             },
-            0.,
+            std::f32::consts::PI,
             dt,
             &hero(),
             &t,
@@ -274,4 +278,70 @@ fn dodge_hints_follow_vertical_motion_until_impact() {
         driver.step(Controls::default(), 0., 0.01, &p, &terrain);
     }
     assert!(!driver.clears_low_attack(0.08));
+}
+
+#[test]
+fn a_hero_strafes_backs_up_slowly_and_turns_without_moving() {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let t = Terrain::level_ground();
+    let run = |axis: Vec2, steer: bool, yaw: f32| {
+        let mut d = Driver::default();
+        d.sync(Sample::default(), &t);
+        d.face = FRAC_PI_2;
+        for _ in 0..100 {
+            let c = Controls {
+                axis,
+                steer,
+                ..Default::default()
+            };
+            d.step(c, yaw, 0.01, &hero(), &t);
+        }
+        d
+    };
+    // Facing east, whatever the camera looks at.
+    assert!(run(Vec2::Y, false, 2.).pos.distance(vec2(5.7, 0.)) < 0.01);
+    assert!(run(Vec2::X, false, 2.).pos.distance(vec2(0., 5.7)) < 0.01);
+    assert!(run(Vec2::NEG_X, false, 2.).pos.distance(vec2(0., -5.7)) < 0.01);
+    let back = run(Vec2::NEG_Y, false, 2.);
+    assert!(back.pos.distance(vec2(-5.7 * BACKPEDAL, 0.)) < 0.01);
+    assert_eq!(back.face, FRAC_PI_2);
+    assert!(run(vec2(1., -1.), false, 0.).pos.length() < 5.7 * BACKPEDAL + 0.01);
+    // The right mouse button turns the hero with the camera.
+    assert!(run(Vec2::Y, true, 0.).pos.distance(vec2(0., -5.7)) < 0.01);
+
+    // Standing still, the realm hears about a turn ten times a second and
+    // its late answer does not turn the hero back.
+    let mut d = Driver::default();
+    d.sync(Sample::default(), &t);
+    let mut told = vec![];
+    for _ in 0..100 {
+        let c = Controls {
+            turn: PI,
+            ..Default::default()
+        };
+        if let Some(packet) = d.step(c, 0., 0.01, &hero(), &t) {
+            assert_eq!(packet["x"], 0.);
+            told.push(packet["angle"].as_f64().unwrap() as f32);
+        }
+    }
+    assert!((8..=10).contains(&told.len()), "{}", told.len());
+    let late = Sample {
+        time: 1.,
+        seq: d.seq,
+        angle: *told.last().unwrap(),
+        ..Default::default()
+    };
+    d.sync(late, &t);
+    assert!((d.face - PI).abs() < 0.01);
+    assert_eq!(d.pos, Vec2::ZERO);
+    // Kneeling at a herb does turn the hero.
+    d.sync(
+        Sample {
+            time: 2.,
+            angle: 0.4,
+            ..late
+        },
+        &t,
+    );
+    assert_eq!(d.face, 0.4);
 }

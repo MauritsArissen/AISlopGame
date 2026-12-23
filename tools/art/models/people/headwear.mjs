@@ -1,5 +1,7 @@
 import {PI,TAU,T,X,Y,Z,S,chain} from '../../render/math.mjs'
 import {localHead} from './finery.mjs'
+import {folkHat} from './hats.mjs'
+import {helmet,turban} from './helms.mjs'
 import {mix,smooth} from '../../../../shared/world.mjs'
 import {surface,fabric,metal,ink,hue,shade,lock,band,stud,cream,gold,ring,stoneCut,patch,leather,signed} from './sculpt.mjs'
 
@@ -49,38 +51,6 @@ function garland(m,a){
  stoneCut(m,0,.351,.248,.021,light,1.69)
 }
 
-function hat(m,a){
- const [cloth,deep,trim,light,steel,cloth2]=a.palette
- if(a.job==='miller'){
-  m.loft([[.304,.206,.224],[.351,.24,.247],[.408,.278,.268,.033],[.476,.244,.25,.06],[.531,.142,.19,.09],[.529,.01,.01,.1]],24,'f1dfb8',fabric,
-   {warp:([x,y,z],t,j)=>[x*(1+.044*cos(9*t)),y+.014*sin(3*t)*j/6,z*(1+.064*cos(9*t))]})
-  ring(m,[[.307,.223,.239],[.354,.245,.254],[.372,.241,.254]],'d5b78c',fabric)
-  ring(m,[[.322,.233,.247],[.333,.237,.251]],cloth,fabric)
- }else if(a.job==='ferry'){
-  m.loft([[.295,.229,.246],[.332,.243,.252],[.45,.258,.248,-.021],[.498,.201,.197,-.074],[.517,.083,.101,-.129]],16,'8b4732',fabric)
-  ring(m,[[.292,.216,.241],[.321,.243,.254],[.366,.241,.259],[.377,.234,.245]],'b44f35',fabric)
-  ring(m,[[.31,.238,.253],[.326,.245,.256]],'e29a5b',fabric)
- }else if(a.job==='vendor'){
-  band(m,[[-.183,.288,.097],[-.166,.379,.159],[.02,.446,.14],[.175,.372,.113],[.196,.294,.078]],.021,'368283',fabric)
-  for(let j=0;j<5;j++)m.at(chain(T(-.157,.389,.15),Y(-.33),Z(j*TAU/5)),()=>{
-   lock(m,[[0,0,0,.013],[.008,.036,.013,.024],[.004,.058,.004,.01]],'fce3a2',[0,0,1],fabric)
-  })
-  stud(m,-.166,.391,.174,.02,'f79433')
- }else if(a.job==='smith'){
-  ring(m,[[.308,.213,.222],[.354,.22,.236],[.378,.217,.227]],'4c2723',leather)
-  for(let s of [-1,1])m.at(chain(T(.091*s,.358,.226),Y(s*.318)),()=>{
-   m.loop(0,0,0,.066,.017,'a56938',metal,12)
-   m.loop(0,0,.008,.056,.005,'ecac4e',metal,12)
-   patch(m,Array.from({length:12},(_,i)=>[cos(TAU*i/12)*.059,sin(TAU*i/12)*.059,0]),'325065',ink)
-   band(m,[[-.04,.008,.012],[-.024,.033,.012],[.002,.04,.012]],.005,'97cbd2',ink)
-  })
-  band(m,[[-.025,.365,.251],[.025,.365,.251]],.014,'74432b',metal)
- }else if(a.job==='scholar'){
-  m.loft([[.379,.19,.193],[.416,.24,.23],[.478,.209,.191,.035],[.518,.15,.122,.037],[.526,.002,.001,.031]],16,cloth,fabric)
-  ring(m,[[.379,.196,.209],[.398,.222,.227],[.41,.227,.221]],trim)
- }
-}
-
 function helm(m,a){
  const [cloth,deep,trim,light,steel]=a.palette
  m.loft([[.293,.218,.243],[.368,.23,.248],[.452,.187,.219],[.492,.142,.15],[.526,.025,.042]],20,steel,metal,
@@ -125,15 +95,16 @@ function diadem(m){
  stud(m,.019,.423,.327,.013,pearl)
 }
 export function headwear(m,a){
+ if(!a.civil&&!a.foe&&helmet(m,a))return
  if(a.set){
   if(a.hood)hood(m,a)
   return localHead(m,a)
  }
- if(a.turban)return localHead(m,{...a,set:'silken'})
+ if(a.turban){turban(m,a);return}
  if(a.crown||a.gear.head==='regent'){diadem(m);return}
  if(a.gear.head==='visor'){helm(m,a);return}
  if(a.hood){hood(m,a);return}
- if(a.civil){hat(m,a);return}
+ if(a.civil){folkHat(m,a);return}
  if(a.antlers){garland(m,a);return}
  const [cloth,deep,trim,light]=a.palette
  if(a.c===0){

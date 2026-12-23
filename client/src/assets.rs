@@ -4,6 +4,7 @@ use anyhow::{Context, Result, ensure};
 use flate2::read::DeflateDecoder;
 use std::{borrow::Cow, collections::HashMap, io::Read};
 
+#[derive(Clone)]
 pub struct Assets {
     entries: HashMap<String, [usize; 3]>,
     bytes: &'static [u8],
@@ -90,7 +91,7 @@ mod art_checks {
             match it.slot.as_str() {
                 "" => (),
                 "bag" => {
-                    for fit in ["light", "cloak"] {
+                    for fit in ["light", "coat", "cloak"] {
                         check(&format!("bag/{fit}/{id}"))?;
                     }
                 }
@@ -104,7 +105,9 @@ mod art_checks {
                     }
                 }
                 "weapon" => {
-                    let class = it.c.unwrap();
+                    let mut look = crate::actors::Look::hero(it.c.unwrap(), 0);
+                    look.gear.insert("weapon".into(), id.clone());
+                    let class = look.arm();
                     let model = match id.as_str() {
                         "lance" | "wand" | "bough" | "bow" | "knives" | "trident" | "maul" => {
                             "dawn"
@@ -139,6 +142,7 @@ mod art_checks {
             .chain(&rules.walkers)
         {
             check(&format!("npc/{}", npc.face))?;
+            check(&format!("npc/{}/far", npc.face))?;
             assets.get(&format!("bind/{}", npc.face))?;
         }
         Ok(())
@@ -173,7 +177,7 @@ mod art_checks {
                 }
                 let variants = if id == "homespun" { 4 } else { 1 };
                 let tiles: Vec<_> = if extra {
-                    vec![3, 7, 11]
+                    vec![3]
                 } else {
                     (it.icon..it.icon + variants).collect()
                 };

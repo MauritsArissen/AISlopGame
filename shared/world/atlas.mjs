@@ -55,7 +55,17 @@ export const sites={
  vixen:site(1262,456,8.6),firsthart:site(1051,854,7.2),
  collector:site(1507,175,10),serpent:site(1721,475,7.9),otter:site(1249,903,2.1),
  northBeacon:site(824,208,19),cradle:site(185,235,12.8),fort:site(479,129,20.8),
- islet:site(1714,113,3.4),reedbank:site(552,900,8.5)
+ islet:site(1714,113,3.4),reedbank:site(552,900,8.5),
+ // Ruins, camps and lairs beside the long roads. See lairs.mjs.
+ candlemine:{x:-37,z:212,h:10.1,r:13},oldyard:{x:253,z:13,h:5.2,r:19},farmstead:{x:-388,z:44,h:11.3,r:21},
+ burntmill:{x:-715,z:41,h:2.7,r:14},bellwether:{x:-2723,z:-1029,h:11,r:15},brambleden:{x:-1580,z:-691,h:5.9,r:13},
+ tattercamp:{x:-2008,z:-1464,h:15.3,r:17},spoolgrove:{x:-1832,z:260,h:10.1,r:15},gillcove:{x:-3272,z:58,h:2.5,r:16},
+ galleon:{x:-3577,z:-94,h:1.4,r:17},saltlight:{x:-630,z:350,h:1.4,r:11},grinpool:{x:-3140,z:-418,h:1.9,r:11},
+ ogrehall:{x:-2355,z:-798,h:8.8,r:17},aqueduct:{x:-3000,z:-101,h:5.8,r:25},vineyard:{x:-2690,z:-147,h:5.2,r:19},
+ dolmen:{x:-3331,z:-572,h:8,r:11},hollowoak:{x:-1229,z:-244,h:7.8,r:15},lumbercamp:{x:-1037,z:193,h:9.1,r:15},
+ regentshrine:{x:-679,z:-749,h:3.6,r:16},pyramid:{x:237,z:-716,h:7.9,r:25},buriedtitan:{x:-44,z:-862,h:8.9,r:15},
+ bonefield:{x:243,z:-1121,h:6.8,r:18},ashenroost:{x:27,z:-1619,h:6.3,r:21},frozenspire:{x:-1641,z:-1385,h:17.9,r:16},
+ frostgate:{x:-3237,z:-1349,h:16.1,r:14}
 }
 export const anchors={...sites,...towns}
 export function local(id,x=0,z=0){

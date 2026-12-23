@@ -116,7 +116,7 @@ impl Lighting {
                 .map(|i| &r.rooms[i])
         };
         for fx in g.effects.iter().rev().take(36) {
-            if let Some((pos, tone, reach)) = effects::spell_light(fx, t) {
+            if let Some((pos, tone, reach)) = effects::spell_light(fx, t, r) {
                 offer(pos, tone, reach, room_at(pos))
             }
         }
@@ -126,7 +126,7 @@ impl Lighting {
                 continue;
             }
             let position = t.point(vec2(f.x, f.z)) + Vec3::Y * 0.78;
-            let color = effects::field_color(f.kind)
+            let color = effects::field_color(f.kind, r)
                 * smooth(0., 0.41, left)
                 * (0.66 + 0.134 * (g.time * 4.01).sin());
             offer(

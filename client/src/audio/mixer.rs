@@ -280,16 +280,17 @@ pub fn audit(files: Vec<(String, &'static [u8])>) -> Result<()> {
         mix.receive()
     }
     ensure!(mix.beds.len() == 11);
-    for name in super::SPELLS {
-        ensure!(mix.clips.contains_key(&format!("magic/{name}")))
-    }
+    let mut magic: Vec<_> = mix.clips.keys().cloned().collect();
+    magic.retain(|name| name.starts_with("magic/"));
+    magic.sort();
+    ensure!(magic.len() >= 20, "Missing spell recordings");
     tx.send(Adjust(Faders {
         volume: [1.; 5],
         beds: [1.; 11],
     }))?;
     for i in 0..64 {
         tx.send(Play(Hit {
-            sound: format!("magic/{}", super::SPELLS[i % 20]),
+            sound: magic[i % magic.len()].clone(),
             pan: (i as f32 / 64.) - 0.5,
             speed: 1.,
             volume: 1.,

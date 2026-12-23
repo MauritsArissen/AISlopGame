@@ -5,6 +5,7 @@ import {Mesh,dye} from '../../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../../render/math.mjs'
 import {lamp,flag} from '../structures.mjs'
 import {arcade,span,casement,rose,sides,oak,walnut,heart,honey,gilt,iron,steel,chalk} from '../joinery.mjs'
+import {hewn,masonry,drum,shingles,crown,quoins} from '../masonry.mjs'
 import {gem} from '../../models/regalia.mjs'
 const {cos,sin,abs}=Math
 const dark='534353',quarry='ac9f97',sea='328589',indigo='233659',cream='ffe1a0'
@@ -92,7 +93,8 @@ export function hand(hour){
 export function onion(m,r,h,tint,material=8,lobes=12){
  const profile=[[0,.94],[.037,1.071],[.082,1.04],[.139,.871],[.284,.681],[.403,.607],[.544,.551],[.684,.408],[.764,.274],[.874,.13],[1,.041]]
  const rows=profile.map(([y,w])=>[h*y,r*w])
- m.loft(rows,2*lobes,tint,material,{courses:[.57,.57]})
+ m.loft(rows,2*lobes,dye(tint,.45),material,{courses:[.57,.57]})
+ shingles(m,crown(profile.slice(1),r,h),tint,{tex:material,wrap:true,wide:r>3?.98:.6,high:r>3?.74:.46,lift:r>3?.12:.07,from:.05,to:.99,cut:.6,tip:.34,lost:0,seed:r})
  for(let i=0;i<lobes;i++)m.at(Y(i*TAU/lobes),()=>{
   m.tube(rows.map(([y,w])=>[0,y,w,r*.024]),i%3?sea:gilt,12,5)
  })
@@ -124,6 +126,11 @@ export function carillon(){
   for(const [y,w,d,b] of [[.513,1.779,4.225,.25],[1.227,1.686,4.101,.21],[3.341,1.553,4.02,.261],[7.128,1.597,4.002,.421]]){
    rock([[y,w-.024,d-.064],[y+.1*b,w,d],[y+.63*b,w,d],[y+b,w-.083,d-.1]],y<1?dark:chalk)
   }
+  for(let i=0;i<4;i++)m.at(Y(i*PI/2),()=>{
+   const [a,b]=i%2?[4.2,1.76]:[1.76,4.2]
+   masonry(m,-a*.93,a*.93,-.2,.5,b-.02,.16,quarry,{high:.4,wide:.86,seed:s+i,back:false})
+   masonry(m,-a*.8,a*.8,1.5,7,b-.26,.09,'c3b6a8',{high:.47,wide:.8,seed:s+i+4,back:false,keep:.26})
+  })
   for(const v of sides){
    for(const u of sides)m.at(T(u*1.196,0,v*3.175),()=>{
     m.loft([[-.143,.514],[.54,.522],[.729,.437],[2.83,.352],[3.261,.32],[3.5,.524],[3.8,.476],[7.162,.593]],8,'cab9a1',4,{courses:[.419,.401]})
@@ -137,6 +144,7 @@ export function carillon(){
    m.at(T(.086*s,0,2.51*v),()=>{
     const r=1.48
     m.loft([[7.511,1.788],[7.933,1.751],[8.52,r],[11.52,r],[12.042,1.71]],12,'d4b68f',4,{courses:[.376,.397]})
+    drum(m,()=>r*.985,8.6,11.3,'d4b68f',{high:.45,wide:.72,proud:.08,keep:.4,seed:s+v})
     for(let i=0;i<6;i++)m.at(Y(i*PI/3),()=>{
      casement(m,0,8.85,1.446,.399,1.146,'fort','ffc968')
      m.timber(.769,10,1.203,.163,2.691,.173,walnut)
@@ -173,14 +181,14 @@ export function carillon(){
  // Four curved oak knees carry the weigh-beam. Leave a patch of sky
  // behind the bell so its outline reads against the hill from the inn.
  for(const s of sides)for(const v of sides){
-  m.timber(3.2*s,11.016,1.36*v,.394,6.481,.392,walnut)
+  hewn(m,[[3.2*s,7.8,1.36*v],[3.2*s,14.2,1.36*v]],.46,.46,walnut,{seed:v})
   m.tube([[s*3.301,10.691,v*1.38,.171],[s*3.132,11.21,v*1.386,.196],[s*2.954,11.817,v*1.376,.218],
    [s*2.524,12.64,v*1.39,.239],[s*2.23,12.97,v*1.39,.196],[s*1.26,13.69,v*1.39,.135]],oak,6,9)
   gem(m,s*2.856,12.02,v*1.602,.119,gilt)
  }
  for(const s of sides){
-  m.timber(s*3.399,10.973,0,.531,6.21,.779,walnut)
-  m.timber(0,13.719,s*1.353,7.09,.421,.424,walnut)
+  hewn(m,[[s*3.399,7.9,0],[s*3.399,14.05,0]],.6,.84,walnut)
+  hewn(m,[[-3.6,13.719,s*1.353],[3.6,13.719,s*1.353]],.48,.47,walnut)
   m.at(T(0,0,s*3.324),()=>{
    for(let i=-6;i<=6;i++)m.loft([[7.96,.122],[8.127,.074],[8.378,.097],[8.674,.071],[8.916,.132]].map(([y,r])=>[y,r,r,i*.529]),7,chalk,4)
    m.timber(0,8.993,0,7.1,.176,.283,walnut)
@@ -191,11 +199,12 @@ export function carillon(){
  for(const s of sides)m.at(Y(s<0?PI:0),()=>{
   m.at(T(0,16.635,3.591),()=>dial(m))
   for(const f of sides){
-   m.timber(f*2.41,16.674,3.477,.19,4.614,.273,walnut)
-   m.beam([f*2.387,18.824,3.572],[f*3.57,16.59,3.081],.194,.263,oak)
+   for(const x of [2.41,3.72])hewn(m,[[f*x,14.4,3.5],[f*x,18.9,3.5]],.29,.36,walnut,{seed:x})
+   hewn(m,[[f*2.5,18.6,3.56],[f*3.6,16.4,3.56]],.24,.28,oak)
+   hewn(m,[[f*2.5,14.6,3.56],[f*3.6,16.2,3.56]],.24,.28,oak)
    flag(m,f*2.87,18.4,3.556,.712,3.617,sea)
   }
-  for(const y of [14.3,18.73])m.timber(0,y,3.496,7.19,.257,.368,walnut)
+  for(const y of [14.3,18.73])hewn(m,[[-3.9,y,3.52],[3.9,y,3.52]],.36,.42,walnut)
  })
  for(const s of sides)m.at(Y(s*PI/2),()=>{
   for(const x of [-1.361,0,1.361])casement(m,x,15.292,3.955,.472,1.65,'fort','ffbb65')

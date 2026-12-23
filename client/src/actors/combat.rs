@@ -1,65 +1,46 @@
 //! The server accepts an instant action. These phases control only the
 //! performance, with a common clock for pose, weapon, sound and projectile.
 use super::pose::*;
+use crate::content::Act;
 use glam::{Mat4, Quat, Vec3, vec3};
 use std::f32::consts::FRAC_PI_2;
 
 pub const DURATION: f32 = 0.61;
 pub const LOOSE: f32 = 0.46;
-pub fn slot(k: usize) -> usize {
-    match k {
-        0..=19 => k % 5,
-        20..=23 => 5,
-        24..=39 => 6 + k % 4,
-        _ => k % 10,
+/// The gesture for an ability in this stance. Stances follow the weapon:
+/// lance, staff, bough, bow, humanoid foe, knives, tidefork and maul.
+pub fn slot(act: Act, stance: usize) -> usize {
+    match (act, stance) {
+        (Act::Strike | Act::Shot, _) | (Act::Channel, 3) => 0,
+        (Act::Ward | Act::Raise | Act::Leap | Act::Channel | Act::Finish, 5) => 1,
+        (Act::Finish, _) => 0,
+        (Act::Ward, 0 | 7) => 1,
+        (Act::Ward, _) => 8,
+        (Act::Raise | Act::Leap, 3) => 3,
+        _ => 4,
     }
 }
-pub fn shot(k: usize) -> bool {
-    matches!(k, 15..=17 | 19 | 23 | 36 | 37 | 39)
-}
-pub fn release(class: usize, spell: usize) -> f32 {
+pub fn release(class: usize, slot: usize) -> f32 {
     match class {
-        3 if !matches!(spell, 3 | 8) => LOOSE,
-        0 if matches!(spell, 0 | 2 | 7 | 9) => 0.37,
+        3 if !matches!(slot, 3 | 8) => LOOSE,
+        0 if slot == 0 => 0.37,
         1 | 2 | 6 => 0.405,
         7 => 0.472,
         _ => 0.316,
     }
 }
-pub fn launch(k: usize) -> f32 {
-    let class = match k {
-        0..=19 => k / 5,
-        20..=23 => k - 20,
-        24..=39 => (k - 24) / 4,
-        _ => k / 10 + 1,
-    };
-    DURATION * release(class, slot(k))
-}
-pub fn flight(k: usize) -> f32 {
-    match k {
-        0 => 1. / 4.8,
-        5
-        | 15..=17
-        | 19
-        | 23
-        | 24
-        | 25
-        | 28
-        | 29
-        | 32
-        | 36
-        | 37
-        | 39
-        | 43
-        | 47
-        | 50
-        | 52
-        | 53
-        | 57
-        | 62
-        | 67 => 0.235,
-        _ => 0.,
+/// Where the gesture waits while a spell is being cast or channelled.
+pub fn brace(act: Act, stance: usize) -> f32 {
+    match act {
+        Act::Channel => 0.45,
+        _ if release(stance, slot(act, stance)) == LOOSE => 0.42,
+        _ => 0.185,
     }
+}
+/// Seconds from the realm's packet to the moment the spell leaves the hand.
+/// A spell with a cast time is already wound up when that packet arrives.
+pub fn launch(act: Act, stance: usize, held: f32) -> f32 {
+    DURATION * (release(stance, slot(act, stance)) - held).max(0.03)
 }
 pub fn ease(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 {
     smooth(a, b, t) * (1. - smooth(c, d, t))

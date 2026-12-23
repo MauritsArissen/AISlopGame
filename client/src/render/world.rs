@@ -2,7 +2,10 @@ use super::{
     camera::{Camera, DETAIL},
     gpu::{Gpu, Target},
     landscape::{HORIZON, Landscape},
-    mesh::{Batch, Instance},
+    mesh::{
+        Batch, Instance,
+        crowd::{CALL, CLOSE},
+    },
     pipeline::Renderer,
     sky::{Moment, Sky, Weather, darkness},
     turf::Turf,
@@ -22,6 +25,8 @@ pub struct World {
     weather: Weather,
     lamps: super::lighting::Lighting,
     batch: Batch,
+    /// Livestock near the hero this frame, by its place in the rules.
+    herd: Vec<(usize, crate::actors::Moment)>,
     arm: f32,
     last_time: f32,
 }
@@ -59,6 +64,7 @@ impl World {
             weather: Default::default(),
             lamps: Default::default(),
             batch: Batch::default(),
+            herd: Vec::new(),
             arm: 0.,
             last_time: 0.,
         }
@@ -136,8 +142,103 @@ impl World {
             let wide = if a.motion.mounted { 1.25 } else { 0.72 };
             (p.distance_squared(eye) < 32. * 32.).then(|| p.extend(wide))
         }));
-        camera.flatten_grass(super::effects::footprints(g));
+        // Sheep keep the turf short where they stand.
+        let grazed = self.herd.iter().filter_map(|(i, now)| {
+            let beast = &r.flock[*i];
+            let wade = r.fauna[&beast.kind].habit != crate::content::Habit::Swim;
+            wade.then(|| now.at.extend(0.34 + 0.5 * beast.size).extend(0.72))
+        });
+        camera.flatten_grass(super::effects::footprints(g).chain(grazed));
         camera
+    }
+    fn gather_herd(&mut self, g: &Game, rules: &Rules, t: &Terrain) {
+        let people: Vec<_> = g
+            .actors
+            .all
+            .values()
+            .filter(|a| a.role == crate::game::actors::Role::Player)
+            .map(|a| a.location().xz())
+            .collect();
+        self.herd.clear();
+        for (i, beast) in rules.flock.iter().enumerate() {
+            let home = glam::vec2(beast.x, beast.z);
+            if home.distance(g.driver.pos) < 44. + 46. * beast.size.min(1.) {
+                let breed = &rules.fauna[&beast.kind];
+                let now = beast.moment(breed, g.realm_seconds(), &people, t);
+                self.herd.push((i, now));
+            }
+        }
+    }
+    /// Hens in the yard, sheep on the hill and the dog by the door.
+    #[allow(clippy::too_many_arguments)]
+    fn livestock(
+        &mut self,
+        r: &Renderer,
+        rules: &Rules,
+        t: &Terrain,
+        cam: &Camera,
+        eye: &Frustum,
+        shaded: &impl Fn(Vec3) -> bool,
+    ) {
+        let b = &mut self.batch;
+        let view = cam.eye.truncate();
+        for (i, now) in &self.herd {
+            let beast = &rules.flock[*i];
+            let range = 34. + 46. * beast.size.min(1.);
+            let d = now.at.distance(view.xz());
+            if d > range || b.bones.len() >= 2 * crate::actors::pose::JOINTS * 440 {
+                continue;
+            }
+            let breed = &rules.fauna[&beast.kind];
+            let swims = breed.habit == crate::content::Habit::Swim;
+            let floor = if swims {
+                rules.water - 0.29 * beast.size + 0.012 * (now.motion.t * 1.7).sin()
+            } else {
+                t.sample(now.at, true)
+            };
+            let p = vec3(now.at.x, floor, now.at.y);
+            if !eye.sees_person(p) && !shaded(p) {
+                continue;
+            }
+            let mut pose =
+                crate::actors::creature(breed.family, &rules.pivots[&beast.kind], now.motion);
+            if beast.young {
+                // Young animals are all head and knees.
+                for j in [1, 18, 19, 20, 26, 27] {
+                    let skull = pose[1].w_axis.truncate();
+                    if j != 1 {
+                        pose[j] = Mat4::from_translation(skull)
+                            * scale(1.24)
+                            * Mat4::from_translation(-skull)
+                            * pose[j];
+                    }
+                }
+                pose[1] *= scale(1.24);
+            }
+            let slot = r.library.skeleton(b, &beast.kind, &pose);
+            let root = Mat4::from_translation(p) * ry(now.yaw) * scale(beast.size);
+            let fade = foreground(view, cam.forward, p, beast.size, true);
+            let mesh = if d > 9. + 9. * beast.size {
+                format!("{}/far", beast.kind)
+            } else {
+                beast.kind.clone()
+            };
+            b.add(
+                r.library.id(&mesh),
+                Instance::at(root).foreground(fade).skin(slot, 0.),
+            );
+            if swims {
+                continue;
+            }
+            let foot = p + Vec3::Y * 0.04;
+            let u = root.x_axis.truncate() * 0.52;
+            let v = root.z_axis.truncate() * 0.98;
+            b.dynamic.quad(
+                [foot - u - v, foot + u - v, foot + u + v, foot - u + v],
+                [0.74, 0., 0.],
+                -5.,
+            );
+        }
     }
     pub fn render(
         &mut self,
@@ -148,9 +249,11 @@ impl World {
         rules: &Rules,
         t: &Terrain,
     ) -> Camera {
+        self.gather_herd(g, rules, t);
         let mut cam = self.camera(target, g, rules, t);
         cam.lighting = self.lamps.nearby(&cam, g, rules, t);
         let b = &mut self.batch;
+        r.library.tend(gpu);
         b.reset(r.library.meshes.len());
         let active_room = t.interior(
             g.driver.pos,
@@ -205,6 +308,8 @@ impl World {
                 -5.,
             );
         }
+        self.livestock(r, rules, t, &cam, &eye, &shaded);
+        let b = &mut self.batch;
         for a in g.actors.all.values() {
             let Some(look) = &a.look else { continue };
             let p = a.location();
@@ -323,7 +428,14 @@ impl World {
                 });
                 super::effects::gathering(b, &cam, t, rules.water, tool, other, activity);
             }
-            let display = if (a.motion.mounted || a.motion.work.is_some()) && look.stow(&mut pose) {
+            let stowed = a.motion.mounted || a.motion.work.is_some() || a.motion.sheathed > 0.5;
+            let away = p.distance(cam.eye.truncate());
+            if let Some(face) = look.npc.filter(|_| away < CALL) {
+                r.library.call(gpu, face);
+            }
+            let display = if look.npc.is_some() && away > CLOSE {
+                Display::Distant
+            } else if stowed && look.stow(&mut pose) {
                 Display::Stowed
             } else {
                 Display::Armed
@@ -367,7 +479,7 @@ impl World {
                 -5.,
             );
         }
-        super::effects::draw(b, &cam, g, t, rules.water);
+        super::effects::draw(b, &cam, g, t, rules);
         self.turf.grow(gpu, t, rules, &cam);
         r.render(gpu, b, target, cam, Some(&self.turf));
         cam

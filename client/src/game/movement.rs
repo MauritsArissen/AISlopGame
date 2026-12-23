@@ -9,8 +9,11 @@ use std::collections::VecDeque;
 
 #[derive(Default, Clone, Copy)]
 pub struct Controls {
+    /// Right and forward, seen from the character.
     pub axis: Vec2,
     pub turn: f32,
+    /// The right button is down: the character looks where the camera looks.
+    pub steer: bool,
     pub jump: bool,
     pub repeat: Option<usize>,
 }
@@ -80,7 +83,13 @@ pub struct Driver {
     pub air: f32,
     pub lift: f32,
     velocity: f32,
-    face: f32,
+    /// Where the character looks. Travel, camera and turning start here.
+    pub face: f32,
+    /// The facing the realm heard last, and how long ago.
+    told: f32,
+    told_clock: f32,
+    /// Set after a login or a warp, until the camera has caught up.
+    pub fresh: bool,
     jump_seq: u64,
     landed_seq: u64,
     pub land_weight: f32,
@@ -91,21 +100,13 @@ pub fn mix_angle(from: f32, to: f32, t: f32) -> f32 {
 }
 fn speed(p: &Hero, t: &Terrain, at: Vec2) -> f32 {
     let base = if p.mounted { 10.2 } else { 5.7 };
-    let haste = if p.haste > 0. {
-        0.55
-    } else if p.buffs.contains_key("tailwind") {
-        0.15
-    } else {
-        0.
-    };
-    let slow = if p.buffs.contains_key("chill") {
-        0.75
-    } else {
-        1.
-    };
+    // The realm sums up talents, boons and chills in one number.
+    let pace = if p.pace > 0. { p.pace } else { 1. };
     let water = if t.sample(at, true) < -0.48 { 0.62 } else { 1. };
-    base * (1. + p.talents[2] as f32 * 0.05 + haste) * water * slow
+    base * pace * water
 }
+/// Walking backwards, also diagonally. See shared/world.mjs.
+pub const BACKPEDAL: f32 = 0.643;
 const IMPULSE: f32 = 7.8;
 const GRAVITY: f32 = 20.8;
 const FLIGHT: f32 = 0.75;
@@ -131,6 +132,8 @@ impl Driver {
             self.offset = Vec2::ZERO;
             self.angle = s.angle;
             self.face = s.angle;
+            self.told = s.angle;
+            self.fresh = true;
             self.air = s.jump;
             self.velocity = s.vy;
             self.lift = s.lift;
@@ -163,8 +166,14 @@ impl Driver {
         if self.air > 0. || self.lift > 0. {
             self.lift = (altitude - floor).max(0.);
         }
+        // Work at an anvil or a spell can turn a hero. Follow the realm only
+        // when it says something other than what it was told.
         if !self.was_walking && self.pending.is_empty() {
-            self.face = s.angle
+            let d = s.angle - self.told;
+            if d.sin().atan2(d.cos()).abs() > 0.03 {
+                self.face = s.angle;
+                self.told = s.angle;
+            }
         }
         // Count on local flight between confirmations. A delayed pre-landing
         // packet must never lift the character off the ground a second time.
@@ -196,7 +205,15 @@ impl Driver {
 
     fn emit(&mut self, axis: Vec2, jump: bool) -> Option<Value> {
         let moving = axis.length_squared() > 0.0001;
-        if moving == self.was_walking && !jump && (!moving || self.send_clock < 0.05 - 0.000001) {
+        // Turning on the spot is worth ten messages a second.
+        let turned = self.face - self.told;
+        let turned = turned.sin().atan2(turned.cos()).abs();
+        let turning = !moving && self.told_clock >= 0.1 && turned > 0.05;
+        if turning {
+        } else if moving == self.was_walking
+            && !jump
+            && (!moving || self.send_clock < 0.05 - 0.000001)
+        {
             return None;
         }
         // Carry fractional frame time across sends so 30, 60 and 144 Hz
@@ -207,6 +224,8 @@ impl Driver {
             0.
         };
         self.was_walking = moving;
+        self.told = self.face;
+        self.told_clock = 0.;
         self.seq += 1;
         self.partial.seq = self.seq;
         self.partial.jump = jump;
@@ -252,9 +271,18 @@ impl Driver {
         }
     }
     pub fn step(&mut self, c: Controls, yaw: f32, dt: f32, p: &Hero, t: &Terrain) -> Option<Value> {
-        let (s, k) = yaw.sin_cos();
+        self.told_clock += dt;
+        if p.alive() {
+            self.face = if c.steer {
+                yaw + std::f32::consts::PI
+            } else {
+                self.face + c.turn * dt
+            };
+        }
+        let (s, k) = self.face.sin_cos();
         let axis = if p.alive() {
-            vec2(c.axis.x * k - c.axis.y * s, -c.axis.x * s - c.axis.y * k).clamp_length_max(1.)
+            let limit = if c.axis.y < 0. { BACKPEDAL } else { 1. };
+            vec2(c.axis.y * s - c.axis.x * k, c.axis.x * s + c.axis.y * k).clamp_length_max(limit)
         } else {
             Vec2::ZERO
         };
@@ -278,7 +306,6 @@ impl Driver {
             None
         };
         if walking {
-            self.face = axis.x.atan2(axis.y);
             let delta = axis * (speed(p, t, self.simulated) * dt);
             self.send_clock += dt;
             self.partial.dt += dt;
@@ -306,7 +333,7 @@ impl Driver {
         let cmd = self.emit(axis, jump);
         self.offset *= (-dt * 12.).exp();
         self.pos = self.simulated + self.offset;
-        self.angle = mix_angle(self.angle, self.face, 1. - (-dt * 20.).exp());
+        self.angle = mix_angle(self.angle, self.face, 1. - (-dt * 28.).exp());
         if let Some(y) = feet {
             self.vertical(t.sample(self.simulated, true), y, t, dt);
         } else {

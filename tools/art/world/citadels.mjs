@@ -4,6 +4,7 @@ import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {flag,lamp} from './structures.mjs'
 import {rose,casement,arcade,span,sides,honey,gilt,iron} from './joinery.mjs'
+import {stone,masonry,drum,shingles,hewn,crown,chance} from './masonry.mjs'
 const {cos,sin,abs,round,ceil}=Math
 const courses=[.349,.62]
 const marble='ddcbbb',parapet='b39785',wine='891531',battleship='51425b'
@@ -23,6 +24,13 @@ function curtain(m,w,d,h){
    const c=[1,3,7].includes(i)?marble:parapet
    m.face([-w/2,lo,u],[w/2,lo,u],[w/2,hi,v],[-w/2,hi,v],c,4,w*.349,(hi-lo)*.62)
   }
+  masonry(m,-w/2,w/2,-.9,.48,a,.2,parapet,{high:.62,wide:1.25,seed:w+s})
+  masonry(m,-w/2,w/2,y-.72,y-.4,a+.05,.26,marble,{high:.32,wide:1.5,seed:w+s+1,back:false})
+  // Weathering has left single blocks standing out of the face.
+  for(let k=0;k<w*1.05;k++){
+   const x=(chance(k,w,s)-.5)*(w-1.6),h=2.1+chance(k,w,s+5)*(y-4),l=.36+.4*chance(k,w,2)
+   stone(m,x-l,x+l,h,h+.46,a-.267,.1,k%4?parapet:marble,k)
+  }
   const n=ceil(w/8)
   for(let j=0;j<n;j++){
    const x=(j+.5-n/2)*w/n
@@ -31,7 +39,9 @@ function curtain(m,w,d,h){
     rose(m,x,y-4.1,a+.482,.348,gilt,wine)
    }else{
     m.loft([[-.86,.842,.377,x,a-.167],[.363,.766,.348,x,a-.147],[2.113,.491,.254,x,a-.186],[y-1.84,.438,.25,x,a-.186],[y-.429,.73,.363,x,a-.147]],8,parapet,4,{power:.227,courses})
-    for(const t of [1.476,y-1.446])m.timber(x,t,a-.146,1.35,.24,.733,marble,4)
+    masonry(m,x-.86,x+.86,-.9,1.4,a+.12,.24,marble,{high:.57,wide:.8,seed:j,back:false})
+    masonry(m,x-.55,x+.55,1.7,y-1.7,a+.03,.16,parapet,{high:.55,wide:.7,seed:j+3,back:false})
+    for(const t of [1.476,y-1.446])m.timber(x,t,a-.146,1.42,.28,.95,marble,4)
     if(s===1)m.relief([[x-.065,3.8,a+.143],[x+.075,3.8,a+.143],[x+.069,5.6,a+.143],[x,5.817,a+.143],[x-.069,5.6,a+.143]],.158,battleship,4)
    }
   }
@@ -43,7 +53,8 @@ function curtain(m,w,d,h){
 
 function conical(m,r,h,tile=wine){
  const rows=[[0,.966],[.024,1.051],[.093,.924],[.245,.637],[.472,.392],[.79,.123],[.99,.034],[1,.018]]
- m.loft(rows.map(([k,a])=>[h*k,r*a]),16,tile,9,{u:r*3,v:h*.608,shade:(c,j)=>dye(c,j===0?.73:1.14)})
+ m.loft(rows.map(([k,a])=>[h*k,r*a]),16,dye(tile,.45),9,{u:r*3,v:h*.608})
+ shingles(m,crown(rows.slice(1),r,h),dye(tile,1.35),{tex:9,wrap:true,wide:r>1.6?.86:.52,high:r>1.6?.66:.42,lift:r>1.6?.11:.07,from:.04,lost:0,seed:r})
  for(let i=0;i<8;i++)m.at(Y(i*PI*.25),()=>{
   m.tube(rows.map(([k,a])=>[0,k*h,a*r+.033,.079-k*.058]),gilt,12,5)
  })
@@ -65,6 +76,10 @@ function tower(m,kind,r,h){
  const rows=[[-1.22,1],[.691,1],[1.733,.923],[2.04,.93],[2.194,.94],[2.476,.879],[y-2.139,.839],[y-1.391,.923],[y-1.116,1.037],[y-.491,1.085],[y-.137,1.011],[y,1.08]]
  m.loft(rows.map(([b,a])=>[b,a*r]),16,marble,4,{courses,
    shade:(c,j)=>dye(c,[.68,.78,.91,.86,.92,1,.86,.76,.98,.85,.77][j])})
+ const lean=h=>r*(h<.691?1:h<1.733?1-.077*(h-.691)/1.042:h<2.476?.93:.879-.04*(h-2.476)/(y-4.615))
+ drum(m,lean,-.9,1.7,parapet,{high:.62,wide:1.28,proud:.2,seed:r})
+ drum(m,lean,2.7,y-2.2,parapet,{high:.62,wide:1.2,proud:.09,keep:.16,seed:r+2})
+ drum(m,()=>r*1.05,y-1.12,y-.42,marble,{high:.35,wide:1.2,proud:.2,seed:r+5})
  for(const [b,radius] of [[1.836,.946],[2.296,.944],[y-1.199,1.069],[y-.296,1.096]]){
   m.loft([[b-.138,r*radius-.079],[b,r*radius+.043],[b+.173,r*radius+.082]],16,parapet,4,{courses})
  }
@@ -108,6 +123,10 @@ function gate(m,w,d,h){
  for(const s of sides)m.at(Y(s===1?0:PI),()=>{
   const z=d/2
   arcade(m,r,jamb,rise,z+.312,.411,.566,parapet,4,19,.486)
+  for(const a of sides){
+   masonry(m,a>0?r-.05:-w/2,a>0?w/2:-r+.05,-.4,jamb,z,.24,parapet,{high:.6,wide:1,seed:a+s,back:false})
+  }
+  masonry(m,-w/2,w/2,h-1.95,h-1.3,z,.2,marble,{high:.33,wide:1.2,seed:s,back:false})
   for(let j=-2;j<=2;j++)cap(m,j*1.815,h-1.081,z-.143,1.213,.883)
   for(let j=-3;j<=3;j++){
    const x=j*1.303

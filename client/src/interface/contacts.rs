@@ -126,7 +126,7 @@ impl Hud {
             ui,
             &mut g.options,
             Panel::Inspect,
-            Rect::from_center_size(ui.screen.center(), v(816., 635.)),
+            layout::side(ui.screen, 816., 635.),
         );
         ui.panel(r);
         if self.close_button(ui, g, r) {

@@ -6,14 +6,18 @@ use glam::{Mat3, Mat4, Quat, Vec3};
 pub(super) fn span(origin: Vec3, bind: Vec3, length: Vec3) -> Mat4 {
     let axis = bind.normalize();
     let turn = Quat::from_rotation_arc(axis, length.normalize());
-    let correction = axis * (length.length() / bind.length() - 1.);
+    Mat4::from_rotation_translation(turn, origin) * longer(axis, length.length() / bind.length())
+}
+/// Draws a bone out along its own axis and leaves its girth alone.
+pub(super) fn longer(axis: Vec3, by: f32) -> Mat4 {
+    let correction = axis * (by - 1.);
     let stretch = Mat3::IDENTITY
         + Mat3::from_cols(
             correction * axis.x,
             correction * axis.y,
             correction * axis.z,
         );
-    Mat4::from_rotation_translation(turn, origin) * Mat4::from_mat3(stretch)
+    Mat4::from_mat3(stretch)
 }
 
 // Authored joints can be far from the midpoint (notably the short legs

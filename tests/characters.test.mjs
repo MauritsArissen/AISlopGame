@@ -71,28 +71,31 @@ test('returning players keep valid positions and escape new water, walls and ste
 
 test('ability, item, rescue and death cooldowns count down offline',()=>{
  const {add}=fixture(),p=add()
- Object.assign(p,{tonic:12,food:4,home:80,rescue:39,dead:3,cd:[0,5,0,9,36]})
+ Object.assign(p,{tonic:12,food:4,home:80,rescue:39,dead:3,cd:[0,5,0,9,36],used:[0,1,0,2,1]})
  const saved=JSON.parse(serialize(p,10000))
  const q=attach(saved,'id',()=>{},12000)
- assert.deepEqual(q.cd,[0,3,0,7,34,0,0,0,0,0])
+ assert.deepEqual(q.cd,[0,3,0,7,34,...Array(8).fill(0)]);assert.deepEqual(q.used.slice(0,5),[0,1,0,2,1])
  assert.deepEqual([q.tonic,q.food,q.home,q.rescue,q.dead],[10,2,78,37,1])
  const later=attach(saved,'id',()=>{},200000)
- assert.equal(later.home,0);assert.deepEqual(later.cd,Array(10).fill(0))
+ assert.equal(later.home,0);assert.deepEqual(later.cd,Array(13).fill(0));assert(!later.used.some(Boolean))
 })
 
 test('experience crosses levels once, talent points cannot exceed level or rank cap',()=>{
  const {add,send}=fixture(),p=add()
- send(p,'talent',{id:1})
- assert.equal(p.talents[1],0)
+ assert.equal(p.hp,p.maxHp);assert.equal(p.energy,p.maxMana)
+ send(p,'talent',{id:11})
+ assert(!p.talents.some(Boolean))
  xp(p,xpFor(1)+xpFor(2)+25)
  assert.equal(p.level,3);assert.equal(p.xp,25)
- const pow=p.strength
- for(let i=0;i<4;i++)send(p,'talent',{id:1})
- assert.equal(p.strength,pow+8)
+ // One point for the class, one for the specialization.
+ const armor=p.armor,hp=p.maxHp
+ for(let i=0;i<4;i++){send(p,'talent',{id:0});send(p,'talent',{id:11})}
+ assert.equal(p.talents[0],1);assert.equal(p.talents[11],1)
+ assert(p.maxHp>hp&&p.armor===armor)
  xp(p,10000000);xp(p,900)
  assert.equal(p.level,levelCap);assert.equal(p.xp,0)
- for(let i=0;i<10;i++)send(p,'talent',{id:1})
- assert.equal(p.talents[1],5)
+ for(let i=0;i<10;i++)send(p,'talent',{id:0})
+ assert.equal(p.talents[0],2)
  assert.deepEqual([...new Set(Object.values(items).map(i=>i.q))].sort(),qualities.map((q,i)=>i))
 })
 

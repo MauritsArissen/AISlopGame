@@ -2,6 +2,22 @@
 
 The native Rust client draws the playable world, character portraits and equipment previews with a real-time wgpu renderer. The authoring tools build the sculpted characters, clothing, structures, props and foliage from original meshes. The map is drawn from the actual heightfield, roads, bridges and buildings during the build. The illustration at login, icons and material sheets are generated art. The same equipped model appears in the world and character frame.
 
+## v0.11.0 people, places and wildlife
+
+All new models in this release are written in the repository. No new item icons were needed. The new spells and talents use tiles of the existing painted sheets, and no spellbook shows the same picture twice. Follow [the model brief](art/MODELING.md) for clothes, buildings and creatures.
+
+| To review | Gallery scenes |
+| --- | --- |
+| Player | `hero-<class><style><tier>` with `-back`, `-face`, `-run0`, `-walk0` or `-ride` |
+| Residents | `folk-<id>`, `folk-<id>-face`, and `work-<id>` for the people of the yards |
+| Enemies | `study-<kind>-side`, `mob-<kind>`, and `home-<boss>` or `home-<boss>-wide` for a boss at its lair |
+| Farm animals and pets | `stock-<kind>-side`, `herd-<kind>` and `paddock0` for the horses |
+| Towns | `street-<id>` and `sky-<id>`, with 1, 2 or 3 for the other sides |
+| Spells | `art-<key>`, with `-begin`, `-early` or `-late` |
+| Talents and spellbook | `tree<class><path>`, `book<class>` and `fork<class><path>` |
+
+Name the scenes you need. Without a name, `tools/gallery.mjs` renders all of them.
+
 ## v0.5.0 art direction
 
 Use [harvest.png](../client/assets/icons/harvest.png) as the painting reference for new icons. Read [AGENTS.md](../AGENTS.md) and [the model brief](art/MODELING.md) first. The approved treatment is a single bold object, matte gouache facets, a strong outer contour and a few groups of light and dark on a brushy blue ground. Inspect at bag size. Every item has its own painting. A change of colour, badge or border does not make an icon unique.

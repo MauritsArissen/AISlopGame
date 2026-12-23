@@ -19,6 +19,7 @@
 | `server/storage` | SQLite accounts, ownership, characters and reconnect grants |
 | `server/transport` | Account protocol, gateway pipe, movement datagrams, WebSocket framing and per-player changes |
 | `shared` | Versioned classes, story, appearance and replication fields |
+| `shared/kits` | Abilities, talents and suggested builds of each class |
 | `shared/world` | Terrain, towns, interior plans, obstacle volumes, ecology and resource sites |
 | `shared/catalog` | Item definitions, recipes, equipment sets, guild orders and collection rewards |
 | `tools/art` and `tools/audio` | Art compilation and development-only sound authoring |
@@ -34,19 +35,29 @@ The standalone client connects to `server.mauritsa.nl` over UDP 8788 using [QUIC
 - [QUIC datagrams](https://www.rfc-editor.org/rfc/rfc9221.html) carry running input and authoritative position samples. The input payload is 23–47 bytes with up to five recent steps. The reply is 40 bytes. The two codecs are in `crates/wire/src/motion.rs` and `server/transport/motion.mjs`. These sizes exclude network and QUIC overhead.
 - A failed initial QUIC connection allows an encrypted WebSocket connection to `/play` through nginx on TCP 443. The client chooses a route before sending credentials. The same account checks, simulation and persistence apply. The private TCP listener also exposes `/health`. It can serve only health when `EVERCHIME_FALLBACK=0`. Keep the fallback enabled during upgrades from 0.2.0.
 
+### Facing and steering
+
+Where a hero looks and where they walk are separate. `controller.rs` turns keys and mouse buttons into an axis seen from the hero, a turning rate and `steer`, which is set while the right button leads. `client/src/game/movement.rs` keeps the facing and rotates the axis into world space. A step carries the direction of travel and the facing in the fields that `motion.rs` and `motion.mjs` already had. The realm slows a step to `backpedal` when it leads away from the facing, so looking the other way never helps. Turning on the spot sends at most ten messages a second. The client takes a facing from the realm only when it differs from the last one it reported, as after a warp or a turn towards an anvil. `stride.rs` reads the same difference to choose between running, sidestepping and backing up.
+
 ### Nearby state
 
 `server/simulation/visibility.mjs` groups players in 24 m cells at each simulation pass. Dormant camps wake within 65 m plus the edge of the cells. Returning enemies, scheduled attacks, health and corpse timers still advance. The broadcast pass indexes observers again and tests the exact 58 m radius before sending creature data. It shares ordinary fields while preserving per-player marks and loot rights. `tests/proximity.test.mjs` checks the result against full distance scans.
 
-`shared/protocol.mjs` fixes the order of the 28 public actor fields. Append new fields and update both the Rust decoder and JavaScript tests. The last three fields describe the active companion, mount appearance and customization choices. `client/src/game/company.rs` follows a trail of positions through doorways. A companion is cosmetic. A combat summon has its own server state.
+`shared/protocol.mjs` fixes the order of the 30 public actor fields. Append new fields and update both the Rust decoder and JavaScript tests. The last three fields describe the active companion, mount appearance and customization choices. `client/src/game/company.rs` follows a trail of positions through doorways. A companion is cosmetic. A combat summon has its own server state.
 
 ## Abilities and equipment
 
-`shared/spellbook.mjs` defines stable spell IDs, cast requirements, icon indices, talent branches and a starter bar. Nine saved keys hold spell or item references. Mount and Hearthstone have fixed controls. The realm checks item ownership, training, levels, talent prerequisites, cooldowns and mana before applying an action. Trainers validate class, distance, line of sight, level, combat state and payment. They add the learned ID without changing a shortcut. A direct attack requires an explicit living enemy. A ground cast sends coordinates. The realm checks range and visibility and publishes its location and lifetime to nearby players.
+Each file in `shared/kits` describes one class: its resource, its abilities, two paths of ten lessons, three talent trees and a suggested order for each. Every number has a name and a kind, such as `d` for damage or `t` for seconds. The sentence in the spellbook, the talents that change the number and the realm that applies it all read that one value. `shared/spellbook.mjs` builds the paths from these files, checks them on load and adds the four ranks. Spell IDs 0 to 9 are the lessons in the order they are taught. Higher IDs belong to talents. `arsenal` lists every ability once, and its position travels in effect packets.
 
-Each entry in `shared/specializations.mjs` defines a role, spell overrides and final talents. The client reads both complete paths from the compiled rules. `shared/ranks.mjs` defines the trainer steps and rank descriptions. A lesson request includes an exact next rank to make repeated purchases idempotent. Only `spec` is part of the public roster. Spell ranks and both talent builds stay private. The server validates both builds during login. Version 0.7.0 characters keep their old talents in the first path and begin at rank I for each spell they knew.
+`talents` holds one rank per node of the active path. `open` decides whether a node can be bought, `sound` checks a complete tree and `allowance` splits the points between the class and the path. The realm accepts or refuses a whole tree at once. `muster` resolves ranks and talents into the numbers a hero fights with, and `summary` sends the owner live costs and finished sentences. Only `spec` is part of the public roster. Spell ranks and both builds stay private.
 
-A cast resolves the active path and snapshots rank potency into pets, delayed impacts and ground fields. `server/simulation/disciplines.mjs` handles the first four classes’ basic spells, `arts.mjs` their advanced spells and `callings.mjs` Shadehand, Tidecaller and Forgeheart. `impact.mjs` resolves armor, critical hits, threat, healing and rewards. Switching paths clears pending effects and companions, retains cooldowns and exchanges the two saved talent arrays.
+`server/simulation/casting.mjs` takes a key press to its effect. It checks training, target, range, sight, cost and recovery, then runs the cast bar, the channel or the instant. A step breaks a cast unless the spell allows it. The step already in flight when the spell began does not. `server/simulation/kits` holds what each ability does, one file per class. Everything goes through the verbs of `impact.mjs`, which resolves armor, critical hits, shields, threat, healing and rewards. `buffs.mjs` keeps boons, stacks and marks. A lasting effect keeps the rank and talents it was cast with and reads its hero’s current power each time it works. Switching paths clears pending effects and companions, retains recoveries and exchanges the two saved builds.
+
+`tools/balance.mjs` plays each path against a dummy and a wounded party and prints a table. `tests/combat.test.mjs` holds the results to a range. Run both after changing a number.
+
+The action bar holds twelve references to spells or items. Mount and Hearthstone have fixed controls. Trainers validate class, distance, line of sight, level, combat state and payment. A lesson request includes an exact next rank to make repeated purchases idempotent. A direct attack requires an explicit living enemy. A ground cast sends coordinates. The realm checks range and visibility and publishes its location and lifetime to nearby players.
+
+`server/simulation/heritage.mjs` brings an older record up to date when an account signs in. It counts the lessons and ranks a hero paid for and returns as many new ones, moves spells into the places spells had on the bar and leaves the talent points unspent. `retired` in `shared/classes.mjs` names the class and path that take in heroes of a closed school. Raise `school` when a later release replaces the abilities again.
 
 New heroes wear three zero-stat clothing items. Starter weapons and two upgrades live in their bags. Existing heroes keep their gear. The realm normalizes saved bars and talent ranks on login. A shortcut to an empty stack remains valid for the next refill. Saves from 0.3.0 have no learned list. The first login keeps the first two spells, discards untrained bindings and preserves custom item bindings. Characters displaced by a new building or cliff return to nearby open ground.
 
@@ -65,6 +76,10 @@ The appearance choices in `shared/appearance.mjs` are stable indices. An older s
 `server/simulation/navigation.mjs` walks directly on open ground. A blocked chase searches a bounded set of nearby cells. A short list of turns records a return route to camp. `encounters.mjs` freezes attack coordinates at wind-up. Each attack carries duration, radius, remaining time and whether it can be jumped. A straight lane has an axis, a ring has an inner radius and a volley has additional centers. `client/src/render/effects/telegraph.rs` draws those shapes over the terrain. The HUD uses the predicted local position to warn about the next impact. The server decides hits from the current position, cover and height.
 
 A death awards experience and kill objectives immediately. `loot.mjs` rolls one private parcel per eligible character. A claim references the body and its death serial. The server checks ownership, range, line of sight and that the creature has not respawned. Items that do not fit remain on the body. A quest find advances its own journal objective. Parcels expire at respawn or logout and stay out of public state and character saves.
+
+## Windows
+
+`Hud::covers` names the panels that take over the screen: the map, the menu, the spellbook and the item guide. Every other panel is a window over the running game and leaves keys and mouse to the hero outside its frame. `layout.rs` stores window positions as fractions of the free space, so a smaller monitor cannot strand one. The bag in `satchel.rs` is not a panel. It stays open next to a merchant, a vault or the character sheet, and a right-click means whatever fits that company.
 
 ## World and art
 
@@ -90,6 +105,18 @@ World geometry is partitioned into 24 metre tiles. The client keeps reusable rin
 
 `shared/world/bellhaven/quay.mjs` defines the landing in metres from the fishing edge. Platforms carry the surface to both simulations and the navigation grid. The art, the inked map and the boarding check share the same deck plan. Mark clues that already have a physical model as embedded, so the exporter leaves out the generic stone plinth. Street props use local terrain instances. A mesh key must include every input that changes its shape or material. Position, yaw and uniform scale belong to the instance.
 
+### Yards, lairs and the people around them
+
+`shared/world/outbuildings.mjs` lists what stands between the houses of a settlement, with the size and the solid parts of each kind. `lairs.mjs` does the same for places out in the country and names who lives there. A part is a box in the building's own space with a width, a depth, a height, an optional turn and a mark for things you can see past. The sculptor, the walking grid, line of sight and the camera read the same parts. `tools/art/world/outbuildings` holds one maker per kind. A maker receives the dye and roofing of its town. Anything that turns, such as a mill sail, is a mesh of its own on an axle.
+
+`newcomers.mjs` places a worker beside a building by its kind and its side, then steps outward until the walls leave room. `strolls.mjs` sends one neighbour per village along the roads that meet in its square. Moving a building or a road moves its people.
+
+`livestock.mjs` keeps farm animals, pets, ducks and deer on clear ground. They are scenery. The realm neither simulates nor sends them. `client/src/actors/flock.rs` derives each walk from the realm clock, so everyone sees the same cow in the same place, and shies away from the people it can see.
+
+### Creatures
+
+`shared/world/ecology.mjs`, `wilds.mjs` and `roamers.mjs` give every creature a family. The family selects the skeleton, the gait and the attack poses, while the sculpture in `tools/art/models/wild` brings its own proportions. The compiler writes the pivots of each creature into the pack and the client reads them, so a long arm needs no number in Rust. Families 26 to 34 cover upright brutes, spiders, bears, cats, cattle, crocodiles, drakes, four-legged farm animals and pets, and birds of the yard. A creature has a full, a young and a light mesh.
+
 ### Light, air and the finished frame
 
 `client/src/render/sky.rs` turns the realm clock and the province into one `Sky`: sun, moon, fill light, haze, cloud cover and colour grade. The world, the water, the cloud march and the finishing pass all read that same value, so nothing keeps a private idea of the time of day. `Weather` eases from one province to the next and settles at once after a warp.
@@ -105,6 +132,8 @@ The shaders live in `client/src/render/shaders` and `shaders.rs` joins them into
 ### Meshes, poses and pictures
 
 `tools/art/render/cage.mjs` validates connected surfaces before subdivision. Each animated vertex has up to four influences. `client/src/actors` builds a 30-joint pose. World and studio passes use the same poses, inverse binds and equipment visibility. The shader supports both rigid attachments and weighted vertices. `tools/art/render/packing.mjs` separates vertex byte lanes and stores local triangle index deltas at 16 or 32 bits. `render/mesh/decode.rs` reverses this layout when loading the EC03 pack. Keep the shader, layout, pack reader and the [motion checks](art/MODELING.md) in sync.
+
+`tools/art/render/distance.mjs` makes a light copy of every resident by joining points that share a small cell, a material, a joint and a side of the surface. All light copies stay in memory. `client/src/render/mesh/crowd.rs` unpacks the full figure on its own thread when the camera comes within 30 metres, shows it within 20 and lets it go after a while without company. Portraits and gallery pictures ask for the full figure directly.
 
 For F12, `render/photo.rs` copies the resolved 3D colour target before compositing labels and chat. The main thread submits the copy. A single worker handles readback and PNG encoding. `node tools/native-test.mjs --capture` tests the real copy on a graphics adapter at two aspect ratios, using `tmp/photos`.
 

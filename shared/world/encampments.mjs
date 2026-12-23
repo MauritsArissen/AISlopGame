@@ -50,7 +50,14 @@ const habitats={
  mayor:['earth','mailbox'],memoria:['rub','starcap'],
  sunbird:['bower'],dung:['hatch'],lapis:['hatch'],krait:['molt'],mirage:['molt'],
  bailiff:['hatch','glass'],ouro:['molt','memorial'],fisher:['holt'],lutra:['holt','net'],
- moth:['starcap'],couture:['washing'],lanternfly:['memorial']
+ moth:['starcap'],couture:['washing'],lanternfly:['memorial'],
+ bramble:['hiveyard'],grizzle:['holt'],ashbear:['earth','rub'],floe:['holt'],ridge:['jaws'],gloam:['earth'],snowlynx:['earth'],jungle:['bower'],sabre:['jaws'],
+ bison:['rub'],muskox:['rub'],snapper:['jaws'],basker:['jaws'],spinner:['hatch'],hoarspinner:['hatch'],goldspinner:['hatch','starcap'],
+ tunnelrat:['cookpot'],cutpurse:['tent','cookpot'],howler:['tent','drums'],gill:['net'],deepgill:['net','drums'],
+ ogre:['cookpot','drums'],mireogre:['cookpot','drums'],frostogre:['cookpot','tent'],squire:['memorial'],oarsman:['net','memorial'],
+ cairn:['cairn'],clinker:['glass'],rootkin:['starcap'],frostbark:['cairn'],slatewing:['bower'],frostwing:['bower'],emberwing:['bower','glass'],
+ // These residents already have a roof, or have fallen through one.
+ matriarch:[],thaw:[],regent:[],thunder:[],grin:['jaws'],thimble:[],foreman:[],tatterqueen:[],brinejaw:[],ogrelord:[],halfgone:[],colossus:[],grandfather:[],valdrenoth:[]
 }
 const {sin,cos,abs}=Math
 export function encampments(camps,spawns,nodes){
@@ -63,7 +70,8 @@ export function encampments(camps,spawns,nodes){
    const radius=w*.59
    for(let i=0;i<80;i++){
     const angle=(origin.x+3*origin.z)*.17+j*1.98+i*2.399963
-    const d=range*(.85+.049*(i%9)),x=origin.x+d*sin(angle),z=origin.z+d*cos(angle)
+    // A crowded village pushes its camps out past the last garden.
+    const d=range*(.85+.049*(i%9)+(i>44?.32:0)),x=origin.x+d*sin(angle),z=origin.z+d*cos(angle)
     if(inArena(x,z,12+radius))continue
     const p={x,z}
     if(!inside(x,z,9)||Math.hypot(x,z)<32)continue

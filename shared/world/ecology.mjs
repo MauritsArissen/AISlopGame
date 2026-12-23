@@ -7,9 +7,12 @@ import {indoors} from './rooms.mjs'
 import {occupied} from './footprints.mjs'
 
 import {highlandBeasts,highlandHunts,reachBeasts,reachHunts,inArena} from './highroads.mjs'
+import {roamers,roamerBosses} from './roamers.mjs'
+import {haunts,homesteads} from './lairs.mjs'
 import {local} from './atlas.mjs'
 import {chart,ink,rng,spatial,bounds,width,depth} from './geography.mjs'
 export const beasts={
+ ...roamers,
  ...reachBeasts,
  ...highlandBeasts,
  gander:['Tollgatherer goose',16,3,155,15,62,'hide'],
@@ -53,12 +56,15 @@ export const beasts={
  queen:['Ione, Queen of Salt',15,12,3260,56,1000,'core'],
  ...wilds
 }
+// Fights last long enough to build and spend a full charge. The youngest
+// creatures gain the most, since a new hero already knows four abilities.
+for(const beast of Object.values(beasts))beast[3]=Math.round(beast[3]*(1.42+.65*Math.max(0,5-beast[2])/4))
 export const skins={
  tusker:'boar',honey:'wolf',warden:'guard',fenwolf:'dire',rime:'dire',echo:'shade',slag:'boar',glass:'guard',
  raider:'guard',castaway:'shade',dune:'wolf',tide:'boar',dusk:'dire',weaver:'shade',ivory:'guard',choir:'cantor',
  orchard:'alpha',redmast:'king',index:'cantor',crucible:'king',wickless:'cantor',surf:'alpha',thorn:'dire',queen:'king'
 }
-export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0]),...highlandHunts.map(a=>a[0]),...reachHunts.map(a=>a[0])]
+export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0]),...highlandHunts.map(a=>a[0]),...reachHunts.map(a=>a[0]),...roamerBosses]
 export const spawns=[],camps=[]
 const {sin,cos,hypot,floor}=Math
 const safe=spatial([...waystones,...npcs],14)
@@ -106,6 +112,8 @@ for(const [type,spot,x=0,z=0] of [
 ])encounter(type,...local(spot,x,z),1,6)
 for(const [type,x,z] of [...namedHunts,...highlandHunts,...reachHunts])encounter(type,x,z,1,7)
 
+for(const [type,x,z] of haunts)if(bosses.includes(type))encounter(type,x,z,1,6)
+
 // These dens are the first sights on each quest circuit. Reserve them
 // before filling remote country so the objectives stay close together.
 for(const [type,spot,x,z] of [
@@ -127,6 +135,8 @@ for(const [type,spot,x,z] of [
  ['emberasp','brass',-32,-43],['bronzeax','diadem',-39,22],['ermine','sleet',-44,32],
  ['brash','northBeacon',28,23],['boreal','fort',35,-15],['petrel','firn',-31,31]
 ])encounter(type,...local(spot,x,z),5,15,true)
+// The larger residents keep company. So does whoever moved into the ruins.
+for(const [type,x,z] of haunts)if(!bosses.includes(type))encounter(type,x,z,4,11,true)
 
 // The landscape dictates the long arcs. A change of prey hints when a
 // traveller has crossed a saddle into more dangerous country. Each group
@@ -134,40 +144,40 @@ for(const [type,spot,x,z] of [
 function population(x,z,id){
  const [u,v]=ink(x,z)
  switch(id){
-  case 1:return ['dire','dire','wolf']
-  case 2:return ['shade','guard']
-  case 3:return ['wolf','boar']
-  case 4:return v>675?['shade','guard','dire']:['guard','raider']
-  case 5:return v>813?['boar','crab','crab']:['wolf','boar']
-  case 6:return u>1340?['gander','tusker','honey']:['honey','tusker']
-  case 7:return ['fenwolf','warden','lanternfly']
-  case 8:return u>459?['ram','echo','rime']:['echo','rime']
-  case 9:return ['slag','glass','copperhorn']
-  case 10:return ['raider','castaway','lanternfly']
-  case 11:return u>1380?['tide','fiddler','dune']:['fisher','fisher','fiddler']
-  case 12:return ['weaver','dusk','moth']
-  case 13:return ['choir','ivory']
+  case 1:return ['dire','wolf','dire','tunnelrat','wolf']
+  case 2:return ['shade','guard','squire','bramble']
+  case 3:return ['wolf','boar','spinner','tunnelrat','wolf']
+  case 4:return v>675?['shade','guard','dire','squire']:['guard','raider','cutpurse','bramble']
+  case 5:return v>813?['boar','crab','crab','spinner']:['wolf','boar','tunnelrat','spinner']
+  case 6:return u>1340?['gander','tusker','honey','spinner','bison']:['honey','tusker','bison','cutpurse','bramble']
+  case 7:return ['fenwolf','warden','lanternfly','gill','snapper','howler','snapper']
+  case 8:return u>459?['ram','echo','rime','ogre','grizzle']:['echo','rime','grizzle','ogre']
+  case 9:return ['slag','glass','copperhorn','ashbear','clinker']
+  case 10:return ['raider','castaway','lanternfly','cutpurse','gill']
+  case 11:return u>1380?['tide','fiddler','dune','ridge','gill']:['fisher','gill','fisher','fiddler','ridge']
+  case 12:return ['weaver','dusk','moth','gloam','ogre','gloam']
+  case 13:return ['choir','ivory','oarsman','deepgill','choir']
   case 14:
-   if(u<372&&v<670)return ['chough','lanternhart','chough','doe']
-   return v>665?['doe','stag','vixen','lanternhart']:['lancer','vixen','plume','stag','doe']
+   if(u<372&&v<670)return ['chough','lanternhart','cairn','chough','doe','mireogre']
+   return v>665?['doe','stag','vixen','lanternhart','cairn','mireogre']:['lancer','vixen','plume','stag','doe','jungle']
   case 15:
-   if(v>727&&u>1112)return ['moth','dusk','fisher']
-   if(v>654&&u<1112)return ['hart','vine','silkback','widow']
-   if(v<438)return ['silverfox','whisk','marten','hart']
-   if(u<1075)return ['whisk','widow','marten','hart','vixen']
-   return ['silverfox','marten','vine','silkback','hart']
+   if(v>727&&u>1112)return ['moth','dusk','fisher','gloam']
+   if(v>654&&u<1112)return ['hart','vine','silkback','widow','rootkin','goldspinner']
+   if(v<438)return ['silverfox','whisk','marten','hart','jungle']
+   if(u<1075)return ['whisk','widow','marten','hart','vixen','jungle','rootkin']
+   return ['silverfox','marten','vine','silkback','hart','goldspinner','rootkin']
   case 16:
-   if(v<244)return ['lapis','bronzeax','krait','mirage']
-   return v>357?['dung','emberasp','krait','sunbird','mirage']:['sunbird','dung','emberasp','bronzeax']
+   if(v<244)return ['lapis','bronzeax','krait','mirage','emberwing','sabre']
+   return v>357?['dung','emberasp','krait','sunbird','mirage','sabre','basker']:['sunbird','dung','emberasp','bronzeax','basker','slatewing','sabre']
   case 17:
-   if(u>785)return ['brash','ermine','boreal']
-   return u<377?['petrel','ermine','petrel']:['petrel','boreal','brash','boreal']
+   if(u>785)return ['brash','ermine','boreal','muskox','snowlynx','hoarspinner']
+   return u<377?['petrel','ermine','petrel','frostbark','floe','frostwing','frostogre']:['petrel','boreal','brash','muskox','floe','snowlynx','cairn','frostbark']
  }
 }
-for(let i=0;i<19650;i++){
+for(let i=0;i<23500;i++){
  const x=bounds.west+rand()*width,z=bounds.north+rand()*depth
  if(hypot(x,z)<121||ground(x,z)<.06||pathDistance(x,z)<15||!approachable(x,z))continue
- if(dens(x,z).some(p=>hypot(p.x-x,p.z-z)<51))continue
+ if(dens(x,z).some(p=>hypot(p.x-x,p.z-z)<47)||homesteads.some(p=>hypot(p.x-x,p.z-z)<44))continue
  const id=zone(x,z),list=population(x,z,id)
  if(!list)continue
  encounter(list[floor(rand()*list.length)],x,z,3+floor(rand()*4),14+rand()*7,true)

@@ -40,8 +40,7 @@ export const styles={
   // cut, beard, markings, complexion, hair, eyes
   [0,1,1,2,3,0],[1,0,2,0,0,4],[2,0,3,5,6,6],[3,2,1,3,7,1],
   [4,0,4,1,4,0],[5,3,2,8,1,5],[2,4,3,4,7,7],[6,0,4,2,7,0],
-  [19,0,10,5,7,9],[23,0,10,3,9,10],[18,1,11,6,10,1],[22,0,11,1,8,2],
-  [17,9,9,3,4,8],[16,0,9,5,3,8]
+  [19,0,10,5,7,9],[23,0,10,3,9,10]
  ].map(([cut,beard,marks,skin,hair,iris])=>({cut,beard,marks,skin,hair,iris,hide:false}))
 }
 export function appearance(c,style){

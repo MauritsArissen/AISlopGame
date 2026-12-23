@@ -1,8 +1,8 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Seven classes each have two specializations, ten abilities with four ranks, two saved talent builds and a shared action bar. Form a party of up to five, follow 127 quests, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Five classes each have two specializations with ten spells to learn, three more hidden in their talent trees and an action bar with twelve keys. Form a party of up to five, follow 127 quests, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
 
-[![Morning sun through the trees of Morrowwood](snapshots/0.10.0/goldenroad.png)](docs/0.10.0.md)
+[![A Thornkeeper meets the Kneeling Colossus before its pyramid](snapshots/0.11.0/home-colossus.png)](docs/0.11.0.md)
 
 [Watch the 16-second High Roads preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.6.0/Everchime-0.6.0.mp4) · [Watch the 35-second game preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.0/Everchime-0.5.0.mp4)
 
@@ -10,7 +10,11 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Screenshots](snapshots/0.10.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Five Schools](docs/0.11.0.md) · [Screenshots](snapshots/0.11.0/) · [Releasing](docs/RELEASING.md)
+
+## Five Schools in 0.11.0
+
+Steer with the right mouse button, sidestep a [spider with a crown](snapshots/0.11.0/home-thimble.png) and spend your Starlight on a [falling sky](snapshots/0.11.0/art-starfall.png). Every ability and talent is new. So are the people, their houses, the animals in their yards and a good deal of what lives between the towns. [See what changed](docs/0.11.0.md) and what it means for heroes of the two closed schools.
 
 ## A New Light in 0.10.0
 
@@ -62,11 +66,11 @@ Climb to the West signal bell in Crownfast. Face the red cottage roof inside the
 
 ## On the road in 0.5.0
 
-New heroes know two spells. Find your class trainer with **K** for two free lessons, including your first ground spell. Loot sparkling enemies with **F**. Each nearby party member has a personal share.
+New heroes know two spells. Find your class trainer with **P** for two free lessons, including your first ground spell. Loot sparkling enemies with **F**. Each nearby party member has a personal share.
 
 Walk into Bellhaven’s Tin Cup and ask Min Nutmeg about a breakfast reservation for a giant. Set your Hearthstone at any of 19 inns. Explore the battlements of Crownfast, the canopy walks at Thornweald and the open-air markets of Sunsilk. The three new provinces also have seven new boss hunts.
 
-Open **I** to search 426 items, see where to find them and preview whole outfits. Use **P** to practice a trade and **U** to follow a guild order from your first tool to your first traveling companion. Each of the 12 orders unlocks a companion. Earning all 12 seals also unlocks Nightbloom.
+Open **I** to search 426 items, see where to find them and preview whole outfits. Use **K** to practice a trade and **U** to follow a guild order from your first tool to your first traveling companion. Each of the 12 orders unlocks a companion. Earning all 12 seals also unlocks Nightbloom.
 
 [![Approaching the south gate of Crownfast](snapshots/0.5.0/wide-arrival.png)](snapshots/0.5.0/wide-arrival.png)
 
@@ -94,7 +98,7 @@ The Windows x64 Cargo configuration links the Visual C++ runtime into the game, 
 npm test
 $env:EVERCHIME_EXE = "target/release/Everchime.exe"
 node tools/native-test.mjs --jitter
-node tools/check-version.mjs v0.10.0
+node tools/check-version.mjs v0.11.0
 node tools/release.mjs --built
 node tools/verify-release.mjs
 node tools/publish.mjs --check

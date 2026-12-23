@@ -62,7 +62,7 @@ test('the inside of a ring is safe. Stepping clear or interrupting it cancels da
  place(p,{x:0,z:-31})
  a.threat.set(p.id,1);a.next=0
  tick(.05);assert(a.cast.inner)
- send(p,'cast',{slot:7,target:a.id})
+ send(p,'cast',{slot:p.kit.find(s=>s.key==='needle').id,target:a.id})
  assert(!a.cast)
  a.cd=5;tick(2.15)
  assert.equal(p.hp,hp)

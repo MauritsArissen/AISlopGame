@@ -4,6 +4,7 @@ import {Mesh,dye} from '../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../render/math.mjs'
 import {emblem,gem,gilt,edge,dark} from '../models/regalia.mjs'
 import {bell,flag,lamp,wood,oak,stone,steel} from './structures.mjs'
+import {hewn,brace,drum,masonry,portal,mix} from './masonry.mjs'
 const {cos,sin,abs}=Math
 const sides=[-1,1]
 const chalk='f2dac2',slate='56718b',midnight='222b45',brass='c3873a'
@@ -19,13 +20,6 @@ export function district([kind,x,z],towns){
 function around(m,n,draw,phase=0){
  for(let i=0;i<n;i++)m.at(Y(i*TAU/n+phase),()=>draw(i))
 }
-function panels(m,r,y,h,n,c){
- for(let j=0;j<h;j+=.635){
-  around(m,n,i=>{
-   m.at(Y((Math.floor(j/.635)%2)*PI/n),()=>m.timber(0,y+j+.282,r-.066,TAU*r/n-.03,.592,.19,dye(c,.87+.11*cos(i*14+j)),4,.21))
-  })
- }
-}
 function slit(m,r,y,w,h,lit='ffb149'){
  m.at(T(0,y,r),()=>{
   m.timber(0,0,0,w+.22,h+.26,.225,steel,4)
@@ -38,16 +32,20 @@ function slit(m,r,y,w,h,lit='ffb149'){
 }
 function foundation(m,r,h,tint){
  m.loft([[-1.85,r-.052],[.27,r-.052],[.924,r*.859],[h-.2,r*.799],[h,r*.868]],16,tint,4,{u:7,v:h*.52})
- panels(m,r-.02,-.58,1.235,13,tint)
+ const wall=y=>y<.27?r-.052:y<.924?r*mix(.98,.859,(y-.27)/.654):r*mix(.859,.799,(y-.924)/(h-1.124))
+ drum(m,wall,-.58,.86,tint,{high:.48,wide:.98,proud:.16,seed:r})
+ drum(m,wall,1.3,h-.62,tint,{high:.5,wide:.86,proud:.07,keep:.42,seed:h})
+ drum(m,()=>r*.86,h-.5,h+.02,dye(tint,1.12),{high:.5,wide:.8,proud:.2,seed:h+2})
  for(const [y,w] of [[.62,r*.98],[1.04,r*.903],[h-.38,r*.885],[h,r*.97]]){
   m.loft([[y-.178,w-.184],[y-.08,w],[y+.133,w],[y+.191,w-.067]],16,stone,4,{u:6})
  }
  around(m,4,i=>{
-  m.timber(0,2.1,r*.838,.564,4.4,.797,stone,4)
-  m.timber(0,4.33,r*.85,.82,.22,.961,chalk,4)
+  m.timber(0,2.1,r*.8,.52,4.4,.7,'8b8580',4)
+  masonry(m,-.37,.37,-.4,4.2,r*.838+.33,.13,stone,{high:.47,wide:.6,seed:i,back:false})
+  m.timber(0,4.33,r*.87,.88,.24,1.04,chalk,4)
   if(i%2===0)lamp(m,0,3.456,r*1.03,1.13)
  },PI*.25)
- around(m,4,()=>slit(m,r*.831,2.946,.474,1.446))
+ around(m,4,i=>i%2?slit(m,r*.831,2.946,.474,1.446):portal(m,.66,1.5,r*.86+.08,dye(tint,1.05)))
 }
 function gallery(m,y,r,sides,post,metal=false){
  const rail=metal?brass:oak,mat=metal?12:6
@@ -76,12 +74,12 @@ function watch(m,cloth){
  const h=10.4
  for(const s of sides)for(const d of sides){
   const a=[s*1.65,4.16,d*1.65],b=[s*1.27,h,d*1.27]
-  m.beam(a,b,.43,.446,wood)
-  m.beam([s*1.62,4.39,d*1.62],[-s*1.33,h-1.377,d*1.33],.262,.211,oak)
+  hewn(m,[a,b],.52,.52,wood,{seed:s+d*2})
+  hewn(m,[[s*1.62,4.39,d*1.62],[-s*1.33,h-1.377,d*1.33]],.3,.25,oak)
  }
  around(m,4,()=>{
   for(const s of sides){
-   m.beam([s*1.54,4.28,1.57],[-s*1.28,h-.44,1.28],.212,.196,oak)
+   hewn(m,[[s*1.54,4.28,1.57],[-s*1.28,h-.44,1.28]],.25,.23,oak)
    m.timber(s*1.812,h+1.339,1.817,.21,3.176,.21,wood)
   }
   m.timber(0,h-.3,1.391,3.215,.26,.282,wood)

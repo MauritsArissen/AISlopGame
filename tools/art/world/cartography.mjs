@@ -1,7 +1,7 @@
 // Cartographic pass of the native art compiler. Coordinates come from the
 // collision heightfield. All marks use world space even on the close radar.
 import {facing} from '../../../shared/world/plan.mjs'
-import {platforms,buildings,monuments,siege,roomAt,bridges,trees,rocks,coastDistance,indexOf,bounds,width as across,depth,roads,smooth,settlements,rng,water} from '../../../shared/world.mjs'
+import {platforms,buildings,monuments,siege,outbuildings,roomAt,bridges,trees,rocks,coastDistance,indexOf,bounds,width as across,depth,roads,smooth,settlements,rng,water} from '../../../shared/world.mjs'
 const {abs,min,max,hypot,floor,ceil,round,sin,cos,sqrt}=Math
 export const width=4000
 const scale=width/across,rows=depth*scale
@@ -269,6 +269,26 @@ export function cartography(grid){
   const flue=gable(-.39,-.379)
   oval(...flue,2.1,2.4,center)
   oval(flue[0]-.7,flue[1]-1.2,1.65,1.04,parchment)
+ }
+ // Sheds, kilns and gardens are drawn smaller, in the colours of the yard.
+ const rounds=new Set(['dovecote','rick','wellhouse','aviary','bottlekiln','salthouse','kettlehouse','clamp','cell','moonwell','owlpost','skep','goosepalace','burrow','capcottage','rootlodge','iceden','roost'])
+ for(const {kind,x,z,q,w,d} of outbuildings){
+  const [c,s]=facing(q),a=w*scale*.45,b=d*scale*.45
+  const at=(u,v)=>[east(x)+c*u*a+s*v*b,south(z)-s*u*a+c*v*b]
+  const box=k=>[at(-k,-k),at(k,-k),at(k,k),at(-k,k)]
+  if(kind==='plot'){
+   fill(box(1),umber,.8);fill(box(.84),ink(0x8a6a3c))
+   for(let i=-1.5;i<2;i++)line(...at(i*.44,-.7),...at(i*.44,.7),1.3,ink(0x5f8a3f),.95)
+   continue
+  }
+  if(rounds.has(kind)){
+   const [u,v]=at(0,0),r=min(a,b),hue=ink(kind==='moonwell'?0x8b84c6:kind==='iceden'||kind==='roost'?0xa9d3e6:kind==='rick'||kind==='skep'?0xd9a441:0x8f5a36)
+   oval(u+1.1,v+1.4,r,r,umber,.55);oval(u,v,r,r,umber);oval(u,v,max(.6,r-1),max(.6,r-1),hue);oval(u-r*.2,v-r*.22,r*.42,r*.38,shade(hue,1.35))
+   continue
+  }
+  const roof=ink(0x9a5a34)
+  fill(box(1).map(([u,v])=>[u+1,v+1.4]),umber,.5);fill(box(1),umber)
+  fill([at(-.86,-.86),at(.86,-.86),at(.86,-.04),at(-.86,-.04)],shade(roof,1.28));fill([at(-.86,.04),at(.86,.04),at(.86,.86),at(-.86,.86)],shade(roof,.84))
  }
  // Trace the keep ramparts from the same stone courses the player walks
  // past. Keep the three road gaps legible even at valley scale.

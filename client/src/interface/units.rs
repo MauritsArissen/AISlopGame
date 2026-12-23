@@ -1,6 +1,6 @@
-use super::{hud::Hud, layout, skin::*};
+use super::{hud::Hud, layout, power::cast_bar, skin::*};
 use crate::{
-    content::Quest,
+    content::{Act, Quest},
     game::{
         Game,
         actors::{Actor, Role},
@@ -86,11 +86,7 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
     let reserve = if path.is_some() { 53. * scale } else { 0. };
     let name_size = 18. * ((w - 10. - reserve) / width.max(1.)).min(1.);
     if let Some(path) = path {
-        let tone = match path.role.as_str() {
-            "Tank" => AQUA,
-            "Healer" => GREEN,
-            _ => GOLD,
-        };
+        let tone = role_tone(&path.role);
         ui.label(
             pt(frame.right() - 9. * scale, start - 13. * scale),
             RIGHT,
@@ -143,15 +139,20 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             } else {
                 format!("Mana  {:.0} / {:.0}", a.energy.floor(), a.max_mana)
             };
-            meter(
-                ui,
-                box_at(x, start + 20. * scale, w, 16. * scale),
-                a.energy,
-                a.max_mana,
-                rgb(0x2483e3),
-                rgb(0x123682),
-                &text,
-            );
+            let row = box_at(x, start + 20. * scale, w, 16. * scale);
+            // Our own bar hangs above the keys. Friends show theirs here.
+            match a.casting.filter(|_| a.id != g.snapshot.me.id) {
+                Some(casting) => cast_bar(ui, row, casting, g.realm_seconds(), ui.rules, false),
+                None => meter(
+                    ui,
+                    row,
+                    a.energy,
+                    a.max_mana,
+                    rgb(0x2483e3),
+                    rgb(0x123682),
+                    &text,
+                ),
+            }
         } else if let Some(cast) = cast {
             meter(
                 ui,
@@ -170,16 +171,11 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             if state.stunned {
                 line.push("Stunned".into())
             }
-            if state.marks > 0 {
-                line.push(format!(
-                    "{} {}",
-                    state.marks,
-                    if g.snapshot.me.c == 4 {
-                        "keys"
-                    } else {
-                        "stars"
-                    }
-                ))
+            if state.slowed && !state.rooted {
+                line.push("Slowed".into())
+            }
+            if state.weakened {
+                line.push("Weakened".into())
             }
             if line.is_empty() {
                 if let Some(target) = g.snapshot.users.get(&state.victim) {
@@ -302,18 +298,12 @@ impl Hud {
 
     fn buffs(&self, ui: &mut Ink, g: &Game, a: &Actor, pos: Pos2, compact: bool) {
         let me = &g.snapshot.me;
-        let buffs = &ui.rules.buffs;
+        let rules = ui.rules;
+        let buffs = &rules.buffs;
         let count = if me.id == a.id {
-            me.buffs.len()
-                + usize::from(me.barrier > 0.)
-                + usize::from(me.haste > 0.)
-                + usize::from(me.fed > 0.)
-                + usize::from(me.charge > 0)
+            me.buffs.len() + usize::from(me.barrier > 0.) + usize::from(me.fed > 0.)
         } else if let Some(peer) = g.snapshot.users.get(&a.id) {
-            peer.buffs.len()
-                + usize::from(peer.barrier > 0.)
-                + usize::from(peer.haste > 0.)
-                + usize::from(peer.fed > 0.)
+            peer.buffs.len() + usize::from(peer.barrier > 0.) + usize::from(peer.fed > 0.)
         } else {
             0
         };
@@ -351,16 +341,10 @@ impl Hud {
                 size,
             );
             let edge = if harmful { RED } else { RIM };
-            match sheet {
-                "spells" => {
-                    ui.spell(sprite / 5, sprite % 5, r);
-                    if harmful {
-                        ui.border(r.expand(1.), 1.4, RED);
-                    }
-                }
-                "arts" => ui.tile(ui.art.arts.id(), sprite, 4, 4, r, edge),
-                "heroics" | "" => ui.tile(ui.art.heroics.id(), sprite, 4, 4, r, edge),
-                other => ui.icon(other, sprite, r, edge),
+            let sheet = if sheet.is_empty() { "heroics" } else { sheet };
+            ui.icon(sheet, sprite, r, edge);
+            if harmful {
+                ui.border(r.expand(1.), 1.4, RED);
             }
             if duration.is_finite() {
                 let timer = if charges > 0 {
@@ -407,21 +391,18 @@ impl Hud {
                     true,
                 )
             }
-            if foe.marks > 0 && matches!(me.c, 1 | 4) {
-                let (sprite, name) = if me.c == 1 {
-                    (5, "Stars")
-                } else {
-                    (10, "Keys")
-                };
-                draw(
-                    if me.c == 4 { "callings" } else { "spells" },
-                    sprite,
-                    0.,
-                    name,
-                    "Your marks on this enemy.",
-                    foe.marks,
-                    true,
-                );
+            for &(k, left) in &foe.hexes {
+                if let Some(spell) = rules.ability(k) {
+                    draw(
+                        &spell.sheet,
+                        spell.icon,
+                        left - g.elapsed,
+                        &spell.name,
+                        "Yours. It keeps working until the time runs out.",
+                        0,
+                        true,
+                    );
+                }
             }
             return;
         }
@@ -429,10 +410,10 @@ impl Hud {
             return;
         };
         let own = me.id == a.id;
-        let (effects, barrier, guard, haste, fed) = if own {
-            (&me.buffs, me.barrier, me.guard, me.haste, me.fed)
+        let (effects, barrier, guard, fed) = if own {
+            (&me.buffs, me.barrier, me.guard, me.fed)
         } else {
-            (&peer.buffs, peer.barrier, peer.guard, peer.haste, peer.fed)
+            (&peer.buffs, peer.barrier, peer.guard, peer.fed)
         };
         let mut entries = effects.iter().collect::<Vec<_>>();
         entries.sort_by_key(|(id, _)| buffs[*id]["harmful"] != true);
@@ -441,70 +422,34 @@ impl Hud {
             if info.is_null() {
                 continue;
             }
-            let mut note = s(&info["note"]).to_owned();
-            if own && matches!(id.as_str(), "midnight" | "parallax") {
-                note = format!("Starfall Thread echoes left — {}.", me.echoes)
-            }
+            let stacks = me.stacks.get(id).copied().filter(|_| own);
             draw(
                 s(&info["sheet"]),
                 n(&info["icon"]) as usize,
                 *left,
                 s(&info["name"]),
-                &note,
-                0,
+                s(&info["note"]),
+                stacks.unwrap_or_default(),
                 info["harmful"] == true,
             );
         }
         if barrier > 0. {
-            let (icon, label) = match peer.c {
-                0 => (1, "Borrowed Dawn"),
-                1 if effects.contains_key("parallax") => (306, "Parallax barrier"),
-                1 => (7, "Arcane barrier"),
-                3 => (18, "Wind Wall"),
-                _ => (1, "Barrier"),
-            };
+            let ward = rules.arsenal.iter();
+            let ward = ward.filter(|a| a.c == peer.c && a.act == Act::Ward);
+            let (sheet, icon) = ward
+                .map(|a| (a.sheet.as_str(), a.icon))
+                .next()
+                .unwrap_or(("spells", 1));
             draw(
-                if icon >= 300 { "arts" } else { "spells" },
-                icon % 300,
+                sheet,
+                icon,
                 guard,
-                label,
+                "Shield",
                 &format!("Absorbs {barrier:.0} more damage."),
                 0,
                 false,
             );
         }
-        if own && me.charge > 0 {
-            let (sheet, sprite, label, hint) = match me.c {
-                5 => (
-                    "callings",
-                    22,
-                    "Tide",
-                    "Spend on Pearl Diver or Winter Breaker.",
-                ),
-                6 => (
-                    "callings",
-                    34,
-                    "Heat",
-                    "Spend on Bank the Fire or Falling Forge.",
-                ),
-                _ => (
-                    "spells",
-                    0,
-                    "Radiance",
-                    "Empowers your next Gilded Verdict.",
-                ),
-            };
-            draw(sheet, sprite, 0., label, hint, me.charge, false)
-        }
-        draw(
-            "spells",
-            18,
-            haste,
-            "Featherstep",
-            "Move 55% faster.",
-            0,
-            false,
-        );
         draw(
             "heirlooms",
             7,
@@ -662,12 +607,15 @@ impl Hud {
                         .x,
                 );
             }
-            if cast.is_some() {
+            // Players show what they are casting just like their enemies do.
+            let casting = a.casting.filter(|_| a.role == Role::Player);
+            let busy = cast.is_some() || casting.is_some();
+            if busy {
                 width = width.max(165.)
             }
             let above = if mark.is_some() {
                 53.
-            } else if cast.is_some() {
+            } else if busy {
                 42.
             } else {
                 13.
@@ -692,7 +640,7 @@ impl Hud {
             let rise = original.top() - r.top();
             if r.top() < 2.
                 || rise
-                    > if active || mark.is_some() || cast.is_some() {
+                    > if active || mark.is_some() || busy {
                         94.
                     } else {
                         25.
@@ -728,6 +676,10 @@ impl Hud {
                 );
                 ui.border(rect.expand(1.), 1., RIM)
             };
+            if let Some(casting) = casting {
+                let rect = center(label.x, label.y - 29., 165., 18.);
+                cast_bar(ui, rect, casting, g.realm_seconds(), ui.rules, false);
+            }
             outlined(ui, label, &name, font, if active { GOLD } else { col });
             if let Some(npc) = npc {
                 outlined(ui, label + v(0., 18.), &npc.role, body(14.), GREEN);

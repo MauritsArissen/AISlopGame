@@ -152,6 +152,8 @@ fn illuminate(m:Surface,pos:vec3f,shade:f32)->vec4f{
         // A dark treeline between ground and sky gives polish its bite.
         mirror*=1.-.55*m.metal*smoothstep(.2,.02,abs(r.y+.02));
         mirror=mix(mirror,fill*1.35,inside(pos));
+        // Steel greys the sky it mirrors instead of turning blue with it.
+        mirror=mix(mirror,luma(mirror)*vec3f(1.05,1.,.93),.68*m.metal);
         // Worked metal always finds something bright to mirror.
         let polished=m.albedo*(mirror*1.15+fill*.5)*m.metal*(1.-m.rough*.6);
         soft+=(mirror*sheen*(1.-m.metal)+polished)*m.hollow;

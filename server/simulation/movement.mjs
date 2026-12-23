@@ -1,4 +1,4 @@
-import {move,speed,height,maxGrade,steep,roofAt} from '../../shared/world.mjs'
+import {move,speed,backpedal,height,maxGrade,steep,roofAt} from '../../shared/world.mjs'
 import {supportAt} from '../../shared/world/footprints.mjs'
 
 // A standing jump lasts .75 s on level terrain and peaks at 1.46 m.
@@ -9,11 +9,25 @@ export function land(p){
 }
 function jump(p){
  if(p.jump>0||p.vy!==0||(!p.lift&&steep(p.x,p.z)))return
- p.jump=.75;p.vy=impulse;p.gather=null
+ p.jump=.75;p.vy=impulse;p.gather=null;halt(p)
 }
-function advance(p,dx,dz,dt){
+// Taking a step breaks a cast. The step already in flight when the spell
+// began does not.
+function halt(p){
+ const c=p.casting
+ if(!c||c.mobile||c.grace>0)return
+ p.casting=null
+ if(!c.channel)p.gcd=0
+}
+function advance(p,dx,dz,dt,angle){
  if(!dt||(!dx&&!dz))return
- const step=dt*speed(p)
+ halt(p)
+ let step=dt*speed(p)
+ // Nobody runs away faster by looking the other way.
+ if(angle!==undefined){
+  const n=Math.hypot(dx,dz)
+  if(n>backpedal+.004&&dx*Math.sin(angle)+dz*Math.cos(angle)<-.6*n)step*=backpedal/n
+ }
  const raised=p.jump>0||p.lift>0
  const x=p.x,z=p.z,altitude=height(x,z)+p.lift
  const feet=raised?altitude:undefined
@@ -48,7 +62,7 @@ export function input(p,m){
    const dt=Math.min(p.moveBudget,seconds)
    p.moveBudget-=dt
    if(takeoff)jump(p)
-   advance(p,x,z,dt)
+   advance(p,x,z,dt,m.angle)
   }
  }else if(m.jump===true)jump(p)
  p.timed=timed

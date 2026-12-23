@@ -5,6 +5,7 @@ import {fixture} from './fixture.mjs'
 import {beasts,camps,spawns,lineOfSight,waystones,trees,rooms,dist,width,depth,inside,landmarks} from '../shared/world.mjs'
 import {highlandBeasts,highlandHunts,lodges,districts} from '../shared/world/highroads.mjs'
 import {quests} from '../shared/content.mjs'
+import {CLASSES} from '../shared/classes.mjs'
 import {appearance,styles} from '../shared/appearance.mjs'
 import {exposed,windup} from '../server/simulation/encounters.mjs'
 import {stun} from '../server/simulation/impact.mjs'
@@ -62,12 +63,12 @@ test('a wounded highland boss turns once for a second telegraph which can be int
  stun(a,2);tick(1.7)
  assert(!a.cast);assert.equal(p.hp,p.maxHp)
 })
-test('all seven classes use their own default pairs and original hairstyle indices are stable',()=>{
+test('every class uses its own default pairs and original hairstyle indices are stable',()=>{
  assert.equal(styles.shaved,15)
  assert.equal(styles.cuts.length,24)
  const defaults=new Set()
- for(let c=0;c<7;c++)for(let style=0;style<2;style++)defaults.add(JSON.stringify(appearance(c,style)))
- assert.equal(defaults.size,14)
+ for(let c=0;c<CLASSES.length;c++)for(let style=0;style<2;style++)defaults.add(JSON.stringify(appearance(c,style)))
+ assert.equal(defaults.size,CLASSES.length*2)
 })
 test('shoulders, belts, greaves and cuffs share joint weights across all eight body fits',()=>{
  for(let i=0;i<8;i++){

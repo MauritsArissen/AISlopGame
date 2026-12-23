@@ -1,7 +1,11 @@
 use super::{hud::Hud, skin::*};
-use crate::game::Game;
+use crate::game::{Game, actions::SLOTS};
 use serde_json::json;
 
+/// The labels of the bar, with the reins and the hearthstone at the end.
+pub const KEYS: [&str; SLOTS + 2] = [
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "R", "H",
+];
 pub struct Drag {
     binding: String,
     from: Option<usize>,
@@ -28,12 +32,12 @@ impl Drag {
 }
 
 pub fn bar_rect(ui: &Ink) -> Rect {
-    center(ui.screen.center().x, ui.screen.bottom() - 80., 699., 73.)
+    center(ui.screen.center().x, ui.screen.bottom() - 76., 763., 65.)
 }
 pub fn key_rect(ui: &Ink, i: usize) -> Rect {
     let bar = bar_rect(ui);
-    let x = bar.left() + 12. + i as f32 * 61. + if i >= 9 { 11. } else { 0. };
-    box_at(x, bar.top() + 9., 54., 54.)
+    let x = bar.left() + 11. + i as f32 * 52.5 + if i >= SLOTS { 11. } else { 0. };
+    box_at(x, bar.top() + 8.5, 48., 48.)
 }
 
 impl Hud {
@@ -55,8 +59,8 @@ impl Hud {
             return;
         }
         ui.ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        let hovered = (0..9).find(|i| ui.under(key_rect(ui, *i).expand(3.)));
-        for i in 0..9 {
+        let hovered = (0..SLOTS).find(|i| ui.under(key_rect(ui, *i).expand(3.)));
+        for i in 0..SLOTS {
             let active = hovered == Some(i);
             let r = key_rect(ui, i).expand(2.);
             ui.border(
@@ -101,7 +105,7 @@ impl Hud {
                 .strip_prefix("s:")
                 .and_then(|s| s.parse::<usize>().ok())
             {
-                ui.spell(g.snapshot.me.c, id, rect)
+                ui.spell(&g.snapshot.me.path(ui.rules).spells[id], rect)
             }
         }
     }

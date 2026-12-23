@@ -2,15 +2,17 @@
 export * from './world/terrain.mjs'
 export * from './world/sites.mjs'
 export {roofs,roofAt} from './world/roofs.mjs'
+import {buffs} from './classes.mjs'
 import {roofAt} from './world/roofs.mjs'
 export {rooms,roomAt,indoors} from './world/rooms.mjs'
 export {terraces,displays,overlooks,balustrades,platforms,stairPoint} from './world/terraces.mjs'
 export {siege,monuments} from './world/capitals.mjs'
+export {outbuildings} from './world/outbuildings.mjs'
 export {markets} from './world/markets.mjs'
 export {couriers} from './world/post.mjs'
 export {quay} from './world/bellhaven/quay.mjs'
 export {paddock} from './world/bellhaven/grounds.mjs'
-export {walkers} from './world/bellhaven/walkers.mjs'
+export {walkers} from './world/strolls.mjs'
 export * from './world/ecology.mjs'
 export {trees,rocks} from './world/flora.mjs'
 export {blocks,civic,lineOfSight,solid,streets,streetEdge} from './world/footprints.mjs'
@@ -51,4 +53,13 @@ export function move(o,dx,dz,feet){
  }
  return feet
 }
-export const speed=p=>(p.mounted?10.2:5.7)*(1+.05*p.talents[2]+(p.haste>0?.55:p.buffs?.tailwind?.15:0))*(p.buffs?.chill?.75:1)*(height(p.x,p.z)<water?.62:1)
+// Talents and temporary effects set the pace. The strongest quickening wins,
+// and the realm sends the result so prediction never has to guess.
+export const pace=p=>{
+ let quick=0
+ for(const id in p.buffs)quick=Math.max(quick,buffs[id]?.speed||0)
+ return (1+(p.mods?.speed||0)/100+quick)*(p.buffs?.chill?.75:1)
+}
+// Walking backwards is slower than running. The client predicts the same.
+export const backpedal=.643
+export const speed=p=>(p.mounted?10.2:5.7)*pace(p)*(height(p.x,p.z)<water?.62:1)

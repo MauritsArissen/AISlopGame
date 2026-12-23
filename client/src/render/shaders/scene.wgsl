@@ -167,6 +167,34 @@ fn land(f:Fragment,n:vec3f)->Ground{
     return vec4f(atmosphere(c.rgb,f.pos),c.a);
 }
 
+// Paint on people belongs to the garment and not to the pose. It is laid
+// over the sculpted shape in three dimensions, so no seam or stretch shows.
+fn dapple(p:vec3f)->vec4f{return textureSampleLevel(vapour,wrap_sampler,p,0.);}
+fn ridge(x:f32)->f32{return 1.-abs(x*2.-1.);}
+fn drape(p:vec3f)->f32{
+    // Cloth hangs in long folds that bend around the body, crossed by a few
+    // shorter pulls.
+    let bend=dapple(p*.79+.31).w-.5;
+    let q=p*vec3f(2.9,.88,2.9)+vec3f(bend*.62,bend*.22,-bend*.57);
+    let long_=smoothstep(.34,1.,ridge(dapple(q).w));
+    let pull=ridge(dapple(p.yxz*vec3f(3.1,1.7,2.3)+vec3f(.17,bend*.5,.4)).w);
+    return long_*.66+.34*pull*pull;
+}
+fn hide(p:vec3f)->f32{
+    let a=dapple(p*4.6+.23);
+    return a.z*.62+.38*ridge(a.w);
+}
+fn beaten(p:vec3f)->f32{return dapple(p*3.7+.41).y*.7+dapple(p.zxy*9.1).w*.3;}
+fn flesh(p:vec3f)->f32{return dapple(p*3.9+.11).w*.6+dapple(p.yzx*11.).w*.4;}
+// Turn a normal by a height in metres and its value one pixel away.
+fn emboss(n:vec3f,pos:vec3f,h:f32,hx:f32,hy:f32,tall:f32)->vec3f{
+    let px=dpdx(pos);let py=dpdy(pos);
+    let a=cross(py,n);let b=cross(n,px);
+    let area=dot(px,a);
+    let slope=(a*(hx-h)+b*(hy-h))*sign(area)*tall;
+    return normalize(n*max(abs(area),1e-9)-slope);
+}
+
 fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
     let layer=f.kind;
     let uv=f.uv;
@@ -177,19 +205,19 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
     if(layer == -15){
         let radius=length(uv);
         let w=clamp(fwidth(radius)*.6,.02,.28);
-        var iris=mix(f.col*1.5,f.col*.42,smoothstep(-.7,.74,uv.y));
+        var iris=mix(f.col*1.36,f.col*.34,smoothstep(-.7,.62,uv.y));
         iris*=.88+.24*smoothstep(-.2,.9,sin(atan2(uv.x,uv.y)*17.));
         iris=mix(iris,vec3f(.09,.052,.09),smoothstep(.72-w,.97+w,radius));
         iris=mix(vec3f(.045,.037,.086),iris,smoothstep(.43-w,.54+w,radius));
-        let white=mix(vec3f(.97,.9,.8),vec3f(.5,.41,.46),smoothstep(.12,1.08,uv.y));
+        let white=mix(vec3f(.83,.78,.72),vec3f(.3,.24,.29),smoothstep(-.1,.86,uv.y));
         var c=linear(mix(iris,white,smoothstep(.98-w,1.04+w,radius)));
         let day=luma(ambient(n0,f.pos))+luma(s.key.rgb)*.34*(.45+.55*shade)*cloud_shade(f.pos)*(1.-.7*inside(f.pos));
         let lamp=lamplight(f.pos,n0,v,1.).diffuse;
         c*=vec3f(day)+lamp*.8;
         // A moist highlight and its softer twin below.
-        let spark=1.-smoothstep(.13-w,.24+w,length(uv-vec2f(-.26,.33)));
-        let twin=(1.-smoothstep(.08,.3,length(uv-vec2f(.24,-.34))))*.22;
-        c+=vec3f(1.,.97,.9)*(spark*1.1+twin)*clamp(day+luma(lamp),.25,1.3);
+        let spark=1.-smoothstep(.07-w,.17+w,length(uv-vec2f(-.25,.3)));
+        let twin=(1.-smoothstep(.08,.3,length(uv-vec2f(.24,-.34))))*.14;
+        c+=vec3f(1.,.97,.9)*(spark*.8+twin)*clamp(day+luma(lamp),.25,1.3);
         return vec4f(c,.35);
     }
     var albedo=linear(f.col);
@@ -199,22 +227,69 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
     }
     var n=n0;
     var m=matte(albedo,n,.82);
+    let rest=f.rest;
+    let ex=dpdx(rest);let ey=dpdy(rest);
+    let grainy=max(length(ex),length(ey));
+    let relief_=scene.detail.x>.5;
+    let far=1.-smoothstep(.014,.05,grainy);
+    let close=1.-smoothstep(.003,.011,grainy);
     if(layer == -11 || layer == -16 || layer == -14){
         let tile=select(14,15,layer == -11);
         let brush=dot(paint(uv*1.62,tile).rgb,vec3f(.3,.55,.15));
         m.albedo=linear(f.col*(.865+.28*brush));
         if(scene.detail.x>.5){
             let r=relief(uv*1.62,tile);
-            n=tangent(n0,f.pos,uv*1.62,r.xy*select(.2,.34,layer == -16));
+            n=tangent(n0,f.pos,uv*1.62,r.xy*select(.13,.34,layer == -16));
             m.hollow=mix(1.,r.w,.5);
         }
         m.rough=select(.86,.58,layer == -16);
+        if(layer == -11){
+            let h=drape(rest);
+            if(relief_ && far>0.){n=emboss(n,f.pos,h,drape(rest+ex),drape(rest+ey),.0046*far);}
+            // Folds sink into a cooler, deeper dye. Their backs are sun-bleached.
+            let sunk=1.-smoothstep(.1,.72,h);
+            let worn=smoothstep(.66,.97,h);
+            m.albedo*=mix(vec3f(1.04,1.03,1.02),vec3f(.79,.78,.85),sunk*sunk);
+            m.albedo=mix(m.albedo,m.albedo*1.17+vec3f(.01),worn*.7);
+            m.hollow*=1.-.17*sunk;
+        }else if(layer == -16){
+            let h=hide(rest);
+            if(relief_ && close>0.){n=emboss(n,f.pos,h,hide(rest+ex),hide(rest+ey),.0042*close);}
+            let scuff=smoothstep(.56,.74,dapple(rest*2.7+.4).w);
+            m.albedo*=mix(vec3f(.6,.54,.54),vec3f(1.2,1.16,1.1),smoothstep(.28,.72,h));
+            m.albedo=mix(m.albedo,m.albedo*1.55+vec3f(.018,.012,.007),scuff*.5);
+            m.rough=mix(.5,.74,scuff);
+        }else{
+            // Single strands run the length of every lock.
+            let a=field(vec2f(uv.x*1.27,uv.y*.085+uv.x*.21)).x;
+            let b=field(vec2f(uv.x*4.3,uv.y*.17)).x;
+            let strands=mix(.5,a*.62+b*.38,.35+.65*far);
+            m.albedo*=mix(vec3f(.5,.46,.5),vec3f(1.42,1.38,1.3),smoothstep(.27,.75,strands));
+        }
     }
     if(layer == -12){
         m.metal=1.;m.rough=.31;
         let brush=dot(paint(uv*1.1,13).rgb,vec3f(.33));
         m.rough=clamp(.27+(brush-.4)*.34,.2,.55);
         m.albedo=linear(min(f.col*1.12,vec3f(1.)));
+        // Hammered plate. Soot stays in the low places, wear polishes the rest.
+        let h=beaten(rest);
+        if(relief_ && far>0.){n=emboss(n,f.pos,h,beaten(rest+ex),beaten(rest+ey),.0034*far);}
+        let soot=1.-smoothstep(.27,.56,dapple(rest*3.4+.62).w+(h-.5)*.5);
+        let nick=smoothstep(.7,.86,dapple(rest.yzx*vec3f(13.,3.,13.)).w)*close;
+        m.albedo*=mix(vec3f(1.06),vec3f(.5,.47,.48),soot*.5);
+        m.albedo=mix(m.albedo,min(m.albedo*1.5+.05,vec3f(1.)),nick*.6);
+        m.rough=clamp(m.rough+soot*.16-nick*.06,.17,.78);
+        m.hollow=1.-.22*soot;
+    }
+    if(layer == -10){
+        let h=flesh(rest);
+        if(relief_ && close>0.){n=emboss(n,f.pos,h,flesh(rest+ex),flesh(rest+ey),.0016*close);}
+        let warm_=smoothstep(.42,.68,dapple(rest*2.3+.7).w);
+        m.albedo*=mix(vec3f(.9,.87,.89),vec3f(1.07,1.05,1.03),smoothstep(.36,.64,h));
+        m.albedo*=mix(vec3f(1.),vec3f(1.05,.95,.93),warm_*.6);
+        // Living skin is less orange than its paint.
+        m.albedo=mix(m.albedo,luma(m.albedo)*vec3f(1.1,.99,.93),.2);
     }
     if(layer == -17){m.rough=.9;}
     m.n=n;
@@ -230,15 +305,15 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
         // Broad painted planes of light with one soft terminator. Blood under
         // the skin carries red a little further into the shade.
         let skin=layer == -10;
-        let wrap=select(vec3f(.12,.12,.13),vec3f(.38,.2,.15),skin);
+        let wrap=select(vec3f(.12,.12,.13),vec3f(.4,.3,.26),skin);
         let ramp=clamp((vec3f(nl)+wrap)/(1.+wrap),vec3f(0.),vec3f(1.));
         let plane=smoothstep(vec3f(.0),vec3f(.62),ramp)*.6+ramp*.4;
         let core=mix(clear,clear*.78+.12*step(.01,clear),.4);
-        var direct=m.albedo*s.key.rgb*plane*core*.93;
+        var direct=m.albedo*s.key.rgb*plane*core;
         var fill=ambient(n,f.pos)*select(1.1,1.2,skin);
         var soft=m.albedo*fill*m.hollow;
         if(skin){
-            soft+=m.albedo*vec3f(.13,.05,.035)*(.4+.6*nv)*luma(fill);
+            soft+=m.albedo*vec3f(.1,.05,.04)*(.4+.6*nv)*luma(fill);
             direct+=s.key.rgb*clear*.05*glossy(n,v,l,.52);
         }else if(layer == -14){
             // Two bands of light follow the crown of the head.
@@ -272,6 +347,25 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
         c=vec4f(c.rgb+lit*edge*(m.albedo*.65+.05)*smoothstep(-.5,.25,n.y),c.a);
     }
     return c;
+}
+
+// Years of weather on walls and roofs, in broad strokes that ignore the
+// joints. Rain draws plaster downwards, lichen and soot settle in patches.
+fn weather(c:vec3f,pos:vec3f,layer:i32)->vec3f{
+    let broad=dapple(pos*.093+.37).w;
+    let patch_=dapple(pos*.41+.11).w;
+    if(layer==5){
+        let rain=dapple(pos*vec3f(.83,.071,.83)+.63).w;
+        let wash=smoothstep(.27,.72,rain*.55+broad*.45);
+        let chalky=smoothstep(.55,.75,patch_);
+        return mix(c*mix(vec3f(.74,.71,.77),vec3f(1.09,1.06,1.),wash),c*.9+vec3f(.075,.068,.055),chalky*.4);
+    }
+    let tone=mix(vec3f(.76,.77,.87),vec3f(1.15,1.09,1.),smoothstep(.27,.73,broad*.55+patch_*.45));
+    if(layer==4 || layer==8 || layer==9){
+        let moss=smoothstep(.6,.76,dapple(pos*.23+.71).w)*smoothstep(.4,.62,patch_);
+        return mix(c*tone,c*vec3f(.78,.94,.55)+vec3f(.012,.03,.0),moss*.5);
+    }
+    return c*mix(vec3f(1.),tone,.75);
 }
 
 fn surface(f:Fragment,facing:vec3f)->vec4f{
@@ -371,11 +465,13 @@ fn surface(f:Fragment,facing:vec3f)->vec4f{
                 m.rough=select(.86,.56,layer==8 || layer==9);
                 if(layer==6){m.rough=.66;}
                 if(layer==2){m.rough=.74;}
+                if(layer==5){c=mix(c,f.col*vec3f(.93,.87,.78),.42);}
             }
+            if(layer>=4 && layer<=9 && layer!=7 && f.flash==0.){c=weather(c,pos,layer);}
             m.albedo=linear(c);
             if(scene.detail.x>.5){
                 let r=relief(uv,layer);
-                let depth=select(select(.9,.55,layer==5 || layer==6),.35,layer>=12);
+                let depth=select(select(.9,select(.55,.36,layer==5),layer==5 || layer==6),.35,layer>=12);
                 m.n=tangent(facing,pos,uv,r.xy*depth);
                 m.hollow=r.w;
                 m.rough=clamp(m.rough+(.5-r.z)*.24,.18,1.);
@@ -442,6 +538,75 @@ struct Cut { @location(0) color: vec4f, @builtin(sample_mask) mask: u32 }
     return out;
 }
 
+// Seals are drawn on the ground, or in the air, where a spell takes hold.
+// Every school signs with its own: sun, star clock, wreath, wind rose, lock.
+fn stroke(d:f32,w:f32,px:f32)->f32{return 1.-smoothstep(w,w+px*1.6,abs(d));}
+fn spoke(a:f32,n:f32,r:f32)->vec2f{
+    let s=a*n/6.2831853+n;
+    return vec2f((fract(s)-.5)*6.2831853/n*r,floor(s));
+}
+fn even(x:f32)->bool{return fract(x*.5)<.25;}
+fn seal(p:vec2f,school:i32)->f32{
+    let r=length(p);
+    let px=max(fwidth(p.x)+fwidth(p.y),.002);
+    let a=atan2(p.y,p.x);
+    var ink=stroke(r-.95,.011,px)+.05*max(0.,1.-r)+.26*exp(-sq((r-.94)*17.));
+    if(school==0){
+        let ray=spoke(a,16.,r);
+        let tip=select(.61,.81,even(ray.y));
+        let k=(r-.45)/(tip-.45);
+        if(k>0.){ink+=(1.-smoothstep(0.,px*1.6,abs(ray.x)-.052*(1.-k)))*step(k,1.);}
+        let bead=spoke(a,32.,r);
+        ink+=.8*stroke(length(vec2f(bead.x,r-.9)),.012,px);
+        ink+=.7*stroke(r-.85,.004,px)+.9*stroke(r-.4,.009,px)+.6*stroke(r-.12,.02,px);
+    }else if(school==1){
+        for(var i=0;i<8;i++){
+            let t=(f32(i)+.5)*.7853982;
+            ink+=.62*stroke(dot(p,vec2f(cos(t),sin(t)))-.306,.0045,px)*step(r,.8);
+        }
+        let hour=spoke(a,12.,r);
+        ink+=stroke(hour.x,select(.009,.017,fract(hour.y/3.)<.2),px)*step(abs(r-.86),.045);
+        ink+=.45*stroke(spoke(a,60.,r).x,.0035,px)*step(abs(r-.925),.018);
+        ink+=.6*stroke(r-.8,.005,px)+.7*stroke(r-.306,.005,px);
+    }else if(school==2){
+        let leaf=spoke(a,14.,r);
+        let q=vec2f(leaf.x*.72+(r-.74)*.69,(r-.74)*.72-leaf.x*.69);
+        let blade=abs(q.y)-.047*(1.-sq(q.x/.135));
+        if(abs(q.x)<.135){ink+=.36*(1.-smoothstep(0.,px*1.6,blade))+.8*stroke(blade,.004,px);}
+        ink+=.75*stroke((r-.5*sqrt(abs(cos(a*3.))))*.7,.0065,px);
+        ink+=.5*stroke(r-.86+.011*sin(a*28.),.004,px)+.5*stroke(r-.56,.004,px);
+    }else if(school==3){
+        let point=spoke(a,8.,r);
+        let tip=select(.5,.83,even(point.y));
+        let edge=.12*(1.-r/tip)*min(1.,r*5.);
+        ink+=select(.26,1.,point.x>0.)*(1.-smoothstep(0.,px*1.6,abs(point.x)-edge))*step(r,tip);
+        let curl=fract(a*.7957747+r*2.1)-.5;
+        ink+=.72*stroke(curl*r*.72,.0065,px)*smoothstep(.5,.64,r)*(1.-smoothstep(.8,.89,r));
+        ink+=.5*stroke(r-.88,.004,px);
+    }else{
+        let tooth=spoke(a,10.,r);
+        ink+=.85*stroke(tooth.x,.031,px)*step(select(.84,.79,even(tooth.y)),r)*step(r,.9);
+        ink+=.7*stroke(r-.76,.004,px);
+        let moon=max(length(p)-.46,.37-length(p-vec2f(.17,.1)));
+        ink+=.3*(1.-smoothstep(0.,px*1.6,moon))+.9*stroke(moon,.006,px);
+        let gem=spoke(a,5.,r);
+        ink+=.9*(1.-smoothstep(0.,px*1.6,abs(gem.x)+abs(r-.62)-.045));
+        let hole=min(length(p-vec2f(.13,.1))-.075,max(abs(p.x-.13)-.018-.2*max(0.,.08-p.y),abs(p.y+.02)-.1));
+        ink+=.9*(1.-smoothstep(0.,px*1.6,hole));
+    }
+    return ink*(1.-smoothstep(.985,1.,r));
+}
+// Smoke and flame share one shape. The seed hides in the whole part of u.
+fn wisp(uv:vec2f)->f32{
+    let seed=floor(uv.x);
+    let p=vec2f(fract(uv.x),uv.y)*2.-1.;
+    let t=scene.params.x;
+    let drift=field(p*.13+vec2f(seed*.37,t*.031+seed*.71)).xy-.5;
+    let r=length(p+drift*1.35);
+    let body=field(p*.21+vec2f(seed*.61,t*.058)).x;
+    return pow(max(0.,1.-r),1.25)*smoothstep(.3,.68,body)*(1.-smoothstep(.8,1.,length(p)));
+}
+
 // Decals, telegraphs and motes. They draw after the water, over the scene.
 @fragment fn veil_fs(f:Fragment)->@location(0) vec4f{
     let uv=f.uv;
@@ -461,6 +626,38 @@ struct Cut { @location(0) color: vec4f, @builtin(sample_mask) mask: u32 }
     if(layer == -23){
         let a=1.-abs(uv.x*2.-1.);
         return vec4f(own*show*1.7,a*a);
+    }
+    if(layer<=-40 && layer>=-44){
+        return vec4f(own*show*1.55,min(1.3,seal(uv*2.-1.,-40-layer)));
+    }
+    if(layer == -45){
+        // A pressure wave. Its front is sharp and drags torn streaks along.
+        let p=uv*2.-1.;
+        let r=length(p);
+        let streak=field(vec2f(atan2(p.y,p.x)*.4775,r*.21)).x;
+        let tail=smoothstep(.5,.95,r);
+        let front=tail*tail*tail*(1.-smoothstep(.95,1.,r));
+        let rim=.6*exp(-sq((r-.945)*31.));
+        return vec4f(own*show*1.7,front*(.16+.8*smoothstep(.36,.7,streak))+rim);
+    }
+    if(layer == -46){return vec4f(own*show*2.3,wisp(uv)*1.5);}
+    if(layer == -47){
+        // The path of a blade. Bright along the edge, frayed behind it.
+        let streak=field(vec2f(uv.y*.35,uv.x*.62)).x;
+        let edge=smoothstep(0.,.8,uv.x)*(1.-smoothstep(.93,1.,uv.x));
+        let along=uv.y*(1.-smoothstep(.94,1.,uv.y));
+        let glint=exp(-sq((uv.x-.87)*17.));
+        return vec4f(own*show*2.2,along*(edge*edge*(.25+1.2*smoothstep(.34,.66,streak))+glint));
+    }
+    if(layer == -48){
+        // A shaft of power with light boiling along it.
+        let x=1.-abs(uv.x*2.-1.);
+        let boil=field(vec2f(uv.x*.17+.31,uv.y*.23-scene.params.x*.61)).x;
+        return vec4f(own*show*2.1,x*x*(.35+1.1*smoothstep(.32,.7,boil))+.8*pow(x,9.));
+    }
+    if(layer == -49){
+        let c=own*mix(level,show,.2);
+        return vec4f(atmosphere(c,f.pos),min(.86,wisp(uv)*2.1));
     }
     if(layer == -6 || layer == -7 || layer == -8){
         let r=length(uv*2.-vec2f(1.));

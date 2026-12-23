@@ -1,10 +1,14 @@
 // The shoulder harness stays on the rib cage while the belt pouch rides
-// on the pelvis. A second fit leaves room for a cloak over mail or a robe.
+// on the pelvis. Each fit moves it out by the thickness of what is worn:
+// a shirt, a coat or plate under a cape.
 import {Mesh} from '../../render/mesh.mjs'
 import {T,X,Y,Z,S,chain,TAU,PI} from '../../render/math.mjs'
 import {shade,band,patch,lock,stud,fabric,metal,leather,cream,gold,boot,belt} from './sculpt.mjs'
 import {clasp,pocket} from './insignia.mjs'
 import {quiver} from './cloak.mjs'
+
+// Keep in step with Look::fit in the client.
+export const fits={light:[0,0],coat:[.042,.048],cloak:[.044,.087]}
 
 const brass='e6a848',wax='af6132',flax='e6b975',russet='8c4026'
 
@@ -14,8 +18,8 @@ function handle(m,path,width=.031,front=[0,0,1]){
  lock(m,line.map(([x,y,z,w,h])=>[x,y,z,w*.8,h*1.17]),'af6135',front,leather)
 }
 
-function buckle(m,armored){
- const d=armored?.209:.182
+function buckle(m,fit){
+ const d=.182+fits[fit][0]*.64
  m.part(0,()=>{
   m.at(chain(T(.153,-.086,d),Y(.45),X(-.074),Z(-.118)),()=>{
    for(const s of [-1,1]){
@@ -38,11 +42,11 @@ function buckle(m,armored){
 
 // A curved yoke settles against the shoulders instead of hovering behind
 // a character in a thin shirt. Lower straps disappear under the arms.
-function straps(m,armored,depth){
+function straps(m,fit,depth){
+ const [front,back]=fits[fit]
  for(const s of [-1,1]){
-  const front=armored?.034:0
   handle(m,[
-   [s*.13,.346,depth+.029],[s*.139,.428,-.193],[s*.144,.504,-.085],[s*.146,.52,.014],
+   [s*.13,.346,depth+.029],[s*.139,.428,-.193-back*.5],[s*.144,.504,-.085],[s*.146,.52,.014],
    [s*.14,.491,.115],[s*.135,.442,.15+front],[s*.152,.37,.169+front],
    [s*.173,.292,.143+front],[s*.204,.201,.081+front],[s*.213,.12,-.037],
    [s*.174,.084,depth+.07],[s*.128,.085,depth]
@@ -51,9 +55,9 @@ function straps(m,armored,depth){
   stud(m,s*.135,.438,.164+front,.009)
  }
 }
-function canvas(m,armored){
- const d=armored?-.403:-.271
- straps(m,armored,d)
+function canvas(m,fit){
+ const d=-.271-fits[fit][1]
+ straps(m,fit,d)
  m.at(chain(T(0,.204,d),Y(PI),X(-.077)),()=>{
   m.loft([[-.148,.13,.07],[-.119,.174,.094],[.087,.171,.09],[.133,.148,.073]],14,'96552e',leather,{power:.463})
   patch(m,[[-.17,.109,.081],[-.171,-.009,.11],[-.13,-.032,.121],[.134,-.032,.121],[.17,-.007,.11],[.163,.111,.079]],'ba6d31',leather,.028)
@@ -63,9 +67,9 @@ function canvas(m,armored){
   for(const s of [-1,1])stud(m,s*.131,.058,.103,.012)
  })
 }
-function pack(m,armored){
- const d=armored?-.446:-.296
- straps(m,armored,d)
+function pack(m,fit){
+ const d=-.296-fits[fit][1]
+ straps(m,fit,d)
  m.at(chain(T(0,.202,d),Y(PI),X(-.061)),()=>{
   pocket(m,.415,.43,'894129',gold)
   m.loft([[-.154,.17,.121],[-.132,.182,.123],[.073,.17,.122],[.159,.162,.116]],14,'663224',leather,{power:.529})
@@ -90,9 +94,9 @@ function pack(m,armored){
  })
 }
 
-function overland(m,type,armored){
- const d=armored?-.438:-.286
- straps(m,armored,d)
+function overland(m,type,fit){
+ const d=-.286-fits[fit][1]
+ straps(m,fit,d)
  m.at(chain(T(0,.202,d),Y(PI),X(-.082)),()=>{
   if(type==='postbag'){
    m.loft([[-.146,.149,.063],[-.13,.185,.092],[.076,.201,.081],[.141,.163,.068]],16,'742222',leather,{power:.449})
@@ -160,24 +164,24 @@ function overland(m,type,armored){
  })
 }
 
-export function luggage(type,armored){
+export function luggage(type,fit){
  const m=new Mesh()
- if(type==='buckle')buckle(m,armored)
- else if(type==='satchel')m.part(1,()=>canvas(m,armored))
- else if(type==='pack')m.part(1,()=>pack(m,armored))
- else m.part(1,()=>overland(m,type,armored))
+ if(type==='buckle')buckle(m,fit)
+ else if(type==='satchel')m.part(1,()=>canvas(m,fit))
+ else if(type==='pack')m.part(1,()=>pack(m,fit))
+ else m.part(1,()=>overland(m,type,fit))
  return m
 }
 
-export function arrows(bag,armored){
+export function arrows(bag,fit){
  const m=new Mesh()
  const over=bag==='pack'||bag==='satchel'
- const d=(armored?-.406:-.232)-(over?.134:0)
+ const [front,back]=fits[fit],d=-.232-back-(over?.134:0)
  m.part(1,()=>{
   if(over){
    for(const h of [.082,.263])handle(m,[[.115,h,d+.071],[.274,h,d+.024],[.27,h,d-.113],[.115,h,d-.071]],.027)
   }else{
-   handle(m,[[.069,.328,d],[.144,.465,-.145],[.149,.509,.031],[.105,.438,.173],[-.064,.304,.197],[-.191,.175,.094],[-.198,.085,-.052],[-.137,.034,d]],.035,[0,0,-1])
+   handle(m,[[.069,.328,d],[.144,.465,-.145],[.149,.509,.031],[.105,.438,.173+front],[-.064,.304,.197+front],[-.191,.175,.094+front*.6],[-.198,.085,-.052],[-.137,.034,d]],.035,[0,0,-1])
   }
   const pos=over?[.221,.161,d]:[0,.184,d]
   m.at(chain(T(...pos),Z(over?-.295:-.615),X(-.137),S(.936)),()=>quiver(m))
@@ -187,10 +191,10 @@ export function arrows(bag,armored){
 
 // Pack straps and the archer's quiver can take a weapon directly. Other
 // travelers wear the leather cross-belt under these two brass keeper loops.
-export function carrier(armored){
+export function carrier(fit){
  const m=new Mesh()
- if(armored!==undefined)m.part(1,()=>{
-  const front=armored?.041:0,back=armored?-.414:-.211
+ if(fit)m.part(1,()=>{
+  const front=fits[fit][0],back=-.211-fits[fit][1]
   handle(m,[
    [.174,.091,back+.023],[.207,.128,-.137],[.214,.196,.081],
    [.168,.266,.149+front],[.024,.353,.19+front],[-.116,.444,.157+front],

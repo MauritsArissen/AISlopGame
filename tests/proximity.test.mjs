@@ -4,7 +4,7 @@ import {fixture} from './fixture.mjs'
 import {dist,rng,bounds,width,depth} from '../shared/world.mjs'
 import {creature} from '../server/simulation/visibility.mjs'
 
-test('observer cells preserve the exact view, personal marks and spawn order on both sides of the map',()=>{
+test('observer cells preserve the exact view, personal wounds and spawn order on both sides of the map',()=>{
  const {realm,add,mob,place}=fixture({population:true}),next=rng(90)
  const players=Array.from({length:64},(_,i)=>add('Test'+i))
  const samples=[bounds.west,-528,-72,-24,-.001,0,24,bounds.east]
@@ -17,7 +17,10 @@ test('observer cells preserve the exact view, personal marks and spawn order on 
    if(state.t!=='state')return
    const expected=realm.mobs.filter(a=>dist(a,p)<58)
    assert.deepEqual(state.monsters.map(m=>m[0]),expected.map(a=>a.id))
-   for(let j=0;j<expected.length;j++)assert.equal(state.monsters[j][11],expected[j].marks.get(p.id)?.count)
+   for(let j=0;j<expected.length;j++){
+     const own=expected[j].hexes.filter(h=>h.p===p).map(h=>[h.k,h.left])
+     assert.deepEqual(state.monsters[j][11],own.length?own:undefined)
+    }
    compare++
   }
  }
@@ -25,7 +28,8 @@ test('observer cells preserve the exact view, personal marks and spawn order on 
   players.forEach((p,i)=>{
    const at=frame?{x:bounds.west+next()*width,z:bounds.north+next()*depth}:{x:samples[i%8],z:rows[i>>3]}
    place(p,at)
-   edges[i%3].marks.set(p.id,{count:1+i%3})
+   const {hexes}=edges[i%3]
+   if(!hexes.some(h=>h.p===p))hexes.push({p,key:'thorns',k:3,left:1+i%3,next:9,mult:0})
   })
   place(players[0],{x:0,z:0})
   realm.broadcast()
@@ -51,11 +55,11 @@ test('unobserved creatures sleep while corpses, cooldowns and debuffs keep ticki
  const {tick,add,mob,place}=fixture(),p=add()
  const a=mob('wolf',0,10),b=mob('boar',0,7)
  place(p,{x:415,z:10})
- a.stun=.85;a.marks.set(p.id,{count:2,time:.7})
+ a.stun=.85;a.hexes.push({p,key:'thorns',k:3,left:.7,next:9,mult:.1});a.slow=.4;a.weak=.4
  b.hp=0;b.recover=.5
  p.loot[b.id]={serial:7}
  tick(7)
- assert(!a.walk&&!a.marks.size&&!a.stun&&!a.cd)
+ assert(!a.walk&&!a.hexes.length&&!(a.slow>0)&&!(a.weak>0)&&!a.stun&&!a.cd)
  assert.equal(a.z,10)
  assert.equal(b.hp,b.maxHp)
  assert(!p.loot[b.id])

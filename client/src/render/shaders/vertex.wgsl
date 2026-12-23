@@ -2,8 +2,8 @@ struct Vertex {
     @location(0) pos: vec3f,
     @location(1) normal: vec3f,
     @location(2) uv: vec2f,
-    @location(3) color: vec3f,
-    @location(4) attributes: vec3f,
+    @location(3) color: vec4f, // pigment and the number of its material
+    @location(4) bones: vec2f, // joints with their weights, or sway
     @builtin(instance_index) index: u32,
 }
 struct Fragment {
@@ -16,6 +16,7 @@ struct Fragment {
     @location(5) flash: f32,
     @location(6) @interpolate(flat) cutaway: f32,
     @location(7) district: vec2f,
+    @location(8) rest: vec3f, // where the point was sculpted, before any pose
 }
 fn pigment(rgb:f32)->vec3f{
     return vec3f((vec3u(u32(rgb))>>vec3u(16,8,0))&vec3u(255))/255.;
@@ -26,12 +27,12 @@ fn pigment(rgb:f32)->vec3f{
 fn animated(v: Vertex, index: u32) -> Fragment {
     let inst=instances[index];
     var object=inst.world;
-    if(v.attributes.z<0. && inst.info.x>0.){
+    if(v.bones.y<0. && inst.info.x>0.){
         // Weighted surfaces live in the common bind pose. Props, eyes,
         // blades and other joint-local meshes use the first palette.
         let base=u32(inst.info.x)+30u;
-        let ids=(vec4u(u32(v.attributes.y))>>vec4u(0,5,10,15))&vec4u(31);
-        let packed=u32(-v.attributes.z-1.);
+        let ids=(vec4u(u32(v.bones.x))>>vec4u(0,5,10,15))&vec4u(31);
+        let packed=u32(-v.bones.y-1.);
         let w=vec3f((vec3u(packed)>>vec3u(0,8,16))&vec3u(255));
         let weights=vec4f(w,255.-w.x-w.y-w.z)/255.;
         var skin=joints[base+ids.x]*weights.x;
@@ -40,12 +41,12 @@ fn animated(v: Vertex, index: u32) -> Fragment {
         if(weights.w>0.){skin+=joints[base+ids.w]*weights.w;}
         object=object*skin;
     }else if(inst.info.x>0.){
-        object=object*joints[u32(inst.info.x+v.attributes.y)];
+        object=object*joints[u32(inst.info.x+v.bones.x)];
     }
     var out: Fragment;
     var local=v.pos;
     var normal=v.normal;
-    if(v.attributes.x == -27.){
+    if(v.color.w == -27.){
         // A two-second pendulum. Rotate glass, bob and rod together from
         // the pivot in the assembled clock, independent of house bearing.
         let a=.146*sin(3.14159265*scene.params.x+object[3].x*.72);
@@ -55,8 +56,9 @@ fn animated(v: Vertex, index: u32) -> Fragment {
         normal=vec3f(turn*normal.xy,normal.z);
     }
     var pos=(object*vec4f(local,1.)).xyz;
-    out.district=v.attributes.yz;
-    let wind=select(v.attributes.z,0.,v.attributes.x == -3.);
+    out.district=v.bones;
+    out.rest=v.pos;
+    let wind=select(v.bones.y,0.,v.color.w == -3.);
     if(wind!=0. && inst.info.x==0.){
         // The whole crown leans with a gust, each spray of leaves trembles.
         let t=scene.params.x;
@@ -66,18 +68,18 @@ fn animated(v: Vertex, index: u32) -> Fragment {
         pos+=wind*(vec3f(WIND.x,-.06,WIND.y)*g*.115+w*vec3f(.05,.012,.026)
             +flutter*(.012+.028*g)*vec3f(.6,1.,.5));
     }
-    if(v.attributes.x == -25. || v.attributes.x == -26.){
+    if(v.color.w == -25. || v.color.w == -26.){
         // Candle and hearth flames stay attached to the wick or ember.
         // Taper the displacement towards the root of each authored tongue.
         let phase=scene.params.x*9.5+pos.x*6.37+pos.z*7.9;
-        let amp=select(.079,.014,v.attributes.x == -26.)*v.uv.y*v.uv.y;
+        let amp=select(.079,.014,v.color.w == -26.)*v.uv.y*v.uv.y;
         pos+=amp*vec3f(sin(phase*1.41),1.46*cos(phase)+sin(phase*2.39),cos(phase*.79));
     }
     out.pos=pos;
     out.normal=(object*vec4f(normal,0.)).xyz;
     out.clip=scene.vp*vec4f(pos,1.);
     out.uv=v.uv;
-    out.kind=select(i32(v.attributes.x),12,v.attributes.x == -27.);
+    out.kind=select(i32(v.color.w),12,v.color.w == -27.);
     if(inst.info.w>.5){
         var tone=vec3f(1.);
         if(out.kind == -10){tone=pigment(inst.tint.x);}
@@ -87,9 +89,9 @@ fn animated(v: Vertex, index: u32) -> Fragment {
             tone=mix(pigment(inst.tint.x),pigment(inst.tint.y),.46);
             out.kind=-10;
         }
-        out.col=v.color*tone;
+        out.col=v.color.rgb*tone;
     }else{
-        out.col=v.color*inst.tint.rgb;
+        out.col=v.color.rgb*inst.tint.rgb;
     }
     out.flash=inst.info.y;
     out.cutaway=inst.info.z;

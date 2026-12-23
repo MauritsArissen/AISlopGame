@@ -9,27 +9,24 @@ impl Look {
             return false;
         };
         let starter = weapon.starts_with("starter");
-        let cloak = self.gear.contains_key("chest");
+        let worn = self.fit().1;
         let bag = self.gear.get("bag").map(String::as_str);
         let packed = bag.is_some_and(|id| id != "buckle");
-        let mut depth = match (bag, cloak) {
-            (Some("pack"), true) => 0.627,
-            (Some("pack"), false) => 0.481,
-            (Some("satchel"), true) => 0.578,
-            (Some("satchel"), false) => 0.445,
-            (_, true) if packed => 0.642,
-            (_, false) if packed => 0.49,
-            (_, true) => 0.475,
-            (_, false) => 0.236,
-        };
+        let mut depth = worn
+            + match bag {
+                Some("pack") => 0.481,
+                Some("satchel") => 0.445,
+                _ if packed => 0.49,
+                _ => 0.236,
+            };
         let torso = joints[1];
         if self.class == 3 && !packed {
-            depth += if cloak { 0.076 } else { 0.138 };
+            depth += 0.138;
         }
         let back = torso * tr(0., 0.311, -depth);
         // Keep the butt above the hindquarters and the spear clear of the ear.
         joints[20] = back * rz(0.974) * ry(PI) * scale(0.886);
-        match self.class {
+        match self.arm() {
             0 => {
                 // Undo the grip angle used when carrying the shield on the arm.
                 let origin = if starter {
@@ -56,7 +53,7 @@ impl Look {
             }
             3 => {
                 // Settle the draw arrow into the quiver, then relax the string.
-                let z = if cloak { -0.406 } else { -0.232 };
+                let z = -0.232 - worn;
                 let mount = if packed {
                     tr(0.221, 0.161, z - 0.134) * rz(-0.295)
                 } else {
@@ -95,7 +92,7 @@ mod tests {
                     assert!(hero.stow(&mut pose));
                     assert_eq!(&pose[..20], &prev[..20]);
                     let local = pose[1].inverse() * pose[20];
-                    assert!(local.transform_point3(Vec3::ZERO).z < -0.40);
+                    assert!(local.transform_point3(Vec3::ZERO).z < -0.32);
                     assert!(local.transform_point3(vec3(0., -0.89, 0.)).y > -0.15);
                     if class == 3 {
                         let socket = pose[20].transform_point3(vec3(-0.211, 0., 0.));

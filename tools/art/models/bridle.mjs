@@ -61,7 +61,7 @@ export function bridle(m,sculpture,style,loose=false){
   for(const [i,s] of sides.entries()){
    const right=style.id==='nightbloom'?gem:style.id==='palfrey'?'549068':'b97732'
    m.at(chain(T(s*.164,.059,.203),Y(s*1.049),X(-.319),S(s,1,1)),()=>{
-    m.part(28+i,()=>m.at(S(1,.861,1),()=>gaze(m,.061,right,true,s)))
+    m.part(28+i,()=>m.at(S(1,.861,1),()=>gaze(m,.05,right,true,s)))
     lock(m,[[-.064,.038,-.012,.003],[.002,.055,-.001,.014],[.078,.066,-.017,.02],[.126,.04,-.033,.001]],hue(coat,mane,.47),[0,.62,1])
     lock(m,[[-.054,-.031,-.018,.001],[0,-.051,-.002,.009],[.092,-.041,-.028,.002]],hue(light,coat,.28),[0,.28,1])
    })

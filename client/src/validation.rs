@@ -28,7 +28,8 @@ struct CameraRig {
 impl CameraRig {
     fn new(assets: &Assets, r: &Rules, t: &Terrain) -> Result<Self> {
         let gpu = Gpu::new(&Gpu::instance(), None)?;
-        let display = Display::new(&gpu, assets, FORMAT, r, t)?;
+        let mut display = Display::new(&gpu, assets, FORMAT, r, t)?;
+        display.renderer.library.prompt = true;
         Ok(Self {
             gpu,
             display,
@@ -77,7 +78,7 @@ pub fn entrance(assets: &Assets, r: &Rules, t: &Terrain) -> Result<()> {
     rig.capture(&mut g, r, t, 1600, 900, "tmp/customize.png")?;
     rig.display.ui.entrance.style = 1;
     rig.display.ui.entrance.class = 3;
-    rig.display.ui.entrance.looks[10] = Some(crate::content::Appearance {
+    rig.display.ui.entrance.looks[8] = Some(crate::content::Appearance {
         cut: 12,
         marks: 6,
         hair: 5,
@@ -164,8 +165,8 @@ impl<'a> Fixture<'a> {
             );
             println!("Captured ultrawide world to {}", wide.display());
             let hud = &mut rig.display.ui.hud;
+            hud.open(&mut self.a, crate::interface::Panel::Hero);
             hud.open(&mut self.a, crate::interface::Panel::Bags);
-            hud.item = "linen".into();
             hud.preview = "linen".into();
             rig.capture(
                 &mut self.a,
@@ -351,7 +352,8 @@ impl<'a> Fixture<'a> {
                 }
                 if let Some(p) = walk.last() {
                     let d = (*p - g.driver.pos).normalize_or_zero();
-                    g.controls.axis = glam::vec2(d.x, -d.y);
+                    g.driver.face = d.x.atan2(d.y);
+                    g.controls.axis = glam::Vec2::Y;
                     arrived = false;
                 } else {
                     g.controls.axis = glam::Vec2::ZERO;
@@ -407,29 +409,17 @@ impl<'a> Fixture<'a> {
             self.terrain.room(self.b.driver.pos) != 0,
             "Sable's class was outside"
         );
-        self.b.send(json!({"t":"learn","npc":"sable","id":6}));
-        self.wait("Learn Astral Well", |_, b| {
-            b.snapshot.me.learned.contains(&6)
+        self.b.send(json!({"t":"learn","npc":"sable","id":2}));
+        self.wait("Learn Comet Lance", |_, b| {
+            b.snapshot.me.learned.contains(&2)
         })?;
-        self.b.send(json!({"t":"bind","slot":3,"action":"s:6"}));
-        self.wait("Bind Astral Well", |_, b| b.snapshot.me.bar[3] == "s:6")?;
-        self.b.hotkey(self.rules, 3);
-        ensure!(self.b.view.aiming == Some(6), "Missing ground spell");
-        self.b.view.reticle = Some(crate::game::actions::Reticle {
-            at: self.b.driver.pos,
-            radius: 5.,
-            valid: true,
-        });
-        self.b.confirm_ground();
-        self.wait("Astral Well", |a, b| {
-            [&*a, &*b].iter().all(|game| {
-                game.snapshot
-                    .fields
-                    .iter()
-                    .any(|f| f.kind == 28 && f.owner == b.snapshot.me.id && f.radius == 5.)
-            })
-        })?;
-        println!("Starting clothes, item binding, equipped weapon and shared ground spell passed.");
+        self.b.send(json!({"t":"bind","slot":3,"action":"s:2"}));
+        self.wait("Bind Comet Lance", |_, b| b.snapshot.me.bar[3] == "s:2")?;
+        ensure!(
+            self.b.snapshot.me.bound_spell(self.rules, 3) == Some(2),
+            "The bar lost its spell"
+        );
+        println!("Starting clothes, item binding, equipped weapon and class training passed.");
         Ok(())
     }
     fn quest(&mut self, rig: &mut Option<CameraRig>) -> Result<()> {
@@ -496,7 +486,8 @@ impl<'a> Fixture<'a> {
                 };
                 let delta = target.pos - g.driver.pos;
                 if delta.length() > distance {
-                    g.controls.axis = glam::vec2(delta.x, -delta.y).normalize();
+                    g.driver.face = delta.x.atan2(delta.y);
+                    g.controls.axis = glam::Vec2::Y;
                     arrived = false;
                 } else {
                     g.controls.axis = glam::Vec2::ZERO;
@@ -515,6 +506,13 @@ impl<'a> Fixture<'a> {
         self.a.tab(false);
         self.b.select(self.a.view.target.clone());
         self.approach_target("Approach the wolf for Oathchain", 12.)?;
+        // A slow spell shows the same bar to the caster and to the party.
+        self.b.hotkey(self.rules, 0);
+        self.wait("Shared cast bar", |a, b| {
+            let own = b.snapshot.me.casting.map(|c| c.0);
+            let seen = a.snapshot.users.get(&b.snapshot.me.id);
+            own.is_some() && seen.and_then(|p| p.casting).map(|c| c.0) == own
+        })?;
         self.a.hotkey(self.rules, 2);
         self.a.controls.repeat = Some(0);
         self.b.controls.repeat = Some(0);
@@ -556,8 +554,8 @@ impl<'a> Fixture<'a> {
         ensure!(
             self.b.snapshot.me.bar[5] == "i:bread"
                 && self.b.snapshot.me.bar[6] == "i:starter1"
-                && self.b.snapshot.me.bar[3] == "s:6"
-                && self.b.snapshot.me.learned.contains(&6)
+                && self.b.snapshot.me.bar[3] == "s:2"
+                && self.b.snapshot.me.learned.contains(&2)
                 && self.b.snapshot.me.gear["weapon"] == "starter1",
             "Missing loadout after reconnect"
         );

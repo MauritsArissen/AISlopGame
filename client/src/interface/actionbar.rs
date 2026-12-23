@@ -1,6 +1,6 @@
-use super::bindings::{Drag, bar_rect, key_rect};
-use super::{controller::PANELS, hud::Hud, skin::*, units::meter};
-use crate::game::Game;
+use super::bindings::{Drag, KEYS, bar_rect, key_rect};
+use super::{controller::PANELS, hud::Hud, power::beckon, skin::*, units::meter};
+use crate::game::{Game, actions::SLOTS};
 use egui::{Key, PointerButton};
 use serde_json::json;
 use std::f32::consts::TAU;
@@ -126,7 +126,7 @@ impl Hud {
         let p = &g.snapshot.me;
         let mut action = None;
         let mut clear = None;
-        let line = key_rect(ui, 9).left() - 9.;
+        let line = key_rect(ui, SLOTS).left() - 8.5;
         ui.line(
             pt(line, bar.top() + 9.),
             pt(line, bar.bottom() - 9.),
@@ -134,14 +134,11 @@ impl Hud {
             BRASS,
         );
         ui.gem(pt(line, bar.center().y), 4., RIM);
-        for (i, key) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "R", "H"]
-            .into_iter()
-            .enumerate()
-        {
+        for (i, key) in KEYS.into_iter().enumerate() {
             let r = key_rect(ui, i);
-            let response = ui.sense(r, i < 9);
-            let mut active = false;
-            let (cooldown, total, disabled, number) = if i == 9 {
+            let response = ui.sense(r, i < SLOTS);
+            let (mut active, mut lit, mut far) = (false, false, false);
+            let (cooldown, total, disabled, number) = if i == SLOTS {
                 let item = ui
                     .rules
                     .items
@@ -164,7 +161,7 @@ impl Hud {
                 );
                 active = p.mounted;
                 (0., 1., !p.horse || p.combat > 0., String::new())
-            } else if i == 10 {
+            } else if i == SLOTS + 1 {
                 ui.icon("items", 31, r, RIM);
                 let seconds = match p.gear.get("charm").map(String::as_str) {
                     Some("hour") => 30.,
@@ -189,34 +186,52 @@ impl Hud {
                     GOLD,
                 );
                 (p.home, seconds, p.combat > 0., String::new())
-            } else if let Some(id) = p.bound_spell(i) {
-                let a = &p.path(ui.rules).spells[id];
-                ui.spell(p.c, id, r);
-                let cost = if p.free(id) { 0 } else { a.cost };
-                let cd = a.cooldown(p);
-                let rank = p.rank(id);
-                ui.hint(r,&a.title(rank),format!("{}  ·  {} mana  ·  {:.2}s recovery\n{}\n{}\n\nDrag to move  ·  Right-click to clear",a.rank(rank).benefit,cost,cd,a.target(),a.rank(rank).text),GOLD);
-                let left = p.cooldown(id);
-                active = id == 0 && g.view.auto
-                    || g.view.aiming == Some(id)
-                    || id == 5 && p.anchor.is_some();
-                if a.level > p.level {
-                    (0., 1., true, format!("Lv {}", a.level))
-                } else if id == 5 && p.anchor.is_some() {
-                    (0., 1., false, "Back".to_owned())
-                } else {
-                    let muted = p.energy < cost as f32 || p.silenced(id);
-                    let need_enemy = a.aim == "enemy" && !g.has_enemy();
-                    if need_enemy {
-                        ui.flat(r, Color::from_black_alpha(43))
+            } else if let Some(id) = p.bound_spell(ui.rules, i) {
+                let rules = ui.rules;
+                let a = &p.path(rules).spells[id];
+                let own = p.lesson(a);
+                ui.spell(a, r);
+                ui.spell_tip(
+                    r,
+                    a,
+                    &rules.classes[p.c].resource.name,
+                    p.rank(a),
+                    Some(&own),
+                    "Drag to move  ·  Right-click to clear",
+                );
+                let stock = p.stock(a);
+                let back = a.key == "borrowed" && p.anchor.is_some();
+                let left = p.recovery(a);
+                active = id == 0 && g.view.auto || g.view.aiming == Some(id) || back;
+                lit = left <= 0. && p.lit(rules, a);
+                if a.aim == "enemy" {
+                    match g.selected().filter(|_| g.has_enemy()) {
+                        None => ui.flat(r, Color::from_black_alpha(43)),
+                        Some(foe) => far = foe.pos.distance(g.driver.pos) > own.range() + 1.2,
                     }
-                    let (time, max) = if left > p.gcd {
-                        (left, cd)
-                    } else {
-                        (p.gcd, 0.64)
-                    };
-                    (time, max, muted, String::new())
                 }
+                let broke = p.charge < p.spends(a);
+                let muted = p.energy < p.price(a) || broke || p.silenced(a) || a.level > p.level;
+                if broke {
+                    ui.flat(r, alpha(rgb(0x14203a), 90))
+                }
+                let (time, max) = if left > p.gcd {
+                    (left, own.cd())
+                } else if a.reflex {
+                    (0., 1.)
+                } else {
+                    (p.gcd, g.gcd_span)
+                };
+                let number = if a.level > p.level {
+                    format!("Lv {}", a.level)
+                } else if back {
+                    "Back".to_owned()
+                } else if own.charges() > 1 {
+                    stock.to_string()
+                } else {
+                    String::new()
+                };
+                (time, max, muted, number)
             } else if let Some(id) = p.bar[i]
                 .strip_prefix("i:")
                 .filter(|id| ui.rules.items.contains_key(*id))
@@ -245,7 +260,7 @@ impl Hud {
                 ui.hint(
                     r,
                     "Empty slot",
-                    "Drag an ability from the spellbook (K) or a usable item from your bag (B).",
+                    "Drag an ability from the spellbook (P) or a usable item from your bag (B).",
                     PALE,
                 );
                 (0., 1., false, String::new())
@@ -254,7 +269,10 @@ impl Hud {
                 ui.flat(r, Color::from_black_alpha(156))
             }
             timer(ui, r, cooldown - g.elapsed, total);
-            if p.bound_spell(i)
+            if lit && !disabled {
+                beckon(ui, r, g.time, GOLD)
+            }
+            if p.bound_spell(ui.rules, i)
                 .is_some_and(|id| g.queued_spell() == Some(id))
             {
                 ui.border(r.expand(1.), 2.5, rgb(0x87e3ff));
@@ -269,7 +287,8 @@ impl Hud {
                 box_at(r.min.x, r.min.y, 16., 19.),
                 Color::from_black_alpha(182),
             );
-            ui.title(r.min + v(8., 9.), CENTER, key, 14., PALE);
+            let tone = if far { RED } else { PALE };
+            ui.title(r.min + v(8., 9.), CENTER, key, 14., tone);
             if !number.is_empty() {
                 let w = number.len() as f32 * 8. + 6.;
                 ui.flat(
@@ -278,7 +297,7 @@ impl Hud {
                 );
                 ui.title(r.max - v(3., 9.), RIGHT, number, 13., WHITE);
             }
-            if i < 9 && !p.bar[i].is_empty() {
+            if i < SLOTS && !p.bar[i].is_empty() {
                 if response.drag_started_by(PointerButton::Primary) {
                     self.drag_binding = Some(Drag::key(i, &p.bar[i]))
                 }
@@ -310,9 +329,10 @@ impl Hud {
             &label,
         );
         ui.border(xp.expand(1.), 1., RIM);
+        self.power(ui, g);
         if let Some(i) = action {
             g.hotkey(ui.rules, i);
-            if g.view.aiming.is_some() && self.panel != super::Panel::None {
+            if g.view.aiming.is_some() && self.covers() {
                 self.open(g, super::Panel::None)
             }
         }
@@ -326,11 +346,13 @@ impl Hud {
                 37.,
             );
             let response = ui.sense(r, false);
-            let high = response.hovered() || self.panel == panel;
+            let high = response.hovered()
+                || self.panel == panel
+                || panel == super::Panel::Bags && self.bag;
             ui.gradient(r, if high { BRASS } else { rgb(0x364052) }, SHADE, false);
             ui.border(r, 1., if high { GOLD } else { BRASS });
             glyph(ui, r.center(), i, if high { PALE } else { GOLD });
-            if i == 3 && g.snapshot.me.available_points() > 0 {
+            if i == 3 && g.snapshot.me.available_points(ui.rules) > 0 {
                 ui.gem(r.right_top(), 7., GOLD);
             }
             if i == 3 {
@@ -338,8 +360,8 @@ impl Hud {
                     r,
                     panel.title(),
                     format!(
-                        "K   Spellbook   ·   N   Talents\n{} unspent talent points",
-                        g.snapshot.me.available_points()
+                        "P   Spellbook   ·   N   Talents\n{} unspent talent points",
+                        g.snapshot.me.available_points(ui.rules)
                     ),
                     GOLD,
                 );

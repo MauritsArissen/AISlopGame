@@ -3,7 +3,7 @@ import {readMotion,writeMotion} from '../server/transport/motion.mjs'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
 import {serialize} from '../server/simulation/character.mjs'
-import {speed,solid,barrelShape} from '../shared/world.mjs'
+import {speed,backpedal,solid,barrelShape} from '../shared/world.mjs'
 
 test('redundant input repairs lost datagrams with no late movement after key-up',()=>{
  const {tick,add,send}=fixture(),p=add()
@@ -35,6 +35,23 @@ test('the server caps distance, rejects spoofed directions, time and pre-warp in
  send(p,'move',{seq:201,x:1,z:0,angle:0})
  tick(.5);assert.equal(p.x,end)
 })
+test('strafing is as fast as running, backing up is not, whatever the client claims',()=>{
+ const pace=(x,z)=>{
+  const {add,send,tick,place}=fixture(),p=add()
+  place(p,{x:0,z:-45})
+  const from={x:p.x,z:p.z},warp=p.warp
+  // Looking north. Every step asks for the full running speed.
+  for(let seq=1;seq<=20;seq++){send(p,'move',{seq,x,z,warp,angle:Math.PI,steps:[[seq,.05,x,z,false]]});tick(.05)}
+  return Math.hypot(p.x-from.x,p.z-from.z)/speed(p)
+ }
+ assert(Math.abs(pace(0,-1)-1)<.001)
+ assert(Math.abs(pace(1,0)-1)<.001)
+ assert(Math.abs(pace(.7,-.7)-.99)<.001)
+ assert(Math.abs(pace(0,1)-backpedal)<.001)
+ assert(Math.abs(pace(.7,.7)-backpedal)<.001)
+ // An honest client sends the slower step itself and is not slowed twice.
+ assert(Math.abs(pace(0,.643)-backpedal)<.001)
+})
 test('real jump height is replicated, caps double jumps and lets you land on a barrel',()=>{
  const {add,send,tick,place,realm,messages}=fixture()
  const p=add(),peer=add('Sparrow')
@@ -64,15 +81,17 @@ test('real jump height is replicated, caps double jumps and lets you land on a b
 
 test('split rails stop a walk but a well-timed running jump clears the top',()=>{
  const {tick,add,place,send}=fixture(),p=add()
- const start={x:27.14,z:57.9}
+ // Cross south of the grazing horses. Their backs are solid and would catch
+ // the landing further along the same rail.
+ const start={x:26.77,z:53.86}
  const run=(seq,x=1,jump=false)=>send(p,'move',{seq,x,z:0,jump,angle:Math.PI/2})
  place(p,start)
  run(1);tick(.35);run(2);tick(.3);run(3,0)
- assert(p.x<28.4)
+ assert(p.x<28.02)
  place(p,start)
  run(4,1,true);tick(.35);run(5);tick(.3);run(6,0)
  tick(.7)
- assert(p.x>30.34);assert.equal(p.lift,0)
+ assert(p.x>29.97);assert.equal(p.lift,0)
 })
 
 test('jumping avoids a low Raking Rush but never cancels a magical slam',()=>{

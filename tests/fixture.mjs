@@ -1,4 +1,4 @@
-import {spellbooks} from '../shared/spellbook.mjs'
+import {pathsByClass,lessons,starter} from '../shared/spellbook.mjs'
 import {Realm} from '../server/simulation/realm.mjs'
 import {newCharacter} from '../server/simulation/character.mjs'
 import {npcs,spawns,trees} from '../shared/world.mjs'
@@ -11,6 +11,23 @@ export function byTree(dx,dz=0){
  return {x:orchard.x+dx,z:orchard.z+dz}
 }
 
+// Teach every lesson of a specialization. Ranks and talents follow the level.
+export function master(p,level=18,spec=p.spec,talents){
+ const path=pathsByClass[p.c][spec]
+ p.level=level;p.spec=spec
+ p.learned=[...Array(lessons).keys()]
+ p.ranks=p.learned.map(id=>Math.max(1,path.spells[id].ranks.filter(r=>r.level<=level).length))
+ p.talents=talents||starter(path,level)
+ p.refresh();p.hp=p.maxHp;p.energy=p.maxMana
+ return p
+}
+// Name talents by their letters in the kit: first the class side, then the
+// specialization. A capital letter takes the second option of a choice.
+export function talented(c,spec,...sides){
+ const {tree}=pathsByClass[c][spec],ranks=tree.map(()=>0)
+ for(const [side,letters] of sides.entries())for(const l of letters)ranks[tree.find(n=>n.side===side&&n.letter===l.toLowerCase()).id]+=l===l.toLowerCase()?1:2
+ return ranks
+}
 export function fixture({population=false,mastered=false}={}){
  const realm=new Realm()
  if(!population)realm.mobs=[]
@@ -18,7 +35,7 @@ export function fixture({population=false,mastered=false}={}){
  function add(name='Eira',c=0,style=0){
   const queue=[]
   const p=realm.login(newCharacter(name,c,style),m=>queue.push(structuredClone(m)))
-  if(mastered)p.learned=spellbooks[c].map(s=>s.id)
+  if(mastered)master(p,typeof mastered==='number'?mastered:1)
   players.set(p.id,queue)
   return p
  }

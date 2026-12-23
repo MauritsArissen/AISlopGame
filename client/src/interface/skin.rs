@@ -2,7 +2,7 @@
 use crate::{
     actors::Look,
     assets::Assets,
-    content::{Item, Rules},
+    content::{Item, Lesson, Rules, Spell, Tint},
     render::studio::Portraits,
 };
 pub use egui::{
@@ -73,6 +73,52 @@ pub struct Art {
     pub chimevale: TextureHandle,
     pub bellhaven: TextureHandle,
     pub spells: TextureHandle,
+}
+/// What a tooltip says: a name, its terms, the text and a last hint.
+pub struct Tip {
+    title: String,
+    lead: String,
+    text: String,
+    foot: String,
+    color: Color,
+}
+impl Tip {
+    pub fn new(title: impl Into<String>, text: impl Into<String>, color: Color) -> Self {
+        Self {
+            title: title.into(),
+            lead: String::new(),
+            text: text.into(),
+            foot: String::new(),
+            color,
+        }
+    }
+    /// What a click does, in green at the foot of the note.
+    pub fn foot(mut self, foot: String) -> Self {
+        self.foot = foot;
+        self
+    }
+}
+impl Tint {
+    pub fn paint(self) -> Color {
+        rgb(match self {
+            Tint::Sun => 0xffc64f,
+            Tint::Ember => 0xff8a3d,
+            Tint::Moon => 0xb48cff,
+            Tint::Leaf => 0x6fe58a,
+            Tint::Pink => 0xff9cc0,
+            Tint::Pale => 0xbfe2ff,
+            Tint::Blush => 0xff6b66,
+            Tint::Sky => 0x62cfff,
+            Tint::Rose => 0xff6f9e,
+        })
+    }
+}
+pub fn role_tone(role: &str) -> Color {
+    match role {
+        "Tank" => AQUA,
+        "Healer" => GREEN,
+        _ => GOLD,
+    }
 }
 impl Art {
     pub fn load(ctx: &Context, assets: &Assets) -> anyhow::Result<Self> {
@@ -154,6 +200,12 @@ impl Art {
         })
     }
 }
+#[cfg(test)]
+thread_local! {
+    /// Every caption and item of the latest frame, for tests that press what
+    /// they read instead of a spot on the screen.
+    pub static SEEN: std::cell::RefCell<Vec<(String, Rect)>> = const { std::cell::RefCell::new(vec![]) };
+}
 pub struct Ink<'a> {
     pub ui: &'a mut Ui,
     pub art: &'a Art,
@@ -161,7 +213,7 @@ pub struct Ink<'a> {
     pub rules: &'a Rules,
     pub screen: Rect,
     pub class: usize,
-    pub tip: Option<(String, String, Color)>,
+    pub tip: Option<Tip>,
     pub pointer: Option<Pos2>,
     pub busy: bool,
 }
@@ -291,6 +343,8 @@ impl Ink<'_> {
             Color::from_black_alpha(221),
         );
         self.p().galley(r.min, galley, c);
+        #[cfg(test)]
+        SEEN.with_borrow_mut(|v| v.push((text.as_ref().to_owned(), r)));
         r
     }
     pub fn label(&self, p: Pos2, a: Align2, s: impl AsRef<str>, size: f32, c: Color) -> Rect {
@@ -402,24 +456,17 @@ impl Ink<'_> {
         self.border(r, 2., alpha(SHADE, 206));
         self.border(r.expand(1.), 1.25, c);
     }
-    pub fn spell(&self, c: usize, i: usize, r: Rect) {
-        if c >= 4 {
-            self.icon(
-                "callings",
-                (c - 4) * 12 + i,
-                r,
-                if i == 5 { GOLD } else { RIM },
-            );
-            return;
-        }
-        match i {
-            0..=4 => self.tile(self.art.spells.id(), c * 5 + i, 5, 4, r, RIM),
-            5 => self.tile(self.art.heroics.id(), c, 4, 4, r, GOLD),
-            6..=9 => self.tile(self.art.arts.id(), c * 4 + i - 6, 4, 4, r, RIM),
-            _ => {}
-        }
+    pub fn spell(&self, spell: &Spell, r: Rect) {
+        let gifted = spell.talent.is_some();
+        self.icon(&spell.sheet, spell.icon, r, if gifted { GOLD } else { RIM });
     }
     pub fn icon(&self, sheet: &str, index: usize, r: Rect, c: Color) {
+        match sheet {
+            "spells" => return self.tile(self.art.spells.id(), index, 5, 4, r, c),
+            "heroics" => return self.tile(self.art.heroics.id(), index, 4, 4, r, c),
+            "arts" => return self.tile(self.art.arts.id(), index, 4, 4, r, c),
+            _ => {}
+        }
         let key = if sheet.is_empty() { "items" } else { sheet };
         let (image, side) = &self.art.catalog[key];
         self.tile(image.id(), index, *side, *side, r, c)
@@ -428,6 +475,8 @@ impl Ink<'_> {
         self.item_for(it, r, self.class)
     }
     pub fn item_for(&self, it: &Item, r: Rect, class: usize) {
+        #[cfg(test)]
+        SEEN.with_borrow_mut(|v| v.push((format!("item {}", it.name), r)));
         let c = hex(&self.rules.colors[it.q]);
         let icon = if it.sheet == "supplies" && it.icon == 12 {
             if class >= 4 {
@@ -448,17 +497,26 @@ impl Ink<'_> {
         c: Color,
     ) {
         if self.under(rect) {
-            self.tip = Some((title.into(), desc.into(), c));
+            self.tip = Some(Tip::new(title, desc, c));
             self.busy = true
         }
     }
     pub fn tooltip(&mut self) {
-        let (Some(pos), Some((name, desc, c))) = (self.pointer, self.tip.take()) else {
+        let (Some(pos), Some(tip)) = (self.pointer, self.tip.take()) else {
             return;
         };
-        let (w, pad) = (325., 13.);
-        let g = self.p().layout(desc, body(16.), PALE, w - 2. * pad);
-        let h = g.size().y + 56.;
+        let (w, pad) = (if tip.lead.is_empty() { 325. } else { 356. }, 13.);
+        let lay = |text: String, size: f32, c: Color| {
+            (!text.is_empty()).then(|| self.p().layout(text, body(size), c, w - 2. * pad))
+        };
+        let parts = [
+            (lay(tip.lead, 14.5, WHITE), 6., WHITE),
+            (lay(tip.text, 16., PALE), 9., PALE),
+            (lay(tip.foot, 14., GREEN), 0., GREEN),
+        ];
+        let h = parts.iter().fold(56., |h, (g, gap, _)| {
+            h + g.as_ref().map_or(0., |g| g.size().y + gap)
+        }) - 7.;
         let gap = if self.busy { 18. } else { 51. };
         let x = if pos.x + w + gap > self.screen.right() - 5. {
             pos.x - w - 18.
@@ -472,26 +530,84 @@ impl Ink<'_> {
         };
         let rect = box_at(x, y.max(5.), w, h);
         self.panel(rect);
-        self.title(rect.min + v(pad, 24.), LEFT, name, 17., c);
-        self.p().galley(rect.min + v(pad, 41.), g, PALE);
+        self.title(rect.min + v(pad, 24.), LEFT, tip.title, 17., tip.color);
+        let mut y = rect.top() + 41.;
+        for (galley, gap, color) in parts {
+            if let Some(galley) = galley {
+                let h = galley.size().y;
+                self.p().galley(pt(rect.left() + pad, y), galley, color);
+                y += h + gap;
+            }
+        }
     }
-    pub fn ability_tip(&mut self, rect: Rect, c: usize, spec: usize, i: usize) {
+    /// The whole truth about a spell, with the numbers this hero casts it at.
+    pub fn spell_tip(
+        &mut self,
+        rect: Rect,
+        spell: &Spell,
+        resource: &str,
+        rank: usize,
+        own: Option<&Lesson>,
+        foot: impl Into<String>,
+    ) {
         if !self.under(rect) {
             return;
         }
-        let spell = &self.rules.paths[c][spec].spells[i];
-        self.hint(
-            rect,
-            &spell.name,
-            format!(
-                "Level {}  ·  {} mana  ·  {}s recovery\n{}\n{}",
-                spell.level,
-                spell.cost,
-                spell.cd,
-                spell.target(),
-                spell.text
+        let plain = spell.plain();
+        let numbers = own.unwrap_or(&plain);
+        let mut text = if own.is_some() {
+            spell.describe(own)
+        } else {
+            spell.rank(rank.max(1)).text.clone()
+        };
+        if spell.reflex {
+            text += "\nCan be used at any moment, even while casting.";
+        } else if spell.mobile > 0. && spell.cast + spell.channel > 0. {
+            text += "\nCan be cast while moving.";
+        }
+        self.busy = true;
+        self.tip = Some(Tip {
+            title: if rank > 0 {
+                spell.title(rank)
+            } else {
+                spell.name.clone()
+            },
+            lead: format!(
+                "{}\n{}",
+                spell.terms(numbers, resource),
+                spell.reach(numbers)
             ),
-            GOLD,
-        )
+            text,
+            foot: foot.into(),
+            color: GOLD,
+        });
+    }
+    pub fn ability_tip(&mut self, rect: Rect, c: usize, spec: usize, i: usize) {
+        let rules = self.rules;
+        let spell = &rules.paths[c][spec].spells[i];
+        let resource = &rules.classes[c].resource.name;
+        let foot = format!("Learned at level {}", spell.level);
+        self.spell_tip(rect, spell, resource, 0, None, foot)
+    }
+    /// A talent, now and with one more point.
+    pub fn note(
+        &mut self,
+        rect: Rect,
+        title: &str,
+        lead: String,
+        text: String,
+        foot: String,
+        color: Color,
+    ) {
+        if self.under(rect) {
+            self.busy = true;
+            self.tip = Some(Tip {
+                title: title.into(),
+                lead,
+                text,
+                foot,
+                color,
+            })
+        }
     }
 }

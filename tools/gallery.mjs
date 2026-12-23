@@ -1,12 +1,16 @@
 // Deterministic reference scenes. They are produced entirely off-line from a
 // disposable Realm and are never registered as commands on the public server.
+import {newcomers} from '../shared/world/newcomers.mjs'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
-import {fixture} from '../tests/fixture.mjs'
-import {rooms,indoors,nodes,solid,lineOfSight,npcs,spawns,beasts,bosses,scenery,landmarks} from '../shared/world.mjs'
+import {fixture,master} from '../tests/fixture.mjs'
+import {pathsByClass,starter} from '../shared/spellbook.mjs'
+import {dist,rooms,indoors,nodes,solid,lineOfSight,npcs,couriers,walkers,spawns,beasts,bosses,scenery,landmarks,outbuildings,paddock} from '../shared/world.mjs'
 import {items,recipes} from '../shared/content.mjs'
 import {guilds,barding} from '../shared/catalog/guilds.mjs'
-import {local,towns} from '../shared/world/atlas.mjs'
+import {local,place,towns,anchors} from '../shared/world/atlas.mjs'
+import {breeds,flock} from '../shared/world/livestock.mjs'
+import {haunts,lairFacing} from '../shared/world/lairs.mjs'
 import {bridgePoint,stoneSpan,sunSpan,snow as snowBridge} from '../shared/world/waterways.mjs'
 import {chart} from '../shared/world/geography.mjs'
 import {localPoint} from '../shared/world/plan.mjs'
@@ -16,11 +20,18 @@ const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
 const scenes=[]
 const add=(name,settings={})=>{
  if(targets.length&&!targets.includes(name))return
- const {c=0,style=0,point=[0,13],gear={},world=true,hero=['Calder','Liora','Ysra','Varen','Kit','Neris','Orlan'][c]}=settings
+ const {c=0,style=0,point=[0,13],gear={},world=true,hero=['Calder','Liora','Ysra','Varen','Kit'][c]}=settings
  const novice=settings.novice??(settings.heroState?.level===1)
  const f=fixture({population:world,mastered:!novice}),p=f.add(hero,c,style)
- if(!novice)p.bar=['s:0','s:1','s:2','s:6','s:3','s:4','i:potion','i:focus','s:5']
- Object.assign(p,{level:8,coins:843,xp:318,horse:true,talents:[2,2,1,0,2,0,0,0,0],...settings.heroState})
+ Object.assign(p,{level:8,coins:843,xp:318,horse:true,...settings.heroState})
+ if(!novice){
+  const {talents,ranks}=settings.heroState||{}
+  master(p,p.level,p.spec,talents)
+  if(ranks)p.ranks=ranks
+  // Talents that grant a spell take the last keys from the pouch.
+  const gifts=pathsByClass[p.c][p.spec].spells.filter(a=>a.talent!==undefined&&p.talents[a.talent])
+  p.bar=[...Array(10).keys()].map(i=>'s:'+i).concat(gifts.map(a=>'s:'+a.id),'i:potion','i:focus').slice(0,12)
+ }
  if(!settings.heroState?.inventory)Object.assign(p.inventory,{tide:1,mail:1,visor:1,grips:1,boots:1,feast:2,hood:1,sap:1,ore:9,fish:2,shard:8,bud:1,pack:1})
  Object.assign(p.gear,gear)
  f.place(p,{x:point[0],z:point[1]})
@@ -67,27 +78,45 @@ add('directions',{panel:'Talk',world:false,npc:'proof',c:3,novice:true,setup:({s
  send(p,'talk',{npc:'proof'});tick(.2)
 }})
 add('trainer',{panel:'Talk',npc:'auden',novice:true,heroState:{level:2,coins:31}})
-for(let c=0;c<7;c++)for(let spec=0;spec<2;spec++){
- const study={c,spec,style:c%2,world:false,heroState:{spec,level:15,ranks:[4,4,3,3,3,3,2,2,1,1],talents:[2,3,2,2,2,0,1,1,0]}}
+for(let c=0;c<5;c++)for(let spec=0;spec<2;spec++){
+ const path=pathsByClass[c][spec]
+ const study={c,spec,style:c%2,world:false,heroState:{spec,level:15,ranks:[4,3,3,3,3,3,2,2,1,1],talents:starter(path,12)}}
  add('path'+c+spec,{...study,panel:'Book',page:1})
  add('guide'+c+spec,{...study,panel:'Book'})
  add('choice'+c+spec,{...study,creation:c})
+ add('tree'+c+spec,{...study,panel:'Book',page:1,heroState:{spec,level:18}})
+ add('fork'+c+spec,{...study,panel:'Book',page:1,fork:path.tree.find(n=>n.kind==='choice'&&n.side===1).id,cursor:[60,60]})
 }
-add('ranks',{c:5,spec:1,panel:'Talk',npc:npcs.find(n=>n.trainer===5).id,world:false,heroState:{spec:1,level:13,ranks:[3,3,2,2,1,1,1,1,1,1]}})
-for(const [c,name] of ['sunmirror','reprise','strangler','rescuekite','parry','wave','vent'].entries()){
- for(const [suffix,age] of [['',.684],['-early',.51],['-late',.832]]){
-  add(name+suffix,{c,style:c%2,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:6.4,pitch:.286,yaw:c===6?.49:.224,
-   heroState:{level:18,spec:1,ranks:Array(10).fill(4)},setup:({add,mob,join,place,send,realm},p)=>{
-    const ally=c===1||c===3,close=[0,4,6].includes(c)
-    const target=ally?add('Marin',0):mob('guard',close?1.6:1.04,close?-30.4:-34.5)
-    if(ally){place(target,{x:1.3,z:-33.4});target.angle=3.0;join(p,target);target.hp=15}
-    if(c===1)mob('guard',-3.1,-33).marks.set(p.id,{count:3,time:6})
-    if(c===3)grant(realm,p,'tailwind',4)
-    if(c===4)target.marks.set(p.id,{count:3,time:6})
-    if([5,6].includes(c))p.charge=3
-    return {target,cast:()=>send(p,'cast',{slot:1,target:target.id})}
-   }
-  })
+add('ranks',{c:3,spec:1,panel:'Talk',npc:npcs.find(n=>n.trainer===3).id,world:false,heroState:{spec:1,level:13,ranks:[3,3,2,2,1,1,1,1,1,1]}})
+// Every ability of the game, seen by the hero who casts it. The realm resolves
+// it for real and the client draws the packets it receives.
+const arts=new Map()
+for(const path of pathsByClass.flat())for(const spell of path.spells)if(!arts.has(spell.key))arts.set(spell.key,{path,spell})
+for(const [key,{path,spell}] of arts){
+ const {c,spec}=path,near=spell.range&&spell.range<6,friendly=spell.aim==='ally'
+ const slow=spell.cast||spell.channel
+ for(const [suffix,age,ready] of [['',.5,true],['-early',.27,true],['-late',.8,true],...(slow?[['-begin',.3,false]]:[])]){
+  add('art-'+key+suffix,{c,style:c%2,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:near?5.3:6.6,pitch:.3,yaw:.27,
+   heroState:{level:18,spec},setup:({add,mob,join,place,send,tick},p)=>{
+    const talents=[...p.talents];if(spell.talent!==undefined)talents[spell.talent]=1
+    p.talents=talents;p.refresh();p.charge=5;p.crit=-9
+    const sturdy=(kind,x,z)=>Object.assign(mob(kind,x,z),{hp:1e5,maxHp:1e5,cd:1e3,next:1e3,angle:0})
+    const foe=near?sturdy('guard',.75,-30.1):sturdy('guard',1.3,-34.4)
+    if(!near){sturdy('wolf',3.7,-33.4);sturdy('boar',-1.4,-35.3)}
+    if(spell.below)foe.hp=foe.maxHp*spell.below/140
+    const ally=add('Marin',2,1);place(ally,{x:-1.7,z:-32.4});ally.level=18;ally.refresh();ally.angle=.3;join(p,ally)
+    if(friendly)ally.hp=ally.maxHp*.4
+    const target=friendly?ally:foe
+    const at=friendly?ally:near?foe:{x:.6,z:-33.6}
+    const cast=()=>{
+     send(p,'cast',{slot:spell.id,target:spell.aim==='self'?undefined:target.id,x:at.x,z:at.z})
+     if(!p.casting&&!p.gcd&&!spell.reflex)throw Error('The realm refused '+key)
+    }
+    if(!slow||!ready)return {target,cast}
+    // Show the release of a slow spell rather than its first moment.
+    cast();tick(spell.channel?spell.channel*.5:spell.cast-.05)
+    return {target,cast:()=>tick(.1)}
+   }})
  }
 }
 add('partyroles',{c:3,world:false,point:[0,-28],distance:6.1,pitch:.16,age:.645,gear:{weapon:'star3'},heroState:{spec:1},setup:({add,place,join,send,realm},p)=>{
@@ -97,7 +126,6 @@ add('partyroles',{c:3,world:false,point:[0,-28],distance:6.1,pitch:.16,age:.645,
   q.hp=q.maxHp*.55;q.angle=Math.PI*.94;p.inviteCd=0;join(p,q)
   return q
  })
- grant(realm,p,'tailwind',4)
  return {target:crew[0],cast:()=>send(p,'cast',{slot:1,target:crew[0].id})}
 }})
 add('firstbook',{panel:'Book',novice:true,heroState:{level:1,coins:24}})
@@ -133,12 +161,12 @@ for(const [name,x,z,yaw,pitch,distance] of [
  ['townhill',-2.85,-31.25,-3.1,-.06,9.21],['clocktower',.12,23.54,-.01,-.159,7.85],
  ['zenith',0,0,.18,1.372,83]
 ])add(name,{c:2,point:[x,z],yaw,pitch,distance,world:false})
-for(const [i,pitch] of [.026,.089,.129,.15].entries())add('visit'+i,{novice:true,pitch,distance:8.25,heroState:{level:1,coins:24,talents:Array(9).fill(0),xp:0,horse:false}})
+for(const [i,pitch] of [.026,.089,.129,.15].entries())add('visit'+i,{novice:true,pitch,distance:8.25,heroState:{level:1,coins:24,xp:0,horse:false}})
 for(const [i,name] of ['townmap','schools','artisans'].entries())add(name,{c:2,point:[0,13],panel:'Map',town:true,directory:i,pin:i===1?[npcs.find(n=>n.id==='rowan').x,npcs.find(n=>n.id==='rowan').z]:null})
 add('here',{panel:'Talk',c:2,npc:'mira',info:'here',novice:true,heroState:{level:1,coins:24}})
-add('rounds',{c:5,novice:true,heroState:{level:1,coins:24,active:{here:[1,0]}}})
-add('dayone',{novice:true,heroState:{level:1,coins:24,talents:Array(9).fill(0),xp:0,horse:false}})
-add('harbor',{novice:true,heroState:{level:1,coins:24,talents:Array(9).fill(0),xp:0,horse:false,active:{toll:[0]}},point:[0,12]})
+add('rounds',{c:4,novice:true,heroState:{level:1,coins:24,active:{here:[1,0]}}})
+add('dayone',{novice:true,heroState:{level:1,coins:24,xp:0,horse:false}})
+add('harbor',{novice:true,heroState:{level:1,coins:24,xp:0,horse:false,active:{toll:[0]}},point:[0,12]})
 add('leap',{c:3,style:1,point:[0,-28],gear:{weapon:'starter3'},distance:6.7,pitch:.31,yaw:1.75,
  setup:({send,tick,mob},p)=>{
   const wave=mob('wolf',1.8,p.z-1)
@@ -155,8 +183,8 @@ add('barrel',{c:0,point:[-18.18,2],distance:5.7,pitch:.19,yaw:2.79,setup:({send,
  send(p,'move',{seq:3,x:0,z:0,angle:1.57});tick(.5)
 }})
 add('twilight',{c:2,style:1,point:[0,15],time:622,gear:{weapon:'star2'},distance:6.7})
-add('outfitter',{panel:'Shop',npc:'tor',item:'mail',gear:{shirt:'tide',pants:'breeches',feet:'boots',hands:'grips'}})
-add('armor',{panel:'Bags',gear:kit,item:'hood'})
+add('outfitter',{panel:'Shop',npc:'tor',item:'mail',trying:true,gear:{shirt:'tide',pants:'breeches',feet:'boots',hands:'grips'}})
+add('armor',{panel:'Hero',bag:true,gear:kit,item:'hood'})
 for(let c=0;c<4;c++){
  add('novice'+c,{c,gear:{weapon:'starter'+c},point:[0,9],yaw:3.37,pitch:.16,distance:4.7})
  for(const [tier,weapon] of [['dawn',['lance','wand','bough','bow'][c]],['star','star'+c]]){
@@ -193,17 +221,9 @@ for(const [name,npc,info,offset,item] of [
  p.skills[info]=4
 }})
 add('spells',{c:1,panel:'Book'})
-add('talents',{c:1,panel:'Book',page:1,heroState:{level:9,talents:[2,2,0,0,2,0,0,1,0]}})
-add('kit',{panel:'Bags',heroState:{level:1,coins:24,xp:0,horse:false,talents:Array(9).fill(0),inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,starter0:1}}})
-add('aim',{c:2,point:[0,-28],pitch:.45,distance:8.7,aim:true,gear:{weapon:'starter2'}})
-for(const [c,name] of ['kiln','well','garden','mine'].entries())add(name,{
- c,point:[0,-28],pitch:.39,distance:9.6,world:false,gear:{weapon:'starter'+c},age:.33,
- setup:({mob,send,tick},p)=>{
-  const t=mob('wolf',-.72,-34)
-  mob('wolf',1.72,-35);mob('boar',-2.6,-34.5)
-  return {target:t,cast:()=>{send(p,'cast',{slot:6,x:0,z:-34});tick(.1)}}
- }
-})
+add('talents',{c:1,panel:'Book',page:1,heroState:{level:12,talents:starter(pathsByClass[1][0],9)}})
+add('kit',{panel:'Bags',heroState:{level:1,coins:24,xp:0,horse:false,inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,starter0:1}}})
+for(const [i,[c,spec,id]] of [[2,1,5],[1,0,5],[0,1,12],[3,0,5],[4,0,7]].entries())add('aim'+(i||''),{c,point:[0,-28],pitch:.45,distance:8.7,aim:id,gear:{weapon:'starter'+c},cursor:[870,330],heroState:{spec,level:18}})
 add('available',{novice:true,heroState:{level:1,coins:24},panel:'Journal',page:1})
 add('fieldwork',{heroState:{active:{petition:[1],fire:[4,1],post:[1,0],tea:[1,1]},done:['vote']},panel:'Journal',info:'petition'})
 add('journal',{heroState:{active:{wood:[2,0],boars:[1],bud:[0,0]},done:['toll']},panel:'Journal',info:'wood'})
@@ -247,7 +267,7 @@ for(const [name,x,z,yaw,range,pitch,dist] of [
 add('options',{panel:'Menu'})
 const stock=n=>Object.fromEntries(Object.keys(items).filter(id=>!items[id].quest).slice(0,n).map(id=>[id,1]))
 add('pouchfull',{panel:'Bags',gear:{bag:'buckle'},heroState:{inventory:stock(35)},item:'bread'})
-add('vaultfull',{panel:'Vault',heroState:{bank:stock(57)},npc:'ness',offset:1,item:'potion'})
+add('vaultfull',{panel:'Vault',heroState:{bank:stock(57),inventory:stock(14)},npc:'ness',offset:1,item:'potion'})
 add('bank',{panel:'Vault',heroState:{bank:{visor:1,wing:1,star0:1,robe:1,sun:1,fish:3,ore:28,voice:1}},npc:'ness',item:'wing'})
 add('wade',{c:1,point:[-43,-3.6],yaw:.537,distance:5.7,pitch:.164,phase:1.04,run:1})
 add('fireflies',{c:1,point:local('moss',1,0),time:602,distance:6.283,pitch:.216})
@@ -296,7 +316,7 @@ for(const [i,set] of ['vale','briar','rosen','silken','night','cinder'].entries(
  add('shirt-'+set,{...base,gear:light})
  add('back-'+set,{...base,gear,yaw:.61})
  add('rider-'+set,{...base,gear,distance:5.72,yaw:2.24,heroState:{level:18,mounted:true}})
- add('dress-'+set,{...base,gear,panel:'Bags',item:chest})
+ add('dress-'+set,{...base,gear,panel:'Hero',bag:true,item:chest})
 }
 const patronage=(n=12)=>Object.fromEntries(guilds.slice(0,n).map(o=>[o.product,1]))
 for(const [i,b] of barding.entries()){
@@ -332,7 +352,7 @@ for(const [i,o] of guilds.entries())add('patron'+i,{panel:'Talk',npc:o.npc,world
 add('gathering',{panel:'Trades',info:'Herbalism'})
 add('workshop',{panel:'Trades',info:'Jewelcrafting',offset:1})
 add('crossref',{panel:'Trades',info:'wire'})
-add('materials',{panel:'Bags',page:2,item:'wax',heroState:{inventory:Object.fromEntries(Object.keys(items).filter(id=>items[id].material).map((id,i)=>[id,i+1]))}})
+add('materials',{panel:'Bags',pocket:1,heroState:{inventory:Object.fromEntries(Object.keys(items).filter(id=>items[id].material).map((id,i)=>[id,i+1]))}})
 for(const [i,id] of ['postbag','rollpack','leafbag','creel','brocade','vaultcase'].entries()){
  add('porter'+i,{c:i%4,world:false,point:[0,-28],distance:3.861,yaw:.29,pitch:.19,gear:{bag:id}})
 }
@@ -344,23 +364,6 @@ add('fishers',{c:3,world:false,point:bank,pitch:.266,age:1.074,distance:7.43,yaw
 }})
 add('fishing',{c:3,point:bank,yaw:1.7,distance:7.6,pitch:.29,setup:({send},p)=>({cast:()=>send(p,'gather',{index:pool})})})
 add('smith',{npc:'tor',point:[2,8],distance:4.9})
-for(const [name,c,slot,age] of [
- ['oathchain',0,2,.217],['sunrise',0,4,.48],['prism',1,1,.33],['horizon',1,3,.46],
- ['lily',2,1,.29],['roots',2,3,.37],['fork',3,1,.16],['storm',3,4,.18],['hawk',3,5,.25]
-]){
- add(name,{c,style:c===3?1:0,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:6.1,pitch:.27,
-  setup:({realm,mob,send},p)=>{
-   const target=mob('guard',1.45,-35.2)
-   mob('wolf',4.2,-34.2);mob('boar',-1.5,-35.9)
-   if(c===1)target.marks.set(p.id,{count:3,time:6})
-   if(c===3)grant(realm,p,'tailwind',4)
-   return {target,cast:()=>{
-    send(p,'cast',{slot,target:target.id})
-    if(slot===4||slot===5)realm.tick(.05)
-   }}
-  }
- })
-}
 for(const [i,boss] of bosses.entries()){
  for(const [suffix,wait] of [['',1.17],['-late',.37],['-hit',-.05]]){
   add('call-'+boss+suffix,{c:i%4,gear:{weapon:'star'+i%4},world:false,point:[0,-29],age:.07,distance:11.2,pitch:.572,yaw:.262,
@@ -392,7 +395,7 @@ add('battle',{c:2,style:1,gear:{weapon:'star2',pants:'breeches',hands:'grips'},w
    send(ally,'cast',{slot:1,target:t.id})
    send(ally2,'cast',{slot:0,target:t.id})
    send(p,'cast',{slot:0,target:t.id})
-   grant(realm,p,'petals',6);grant(realm,p,'corona',5)
+   grant(realm,p,'bark',6)
   }}
  }
 })
@@ -417,6 +420,20 @@ for(const [i,kind] of Object.keys(beasts).entries()){
   const t=mob(kind,p.x+(huge?1.9:big?1.62:1.43),p.z-1.88);t.angle=-.493
   return {target:t}
  }})
+}
+for(const [kind,{family,habit}] of Object.entries(breeds)){
+ const bird=family===34,distance=bird?3.1:['ox','cow','fawncow','buck','fallow'].includes(kind)?5.2:3.9
+ for(const [suffix,angle,mode] of [['face',-.35,{}],['side',-1.4,{}],['back',2.5,{}],['feed',-1.1,{feed:1}],...habit==='graze'||habit==='sit'?[['rest',-.9,{rest:1}]]:[],...Array.from({length:4},(_,j)=>['run'+j,-1.469,{run:1,phase:j*Math.PI/2}])])
+  add('stock-'+kind+'-'+suffix,{world:false,hidden:true,point:[0,-28],pitch:.14,yaw:0,distance,age:.1,study:{stock:kind,angle,...mode}})
+}
+// A few of them where they live.
+for(const [i,[kind,town,yaw=i*1.1+.4]] of [['cow'],['sheep'],['hen','cross',2.6],['rooster','kettle',1.2],['fallow'],['mallard'],['goat','fox'],['pig','cross'],['collie','haven',.6],['tabby','rose'],['hare','fox',2],['fawncow','rose'],['hound','wren'],['ginger','silk'],['buck'],['blackface','chord']].entries()){
+ const spot=town&&anchors[town],near=a=>spot?dist(a,spot):Math.hypot(a.x,a.z)
+ const home=flock.filter(a=>a.kind===kind&&!a.young&&(!spot||near(a)<spot.r+30)).sort((a,b)=>near(a)-near(b))[0]
+ if(!home)continue
+ // The hero stands to one side, so the animal has the middle of the frame.
+ const far=breeds[kind].shy*1.9+1.1,side=1.5
+ add('herd-'+kind,{c:i%5,hidden:true,point:[home.x+Math.sin(yaw)*far+Math.cos(yaw)*side,home.z+Math.cos(yaw)*far-Math.sin(yaw)*side],yaw:yaw+.35,distance:3.6,pitch:.27,gear:{weapon:'starter'+i%5}})
 }
 for(let i=0;i<8;i++){
  const phase=i*Math.PI/4
@@ -446,11 +463,11 @@ for (const [name,opts] of [
     ally.hp=ally.maxHp*.87
     place(ally,{x:[2,-3,4,-1.7][i],z:[-24,-26,-28,-23.5][i]})
     ally.angle=[-.59,.52,-.37,.91][i]
-    grant(realm,ally,'petals',6);grant(realm,ally,['corona','honey','tailwind','bark'][i],8)
+    grant(realm,ally,['standard','honey','followwind','bark'][i],8)
     targets.push(ally)
    }
-   grant(realm,p,'brine',125);grant(realm,p,'corona',5)
-   if(name==='dense')for(const who of [p,...targets]) for(const buff of ['honey','brine','stew','frost','tailwind','corona','bleed','chill','silence','survey','seed'])grant(realm,who,buff,28)
+   grant(realm,p,'brine',125);grant(realm,p,'bark',5)
+   if(name==='dense')for(const who of [p,...targets]) for(const buff of ['honey','brine','stew','frost','followwind','standard','bleed','chill','silence','survey','seed'])grant(realm,who,buff,28)
    return {target:targets[0]}
   }
  })
@@ -465,7 +482,7 @@ for(const [name,item,group,tab=0,term=''] of [
 ])add(name,{item,group,tab,term,world:false,panel:'Guide',c:0})
 add('fullrose',{item:'rosenhead',group:2,tab:2,set:true,panel:'Guide',world:false,c:0})
 add('fullnight',{item:'nighthead',group:2,tab:2,set:true,panel:'Guide',world:false,c:1})
-add('gearlook',{item:'rosenhead',gear:{chest:'rosenchest'},heroState:{inventory:{rosenhead:1}},panel:'Bags',world:false,c:0})
+add('gearlook',{item:'rosenhead',gear:{chest:'rosenchest'},heroState:{inventory:{rosenhead:1}},panel:'Hero',bag:true,world:false,c:0})
 add('reflection',{c:2,npc:'min',panel:'Mirror',world:false,reflection,gear:{weapon:'starter2'}})
 add('newlook',{c:2,npc:'min',panel:'Talk',world:false,heroState:{appearance:reflection}})
 add('silks',{c:2,npc:'rima',panel:'Mirror',page:1,gear:{weapon:'star2',head:'silkenhead',chest:'silkenchest',feet:'silkenfeet',pants:'silkenpants'},reflection})
@@ -524,6 +541,15 @@ for(const n of npcs.filter(n=>n.room)){
  const yaw=n.angle
  const point=[n.x+1.93*Math.sin(yaw),n.z+1.93*Math.cos(yaw)]
  add('home-'+n.id,{c:2,point,world:false,yaw:yaw-.42,pitch:.257,distance:4.08,setup:(_,p)=>{p.angle=yaw+Math.PI}})
+}
+// The horses in the field behind the inn, heads up and heads down.
+for(const [i,{x,z,q}] of paddock.entries())for(const [suffix,time] of [['',96],['-graze',101],['-late',105]]){
+ add('paddock'+i+suffix,{c:0,hidden:true,time,world:false,point:[x+3.9*Math.sin(q*Math.PI/2+1.25),z+3.9*Math.cos(q*Math.PI/2+1.25)],yaw:q*Math.PI/2+1.25,pitch:.1,distance:1.4})
+}
+// Somebody at work, with the building they look after behind them.
+for(const n of newcomers){
+ const yaw=n.angle+.42
+ add('work-'+n.id,{c:2,hidden:true,time:96,point:[n.x+3.3*Math.sin(yaw),n.z+3.3*Math.cos(yaw)],world:false,yaw:yaw+.16,pitch:.04,distance:1.4})
 }
 for(const [name,npc,id,done,active,level,panel] of [
  ['jury','velvet','verdict',['witness'],{},14,'Talk'],
@@ -668,7 +694,7 @@ for(const [title,point,yaw,pitch,distance,lift=0] of [
  ['cottage-floor',local('rose',-29,29),1.26,.391,6.533]
 ])add(title,{point,yaw,pitch,distance,world:false,hidden:true,heroState:{lift}})
 for(const [name,count,yaw] of [['vault',9,1.31],['eaves',22,1.26],['tiles',28,-.38]]){
- add(name,{point:local('rose',-29,37.15),heroState:{talents:Array(9).fill(0)},gear:{weapon:'star3'},c:3,world:false,hidden:true,
+ add(name,{point:local('rose',-29,37.15),heroState:{},gear:{weapon:'star3'},c:3,world:false,hidden:true,
   yaw,pitch:.328,distance:6.533,setup:({send,tick},p)=>{
    for(let i=1;i<=count;i++){
     send(p,'move',{seq:i,x:0,z:-1,angle:Math.PI,jump:i===1})
@@ -676,7 +702,7 @@ for(const [name,count,yaw] of [['vault',9,1.31],['eaves',22,1.26],['tiles',28,-.
    }
   }})
 }
-for(const [action,c,slot] of [['pin',3,0],['weave',1,0],['pike',0,0],['thorn',2,0],['ward',0,1],['mend',2,1],['latch',4,0],['foamshot',5,0],['heat',6,0],['pearl',5,1]]){
+for(const [action,c,slot] of [['pin',3,0],['weave',1,0],['pike',0,0],['thorn',2,0],['ward',0,1],['mend',2,1],['latch',4,0],['undo',4,1]]){
  for(const [index,age] of [0,.101,.192,.25,.298,.36,.48,.61].entries()){
   for(const [suffix,yaw] of [['',1.415],['front',2.72],['rear',.578]]){
    add(action+index+suffix,{c,style:1,gear:{weapon:'star'+c,feet:'boots',pants:'chausses',shirt:'tide'},point:[0,-28],world:false,hidden:true,
@@ -688,13 +714,13 @@ for(const [action,c,slot] of [['pin',3,0],['weave',1,0],['pike',0,0],['thorn',2,
   }
  }
 }
-for(let c=4;c<=6;c++){
- for(const [tier,key] of ['starter','dawn','star'].entries()){
-  add('arms'+c+tier,{c,style:+(c===5),hidden:true,world:false,point:[0,-28],yaw:2.69,pitch:.08,distance:3.29,gear:tier?{hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',weapon:tier===1?['knives','trident','maul'][c-4]:key+c}:{weapon:tier===1?['knives','trident','maul'][c-4]:key+c}})
+// Knives, tideforks and mauls in the hands that carry them now.
+for(const [i,[c,weapons]] of [[4,['starter4','knives','star4']],[2,['starter5','trident','star5']],[0,['starter6','maul','star6']]].entries()){
+ for(const [tier,weapon] of weapons.entries()){
+  add('arms'+(4+i)+tier,{c,style:+(i===1),hidden:true,world:false,point:[0,-28],yaw:2.69,pitch:.08,distance:3.29,gear:{weapon,...(tier?{hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail'}:{})}})
  }
- add('calling'+c,{c,style:+(c===5),creation:c,world:false})
- add('lessons'+c,{c,world:false,panel:'Book',gear:{weapon:'star'+c}})
 }
+for(let c=0;c<5;c++)add('calling'+c,{c,style:c%2,creation:c,world:false})
 for(const [name,x,z,yaw] of [
  ['highchord',...local('chord',1,18),.07],['wrenwood',...local('wren',13,0),1.52],['brasswell',...local('brass',-1,18),.03],
  ['crossroads',...local('brass',20,202),.06],['abbeyroad',...local('chord',0,35),.11],['wrenmill',...local('wren',0,0),.88],
@@ -703,7 +729,7 @@ for(const [name,x,z,yaw] of [
  add(name,{c:4,gear:{weapon:'star4'},point:[x,z],yaw,pitch:.18,distance:8.33,hidden:true})
 }
 for(let i=0;i<8;i++){
- const c=[6,6,5,4,0,2,5,4][i],style=Number(i%2===0)
+ const c=[0,3,2,4,0,2,1,4][i],style=Number(i%2===0)
  const design={cut:16+i,beard:i===1?10:i===5?9:0,marks:9+i%3,skin:[5,4,6,3,1,1,1,8][i],hair:[3,4,7,9,5,6,10,7][i],iris:i,hide:false}
  add('hair'+i,{c,style,world:false,creation:c,customizing:true,design})
  add('stridefit'+i,{c,style,point:[0,-28],gear:{weapon:'star'+c,chest:i%3===0?'robe':'mail',feet:'wing',hands:'fists',pants:'chausses'},world:false,
@@ -711,7 +737,7 @@ for(let i=0;i<8;i++){
 }
 add('continent',{panel:'Map'})
 add('abbeychart',{panel:'Map',point:local('chord'),zoom:4.7,mapx:towns.chord.x,mapz:towns.chord.z})
-for(const [kind,c,x,z,yaw] of [['hourglass',6,...local('thirst'),.36],['vespers',4,...local('abbeyFall'),.23],['rootsong',5,...local('harrow'),.29]]){
+for(const [kind,c,x,z,yaw] of [['hourglass',0,...local('thirst'),.36],['vespers',4,...local('abbeyFall'),.23],['rootsong',2,...local('harrow'),.29]]){
  add('danger-'+kind,{c,point:[x,z+6],gear:{weapon:'star'+c,feet:'wing',pants:'chausses',chest:'mail'},world:false,yaw,pitch:.467,distance:10.4,
    heroState:{level:18},setup:({mob,tick},p)=>{
     const target=mob(kind,x,z)
@@ -762,6 +788,32 @@ for(let quality=0;quality<4;quality++){
  add('tier'+quality,{c:2,point:chart(1110,394),yaw:1.35,pitch:.12,distance:8.4,heroState:{level:18,angle:1.35+Math.PI},hidden:true,time:292,quality})
  add('lamps'+quality,{c:2,point:[0,30],yaw:4.5,pitch:.1,distance:8.4,hidden:true,time:560,quality})
 }
+// Every settlement from the air and from its own street, for comparing towns.
+for(const [i,t] of Object.values(towns).entries()){
+ const lone={c:2,hidden:true,time:96,gear:outfitFor('briar','petalstaff')}
+ for(let side=0;side<4;side++){
+  const yaw=side*Math.PI/2+.4
+  add('sky-'+t.id+(side||''),{...lone,point:[t.x,t.z],yaw,pitch:.52,distance:Math.min(62,t.r*1.32)})
+  add('street-'+t.id+(side||''),{...lone,point:[t.x+Math.sin(yaw)*t.r*.45,t.z+Math.cos(yaw)*t.r*.45],yaw:yaw+.12*(i%3-1),pitch:.12,distance:9.2})
+ }
+}
+// The larger residents at home, with a visitor who has not been noticed yet.
+for(const [kind,x,z] of haunts)if(bosses.includes(kind)){
+ const spot=Object.keys(lairFacing).reduce((a,b)=>dist(place(a),{x,z})<dist(place(b),{x,z})?a:b),q=lairFacing[spot]*Math.PI/2
+ for(const [suffix,turn,pitch,far] of [['',.42,.12,1],['-wide',.5,.2,2.2]])
+  add('home-'+kind+suffix,{c:2,time:96,hidden:true,point:[x+Math.sin(q-.55)*4.4*far**.4,z+Math.cos(q-.55)*4.4*far**.4],yaw:q+turn,pitch,distance:7.4*far,gear:outfitFor('briar','petalstaff'),
+   setup:({realm},p)=>{const a=realm.mobs.find(m=>m.type===kind);a.angle=q-.1;p.angle=q-.55+Math.PI;return {}}})
+}
+// Every barn, kiln and chapel from its own forecourt.
+const visited=new Set()
+for(const o of outbuildings){
+ const id='work-'+o.kind+(visited.has(o.kind)?'-'+o.town:'')
+ if(visited.has(id))continue
+ visited.add(o.kind).add(id)
+ const p=localPoint(o,0,o.d/2+.7)
+ for(const [suffix,turn] of [['',.5],['-side',-1],['-back',2.6]])
+  add(id+suffix,{c:2,hidden:true,time:96,point:[p.x,p.z],yaw:o.q*Math.PI/2+turn,pitch:.2,distance:Math.max(7.5,Math.max(o.w,o.height)*1.32),gear:outfitFor('briar','petalstaff')})
+}
 add('route-north',{panel:'Map',pin:local('firn')})
 add('route-west',{panel:'Map',pin:local('crown')})
 add('route-east',{panel:'Map',pin:local('lion')})
@@ -773,6 +825,35 @@ for(const b of [sunSpan,stoneSpan]){
   add((b.stone&&b===sunSpan?'lionway':'northwind')+suffix,{c:2,point:bridgePoint(b,along,side),
     yaw:yaw-delta,pitch:.1,distance:7.1,world:false,hidden:true,heroState:{level:18,angle:Math.PI+yaw-delta},gear:outfitFor('briar','petalstaff')})
  }
+}
+// A resident out in the open, at the height of their own eyes.
+for(const n of [...npcs,...couriers,...walkers]){
+ for(const [suffix,yaw,distance,pitch] of [['',.32,3.5,.06],['-side',1.62,3.5,.06],['-back',3.5,3.5,.06],['-bust',.3,2.15,.02],['-face',.22,1.72,.0],['-profile',1.45,1.72,.0]]){
+  add('folk-'+n.id+suffix,{world:false,...suffix==='-face'||suffix==='-profile'?{width:3200,height:1800}:{},point:[0,-28],hidden:true,pitch,yaw,distance,age:.1,study:{npc:n.id,angle:0}})
+ }
+}
+// The player from every side, in the clothes of a first evening, plain armour
+// and each crafted set.
+const wardrobe={
+ new:{},plain:{shirt:'linen',pants:'breeches',feet:'boots',hands:'grips'},
+ mail:{...kit,weapon:undefined},robe:{...kit,chest:'robe',head:'hood',weapon:undefined},
+ ...Object.fromEntries(['vale','briar','rosen','silken','night','cinder'].map(set=>[set,Object.fromEntries(['head','shirt','chest','pants','hands','feet'].map(slot=>[slot,set+slot]))]))
+}
+for(let c=0;c<5;c++)for(let style=0;style<2;style++)for(const [name,gear] of Object.entries(wardrobe)){
+ for(const [suffix,yaw,distance,pitch] of [['',.32,3.5,.06],['-side',1.62,3.5,.06],['-back',3.5,3.5,.06],['-bust',.3,2.15,.02],['-face',.22,1.72,0],['-profile',1.45,1.72,0]]){
+  add('hero-'+c+style+name+suffix,{c,style,world:false,...suffix==='-face'||suffix==='-profile'?{width:3200,height:1800}:{},point:[0,-28],hidden:true,pitch,yaw,distance,age:.1,
+   gear:{...gear,weapon:'star'+c},heroState:{level:18,angle:0}})
+ }
+ const moving={c,style,world:false,point:[0,-28],hidden:true,pitch:.06,distance:3.5,age:.1,gear:{...gear,weapon:'star'+c}}
+ for(let j=0;j<4;j++){
+  add('hero-'+c+style+name+'-run'+j,{...moving,yaw:1.62,run:1,phase:j*Math.PI/2,heroState:{level:18,angle:0}})
+  add('hero-'+c+style+name+'-walk'+j,{...moving,yaw:.6,run:1,slow:1,phase:j*Math.PI/2,heroState:{level:18,angle:0}})
+ }
+ for(const [way,lean,back] of [['left',1.18,0],['right',-1.18,0],['back',0,1],['ahead',.785,0]])for(let j=0;j<4;j++){
+  add('hero-'+c+style+name+'-'+way+j,{...moving,yaw:Math.PI+.35,pitch:.12,run:1,slow:back*.74,back,lean,phase:j*Math.PI/2,heroState:{level:18,angle:0}})
+ }
+ add('hero-'+c+style+name+'-fight',{...moving,yaw:.4,drawn:true,heroState:{level:18,angle:0}})
+ add('hero-'+c+style+name+'-ride',{...moving,yaw:1,distance:4.6,heroState:{level:18,angle:0,mounted:true}})
 }
 const list=scenes
 const missing=targets.filter(t=>!scenes.some(s=>s.name===t))

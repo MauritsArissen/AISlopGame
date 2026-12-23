@@ -113,6 +113,9 @@ impl Studio {
                 },
             );
             let rotation = ry(req.yaw);
+            if let Some(face) = look.npc {
+                renderer.library.call(g, face);
+            }
             look.add(
                 &renderer.library,
                 &mut self.batch,

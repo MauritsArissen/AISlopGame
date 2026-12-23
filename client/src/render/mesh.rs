@@ -1,3 +1,4 @@
+pub mod crowd;
 mod decode;
 use super::gpu::Gpu;
 use crate::assets::Assets;
@@ -5,11 +6,54 @@ use anyhow::{Result, ensure};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
 use wgpu::{Buffer, BufferUsages, VertexAttribute, VertexBufferLayout, VertexStepMode};
 
 pub const STRIDE: usize = 14;
 pub const ATTRS: [VertexAttribute; 5] =
-    wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x2,3=>Float32x3,4=>Float32x3];
+    wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x2,3=>Float32x4,4=>Float32x2];
+/// Sculpted meshes shed what the eye cannot tell apart: a byte for each axis
+/// of the normal, half floats for colour and material. Everything else stays
+/// exact, bone weights included. The shader reads both layouts alike.
+pub const PACKED: usize = 40;
+const COMPACT: [VertexAttribute; 5] =
+    wgpu::vertex_attr_array![0=>Float32x3,1=>Snorm8x4,2=>Float32x2,3=>Float16x4,4=>Float32x2];
+pub fn compact() -> VertexBufferLayout<'static> {
+    VertexBufferLayout {
+        array_stride: PACKED as u64,
+        step_mode: VertexStepMode::Vertex,
+        attributes: &COMPACT,
+    }
+}
+fn half(x: f32) -> u16 {
+    let bits = x.to_bits();
+    let sign = (bits >> 16 & 0x8000) as u16;
+    // Round to ten bits of mantissa. A carry moves up into the exponent.
+    let body = ((bits & 0x7fff_ffff) + 0x1000) >> 13;
+    let low = (127 - 15) << 10;
+    sign | match body {
+        b if b < low + 0x400 => 0,
+        b if b >= low + 0x7c00 => 0x7bff,
+        b => (b - low) as u16,
+    }
+}
+pub(super) fn pack(v: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(v.len() / (4 * STRIDE) * PACKED);
+    for row in v.chunks_exact(4 * STRIDE) {
+        let f = |i: usize| bytemuck::pod_read_unaligned::<f32>(&row[4 * i..4 * i + 4]);
+        out.extend_from_slice(&row[..12]);
+        out.extend([f(3), f(4), f(5), 0.].map(|n| (n * 127.).round() as i8 as u8));
+        out.extend_from_slice(&row[24..32]);
+        for i in 8..12 {
+            out.extend(half(f(i)).to_le_bytes());
+        }
+        out.extend_from_slice(&row[48..56]);
+    }
+    out
+}
 pub fn layout() -> VertexBufferLayout<'static> {
     VertexBufferLayout {
         array_stride: STRIDE as u64 * 4,
@@ -68,6 +112,7 @@ pub enum Class {
     Solid,
     Foliage,
 }
+#[derive(Clone)]
 pub struct Mesh {
     pub(super) class: Class,
     pub(super) bounds: super::visibility::Bounds,
@@ -83,7 +128,7 @@ impl Mesh {
         Self {
             class: if leafy { Class::Foliage } else { Class::Solid },
             bounds: super::visibility::Bounds::from_vertices(v),
-            vertices: g.buffer(name, BufferUsages::VERTEX, v),
+            vertices: g.buffer(name, BufferUsages::VERTEX, &pack(v)),
             indices: g.buffer(name, BufferUsages::INDEX, i),
             n,
             format,
@@ -91,10 +136,11 @@ impl Mesh {
     }
     pub(super) fn ground(g: &Gpu, v: &[[f32; 14]], indices: &Buffer) -> Self {
         let bytes = bytemuck::cast_slice(v);
+        let size = (v.len() * PACKED) as u64;
         Self {
             class: Class::Ground,
             bounds: super::visibility::Bounds::from_vertices(bytes),
-            vertices: g.data_buffer("Ground cache", BufferUsages::VERTEX, bytes.len() as u64),
+            vertices: g.data_buffer("Ground cache", BufferUsages::VERTEX, size),
             n: (indices.size() / 2) as u32,
             indices: indices.clone(),
             format: wgpu::IndexFormat::Uint16,
@@ -106,8 +152,11 @@ pub struct Library {
     pub styles: crate::content::Styles,
     pub fine: [bool; 8],
     pub meshes: Vec<Mesh>,
+    /// Unpack residents at once instead of on their own thread.
+    pub prompt: bool,
     lookup: HashMap<String, MeshId>,
     bind: HashMap<String, Vec<Mat4>>,
+    crowd: crowd::Crowd,
 }
 impl Library {
     pub fn load(g: &Gpu, assets: &Assets, rules: &crate::content::Rules) -> Result<Self> {
@@ -115,8 +164,10 @@ impl Library {
             styles: rules.styles.clone(),
             fine: std::array::from_fn(|i| rules.rigs[&i.to_string()].fine),
             meshes: vec![],
+            prompt: false,
             lookup: HashMap::new(),
             bind: HashMap::new(),
+            crowd: crowd::Crowd::new(assets),
         };
         for file in assets.names().filter(|n| n.starts_with("bind/")) {
             let matrices: Vec<[f32; 16]> = serde_json::from_slice(&assets.get(file)?)?;
@@ -133,21 +184,39 @@ impl Library {
         // details reproducible across restarts and reference captures.
         let mut files: Vec<_> = assets.names().filter(|n| n.starts_with("mesh/")).collect();
         files.sort_unstable();
-        for file in files {
-            let bytes = assets.get(file)?;
-            let shape = decode::unpack(&bytes)?;
-            models.insert(
-                &file[5..],
-                Mesh::upload(
+        let mut faces: Vec<_> = files.iter().filter_map(|n| crowd::resident(n)).collect();
+        faces.sort_unstable();
+        files.retain(|n| crowd::resident(n).is_none());
+        // Several hands unpack at once. Each mesh still takes its own place.
+        let next = AtomicUsize::new(0);
+        let done = Mutex::new(Vec::with_capacity(files.len()));
+        let work = || -> Result<()> {
+            while let Some(&file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
+                let shape = decode::unpack(&assets.get(file)?)?;
+                let mesh = Mesh::upload(
                     g,
                     file,
                     &shape.vertices,
                     &shape.indices,
                     shape.count,
                     shape.format,
-                ),
-            );
+                );
+                done.lock().unwrap().push((file, mesh));
+            }
+            Ok(())
+        };
+        let hands = std::thread::available_parallelism().map_or(2, |n| n.get().clamp(2, 7) - 1);
+        std::thread::scope(|s| {
+            let all: Vec<_> = (0..hands).map(|_| s.spawn(work)).collect();
+            all.into_iter()
+                .try_for_each(|hand| hand.join().expect("Unpacking a mesh failed"))
+        })?;
+        let mut done = done.into_inner().unwrap();
+        done.sort_unstable_by_key(|&(file, _)| file);
+        for (file, mesh) in done {
+            models.insert(&file[5..], mesh);
         }
+        models.settle(faces);
         Ok(models)
     }
     pub fn skeleton(&self, batch: &mut Batch, id: &str, pose: &crate::actors::pose::Pose) -> usize {
@@ -230,5 +299,45 @@ impl Geometry {
             self.vertex(p, n, uv, c, tex);
         }
         self.idx.extend([j, j + 1, j + 2, j, j + 2, j + 3]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packed_vertices_keep_shape_mapping_and_weights_exact() {
+        let widen = |h: u16| {
+            let e = (h >> 10 & 31) as i32;
+            let m = 1. + (h & 1023) as f32 / 1024.;
+            let v = if e == 0 { 0. } else { m * 2f32.powi(e - 15) };
+            if h & 0x8000 == 0 { v } else { -v }
+        };
+        for id in -30..20 {
+            assert_eq!(widen(half(id as f32)), id as f32);
+        }
+        for i in 0..4000 {
+            let x = i as f32 * 0.00137;
+            assert!((widen(half(x)) - x).abs() <= x * 0.0005 + 0.0001, "{x}");
+        }
+        let weights = -((255u32 | 17 << 8 | 201 << 16) as f32) - 1.;
+        let row: [f32; STRIDE] = [
+            1.25, -7.5, 900.125, 0.6, -0.8, 0., 3.75, -0.0625, 1.31, 0.5, 0.02, -27., 1_048_575.,
+            weights,
+        ];
+        let out = pack(bytemuck::bytes_of(&row));
+        assert_eq!(out.len(), PACKED);
+        let f = |i: usize| bytemuck::pod_read_unaligned::<f32>(&out[i..i + 4]);
+        assert_eq!([f(0), f(4), f(8)], row[..3]);
+        assert_eq!([f(16), f(20)], row[6..8]);
+        assert_eq!([f(32), f(36)], row[12..]);
+        assert_eq!(
+            out[12..16].iter().map(|&b| b as i8).collect::<Vec<_>>(),
+            [76, -102, 0, 0]
+        );
+        let h = |i: usize| widen(u16::from_le_bytes([out[i], out[i + 1]]));
+        assert!((h(24) - 1.31).abs() < 0.001);
+        assert_eq!(h(30), -27.);
     }
 }

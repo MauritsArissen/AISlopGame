@@ -4,6 +4,9 @@ import {isPool} from '../catalog/harvest.mjs'
 import {garden} from './streets.mjs'
 import {rooms} from './rooms.mjs'
 import {buildings,npcs,waystones,landmarks} from './sites.mjs'
+import {sites} from './atlas.mjs'
+import {localPoint} from './plan.mjs'
+import {lairFacing} from './lairs.mjs'
 import {nodes,spawns,bosses,scenery} from './ecology.mjs'
 import {occupied,block,streetEdge} from './footprints.mjs'
 
@@ -27,6 +30,12 @@ for(const p of nodes)keep(p.x,p.z,isPool(p.kind)?7.28:2.79)
 for(const p of spawns)keep(p.x,p.z,bosses.includes(p.type)?10:2.74)
 for(const [kind,x,z,,w,d] of buildings)keep(x,z,Math.max(w,d)*.5+(kind==='ruin'||kind==='gate'?6:4.7))
 for(const p of settlements)keep(p.x,p.z,p.r)
+// Anything worth finding stands in a clearing, with a gap towards the road.
+for(const spot in lairFacing){
+ const a=sites[spot],view={x:a.x,z:a.z,q:lairFacing[spot]}
+ keep(a.x,a.z,a.r+5.5)
+ for(let v=a.r;v<a.r+29;v+=5){const p=localPoint(view,0,v);keep(p.x,p.z,9.2)}
+}
 function reserve(x,z){
  const key=Math.floor(x/16)*1024+Math.floor(z/16)
  return reserves.get(key)?.some(v=>(v.x-x)**2+(v.z-z)**2<v.r)

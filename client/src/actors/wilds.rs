@@ -1,6 +1,6 @@
 //! Native poses for the creatures of the three outer provinces. Pivots
 //! are the exact rest positions extracted by the art compiler.
-use super::{limb, pose::*};
+use super::{brutes, limb, pose::*};
 use glam::{Mat4, Vec3, vec3};
 use std::f32::consts::{PI, TAU};
 pub fn pace(family: u32) -> f32 {
@@ -17,6 +17,15 @@ pub fn pace(family: u32) -> f32 {
         23 => 1.132,
         24 => 2.79,
         25 => 1.114,
+        26 => 1.93,
+        27 => 1.38,
+        28 => 1.86,
+        29 => 1.79,
+        30 => 1.98,
+        31 => 1.12,
+        32 => 2.35,
+        33 => 1.52,
+        34 => 1.0,
         _ => 0.,
     }
 }
@@ -44,16 +53,23 @@ pub fn pose(family: u32, points: &[[f32; 3]], mut m: Motion) -> Pose {
     let mut b = [Mat4::IDENTITY; JOINTS];
     let strike = (PI * m.cast).sin().max(0.);
     match family {
-        12 | 13 | 18 | 20 | 21 | 25 => quadruped(&mut b, &pivots, m, family, strike),
+        12 | 13 | 18 | 20 | 21 | 25 | 28..=33 => quadruped(&mut b, &pivots, m, family, strike),
         16 => waterfowl(&mut b, &pivots, m, strike),
         17 => crustacean(&mut b, &pivots, m, strike),
         19 => silkmoth(&mut b, &pivots, m, strike),
         22 => bird(&mut b, &pivots, m, strike),
         23 => scarab(&mut b, &pivots, m, strike),
         24 => snake(&mut b, &pivots, m, strike),
+        26 => brutes::stand(&mut b, &pivots, m),
+        27 => spider(&mut b, &pivots, m, strike),
+        34 => fowl(&mut b, &pivots, m),
         _ => {}
     }
-    if matches!(family, 12 | 13 | 16 | 18 | 19 | 20 | 21 | 22 | 25) && points.len() >= 28 {
+    if matches!(
+        family,
+        12 | 13 | 16 | 18 | 19 | 20 | 21 | 22 | 25 | 26 | 28..=34
+    ) && points.len() >= 28
+    {
         let age = m.t + family as f32 * 0.347;
         let phase = (age + 0.18 * (age * 1.13).cos()).rem_euclid(5.613);
         let lid = if family == 19 || m.portrait || m.windup > 0.15 {
@@ -69,7 +85,7 @@ pub fn pose(family: u32, points: &[[f32; 3]], mut m: Motion) -> Pose {
 }
 // A planted paw travels at terrain speed for the stance portion. The
 // shoulders can rock above it without driving the feet into the ground.
-fn stride(phase: f32, distance: f32, duty: f32) -> (f32, f32) {
+pub(super) fn stride(phase: f32, distance: f32, duty: f32) -> (f32, f32) {
     let u = (phase / TAU).rem_euclid(1.);
     let amplitude = distance * duty;
     if u < duty {
@@ -86,136 +102,421 @@ fn stride(phase: f32, distance: f32, duty: f32) -> (f32, f32) {
         wave * wave,
     )
 }
+/// What sets one four-legged family apart from the next.
+struct Temper {
+    /// How far the body sinks before a strike.
+    dip: f32,
+    bounce: f32,
+    lunge: f32,
+    lean: f32,
+    /// Height of a paw in the air.
+    lift: f32,
+    /// Neck and head: winding up, striking.
+    neck: [f32; 2],
+    head: [f32; 2],
+    ears: f32,
+    wag: f32,
+    /// Jaw at rest, running, winding up and biting.
+    jaw: Option<[f32; 4]>,
+    /// Forelegs leave the ground while the body rears.
+    rear: f32,
+    pitch: f32,
+}
+fn temper(family: u32) -> Temper {
+    let plain = Temper {
+        dip: 0.04,
+        bounce: 0.021,
+        lunge: 0.154,
+        lean: 0.103,
+        lift: 0.083,
+        neck: [0.161, 0.207],
+        head: [-0.277, 0.244],
+        ears: 0.269,
+        wag: 0.388,
+        jaw: None,
+        rear: 0.,
+        pitch: 0.066,
+    };
+    match family {
+        12 => Temper {
+            dip: 0.064,
+            bounce: 0.039,
+            lunge: 0.222,
+            lean: 0.224,
+            lift: 0.155,
+            jaw: Some([0.015, 0.096, 0.13, 0.142]),
+            ..plain
+        },
+        13 => Temper {
+            dip: 0.042,
+            bounce: 0.026,
+            lunge: 0.142,
+            lean: 0.064,
+            lift: 0.084,
+            neck: [0.424, -0.071],
+            head: [0.284, 0.181],
+            ears: 0.069,
+            wag: 0.153,
+            jaw: Some([0., 0., 0.058, 0.075]),
+            ..plain
+        },
+        18 => Temper {
+            dip: 0.071,
+            bounce: 0.034,
+            lunge: 0.177,
+            lean: 0.061,
+            lift: 0.125,
+            neck: [0.424, -0.194],
+            head: [0.284, 0.244],
+            wag: 0.153,
+            ..plain
+        },
+        20 => Temper {
+            dip: 0.123,
+            bounce: 0.049,
+            lunge: 0.201,
+            lean: 0.121,
+            lift: 0.222,
+            neck: [0.871, 0.207],
+            head: [0.36, 0.244],
+            wag: 0.153,
+            ..plain
+        },
+        25 => Temper {
+            dip: 0.019,
+            bounce: 0.014,
+            lunge: 0.123,
+            lean: 0.049,
+            lift: 0.059,
+            wag: 0.299,
+            pitch: 0.037,
+            ..plain
+        },
+        // Bears rear up on their haunches and come down with both paws.
+        28 => Temper {
+            dip: -0.07,
+            bounce: 0.034,
+            lunge: 0.26,
+            lean: 0.52,
+            lift: 0.15,
+            neck: [0.13, 0.12],
+            head: [0.21, 0.09],
+            ears: 0.2,
+            wag: 0.12,
+            jaw: Some([0.012, 0.07, 0.42, 0.34]),
+            rear: 0.62,
+            pitch: 0.052,
+        },
+        // Cats sink low, then uncoil.
+        29 => Temper {
+            dip: 0.128,
+            bounce: 0.036,
+            lunge: 0.33,
+            lean: 0.04,
+            lift: 0.13,
+            neck: [-0.16, 0.1],
+            head: [0.02, 0.06],
+            ears: 0.6,
+            wag: 0.23,
+            jaw: Some([0.01, 0.05, 0.36, 0.42]),
+            rear: 0.03,
+            pitch: 0.058,
+        },
+        // Cattle paw the ground, drop the horns and toss them.
+        30 => Temper {
+            dip: 0.055,
+            bounce: 0.036,
+            lunge: 0.27,
+            lean: 0.03,
+            lift: 0.16,
+            neck: [0.42, -0.34],
+            head: [0.34, -0.3],
+            ears: 0.24,
+            wag: 0.28,
+            jaw: Some([0.01, 0., 0.03, 0.05]),
+            rear: 0.,
+            pitch: 0.04,
+        },
+        31 => Temper {
+            dip: 0.03,
+            bounce: 0.012,
+            lunge: 0.3,
+            lean: 0.1,
+            lift: 0.062,
+            neck: [-0.18, 0.05],
+            head: [-0.13, 0.05],
+            ears: 0.,
+            wag: 0.2,
+            jaw: Some([0.02, 0.03, 0.56, 0.3]),
+            rear: 0.,
+            pitch: 0.012,
+        },
+        32 => Temper {
+            dip: -0.02,
+            bounce: 0.042,
+            lunge: 0.21,
+            lean: 0.2,
+            lift: 0.17,
+            neck: [-0.27, 0.42],
+            head: [0.2, -0.14],
+            ears: 0.1,
+            wag: 0.18,
+            jaw: Some([0.015, 0.03, 0.16, 0.62]),
+            rear: 0.1,
+            pitch: 0.035,
+        },
+        // Livestock and pets have nothing to prove.
+        33 => Temper {
+            bounce: 0.024,
+            lift: 0.1,
+            ears: 0.1,
+            wag: 0.2,
+            jaw: Some([0.006, 0., 0.02, 0.05]),
+            pitch: 0.03,
+            ..plain
+        },
+        _ => plain,
+    }
+}
+/// What a four-legged animal does when nothing is wrong: it grazes, sits
+/// down or folds its legs under it.
+struct Peace {
+    body: Mat4,
+    neck: f32,
+    drop: f32,
+    head: f32,
+    tail: f32,
+    rest: f32,
+    lying: bool,
+}
+impl Peace {
+    fn of(p: &Points, family: u32, m: Motion) -> Self {
+        let mut out = Self {
+            body: Mat4::IDENTITY,
+            neck: 0.,
+            drop: 0.,
+            head: 0.,
+            tail: 0.,
+            rest: m.rest,
+            // A long tail held high belongs to a dog or a cat. They sit.
+            lying: p[16].y < p[14].y + 0.1,
+        };
+        if !matches!(family, 30 | 33) || (m.feed <= 0. && m.rest <= 0.) {
+            return out;
+        }
+        if m.feed > 0. {
+            // Swing the neck until the muzzle meets the turf. A short neck
+            // reaches the rest of the way from the shoulders.
+            let reach = p[1] - p[17];
+            let low = |a: f32| {
+                let total: f32 = (a + 0.3).min(1.5);
+                p[17].y + reach.y * a.cos()
+                    - reach.z * a.sin()
+                    - 0.1 * total.cos()
+                    - 0.4 * total.sin()
+            };
+            let mut angle: f32 = 0.2;
+            while angle < 1.35 && low(angle) > 0.07 {
+                angle += 0.05;
+            }
+            out.neck = angle * m.feed;
+            out.head = 0.3 * m.feed;
+            out.drop = (low(angle) - 0.07).clamp(0., 0.3) * m.feed;
+        }
+        if m.rest > 0. {
+            if out.lying {
+                let belly = p[0].y * 0.42;
+                out.body = at(vec3(0., -belly * m.rest, 0.));
+            } else {
+                // Sit back on the haunches with straight forelegs.
+                let shoulder = p[2] * vec3(0., 1., 1.);
+                let lean = 0.62 * m.rest;
+                out.body = at(shoulder) * rx(-lean) * at(-shoulder);
+                out.neck += 0.5 * lean;
+                out.head += 0.45 * lean;
+                out.tail = -0.95 * m.rest;
+            }
+        }
+        out
+    }
+    /// Where the hoof goes when the animal is down.
+    fn paw(&self, fore: bool, side: f32) -> Vec3 {
+        if self.rest <= 0. {
+            return Vec3::ZERO;
+        }
+        self.rest
+            * match (self.lying, fore) {
+                (true, true) => vec3(0.03 * side, 0.03, -0.16),
+                (true, false) => vec3(0.1 * side, 0.02, 0.3),
+                (false, true) => vec3(0., 0., -0.03),
+                (false, false) => vec3(0.05 * side, 0., 0.15),
+            }
+    }
+}
 fn quadruped(b: &mut Pose, p: &Points, m: Motion, f: u32, strike: f32) {
-    let deer = f == 20;
-    let wolf = f == 12;
-    let lower = matches!(f, 13 | 18);
     let otter = f == 25;
+    let trait_ = temper(f);
     let s = m.speed;
     let h = m.windup;
     let gait = m.phase;
     let spring = (gait * 2. - 0.74).cos();
     let breath = (2.18 * m.t).sin();
-    let (dip, bounce, lunge, lean) = match f {
-        20 => (0.123, 0.049, 0.201, 0.121),
-        12 => (0.064, 0.039, 0.222, 0.224),
-        13 => (0.042, 0.026, 0.142, 0.064),
-        18 => (0.071, 0.034, 0.177, 0.061),
-        25 => (0.019, 0.014, 0.123, 0.049),
-        _ => (0.04, 0.021, 0.154, 0.103),
-    };
     let motion = s * (1. - 0.546 * m.slow);
-    let pitch = spring * 0.017 * motion + (if otter { 0.037 } else { 0.066 }) * gait.sin() * motion;
-    let angle = -lean * h + strike * (if otter { 0.041 } else { 0.089 }) + pitch;
+    let pitch = spring * 0.017 * motion + trait_.pitch * gait.sin() * motion;
+    // The haunches stay planted while the forehand rises over them.
+    let up = trait_.rear * h;
+    let angle = -trait_.lean * h + strike * (if otter { 0.041 } else { 0.089 }) * (1. - up) + pitch;
     b[0] = at(p[0]
         + vec3(
             0.,
-            0.007 * breath - dip * h + (spring - 0.381) * motion * bounce + strike * bounce,
-            strike * lunge - 0.052 * h,
+            0.007 * breath - trait_.dip * h
+                + (spring - 0.381) * motion * trait_.bounce
+                + strike * trait_.bounce,
+            strike * trait_.lunge - (0.052 + 0.17 * trait_.rear) * h,
         ))
         * rx(angle)
         * rz(0.046 * s * gait.cos());
+    let peace = Peace::of(p, f, m);
+    b[0] = peace.body * b[0];
+    if f == 31 {
+        // A crocodile swims over land. Its spine bends from side to side.
+        b[0] *= ry(0.09 * s * gait.sin());
+    }
     b[17] = link(b, p, 0, 17)
-        * rx((if deer {
-            0.871
-        } else if lower {
-            0.424
-        } else {
-            0.161
-        }) * h
-            + (if f == 13 {
-                -0.071
-            } else if lower {
-                -0.194
-            } else {
-                0.207
-            }) * strike
-            - 0.077 * s * spring
-            + 0.022 * breath);
+        * at(vec3(0., -peace.drop, 0.))
+        * rx(
+            peace.neck + trait_.neck[0] * h + trait_.neck[1] * strike - 0.077 * s * spring
+                + 0.022 * breath,
+        );
     let glance = (m.t * 1.271 + 0.77 * (2.37 * m.t).sin()).sin();
-    b[1] = link(b, p, 17, 1)
-        * ry((0.193 - 0.09 * s - 0.115 * strike) * glance * (1. - h))
-        * rx(0.022 * breath
-            + 0.034 * s * spring
-            + (if deer {
-                0.36
-            } else if lower {
-                0.284
-            } else {
-                -0.277
-            }) * h
-            - (if f == 13 { 0.181 } else { 0.244 }) * strike);
+    let collar = if f == 32 {
+        // A dragon's neck is a chain of its own between the withers and the skull.
+        b[21] = link(b, p, 17, 21)
+            * ry(0.12 * glance * (1. - h) * (1. - 0.5 * s))
+            * rx(0.028 * (m.t * 1.7 - 0.6).sin() - 0.34 * h + 0.52 * strike);
+        21
+    } else {
+        17
+    };
+    b[1] = link(b, p, collar, 1)
+        * ry(
+            (0.193 - 0.09 * s - 0.115 * strike) * glance * (1. - h) * (1. - m.attention)
+                + m.attention * m.gaze.clamp(-0.8, 0.8),
+        )
+        * rx(
+            peace.head + 0.022 * breath + 0.034 * s * spring + trait_.head[0] * h
+                - trait_.head[1] * strike,
+        );
     for j in 18..=19 {
         let side = if j == 18 { 1. } else { -1. };
         let flick = (m.t * 2. + side).cos().max(0.).powi(19);
         b[j] = link(b, p, 1, j)
             * rz(-side * (0.092 * breath - 0.41 * flick))
-            * rx(-0.541 * h - (if f == 13 { 0.069 } else { 0.269 }) * strike);
+            * rx(-0.541 * h - trait_.ears * strike);
     }
-    let wag = (if deer || lower {
-        0.153
-    } else if otter {
-        0.299
-    } else {
-        0.388
-    }) + 0.178 * s;
+    let wag = trait_.wag + 0.178 * s;
+    let wolf = matches!(f, 12 | 29);
     for j in 14..=16 {
         let k = (j - 14) as f32;
-        let t = m.t * 2.844 - 0.822 * k;
+        let t = m.t * (if f > 27 { 1.7 } else { 2.844 }) - 0.822 * k;
         // Lift the root of a long tail as the haunches compress. The
         // tip still trails the motion of the body by two beats.
         let lift = if j == 14 && (otter || wolf) {
-            (0.057 - angle * 2.08 + dip * h * 2.1).max(0.) + motion * 0.067
+            (0.057 - angle * 2.08 + trait_.dip * h * 2.1).max(0.) + motion * 0.067
+        } else if j == 14 && f > 27 {
+            (-angle).max(0.) * 0.9
         } else {
             0.
         };
         b[j] = link(b, p, if j == 14 { 0 } else { j - 1 }, j)
-            * ry(wag * (t.sin() + 0.34 * s * (gait - k).sin()))
-            * rx(lift
-                + if otter {
-                    0.057 + 0.048 * (t + k).cos()
+            * ry(wag * (t.sin() + 0.34 * s * (gait - k).sin())
+                + 0.34 * m.attention * (m.t * 13. - 0.7 * k).sin())
+            * rx(if j == 14 { peace.tail } else { 0. }
+                + lift
+                + if otter || matches!(f, 31 | 32) {
+                    0.03 + 0.03 * (t + k).cos()
                 } else {
                     0.078 * (t + 0.029).cos() + 0.041 * h
                 });
     }
-    if wolf || f == 13 {
-        let open = if wolf {
-            0.015 + 0.096 * s + 0.13 * h + 0.142 * strike + 0.014 * breath
+    if let Some([rest, run, brace, bite]) = trait_.jaw {
+        let pant = if matches!(f, 12 | 28 | 29) {
+            0.014 * breath
         } else {
-            0.058 * h + 0.075 * strike
+            0.
         };
-        b[20] = link(b, p, 1, 20) * rx(open);
+        // Chewing goes round and round, long after the head comes up.
+        let chew = if matches!(f, 30 | 33) && !m.fighting {
+            0.05 * (1. - s) * (m.t * 6.1).sin().max(0.) * (0.5 + 0.5 * (m.t * 0.43).sin())
+        } else {
+            0.
+        };
+        b[20] = link(b, p, 1, 20) * rx(rest + run * s + brace * h + bite * strike + pant + chew);
     }
     for i in 0..4 {
         let j = 2 + 3 * i;
         let fore = i < 2;
+        let side = if i % 2 == 0 { -1. } else { 1. };
         let offset = [0., 0.5, 0.5, 0.][i] - if fore { 0. } else { 0.173 * m.slow };
         let (reach, lift) = stride(gait + offset * TAU, distance(m), 0.294 + 0.192 * m.slow);
         let start = link(b, p, 0, j).w_axis.truncate();
-        let lift_height = match f {
-            20 => 0.222,
-            12 => 0.155,
-            13 => 0.084,
-            18 => 0.125,
-            25 => 0.059,
-            _ => 0.083,
-        };
         let hock = p[j + 1] - p[j];
         let ankle = p[j + 2] - p[j + 1];
-        let clearance = lift_height * s * lift * (1. - 0.42 * m.slow);
+        let clearance = trait_.lift * s * lift * (1. - 0.42 * m.slow);
         let floor = m.hooves[i].clamp(-0.174, 0.159);
-        let attack = if fore { lunge * 1.35 } else { lunge * 0.44 };
+        let attack = trait_.lunge * if fore { 1.35 } else { 0.44 };
         let depth = if fore {
-            lift_height * strike * 0.81
+            trait_.lift * strike * 0.81
         } else {
             0.
         };
-        let goal = p[j + 2] + vec3(0., floor + clearance + depth, reach * s + attack * strike);
-        let [upper, lower] = limb::solve(hock, ankle, start, goal, Vec3::NEG_Z, 0.419);
+        // Rearing carries the paws up in front of the chest, one higher.
+        let paws = if fore {
+            vec3(0., up * (0.86 + 0.1 * side), up * 0.34)
+        } else {
+            Vec3::ZERO
+        };
+        let scrape = if f == 30 && i == 1 {
+            // The bull scrapes the turf while it makes up its mind.
+            h * (m.t * 7.).sin().max(0.)
+        } else {
+            0.
+        };
+        let goal = p[j + 2]
+            + paws
+            + vec3(
+                0.,
+                floor + clearance + depth + 0.06 * scrape,
+                reach * s + attack * strike - 0.13 * scrape,
+            )
+            + peace.paw(fore, side);
+        let pole = if f == 31 {
+            vec3(side, 0.7, -0.2)
+        } else if peace.lying && m.rest > 0.4 {
+            vec3(0.6 * side, 0.1, if fore { 1. } else { -1. })
+        } else {
+            Vec3::NEG_Z
+        };
+        let [upper, lower] = limb::solve(hock, ankle, start, goal, pole, 0.419);
         b[j] = upper;
         b[j + 1] = lower;
         let roll = if otter { 1.979 } else { 2.44 };
-        b[j + 2] = at(goal) * rx(roll * clearance);
+        b[j + 2] = at(goal) * rx((roll * clearance + 0.9 * paws.y).min(1.2));
+    }
+    if f == 32 {
+        // Wings rest folded along the ribs. They open for balance at speed,
+        // spread wide while the drake draws breath and beat once as it burns.
+        let open = (0.1 * s + 0.94 * h + 0.86 * strike).clamp(0., 1.);
+        let beat = 0.07 * breath * (1. - open) + open * 0.24 * (m.t * 5.3).sin();
+        for i in 0..2 {
+            let side = i as f32 * 2. - 1.;
+            b[22 + i] = link(b, p, 0, 22 + i)
+                * rz(side * (-0.62 + 0.9 * open + beat))
+                * ry(side * (1.06 * (1. - open)));
+            b[24 + i] = link(b, p, 22 + i, 24 + i)
+                * ry(side * (1.52 * (1. - open)))
+                * rz(side * (0.5 * beat - 0.1 * open));
+        }
     }
 }
 // The last pair of segments in each crab leg converge on a point. Use
@@ -364,6 +665,67 @@ fn waterfowl(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
             * rx(0.043 * breath + 0.143 * open);
     }
 }
+/// Hens, cocks, chicks and ducks. The head stays where it is while the body
+/// walks up to it, and only then darts forward.
+fn fowl(b: &mut Pose, p: &Points, m: Motion) {
+    let (t, s) = (m.t, m.speed);
+    let breath = (t * 2.9).sin();
+    let rock = (m.phase - 0.2).sin() * s;
+    // Two or three quick pecks, then a look around.
+    let beat = (t * 7.3).sin().max(0.).powi(2);
+    let peck = m.feed * (0.62 + 0.38 * beat);
+    b[0] = at(p[0]
+        + vec3(
+            -0.02 * rock,
+            0.012 * s * (2. * m.phase).cos() + 0.004 * breath - 0.05 * peck,
+            0.,
+        ))
+        * rz(0.055 * rock)
+        * rx(0.62 * peck);
+    // Two head thrusts in every pair of steps.
+    let u = (m.phase / PI).rem_euclid(1.);
+    let bob = s
+        * 0.085
+        * (if u < 0.72 {
+            0.5 - u / 0.72
+        } else {
+            smooth(0.72, 1., u) - 0.5
+        });
+    b[17] = link(b, p, 0, 17) * at(vec3(0., 0., bob)) * rx(1.12 * peck);
+    let look = (t * 0.83).sin() + 0.6 * (t * 2.17).cos();
+    // Birds look in jerks. Hold each angle, then snap to the next.
+    let look = (look * 2.).round() * 0.5 + 0.06 * look;
+    b[1] = link(b, p, 17, 1)
+        * ry(
+            0.42 * look * (1. - m.feed) * (1. - 0.6 * s) * (1. - m.attention)
+                + m.attention * m.gaze.clamp(-0.9, 0.9),
+        )
+        * rx(0.3 * peck);
+    b[14] = link(b, p, 0, 14) * rx(0.05 * breath) * ry(0.06 * rock);
+    for i in 0..2 {
+        let side = i as f32 * 2. - 1.;
+        // A startled bird lifts its wings as it scurries.
+        let open = m.attention * s;
+        b[22 + i] = link(b, p, 0, 22 + i)
+            * rz(side * (0.012 * breath + open * (0.5 + 0.35 * (t * 24.).sin())))
+            * ry(-side * 0.3 * open);
+        let j = 2 + 3 * i;
+        let start = link(b, p, 0, j).w_axis.truncate();
+        let (reach, lift) = stride(m.phase + i as f32 * PI, distance(m) * 0.72, 0.42);
+        let goal = p[j + 2] + vec3(0., m.hooves[i] + 0.11 * s * lift, s * reach);
+        let [hip, knee] = limb::solve(
+            p[j + 1] - p[j],
+            p[j + 2] - p[j + 1],
+            start,
+            goal,
+            Vec3::NEG_Z,
+            0.45,
+        );
+        b[j] = hip;
+        b[j + 1] = knee;
+        b[j + 2] = at(goal) * rx(0.7 * s * lift);
+    }
+}
 fn plant_bird(
     b: &mut Pose,
     p: &Points,
@@ -494,6 +856,61 @@ fn scarab(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
         b[24 + i] = link(b, p, 1, 24 + i) * rx(0.203 * (t * 4. + side).sin() - 0.5 * h);
     }
 }
+// Eight legs in two alternating sets of four. Joints 21 to 28 hold no skin,
+// they mark where the points of the feet rest.
+fn spider(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
+    let (s, t, h) = (m.speed, m.t, m.windup);
+    let step = m.phase * 2.;
+    let breath = (t * 1.9).sin();
+    b[0] = at(p[0]
+        + vec3(
+            0.,
+            0.012 * breath + 0.016 * s * (2. * step).cos() + 0.12 * h - 0.05 * strike,
+            0.27 * strike - 0.12 * h,
+        ))
+        * rx(-0.3 * h + 0.2 * strike)
+        * rz(0.03 * s * step.sin());
+    b[1] = link(b, p, 0, 1) * rx(-0.12 * h + 0.1 * strike + 0.02 * breath);
+    b[18] = link(b, p, 0, 18)
+        * rx(0.05 * breath - 0.34 * h + 0.16 * strike)
+        * ry(0.05 * s * step.sin());
+    for i in 0..2 {
+        let side = i as f32 * 2. - 1.;
+        let twitch = (t * 5.1 + side).sin();
+        b[19 + i] = link(b, p, 1, 19 + i)
+            * rx(0.05 * twitch - 0.62 * h + 0.5 * strike)
+            * rz(side * (0.05 * twitch + 0.16 * h));
+        for n in 0..4 {
+            let j = 2 + 2 * (n + 4 * i);
+            let phase = step + if (n + i) % 2 == 0 { 0. } else { PI };
+            let (z, y) = stride(phase, 0.5 * distance(m), 0.47 + 0.07 * m.slow);
+            let start = link(b, p, 0, j).w_axis.truncate();
+            let floor = m.hooves[if n < 2 { i } else { i + 2 }];
+            let toe = p[21 + n + 4 * i];
+            // The front pair rises to threaten, then stabs down and forward.
+            let threat = if n == 0 {
+                vec3(
+                    -side * 0.16 * h,
+                    0.72 * h + 0.3 * strike * (1. - strike),
+                    0.18 * h + 0.42 * strike,
+                )
+            } else {
+                Vec3::Z * 0.2 * strike
+            };
+            let goal = toe + threat + vec3(0., floor + 0.13 * y * s, z * s);
+            let [femur, shin] = limb::solve(
+                p[j + 1] - p[j],
+                toe - p[j + 1],
+                start,
+                goal,
+                vec3(side * 0.42, 1., 0.),
+                0.4,
+            );
+            b[j] = femur;
+            b[j + 1] = shin;
+        }
+    }
+}
 fn snake(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
     let (s, t, h) = (m.speed, m.t, m.windup);
     let wave = (t * 2.294).sin();
@@ -549,11 +966,14 @@ mod tests {
         }
         let r = crate::content::Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
         for (id, p) in &r.pivots {
-            let family = r.beasts.get(id).map_or(12, |a| a.1);
+            let family = r.family(id);
             let feet: &[usize] = match family {
-                12 | 13 | 18 | 20 | 21 | 25 => &[4, 7, 10, 13],
+                12 | 13 | 18 | 20 | 21 | 25 | 29..=33 => &[4, 7, 10, 13],
+                // A bear lifts its forepaws. The hind feet never leave the ground.
+                28 => &[10, 13],
                 16 | 22 => &[23, 24],
                 23 => &[4, 7, 10, 13, 16, 19],
+                26 => &[11, 14],
                 _ => continue,
             };
             for slow in [0., 1.] {
@@ -636,7 +1056,7 @@ mod tests {
     fn provincial_creatures_survive_the_gait_and_attack_cycle() {
         let r = crate::content::Rules::read(&crate::assets::Assets::bundled().unwrap()).unwrap();
         for (id, points) in &r.pivots {
-            let family = r.beasts.get(id).map_or(12, |a| a.1);
+            let family = r.family(id);
             for k in 0..=96 {
                 let u = k as f32 / 96.;
                 let m = Motion {

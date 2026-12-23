@@ -1,5 +1,13 @@
-use super::{bindings::Drag, controller::Panel, hud::Hud, skin::*};
-use crate::{content::Site, game::Game};
+use super::{
+    bindings::{Drag, KEYS},
+    controller::Panel,
+    hud::Hud,
+    skin::*,
+};
+use crate::{
+    content::Site,
+    game::{Game, actions::SLOTS},
+};
 use egui::PointerButton;
 use serde_json::json;
 
@@ -8,7 +16,7 @@ impl Hud {
         let rules = ui.rules;
         let p = &g.snapshot.me;
         let color = hex(&rules.classes[p.c].color);
-        let points = p.available_points();
+        let points = p.available_points(rules);
         ui.title(
             r.min + v(348., 34.),
             LEFT,
@@ -23,7 +31,7 @@ impl Hud {
             16.,
             MUTED,
         );
-        for (page, name) in ["Spells  ·  K", "Talents  ·  N"].iter().enumerate() {
+        for (page, name) in ["Spells  ·  P", "Talents  ·  N"].iter().enumerate() {
             let tab = box_at(
                 r.right() - 405. + page as f32 * 166.,
                 r.top() + 15.,
@@ -41,158 +49,141 @@ impl Hud {
             }
         }
         if self.page == 1 {
-            return self.talent_tree(ui, g, r);
+            return self.talent_page(ui, g, r);
         }
-        for (n, i) in [0, 1, 2, 6, 7, 3, 8, 4, 5, 9].into_iter().enumerate() {
-            let spell = &p.path(rules).spells[i];
-            let pos = r.min + v(19. + (n / 5) as f32 * 572., 78. + (n % 5) as f32 * 103.);
-            let row = Rect::from_min_size(pos, v(560., 97.));
-            let icon = box_at(pos.x + 13., pos.y + 16., 65., 65.);
+        let resource = &rules.classes[p.c].resource;
+        let trainer = rules.npcs.iter().find(|v| v.trainer == Some(p.c));
+        let (lessons, gifts): (Vec<_>, Vec<_>) = p
+            .path(rules)
+            .spells
+            .iter()
+            .partition(|s| s.talent.is_none());
+        let place = |n: usize| {
+            let at = r.min + v(19. + (n / 7) as f32 * 574., 76. + (n % 7) as f32 * 86.);
+            Rect::from_min_size(at, v(568., 81.))
+        };
+        // The second column ends with the spells that talents have granted.
+        let ribbon = place(10);
+        ui.gradient(ribbon, alpha(color, 26), alpha(color, 5), true);
+        ui.rule(
+            ribbon.left() + 12.,
+            ribbon.bottom() - 9.,
+            ribbon.width() - 24.,
+        );
+        let head = ribbon.min + v(18., 27.);
+        ui.title(head, LEFT, "Spells from your talents", 19., GOLD);
+        let text = "Take the square talents (N) to learn them. They grow with your level.";
+        ui.label(head + v(0., 25.), LEFT, text, 14.5, PALE);
+        let gifts = gifts.into_iter().enumerate().map(|(i, s)| (11 + i, s));
+        for (n, spell) in lessons.into_iter().enumerate().chain(gifts) {
+            let row = place(n);
+            let pos = row.min;
+            let icon = box_at(pos.x + 13., pos.y + 13., 55., 55.);
             let res = ui.sense(row, true);
-            let rank = p.rank(i);
+            let rank = p.rank(spell);
             let learned = rank > 0;
             let hover = res.hovered();
-            let active = (0..9).find(|&slot| p.bound_spell(slot) == Some(i));
-            ui.gradient(
-                row,
-                if hover { rgb(0x394659) } else { rgb(0x253040) },
-                rgb(0x151b26),
-                false,
-            );
+            let active = (0..SLOTS).find(|&slot| p.bound_spell(rules, slot) == Some(spell.id));
+            let top = if hover { 0x394659 } else { 0x253040 };
+            ui.gradient(row, rgb(top), rgb(0x151b26), false);
             ui.border(row, 1., if hover { GOLD } else { rgb(0x48515b) });
             ui.flat(
-                box_at(pos.x + 1., pos.y + 2., 3., 93.),
+                box_at(pos.x + 1., pos.y + 2., 3., 77.),
                 if learned { color } else { rgb(0x586371) },
             );
-            ui.spell(p.c, i, icon);
+            ui.spell(spell, icon);
             if !learned {
                 ui.flat(icon, Color::from_black_alpha(155));
-                ui.title(
-                    icon.center(),
-                    CENTER,
-                    if p.level >= spell.level {
-                        "Train".to_owned()
-                    } else {
-                        format!("Lv {}", spell.level)
-                    },
-                    16.,
-                    WHITE,
-                );
+                let text = if spell.talent.is_some() {
+                    "Talent".to_owned()
+                } else if p.level >= spell.level {
+                    "Train".to_owned()
+                } else {
+                    format!("Lv {}", spell.level)
+                };
+                ui.title(icon.center(), CENTER, text, 15., WHITE);
             }
             if let Some(key) = active {
-                let b = icon.left_top() + v(6., 6.);
-                ui.p().circle_filled(b, 11.5, SHADE);
-                ui.p().circle_stroke(b, 11.5, (1.2, GOLD));
-                ui.title(b, CENTER, (key + 1).to_string(), 14., PALE);
+                let b = icon.left_top() + v(4., 4.);
+                ui.p().circle_filled(b, 11., SHADE);
+                ui.p().circle_stroke(b, 11., (1.2, GOLD));
+                ui.title(b, CENTER, KEYS[key], 14., PALE);
             }
-            let tint = if learned { PALE } else { MUTED };
-            ui.title(
-                pos + v(92., 18.),
-                LEFT,
-                if learned {
-                    spell.title(rank)
-                } else {
-                    spell.name.clone()
-                },
-                17.5,
-                if learned { GOLD } else { MUTED },
-            );
-            let cost = if spell.cost == 0 {
-                "Free".to_owned()
+            let next = spell.ranks.get(rank).filter(|_| spell.talent.is_none());
+            let ripe = learned && next.is_some_and(|s| p.level >= s.level);
+            if ripe {
+                ui.gem(icon.right_bottom() - v(4., 4.), 8., GREEN)
+            }
+            let own = learned.then(|| p.lesson(spell));
+            let name = if learned {
+                spell.title(rank)
             } else {
-                format!("{} mana", spell.cost)
+                spell.name.clone()
             };
-            let cd = spell.cooldown(p);
-            ui.label(
-                row.right_top() + v(-12., 19.),
-                RIGHT,
-                format!("{cost}   ·   {cd:.2}s"),
-                14.,
-                if learned { AQUA } else { MUTED },
-            );
-            ui.wrap(
-                pos + v(92., 32.),
-                452.,
-                &spell.rank(rank).text,
-                body(14.5),
-                tint,
-            );
-            ui.label(
-                pos + v(92., 84.),
-                LEFT,
-                spell.target(),
-                13.5,
-                if learned { color } else { MUTED },
-            );
-            if !learned {
-                if let Some(trainer) = rules.npcs.iter().find(|v| v.trainer == Some(p.c)) {
-                    ui.label(
-                        row.right_bottom() - v(12., 13.),
-                        RIGHT,
-                        "Locate trainer",
-                        13.5,
-                        GOLD,
-                    );
-                    ui.hint(
-                        row,
-                        &trainer.name,
-                        "Click to mark your trainer in Bellhaven.",
-                        GOLD,
-                    );
-                    if res.clicked() {
-                        g.view.pin = Some(trainer.pos());
-                        self.open(g, Panel::None);
-                        g.notify("quest", &format!("Marked {} in Bellhaven.", trainer.name));
-                        return;
-                    }
+            let tone = if learned { GOLD } else { MUTED };
+            ui.title(pos + v(81., 17.), LEFT, name, 17., tone);
+            let plain = spell.plain();
+            let terms = spell.terms(own.as_ref().unwrap_or(&plain), &resource.name);
+            let tone = if learned { AQUA } else { MUTED };
+            ui.label(row.right_top() + v(-12., 17.), RIGHT, terms, 13.2, tone);
+            let text = match &own {
+                Some(own) => spell.describe(Some(own)),
+                None => spell.text.clone(),
+            };
+            let tone = if learned { PALE } else { MUTED };
+            ui.wrap(pos + v(81., 28.), 477., text, body(13.6), tone);
+            let foot = match next {
+                _ if spell.talent.is_some() && !learned => "Click to open your talents".to_owned(),
+                _ if !learned => format!(
+                    "{} teaches this. Click to mark them on the map.",
+                    trainer.map_or("Your trainer", |n| n.name.as_str())
+                ),
+                Some(step) if ripe => {
+                    format!(
+                        "{} is waiting at your trainer. Right-click to find them.",
+                        step.label
+                    )
+                }
+                Some(step) => format!("Next rank at level {}", step.level),
+                None => String::new(),
+            };
+            ui.spell_tip(row, spell, &resource.name, rank, own.as_ref(), foot);
+            if !learned && spell.talent.is_some() {
+                if res.clicked() {
+                    self.page = 1;
+                    return;
                 }
                 continue;
             }
-            let next = spell.ranks.get(rank);
-            let detail = match next {
-                Some(step) if p.level >= step.level => {
-                    format!("{} · Train {}", spell.rank(rank).benefit, step.label)
+            if (!learned && res.clicked()) || (next.is_some() && res.secondary_clicked()) {
+                if let Some(trainer) = trainer {
+                    g.view.pin = Some(trainer.pos());
+                    self.open(g, Panel::None);
+                    g.notify("quest", &format!("Marked {} in Bellhaven.", trainer.name));
                 }
-                Some(step) => format!(
-                    "{} · {} at level {}",
-                    spell.rank(rank).benefit,
-                    step.label,
-                    step.level
-                ),
-                None => format!("{} · Max rank", spell.rank(rank).benefit),
-            };
-            ui.label(
-                row.right_bottom() - v(12., 13.),
-                RIGHT,
-                detail,
-                13.5,
-                if next.is_some_and(|s| p.level >= s.level) {
-                    GREEN
-                } else {
-                    MUTED
-                },
-            );
-            if res.secondary_clicked()
-                && next.is_some()
-                && let Some(n) = rules.npcs.iter().find(|v| v.trainer == Some(p.c))
-            {
-                g.view.pin = Some(n.pos());
-                self.open(g, Panel::None);
-                g.notify("quest", &format!("Marked {} in Bellhaven.", n.name));
                 return;
             }
+            if !learned {
+                continue;
+            }
             if res.drag_started_by(PointerButton::Primary) {
-                self.drag_binding = Some(Drag::spell(i));
+                self.drag_binding = Some(Drag::spell(spell.id));
             }
             if res.clicked() {
-                g.spell(rules, i, false);
+                g.spell(rules, spell.id, false);
                 if g.view.aiming.is_some() {
                     self.open(g, Panel::None)
                 }
                 return;
             }
         }
-        ui.label(r.center_bottom()-v(0.,24.),CENTER,"Drag a spell to slots 1–9   ·   Click to cast   ·   Right-click a spell to locate the trainer for your next rank",16.,PALE);
+        ui.label(
+            r.center_bottom() - v(0., 19.),
+            CENTER,
+            "Drag a spell to a key on your bar   ·   Click to cast   ·   A green gem marks a new rank at your trainer",
+            15.,
+            PALE,
+        );
     }
 
     pub(super) fn lessons(&mut self, ui: &mut Ink, g: &mut Game, n: &Site) {
@@ -200,7 +191,7 @@ impl Hud {
             ui,
             &mut g.options,
             14,
-            Rect::from_center_size(ui.screen.center() - v(0., 39.), v(744., 690.)),
+            super::layout::side(ui.screen, 744., 690.),
             744.,
         );
         ui.panel(r);
@@ -212,7 +203,7 @@ impl Hud {
         ui.title(r.min + v(126., 36.), LEFT, &n.name, 23., GOLD);
         ui.label(r.min + v(128., 62.), LEFT, &n.role, 16., GREEN);
         ui.label(
-            r.right_top() - v(70., 35.),
+            r.right_top() + v(-70., 35.),
             RIGHT,
             format!("{} copper", p.coins),
             16.,
@@ -223,13 +214,13 @@ impl Hud {
         // Keep lessons in a fixed order while a purchase is in flight.
         // Otherwise a double click could buy the lesson that moved up.
         let path = p.path(ui.rules);
-        for (row, i) in [2, 6, 7, 3, 8, 4, 5, 9, 0, 1].into_iter().enumerate() {
+        for (row, i) in [2, 3, 4, 5, 6, 7, 8, 9, 0, 1].into_iter().enumerate() {
             let spell = &path.spells[i];
             let line = Rect::from_min_size(
                 r.min + v(19., 127. + row as f32 * 49.5),
                 v(r.width() - 38., 46.5),
             );
-            let rank = p.rank(i);
+            let rank = p.rank(spell);
             let next = spell.ranks.get(rank);
             let step = spell.rank(rank + 1);
             let payable =
@@ -252,7 +243,7 @@ impl Hud {
                 true,
             );
             let icon = Rect::from_min_size(line.min + v(5., 4.), v(38., 38.));
-            ui.spell(p.c, i, icon);
+            ui.spell(spell, icon);
             ui.title(
                 line.min + v(55., 13.),
                 LEFT,
@@ -261,7 +252,7 @@ impl Hud {
                 color,
             );
             let subtitle = if rank == 0 {
-                format!("{}   ·   {} mana", spell.target(), spell.cost)
+                spell.terms(&spell.plain(), &ui.rules.classes[p.c].resource.name)
             } else if next.is_none() {
                 format!("Mastered   ·   {}", step.benefit)
             } else {
@@ -312,246 +303,29 @@ impl Hud {
                     GREEN,
                 );
             }
-            ui.hint(line,&spell.title(rank+1),format!("{}  ·  Level {}  ·  {} mana\n{}\n{}\n\nRanks are shared by both specializations.",step.benefit,step.level,spell.cost,spell.target(),step.text),GOLD);
+            ui.spell_tip(
+                line,
+                spell,
+                &ui.rules.classes[p.c].resource.name,
+                (rank + 1).min(4),
+                None,
+                format!("{}  ·  Level {}", step.benefit, step.level),
+            );
         }
         ui.label(
             r.left_bottom() + v(26., -39.),
             LEFT,
-            "Both paths share every rank you learn.",
+            "Both specializations share every rank you learn.",
             15.,
             PALE,
         );
         if ui.button(
             box_at(r.right() - 226., r.bottom() - 58., 202., 38.),
-            "Open spellbook  ·  K",
+            "Open spellbook  ·  P",
             false,
             true,
         ) {
             self.open(g, Panel::Book)
         }
-    }
-
-    fn talent_tree(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
-        let p = &g.snapshot.me;
-        let points = p.available_points();
-        let tree = &p.path(ui.rules).tree;
-        let learned = p.talents.iter().sum::<u32>();
-        let locked = p.combat > 0.;
-        let busy = locked || p.gather.is_some() || p.gcd > 0.;
-        let mut switch = None;
-        for (spec, path) in ui.rules.paths[p.c].iter().enumerate() {
-            let current = spec == p.spec;
-            let tone = match path.role.as_str() {
-                "Tank" => AQUA,
-                "Healer" => GREEN,
-                _ => GOLD,
-            };
-            let card = Rect::from_min_size(r.min + v(22. + spec as f32 * 438., 70.), v(427., 87.));
-            let response = ui.sense(card, false);
-            let hover = response.hovered() && !current && !busy;
-            ui.gradient(
-                card,
-                if current || hover {
-                    rgb(0x32465a)
-                } else {
-                    rgb(0x242c38)
-                },
-                rgb(0x121825),
-                true,
-            );
-            ui.border(
-                card,
-                if current { 1.8 } else { 1. },
-                if current || hover { tone } else { RIM },
-            );
-            let icon = Rect::from_min_size(card.min + v(11., 17.), v(53., 53.));
-            ui.spell(p.c, if spec == 0 { 0 } else { 1 }, icon);
-            ui.border(icon, 1., tone);
-            if current {
-                ui.gem(icon.center_bottom(), 6., tone)
-            }
-            ui.title(
-                card.min + v(76., 19.),
-                LEFT,
-                &path.name,
-                18.,
-                if current { GOLD } else { PALE },
-            );
-            let status = if current { "Active" } else { "Switch" };
-            ui.label(
-                card.right_top() + v(-12., 19.),
-                RIGHT,
-                format!("{}   ·   {status}", path.role),
-                14.5,
-                tone,
-            );
-            ui.wrap(
-                card.min + v(76., 34.),
-                337.,
-                &path.note,
-                body(14.),
-                if current { WHITE } else { PALE },
-            );
-            if !current {
-                let saved = p.reserve_talents.iter().sum::<u32>();
-                ui.hint(card,&path.name,format!("{}  ·  {} points saved\nSwitch outside combat. Both paths keep your gear, ranks and shortcuts. Active spells end and cooldowns continue.",path.role,saved),tone);
-                if response.clicked() && !busy {
-                    switch = Some(spec);
-                }
-            }
-        }
-        if let Some(spec) = switch {
-            g.cancel_cast();
-            g.cancel_aim();
-            g.view.auto = false;
-            g.send(json!({"t":"specialize","id":spec}));
-            self.refund = false;
-            return;
-        }
-        ui.title(
-            r.right_top() + v(-140., 90.),
-            CENTER,
-            format!("{points} unspent  ·  {learned} spent"),
-            17.,
-            GOLD,
-        );
-        if ui.button(
-            box_at(r.right() - 253., r.top() + 111., 227., 37.),
-            if self.refund {
-                "Confirm refund"
-            } else {
-                "Refund this path"
-            },
-            self.refund,
-            !locked && learned > 0,
-        ) {
-            if self.refund {
-                g.send(json!({"t":"respec","spec":p.spec}))
-            }
-            self.refund = !self.refund;
-        }
-        let tones = [GREEN, GOLD, AQUA];
-        for (i, name) in ["Endurance", "Mastery", "Finesse"].into_iter().enumerate() {
-            let pos = r.min + v(205. + i as f32 * 380., 178.);
-            ui.line(pos - v(165., 0.), pos - v(78., 0.), 1., alpha(tones[i], 98));
-            ui.line(pos + v(78., 0.), pos + v(165., 0.), 1., alpha(tones[i], 98));
-            ui.title(pos, CENTER, name, 20., tones[i]);
-        }
-        for (i, talent) in tree.iter().enumerate() {
-            let col = i % 3;
-            let rank = p.talents[i];
-            let enough = talent
-                .parent
-                .is_none_or(|j| p.talents[j] >= talent.required);
-            let available = !locked && enough && points > 0 && rank < talent.max;
-            let tone = tones[col];
-            let pos = r.min + v(24. + col as f32 * 380., 197. + (i / 3) as f32 * 134.);
-            let card = Rect::from_min_size(pos, v(362., 114.));
-            if talent.parent.is_some() {
-                let mid = card.center_top();
-                let c = if enough { tone } else { rgb(0x495361) };
-                ui.line(mid - v(0., 20.), mid, 2., c);
-                ui.gem(mid - v(0., 10.), 5.5, c);
-            }
-            let active = rank > 0 || available;
-            ui.gradient(
-                card,
-                if active { rgb(0x293848) } else { rgb(0x1d2533) },
-                rgb(0x111621),
-                false,
-            );
-            ui.border(
-                card,
-                1.3,
-                if rank > 0 {
-                    tone
-                } else if available {
-                    RIM
-                } else {
-                    rgb(0x3e4655)
-                },
-            );
-            let icon = Rect::from_min_size(pos + v(12., 13.), v(52., 52.));
-            if i < 6 {
-                ui.icon("supplies", i, icon, tone);
-            } else {
-                let link = if p.spec == 1 {
-                    [
-                        [0, 0, 7],
-                        [2, 1, 1],
-                        [2, 0, 9],
-                        [1, 1, 0],
-                        [2, 1, 3],
-                        [1, 0, 1],
-                        [1, 1, 7],
-                    ]
-                } else {
-                    [
-                        [1, 0, 2],
-                        [2, 1, 2],
-                        [1, 0, 3],
-                        [3, 1, 0],
-                        [2, 1, 3],
-                        [1, 2, 9],
-                        [1, 2, 9],
-                    ]
-                }[p.c][i - 6];
-                ui.spell(p.c, link, icon);
-            }
-            if !active {
-                ui.flat(icon, Color::from_black_alpha(110))
-            }
-            ui.title(
-                pos + v(77., 21.),
-                LEFT,
-                &talent.name,
-                17.,
-                if enough { PALE } else { MUTED },
-            );
-            ui.wrap(
-                pos + v(77., 39.),
-                272.,
-                &talent.text,
-                body(14.5),
-                if enough { WHITE } else { MUTED },
-            );
-            ui.title(
-                pos + v(38., 92.),
-                CENTER,
-                format!("{rank} / {}", talent.max),
-                16.,
-                if rank > 0 { tone } else { MUTED },
-            );
-            if !enough {
-                let prev = &tree[talent.parent.unwrap()].name;
-                ui.label(
-                    pos + v(77., 95.),
-                    LEFT,
-                    format!("Needs {} in {prev}", talent.required),
-                    14.,
-                    MUTED,
-                );
-            } else {
-                for j in 0..talent.max {
-                    ui.gem(
-                        pos + v(86. + j as f32 * 19., 94.),
-                        6.,
-                        if j < rank { tone } else { rgb(0x4c5566) },
-                    );
-                }
-            }
-            if rank == talent.max {
-                ui.label(card.max - v(14., 21.), RIGHT, "Learned", 15., tone);
-            } else if ui.button(
-                Rect::from_min_size(card.max - v(48., 40.), v(35., 30.)),
-                "+",
-                available,
-                available,
-            ) {
-                g.send(json!({"t":"talent","id":i,"spec":p.spec}));
-                self.refund = false;
-            }
-        }
-        ui.label(r.center_bottom()-v(0.,25.),CENTER,if locked{"Leave combat to change talents."}else{"Each path gets one point per level from level 2. Invest two points in a talent to unlock the next one."},15.5,MUTED);
     }
 }

@@ -1,22 +1,74 @@
 // One closed control surface from the soles through the shoulders and jaw.
 // The hip and shoulder openings share points with the extending limbs. The
 // finger webs share edges across the palm. No capped limb is buried in a joint.
-import {TAU,PI,T,S,Z,chain,point,I} from '../../render/math.mjs'
+import {TAU,PI,T,S,X,Z,chain,point,I} from '../../render/math.mjs'
 import {Cage,inverseBind,paintWeights as mix} from '../../render/cage.mjs'
 import {feather,ease} from '../../render/weights.mjs'
 import {contour,complexion} from './face.mjs'
 import {unveiled} from './visors.mjs'
-import {hue,shade,skin,ink,fabric,metal,leather,sole,signed} from './sculpt.mjs'
+import {hue,shade,skin,ink,fabric,metal,leather,sole,signed,profile} from './sculpt.mjs'
 
 const {sin,cos,abs,min,max,exp}=Math
-const nape=.594
+export const nape=.594
 const side=i=>2*i-1
 const bell=(v,width)=>exp(-((v/width)**2))
 const arc=(count,f)=>Array.from({length:count},(_,i)=>f(TAU*i/count,i))
-const center=(a,s)=>(a.foe?.30:.264)*s*a.width
+// Keep in step with Build::shoulder in the native client.
+const center=(a,s)=>(a.dummy?.303:a.foe?.33:a.fine?.238:.256)*s*a.width
+
+// Muscle over the control surface, evaluated on the refined points. The
+// shade in the furrows is painted along with the change of plane.
+function anatomy(a){
+ const power=a.fine?.5:a.job==='smith'?1.3:.9
+ const arms=[0,1].map(i=>({s:side(i),x:center(a,side(i)),to:inverseBind(reach(a,i)),from:reach(a,i)}))
+ const legs=[0,1].map(i=>({s:side(i),x:.117*a.width*side(i),to:inverseBind(stance(a,i)),from:stance(a,i)}))
+ const swell=(v,{x,s,to,from},rule)=>{
+  const [px,y,z]=point(to,v.pos),o=(px-x)*s,r=Math.hypot(o,z)
+  if(r<.004)return
+  const co=o/r,cz=z/r
+  const [d,tone,share]=rule(y,co,cz)
+  v.pos=point(from,[x+s*(o+d*co*share),y,z+d*cz*share])
+  v.light*=1-(1-tone)*share
+ }
+ return v=>{
+  const w=v.weights,[x,y]=v.pos,q=abs(x)/a.width
+  if(y>nape+.02)return
+  for(let i=0;i<2;i++){
+   const j=3+i*3,arm=min(1,(w[j]||0)+(w[j+1]||0))
+   if(arm>.05)swell(v,arms[i],(h,co,cz)=>{
+    const f=max(0,cz),b=max(0,-cz),out=max(0,co),within=max(0,-co)
+    const d=power*(.013*bell(h-.335,.062)*(.45+.55*out)+.0205*bell(h-.215,.05)*f**1.5+.016*bell(h-.235,.06)*b**1.4
+     +.0165*bell(h-.058,.062)*max(0,.74*co+.52*cz)**1.4+.0115*bell(h-.036,.066)*(.6*within+.4*b)+.007*bell(h-.117,.026)*b)
+     -.0085*power*bell(h-.122,.03)*f-.007*power*bell(h-.075,.06)*max(0,1-abs(co*.52-cz*.74)*3.2)*(cz>0?1:.4)-.005*bell(h+.13,.04)
+    const furrow=.3*bell(cz-.05,.2)*out*bell(h-.215,.085)+.26*bell(cz+.1,.2)*within*bell(h-.205,.08)
+     +.26*bell(h-.128,.022)*f+.3*bell(co*.52-cz*.74,.17)*f*bell(h-.035,.085)+.22*bell(co*.7+cz*.72+.08,.16)*b*bell(h-.03,.08)+.16*bell(h-.268-.05*out,.02)*out*(1-.5*b)+.13*bell(.7*co-.6*cz-.1,.17)*bell(h-.03,.07)
+    const crown=.15*bell(h-.222,.036)*f**3+.07*bell(h-.345,.035)*out**2+.13*bell(h-.055,.042)*max(0,.74*co+.52*cz)**3+.08*bell(h-.235,.04)*b**3
+    return [d,1-power*(furrow-crown),arm]
+   })
+   const k=9+i*3,leg=min(1,(w[k]||0)+(w[k+1]||0))
+   if(leg>.05&&y<-.1)swell(v,legs[i],(h,co,cz)=>{
+    const f=max(0,cz),b=max(0,-cz),out=max(0,co)
+    const d=power*(.012*bell(h+.275,.095)*f**1.3+.009*bell(h+.27,.1)*out+.01*bell(h+.3,.085)*b+.006*bell(h+.475,.026)*f)
+    const furrow=.13*bell(cz+.05,.24)*out*bell(h+.29,.11)+.16*bell(h+.445,.018)*f+.14*bell(h+.485,.028)*b
+    return [d,1-furrow,leg]
+   })
+  }
+  const trunkShare=min(1,(w[0]||0)+(w[1]||0))
+  if(trunkShare>.05&&y>-.03){
+   const [,,z]=v.pos,f=ease((z-.02)*14),b=ease((-z-.02)*14)
+   const pec=bell(y-(a.fine?.35:.378),a.fine?.054:.052)*bell(q-(a.fine?.086:.112),a.fine?.056:.074)*f
+   const blade=bell(y-.4,.06)*bell(q-.12,.055)*b
+   v.pos[2]+=trunkShare*((a.fine?.041:.0225)*pec-.011*blade-.005*bell(y-.2,.09)*bell(q,.05)*b*-1)
+   v.pos[1]+=trunkShare*(a.fine?.005:.013)*bell(y-.535,.026)*bell(q-.125,.045)
+   const furrow=.2*bell(y-(a.fine?.292:.312)-.12*max(0,q-.1),.017)*bell(q-.1,.075)*f+.17*bell(q,.014)*bell(y-.385,.085)*f
+    +.15*bell(q,.017)*bell(y-.28,.2)*b+.1*bell(q-.2,.03)*bell(y-.25,.1)
+   v.light*=1-trunkShare*(furrow-.06*pec-.05*blade)
+  }
+ }
+}
 // Author the rest pose with the arms held away from the torso. It gives
 // the underarm room for deformation and a clean, inspectable silhouette.
-function reach(a,i){
+export function reach(a,i){
  const s=side(i),x=center(a,s)
  return chain(T(x,.419,0),Z(s*.666),T(-x,-.419,0))
 }
@@ -24,7 +76,7 @@ function stance(a,i){
  const s=side(i),x=.117*a.width*s
  return chain(T(x,-.052,0),Z(s*.095),T(-x,.052,0))
 }
-function bind(a){
+export function restFrames(a){
  const frames=Array.from({length:30},I)
  frames[2]=T(0,nape,.021)
  for(let i=0;i<2;i++){
@@ -38,29 +90,49 @@ function bind(a){
   frames[10+i*3]=chain(spread,T(leg,-.481,0))
   frames[11+i*3]=chain(spread,T(leg,-.905,0))
  }
- return frames.map(inverseBind)
+ // Cloaks are sewn on the body itself. Joints 15 and 23 hang from
+ // the yoke. Keep in step with pose.rs.
+ if(!a.foe&&!a.dummy)frames[15]=frames[23]=chain(T(0,.483,-.099),X(.027))
+ return frames
 }
-export const bodyBind=a=>bind(a)
+export const bodyBind=a=>restFrames(a).map(inverseBind)
 
+// Half width and half depth from the crotch up to the ribs. A broad ribcage
+// tapers to the waist, and the hips and thighs stand wider than the waist.
+const flank={
+ strong:[[.25,.165],[.255,.171],[.247,.163],[.234,.154],[.224,.149],[.221,.149],[.232,.157],[.251,.169],[.267,.182],[.274,.184]],
+ fine:[[.251,.166],[.257,.172],[.246,.16],[.228,.146],[.214,.139],[.209,.139],[.217,.146],[.234,.157],[.25,.175],[.261,.178]],
+ stout:[[.25,.167],[.26,.176],[.26,.177],[.256,.178],[.252,.178],[.25,.177],[.254,.179],[.263,.183],[.27,.187],[.273,.186]],
+ // Clothes add to a waist. The people of the towns start a little slimmer.
+ folk:[[.25,.165],[.254,.17],[.245,.161],[.23,.15],[.216,.142],[.211,.141],[.225,.151],[.248,.167],[.267,.182],[.274,.184]],
+ folkfine:[[.251,.166],[.257,.172],[.244,.158],[.222,.141],[.201,.13],[.193,.128],[.206,.138],[.229,.154],[.249,.175],[.259,.178]],
+ // The tailor's dummy. Every garment is drawn on it, then carried over.
+ dummy:[[.246,.163],[.244,.165],[.239,.16],[.232,.157],[.217,.15],[.214,.151],[.24,.163],[.253,.168],[.257,.183],[.267,.183]]
+}
 function trunk(m,a){
- const waist=a.fine?.179:a.job==='miller'||a.job==='smith'?.25:.204
+ const line=flank[a.dummy?'dummy':a.fine?a.folk?'folkfine':'fine':a.job==='miller'||a.job==='smith'?'stout':a.folk?'folk':'strong']
+ const bull=a.fine||a.dummy?0:1
+ // Broad people are deep as well. Nobody is a plank or a pipe.
+ const girth=a.dummy?1:.62+.38*a.width/.86
+ // A narrow frame still holds a whole waist.
+ const full=a.dummy?1:max(1,(.86/a.width)**.25)
  const rows=[
-  // height, width, depth, center, share of the spine, occlusion
-  [-.109,.246,.163,-.017,0,.72],[-.038,.246,.168,-.009,.12,.87],
-  [.017,.231,.154,0,.42,.71],[.067,waist+.013,.151,.001,.7,.85],
-  [.105,waist,.144,.002,.81,.93],[.161,waist+.008,.15,.003,.94,.98],
-  [.216,waist+.036,.163,.003,1,.97],[.266,.253,.168,0,1,.99],
-  [.316,.257,.183,.002,1,1.04],[.389,.267,.183,.001,1,1.04],
-  [.443,.242,.157,0,1,1],[.498,.201,.132,0,1,1.03],
-  [.521,.161,.114,0,1,1.01],[.548,.122,.103,.003,1,.86],
-  [.558,.103,.094,.004,1,.76],[.603,.095,.089,.009,1,.74]
- ]
+  // height, center, share of the spine, occlusion
+  [-.109,-.017,0,.72],[-.038,-.009,.12,.87],[.017,0,.42,.71],[.067,.001,.7,.85],[.105,.002,.81,.93],
+  [.161,.003,.94,.98],[.216,.003,1,.97],[.266,0,1,.99],[.316,.002,1,1.04],[.389,.001,1,1.04]
+ ].map(([y,z,...rest],k)=>[y,line[k][0]*(1+(full-1)*bell(y-.13,.12)),line[k][1]*girth,z,...rest]).concat([
+  [.443,.242,.157*(.5+.5*girth),0,1,1],[.498,.201+.02*bull,.132+.006*bull,0,1,1.03],
+  [.521,.161+.028*bull,.114+.01*bull,0,1,1.01],[.548,.122+.027*bull,.103+.012*bull,.003,1,.86],
+  [.558,.103+.026*bull,.094+.015*bull,.004,1,.76],[.603,.095+.025*bull,.089+.017*bull,.009,1,.74]
+ ])
  const rings=rows.map(([y,w,d,z,body,shade],k)=>arc(16,(t,i)=>{
   const left=sin(t),front=cos(t),s=Math.sign(left)
   const upper=3+(s>0?3:0)
   const tuck=bell(y-.279,.082)*abs(left)**4
   const muscle=bell(y-.373,.089)*max(0,front)*abs(left)
-  const x=(w*signed(left,.91)-s*.007*tuck)*a.width
+  // A lighter frame narrows through the ribs and neck and keeps its hips.
+  const slim=a.fine?1-.075*ease((y-.13)*7)-.24*ease((y-.505)*16):1
+  const x=(w*signed(left,.91)*slim-s*.007*tuck)*a.width
   const dy=(k===0?.023*abs(left):0)-.014*abs(left)**2*bell(y-.5,.068)
   const dz=.025*muscle-.015*tuck*front-.015*bell(y-.086,.12)*max(0,-front)
   const skinfold=bell(y-.12,.084)*(.004*sin(7*t+2*y)+.002*cos(11*t+41*y))
@@ -78,16 +150,18 @@ function skull(m,a,base){
  // The underside of the jaw turns outward from the front of the neck.
  // The back turns gradually from nape to occiput.
  let prev=base
- for(const [j,[y,r,d,z]] of shape.entries()){
-  if(j===0||j===shape.length-1)continue
-  const ring=arc(32,t=>{
-   const f=cos(t),x=sin(t),rear=max(0,-f),chin=max(0,f)
+ // Rows and columns gather around the eyes, nose and mouth.
+ const rows=[.023,.036,.05,.064,.077,.09,.101,.112,.126,.14,.151,.163,.177,.192,.207,.221,.235,.249,.263,.28,.305,.336,.367,.398,.427,.441]
+ for(const [j,y] of rows.entries()){
+  const [,r,d,z]=profile(shape,y),gather=.52*ease(j/4)
+  const ring=arc(36,u=>{
+   const t=u-gather*sin(u),f=cos(t),x=sin(t),rear=max(0,-f),chin=max(0,f)
    const t1=max(0,1-(y-.023)/.114)
-   const w=r+t1*(.034*rear+.021*(1-chin))
+   const w=r+t1*(.034*rear+(a.fine?.006:.021)*(1-chin))
    const h=y+t1*(.059*rear+.003*(1-chin))
    const front=f>=0?face(x*r,y):z+d*f
    const depth=front-(z+.099-d)*t1*(1-chin)**.81*.56
-   return m.vertex([w*x,nape+h,.021+depth],mix(1,2,min(1,.875+j*.04)),1-.11*t1)
+   return m.vertex([w*x,nape+h,.021+depth],mix(1,2,min(1,.875+j*.034)),1-.11*t1)
   })
   m.join(prev,ring,'head:face')
   prev=ring
@@ -97,8 +171,8 @@ function skull(m,a,base){
  // nostrils, eye sockets and brow with the same contour used by the lids.
  return ({pos:p})=>{
   const y=p[1]-nape
-  if(y<.056||y>.392||p[2]<.043)return
-  const t=min(1,(p[2]-.043)/.068,(y-.056)/.022,(.392-y)/.052)
+  if(y<.034||y>.392||p[2]<.043)return
+  const t=min(1,(p[2]-.043)/.068,(y-.034)/.022,(.392-y)/.052)
   p[2]+=t*(.021+face(p[0],y)-p[2])
  }
 }
@@ -112,18 +186,18 @@ function legs(m,a,trunk){
   let rim=i?[...hips.slice(0,8),...bridge.slice(0,-1)]:[...bridge.slice(1).reverse(),...hips.slice(8)]
   const rows=[
    // y, lateral, front/back depth, forward offset, lower blend, tone, cloth
-   [-.169,.126,.159,-.008,-.81,.82,'seat'],[-.224,.128,.148,.004,-.97,.91,'twill'],
-   [-.279,.123,.143,.012,-1,1.03,'twill'],[-.34,.113,.132,.011,-1,1,'twill'],
-   [-.398,.1,.116,.004,-1,.91,'twill'],[-.436,.099,.108,.006,-.95,.94,'tuck'],
-   [-.482,.093,.106,.007,-.54,.9,'knee'],[-.516,.093,.099,0,-.11,.8,'knee'],
-   [-.549,.099,.116,-.008,0,.99,'wrap'],[-.582,.106,.125,-.012,0,1.09,'edge'],
-   [-.642,.104,.126,-.019,0,.98,'wrap'],[-.69,.097,.117,-.02,0,1.04,'wrap2'],
+   [-.169,.129,.16,-.008,-.81,.82,'seat'],[-.224,.131,.15,.004,-.97,.91,'twill'],
+   [-.279,.126,.144,.012,-1,1.03,'twill'],[-.34,.114,.132,.011,-1,1,'twill'],
+   [-.398,.1,.116,.004,-1,.91,'twill'],[-.436,.096,.107,.006,-.95,.94,'tuck'],
+   [-.482,.09,.105,.007,-.54,.9,'knee'],[-.516,.089,.098,0,-.11,.8,'knee'],
+   [-.549,.095,.112,-.008,0,.99,'wrap'],[-.582,.101,.121,-.012,0,1.09,'edge'],
+   [-.642,.1,.122,-.019,0,.98,'wrap'],[-.69,.093,.114,-.02,0,1.04,'wrap2'],
    [-.732,.086,.102,-.019,0,.91,'wrap'],[-.772,.079,.086,-.015,0,.97,'wrap2'],
    [-.819,.07,.078,-.009,0,.87,'wrap'],[-.854,.071,.077,-.004,.08,.91,'collar'],
-   [-.884,.079,.089,.002,.28,1.1,'seam'],[-.914,.087,.11,.015,.78,.85,'upper'],
-   [-.946,.096,.159,.05,1,1.02,'upper'],[-.964,.099,.191,.069,1,1.11,'upper'],
-   [-.991,.104,.197,.068,1,.98,'upper'],[-.999,.108,.2,.068,1,.84,'welt'],
-   [-1.012,.11,.2,.066,1,.94,'sole'],[-1.035,.103,.195,.065,1,.72,'sole']
+   [-.884,.079,.089,.002,.28,1.1,'seam'],[-.914,.082,.106,.013,.78,.85,'upper'],
+   [-.946,.087,.142,.041,1,1.02,'upper'],[-.964,.089,.167,.055,1,1.11,'upper'],
+   [-.991,.093,.172,.054,1,.98,'upper'],[-.999,.097,.175,.054,1,.84,'welt'],
+   [-1.012,.099,.175,.052,1,.94,'sole'],[-1.035,.092,.17,.051,1,.72,'sole']
   ]
   for(const [k,[y,w,d,z,flex,light,section]] of rows.entries()){
    const hand=k<7?'pants:':'feet:',shoe=k>16
@@ -173,7 +247,7 @@ function digits(m,a,rim,s,j,x){
  }
 }
 function arm(m,a,torso,i){
- const s=side(i),upper=3+i*3,x=center(a,s),thick=a.fine?.885:a.job==='smith'?1.06:1
+ const s=side(i),upper=3+i*3,x=center(a,s),thick=a.fine?.76:a.job==='smith'&&!a.dummy?1.06:1
  const begin=m.v.length
  const hole=m.rim(torso,7,11,i?2:10,4).reverse()
  const start=hole.indexOf(torso[9][i?2:14])
@@ -190,10 +264,10 @@ function arm(m,a,torso,i){
   [.194,.081,.099,.004,.006,.008,-1,.84,'elbow'],
   [.145,.073,.082,.001,-.002,0,.09,.96,'elbow'],
   [.115,.074,.082,0,-.004,0,.48,.9,'elbow'],
-  [.079,.083,.093,.002,.003,.002,.91,.96,'elbow'],
-  [.031,.085,.092,.008,.009,.008,1,1.04,'arm'],
-  [-.026,.08,.085,.008,.007,0,1,1.02,'arm'],
-  [-.092,.064,.071,.006,.005,0,1,.99,'arm'],
+  [.079,.079,.09,.002,.003,.002,.91,.96,'elbow'],
+  [.031,.08,.088,.007,.008,.008,1,1.04,'arm'],
+  [-.026,.074,.08,.007,.006,0,1,1.02,'arm'],
+  [-.092,.061,.068,.005,.005,0,1,.99,'arm'],
   [-.141,.053,.059,.002,.001,0,1.06,.92,'arm'],
   [-.18,.05,.058,0,.002,0,1.51,.91,'wrist'],
   [-.199,.055,.067,.002,.005,0,1.92,.98,'palm'],
@@ -201,7 +275,10 @@ function arm(m,a,torso,i){
   [-.246,.054,.078,.011,.005,0,2,1,'palm']
  ]
  const palm=[]
- for(const [k,[y,w,d,ox,z,rise,wgt,ambient,name]] of rows.entries()){
+ for(const [k,[y,wide,deep,ox,z,rise,wgt,ambient,name]] of rows.entries()){
+  // A strong arm carries its muscle across the elbow into the forearm.
+  const even=a.fine||a.dummy,joint=even?0:bell(y-.128,.05),swell=even?0:bell(y-.03,.05)
+  const w=wide*(1+.1*joint-.03*swell),d=deep*(1+.1*joint-.02*swell)
   const ring=arc(k<2?16:12,(t,n)=>{
    const l=sin(t),f=cos(t),crease=bell(y-.268,.078)
    const fold=.0048*crease*sin(t*6+k*.8)
@@ -241,7 +318,8 @@ export function sculptBody(a){
  const correct=skull(m,a,rings.at(-1))
  legs(m,a,rings)
  for(let i=0;i<2;i++)arm(m,a,rings,i)
- return feather(m.finish(1,correct),(x,y)=>{
+ const flex=a.dummy?()=>{}:anatomy(a)
+ return feather(m.finish(1,v=>{flex(v);correct(v)}),(x,y)=>{
   // Measure distance along the angled arm in the bind pose. Shorten
   // the radius across the wrist and hand to keep finger curls local.
   const length=.618*(abs(x)-.253)+.786*(.419-y)
@@ -254,12 +332,54 @@ export function sculptBody(a){
 }
 
 const bodies=new Map()
-function person(a){
+// Carved once per person. The player forms and the dummy stay for the whole
+// build, a townsperson only until the next few have been dressed.
+export function figure(a){
+ const who=person(a),key=who.type||who.id
+ let found=bodies.get(key)
+ if(!found){
+  found=sculptBody(who)
+  bodies.set(key,found)
+  for(const k of bodies.keys())if(bodies.size>16&&k!=='dummy'&&!(k<8))bodies.delete(k)
+ }
+ return found
+}
+export const dummy={id:'dummy',dummy:true,width:1,brow:-.1,smile:0,age:0,skin:'c98f6a',hair:'402a22',iris:'447788'}
+// Roll the end of a short sleeve back on itself. The fold is raised from the
+// sleeve's own surface and closes against it along both edges, so it keeps
+// the girth, tilt and bend of any arm.
+export function cuff(m,model,i,light,edge){
+ const a=person(model),{v,faces}=figure(model),rows=['shirt:pleat','shirt:hem','shirt:braid']
+ const mine=f=>f.vertices.every(k=>v[k].pos[0]*side(i)>0)
+ const band=faces.filter(f=>rows.includes(f.group)&&mine(f))
+ const row=new Map(),near=new Map()
+ for(const f of faces)if(f.group==='shirt:sleeve'&&mine(f))for(const k of f.vertices)near.set(k,true)
+ let front=[...new Set(band.flatMap(f=>f.vertices))].filter(k=>near.has(k))
+ for(const k of front)row.set(k,0)
+ // Rows are counted down the quads from the seam above the fold.
+ for(let n=1;front.length;n++){
+  const next=[]
+  for(const {vertices:f} of band)for(let j=0;j<f.length;j++)for(const [p,q] of [[f[j],f[(j+1)%f.length]],[f[(j+1)%f.length],f[j]]]){
+   if(row.get(p)===n-1&&!row.has(q)){row.set(q,n);next.push(q)}
+  }
+  front=next
+ }
+ const last=max(...row.values()),axis=restFrames(a)[3+3*i].slice(4,7),fold=new Cage()
+ const index=new Map()
+ for(const [k,n] of row){
+  const {pos,normal,binding}=v[k],u=n/last,lift=.0145*max(0,sin(PI*u))**.6+.0005
+  index.set(k,fold.v.length)
+  const lean=[0,1,2].map(j=>normal[j]+axis[j]*1.1*cos(PI*u)),size=Math.hypot(...lean)
+  fold.v.push({pos:pos.map((p,j)=>p+normal[j]*lift),normal:lean.map(p=>p/size),binding,light:.9+.12*sin(PI*u),u})
+ }
+ fold.faces=band.map(f=>({group:f.group,vertices:f.vertices.map(k=>index.get(k))}))
+ fold.draw(m,(group,p)=>[shade(p.u>.8?edge:light,p.light+.03*sin(p.pos[0]*61+p.pos[2]*47)),fabric])
+}
+export function person(a){
  return a.foe?{...a,age:0,smile:0,brow:-.184,skin:'221630',...unveiled[a.helm]}:a
 }
 export function body(m,model,slot){
- const a=person(model),key=a.type||a.id
- if(!bodies.has(key))bodies.set(key,sculptBody(a))
+ const a=person(model)
  const [cloth,deep,trim,light,steel]=a.palette
  const {gear}=a
  const townsfolk=a.foe||a.civil
@@ -271,7 +391,7 @@ export function body(m,model,slot){
  const toe=a.set?cloth:iron?steel:gear.feet==='boots'?'8e502d':shod?'76412d':'997e66'
  const calf=a.set?deep:iron?steel:gear.feet==='boots'||townsfolk?'512b23':shod?'644932':'96846d'
  const part=slot?slot+':':null
- bodies.get(key).draw(m,(group,{pos:[x,y,z],normal,light:lum})=>{
+ figure(model).draw(m,(group,{pos:[x,y,z],normal,light:lum})=>{
   const [cut,name]=group.split(':')
   let base=cloth,mat=fabric
   const bare=()=>{base=a.skin;mat=skin}
@@ -316,6 +436,4 @@ export function body(m,model,slot){
   }
   return [shade(base,lum),mat]
  },g=>!part||g.startsWith(part))
- // Only the eight player forms are repeatedly recut during the build.
- if(townsfolk)bodies.delete(key)
 }

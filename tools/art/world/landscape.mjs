@@ -4,12 +4,12 @@ import {rng} from '../../../shared/world.mjs'
 const {sin,cos}=Math
 // A boulder is a ball with its flanks split off. Every cut stays a clean
 // plane, and only the broken edge between two planes is softened.
-export function rockModel(a){
+export function rockModel(a,detail=3){
  const m=new Mesh(),random=rng(146+a)
  const phi=(1+Math.sqrt(5))/2
  let points=[[-1,phi,0],[1,phi,0],[-1,-phi,0],[1,-phi,0],[0,-1,phi],[0,1,phi],[0,-1,-phi],[0,1,-phi],[phi,0,-1],[phi,0,1],[-phi,0,-1],[-phi,0,1]].map(norm)
  let faces=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]]
- for(let step=0;step<3;step++){
+ for(let step=0;step<detail;step++){
   const mid=new Map(),half=(i,j)=>{
    const key=Math.min(i,j)*1e4+Math.max(i,j)
    if(!mid.has(key))mid.set(key,points.push(norm(add(points[i],points[j])))-1)

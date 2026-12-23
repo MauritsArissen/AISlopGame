@@ -7,12 +7,12 @@ import {outfit} from './people/identity.mjs'
 import {headwear} from './people/headwear.mjs'
 import {skin,hair,eye} from './people/sculpt.mjs'
 
-function locks(m,a,covered){
+function locks(m,a,squeezed){
  const start=m.v.length
  haircut(m,a)
  // Tuck the crown and swept locks into the helmet. Preserve sideburns,
  // the nape and long hair below the lower rim.
- if(covered)for(let k=start;k<m.v.length;k+=stride){
+ if(squeezed)for(let k=start;k<m.v.length;k+=stride){
   const u=Math.max(0,Math.min(1,(m.v[k+1]-.365)/.09))
   m.v[k]*=1-.093*u;m.v[k+2]*=1-.12*u
   m.v[k+1]=.36+(m.v[k+1]-.36)*(1-.165*u)
@@ -53,17 +53,17 @@ export function wardrobe(emit){
    if(cut==='bare')return
    for(let tucked=0;tucked<2;tucked++){
     const a={...outfit({c:fine,gear:tucked?{head:'visor'}:{}}),cut,hair:'808080'}
-    emit('cut/'+fine+'/'+tucked+'/'+i,overlay(a,m=>locks(m,a,tucked)))
+    emit('cut/'+fine+'/'+tucked+'/'+i,()=>overlay(a,m=>locks(m,a,false)))
    }
   })
  }
  for(let i=0;i<8;i++){
   const a=outfit({c:i%4,style:i>>2})
   Object.keys(beards).forEach((style,index)=>{
-   if(index)emit('beard/'+i+'/'+index,overlay(a,m=>beard(m,{...a,whiskers:style})))
+   if(index)emit('beard/'+i+'/'+index,()=>overlay(a,m=>beard(m,{...a,whiskers:style})))
   })
   Object.keys(markings).forEach((style,index)=>{
-   if(index)emit('marks/'+i+'/'+index,overlay(a,m=>paintMarks(m,a,style)))
+   if(index)emit('marks/'+i+'/'+index,()=>overlay(a,m=>paintMarks(m,a,style)))
   })
  }
 }

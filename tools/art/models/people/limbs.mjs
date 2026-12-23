@@ -75,29 +75,26 @@ export function bracer(m,a,s){
  const base=a.civil&&['smith','miller','vendor'].includes(a.job)
  const color=a.gear.hands==='grips'?'894321':plate?steel:sleeve?cloth:base?a.skin:belt
  const mat=plate?metal:sleeve?fabric:base?skin:leather
- const w=a.fine?.897:1
- m.at(S(w,1,w),()=>{
-  if(!base&&!sleeve)ring(m,[[-.038,.106,.114],[.002,.11,.11],[.034,.105,.109]],plate?shade(steel,.74):boot,plate?metal:leather)
-  if(sleeve&&!a.set){
-   const fold=([x,y,z],t,j)=>[x,y+.42*min(0,z),z-.006*(3-j)]
-   m.loft([[-.256,.102,.136],[-.186,.099,.128],[-.104,.118,.139],[-.022,.114,.117],[.036,.078,.078]],14,deep,fabric,{warp:fold})
-   ring(m,[[-.27,.11,.14],[-.248,.118,.15],[-.226,.114,.143]],trim,metal,{warp:fold})
-  }
-  if(!base&&!a.set)m.at(Y(s*.77),()=>{
-   const outline=[[0,.017,.106],[-.092,-.041,.072],[-.075,-.204,.069],[0,-.303,.094],[.074,-.204,.068],[.092,-.041,.072]]
-   patch(m,outline,trim,metal,.034)
-   patch(m,outline.map(([x,y,z])=>[x*.81,y*.86-.02,z+.018]),plate?steel:deep,plate?metal:fabric)
-   jewel(m,0,-.116,.132,.029,light,1.71,trim)
-  })
-  ring(m,[[-.271,.073,.079],[-.255,.084,.085],[-.215,.082,.089]],plate?trim:boot,plate?metal:leather)
-  if(!base&&!sleeve)ring(m,[[-.078,.104,.123,0,.009],[-.051,.109,.126,0,.011],[-.043,.101,.122,0,.012]],trim,metal)
+ if(!base&&!sleeve)ring(m,[[-.038,.092,.102],[.002,.093,.099],[.034,.086,.095]],plate?shade(steel,.74):boot,plate?metal:leather)
+ if(sleeve&&!a.set){
+  const fold=([x,y,z],t,j)=>[x,y+.42*min(0,z),z-.006*(3-j)]
+  m.loft([[-.256,.102,.136],[-.186,.099,.128],[-.104,.118,.139],[-.022,.114,.117],[.036,.078,.078]],14,deep,fabric,{warp:fold})
+  ring(m,[[-.27,.11,.14],[-.248,.118,.15],[-.226,.114,.143]],trim,metal,{warp:fold})
+ }
+ if(!base&&!a.set)m.at(Y(s*.77),()=>{
+  const outline=[[0,.017,.104],[-.08,-.041,.071],[-.064,-.2,.063],[0,-.262,.079],[.063,-.2,.062],[.08,-.041,.071]]
+  patch(m,outline,trim,metal,.034)
+  patch(m,outline.map(([x,y,z])=>[x*.81,y*.86-.02,z+.012]),plate?steel:deep,plate?metal:fabric)
+  jewel(m,0,-.116,.117,.029,light,1.71,trim)
  })
+ ring(m,[[-.271,.06,.067],[-.255,.069,.075],[-.215,.07,.078]],plate?trim:boot,plate?metal:leather)
+ if(!base&&!sleeve)ring(m,[[-.078,.092,.103,0,.008],[-.051,.097,.107,0,.008],[-.043,.09,.102,0,.008]],trim,metal)
 }
 
 export function hand(m,a,s){
  const [cloth,deep,trim,light,steel]=a.palette
  const plate=a.plate||a.gear.hands==='fists',bare=a.civil&&a.job!=='smith'&&!plate
- if(a.gear.hands&&!a.set)m.at(chain(T(s*.046,-.074,.018),Y(s*1.382)),()=>{
+ if(a.gear.hands&&!a.set)m.at(chain(T(s*.063,-.074,.012),Y(s*1.382)),()=>{
   patch(m,[[-.051,.039,.004],[0,.055,.006],[.058,.031,.003],[.044,-.035,.004],[0,-.051,.005],[-.052,-.026,.004]],plate?steel:boot,plate?metal:leather,.023)
   jewel(m,0,0,.022,.026,a.gear.hands==='grips'?'abe5fa':'ff931a',1.31,gold)
  })
@@ -108,20 +105,29 @@ export function hand(m,a,s){
  })
 }
 
+// A curved plate, thickest at its lower lip. Both ends close on the cloth.
+function lame(m,y,tall,h,color,trim){
+ const wide=1.21,edge=t=>.026*cos(t*1.3)**2
+ const at=(t,out,v)=>{
+  const hug=1-(abs(t)/wide)**6,r=out*hug-.004*(1-hug)
+  return [(.128+r)*sin(t),v,.008+(.146+r)*cos(t)]
+ }
+ surface(m,18,5,(u,k)=>{
+  const t=(u*2-1)*wide,low=y-edge(t),i=Math.round(k*5)
+  return at(t,h+[-.012,.001,.008,.013,.004,-.006][i],[y+tall-.004,y+tall,low+tall*.52,low+.006,low,low+.02][i])
+ },(u,k)=>shade(color,1.08-.22*k),metal,{flip:-1})
+ band(m,Array.from({length:19},(_,i)=>{const t=(i/9-1)*wide;return at(t,h+.013,y-edge(t)+.004)}),.0065,trim,metal,6)
+}
 export function thigh(m,a,s){
  if(a.set&&!a.plate)return localLeg(m,a,s)
  const [cloth,deep,trim,light,steel]=a.palette
  const long=a.robes||a.civil&&a.job==='vendor'
- if(a.gear.pants)for(let y of [-.395,-.342])ring(m,[[y,.118,.139],[y+.021,.124,.144]],a.gear.pants==='breeches'?'be975f':'83b6cf',fabric)
+ if(a.gear.pants)for(let y of [-.395,-.342])ring(m,[[y,.103,.117,0,.005],[y+.021,.108,.123,0,.007]],a.gear.pants==='breeches'?'be975f':a.set?trim:'83b6cf',fabric)
  ring(m,[[-.301,.115,.137,0,.01],[-.25,.126,.144,0,.009]],boot,leather,{warp:([x,y,z])=>[x,y-.19*x*s,z]})
  m.at(Y(s*1.17),()=>{
   if(a.plate||a.gear.pants==='chausses'){
-   for(let j=0;j<3;j++){
-    const y=-.312+j*.08
-    const points=[[-.125,y+.046,.113],[0,y-.027,.178],[.127,y+.042,.109],[.106,y+.143,.113],[-.111,y+.136,.132]]
-    patch(m,points,trim,metal,.042)
-    patch(m,points.map(([x,v,z])=>[x*.9,y+(v-y)*.91+.012,z+.013]),steel,metal,.006)
-   }
+   // Three lames wrap the thigh, each tucked under the one above it.
+   for(let j=0;j<3;j++)lame(m,-.258+j*.075,.1+.004*j,.011+j*.009,shade(steel,.9+.07*j),trim)
   }else{
    const h=long?.69:.368
    for(let j=0;j<2;j++){
@@ -142,8 +148,8 @@ export function greave(m,a,s){
  const fold=([x,y,z],t,j)=>[x,y+.035*cos(t)+s*x*.19,z]
  if(plate){
   // Leather lining meets the shin on both sides of the raised knee boss.
-  ring(m,[[-.402,.078,.083],[-.306,.092,.106],[-.144,.115,.134],[-.043,.121,.137],[.016,.103,.119]],shade(steel,.62),leather)
-  for(const y of [-.32,-.13])ring(m,[[y,.114,.128],[y+.028,.117,.133]],boot,leather)
+  ring(m,[[-.402,.079,.085,0,-.003],[-.306,.086,.096,0,-.014],[-.144,.109,.132,0,-.018],[-.043,.107,.126,0,-.006],[.016,.099,.114]],shade(steel,.62),leather)
+  for(const [y,w,d] of [[-.32,.085,.095],[-.13,.113,.136]])ring(m,[[y,w,d,0,-.014],[y+.028,w+.004,d+.004,0,-.015]],boot,leather)
   const k=[[0,-.416,.102],[.073,-.346,.065],[.118,-.124,.077],[.112,-.022,.11],[0,.051,.157],[-.106,-.021,.117],[-.113,-.128,.074],[-.071,-.352,.068]]
   patch(m,k,trim,metal,.026)
   patch(m,k.map(([x,y,z])=>[x*.826,.85*y-.018,z+.013]),steel,metal)
@@ -151,16 +157,16 @@ export function greave(m,a,s){
   jewel(m,0,-.039,.176,.052,light,1.46,trim)
   if(a.gear.feet==='wing')m.at(chain(T(s*.103,-.24,-.056),Y(s*1.27),Z(-.62*s),S(.222)),()=>plume(m,cream,trim))
  }else{
-  ring(m,[[-.172,.108,.135],[-.143,.127,.144],[-.061,.132,.159],[-.034,.132,.157]],belt,leather,{warp:fold})
-  ring(m,[[-.064,.137,.161],[-.031,.137,.162]],shade(trim,.86),leather,{warp:fold})
-  m.at(Y(s*.71),()=>clasp(m,0,-.102,.139,.064,.043,trim,boot))
+  ring(m,[[-.172,.106,.13,0,-.018],[-.143,.113,.135,0,-.016],[-.061,.112,.134,0,-.009],[-.034,.111,.129,0,-.007]],belt,leather,{warp:fold})
+  ring(m,[[-.064,.116,.138,0,-.009],[-.031,.116,.134,0,-.007]],shade(trim,.86),leather,{warp:fold})
+  m.at(Y(s*.71),()=>clasp(m,0,-.102,.127,.064,.043,trim,boot))
  }
  if(a.gear.feet==='boots')for(let j of [0,1]){
   const h=-.226+.071*j
-  ring(m,[[h,.123,.146],[h+.041,.132,.153]],'915025',leather,{warp:fold})
-  clasp(m,0,h+.055,.16,.07,.043,gold,belt)
+  ring(m,[[h,.1+.011*j,.124+.01*j,0,-.019],[h+.041,.109+.006*j,.132+.005*j,0,-.017]],'915025',leather,{warp:fold})
+  clasp(m,0,h+.034,.125,.07,.043,gold,belt)
  }
- for(let [y,w] of [[-.35,.091],[-.309,.094]])ring(m,[[y,w,w+.007],[y+.023,w+.003,w+.014]],y===-.35?belt:trim,y===-.35?leather:metal)
+ for(let [y,w] of [[-.35,.079],[-.309,.086]])ring(m,[[y,w,w+.007,0,-.007],[y+.023,w+.003,w+.012,0,-.01]],y===-.35?belt:trim,y===-.35?leather:metal)
 }
 export function shoe(m,a,s){
  const [cloth,deep,trim,light,steel]=a.palette

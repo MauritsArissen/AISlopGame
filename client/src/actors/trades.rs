@@ -292,6 +292,7 @@ mod tests {
                 fine: false,
                 job: String::new(),
                 carry: String::new(),
+                stand: String::new(),
             };
             for kind in [
                 Trade::Fishing,

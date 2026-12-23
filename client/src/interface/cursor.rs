@@ -79,7 +79,7 @@ impl Hud {
             Role::Pet => return,
         };
         if let Some(note) = note {
-            ui.tip = Some(("Right-click to loot".into(), note, GOLD))
+            ui.tip = Some(Tip::new("Right-click to loot", note, GOLD))
         }
         ui.ui.ctx().set_cursor_icon(egui::CursorIcon::None);
         // Keep the tip exactly at the ray hit point. Offset the emblem toward

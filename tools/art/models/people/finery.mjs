@@ -1,7 +1,7 @@
 import {T,X,Y,Z,S,chain,TAU,PI} from '../../render/math.mjs'
 import {shade,lock,band,stud,ring,patch,stoneCut,stone,ink,fabric,metal,leather,cream,gold,boot,belt,sole,surface} from './sculpt.mjs'
 import {jewel,clasp,pocket,plume} from './insignia.mjs'
-const {cos,sin,abs,max}=Math
+const {cos,sin,abs,max,min}=Math
 const dyes=[
  ['995e36','552b22','d29958','ffeca8','c59568','235c99','efd9ac','ba915f','8c4f30','724025'],
  ['548127','254738','a1bf46','c8f594','5c872e','689634','a0c436','335036','7aa338','527726'],
@@ -130,8 +130,8 @@ export function localSleeve(m,a,s){
  const cut=a.set==='rosen'||a.set==='vale',puff=a.set==='briar'||a.set==='night'
  const r=puff?.136:.111
  const y=cut?-.149:-.227
- if(!cut)m.loft([[y+.018,.081,.099],[y+.044,r,r+.013],[y+.09,r,r+.021],[-.037,.126,.123]],15,cloth,fabric,{warp:([x,y,z],t)=>[x,y+.016*sin(4*t),z]})
- ring(m,[[y-.012,.096,.103],[y,.115,.114],[y+.023,.113,.113],[y+.031,.108,.107]],a.set==='vale'?shade(cloth,1.116):trim,fabric)
+ if(!cut)m.loft([[y+.018,.081,.099],[y+.044,r,r+.013],[y+.09,r,r+.021],[-.037,.126,.123]],15,cloth,fabric,{warp:([x,y,z],t)=>[x,y+.016*sin(4*t),z+.008]})
+ ring(m,[[y-.012,.097,.11,0,.008],[y,.114,.123,0,.009],[y+.023,.114,.124,0,.009],[y+.031,.109,.119,0,.009]],a.set==='vale'?shade(cloth,1.116):trim,fabric)
 }
 export function localChest(m,a){
  const [cloth,deep,trim,light,steel,accent]=a.palette
@@ -151,12 +151,12 @@ export function localChest(m,a){
    }
    break
   case 'rosen':
-   patch(m,[[0,.432,.263],[-.124,.38,.245],[-.101,.243,.25],[0,.156,.259],[.101,.243,.25],[.124,.38,.245]],cloth,fabric,.036)
-   for(let j=0;j<5;j++)m.at(chain(T(0,.334,.274),Z(j*TAU/5)),()=>{
+   patch(m,[[0,.432,.272],[-.124,.38,.263],[-.101,.243,.264],[0,.156,.27],[.101,.243,.264],[.124,.38,.263]],cloth,fabric,.036)
+   for(let j=0;j<5;j++)m.at(chain(T(0,.334,.284),Z(j*TAU/5)),()=>{
     patch(m,[[0,-.013,.003],[-.031,.031,.011],[-.008,.074,.022],[.036,.058,.011],[.039,.014,.017]],j%2?light:'ffc1b3',fabric,.018)
    })
-   stud(m,0,.334,.307,.022,trim)
-   band(m,[[0,.281,.281],[0,.187,.269]],.01,trim,metal)
+   stud(m,0,.334,.317,.022,trim)
+   band(m,[[0,.281,.291],[0,.187,.281]],.01,trim,metal)
    break
   case 'silken':
    for(const s of [-1,1]){
@@ -187,28 +187,28 @@ export function localGlove(m,a,s){
   if(a.set==='briar'){
    for(let k=0;k<3;k++)m.at(chain(T(0,k*.064-.114,0),S(.896,.643,.827)),()=>bladeLeaf(m,0,.026,.153,k%2?trim:cloth))
   }else if(a.set==='night'){
-   band(m,[[-.068,-.142,.139],[.018,-.179,.143],[.068,-.142,.131],[.023,-.082,.141],[-.053,-.053,.14],[-.011,-.11,.144]],.008,trim,fabric)
+   band(m,[[-.052,-.142,.074],[.014,-.179,.085],[.054,-.142,.071],[.02,-.082,.098],[-.046,-.053,.09],[-.01,-.11,.098]],.008,trim,fabric)
   }else if(a.set==='silken'){
-   ring(m,[[-.242,.086,.093],[-.212,.098,.1],[-.109,.104,.123],[-.059,.118,.145]],trim,metal)
-   jewel(m,0,-.137,.129,.054,light,1.211,'ffdb78')
+   ring(m,[[-.242,.068,.075],[-.212,.08,.088],[-.109,.093,.107],[-.059,.108,.127]],trim,metal)
+   jewel(m,0,-.137,.108,.05,light,1.211,'ffdb78')
   }else if(a.set==='vale'){
-   clasp(m,0,-.117,.148,.109,.082,trim,deep)
+   clasp(m,0,-.117,.1,.098,.076,trim,deep)
   }else if(a.set==='cinder'){
    for(let j=0;j<2;j++){
     const y=-.181+j*.104
-    band(m,[[-.079,y,.104],[0,y+.021,.143],[.077,y,.113]],.014,trim,metal)
+    band(m,Array.from({length:9},(_,i)=>{const t=(i/4-1)*1.35;return [(.074+j*.012)*sin(t),y+.03*cos(t),.004+(.083+j*.012)*cos(t)]}),.011,trim,metal)
    }
-  }else ring(m,[[-.111,.109,.132],[-.07,.116,.14],[-.04,.12,.143]],cloth,fabric)
+  }else ring(m,[[-.111,.09,.101],[-.07,.097,.108],[-.04,.1,.112]],cloth,fabric)
  })
 }
 export function localLeg(m,a,s){
  const [cloth,deep,trim]=a.palette
  if(a.set==='vale'||a.set==='silken'){
-  const depth=a.set==='silken'?.177:.142,w=depth*.812
-  m.loft([[-.411,.081,.11],[-.352,w,depth],[-.238,w,depth+.019],[-.117,w*.929,depth]],13,cloth,fabric,{warp:([x,y,z],t)=>[x,y+.022*sin(5*t),z+.027]})
-  ring(m,[[-.416,.111,.139],[-.389,.127,.144],[-.354,.121,.149]],a.set==='silken'?deep:trim,fabric)
+  const depth=a.set==='silken'?.172:.152,w=depth*.85
+  m.loft([[-.411,.081,.11],[-.352,w,depth],[-.238,w,depth+.019],[-.117,w*.929,depth]],13,cloth,fabric,{warp:([x,y,z],t)=>[x,y+.022*sin(5*t),z+.012]})
+  ring(m,[[-.416,.101,.117,0,.004],[-.389,.112,.127,0,.005],[-.354,.112,.13,0,.006]],a.set==='silken'?deep:trim,fabric)
  }else if(a.set==='briar'){
-  patch(m,[[-.079,-.279,.104],[-.086,-.36,.129],[0,-.431,.134],[.093,-.378,.112],[.073,-.282,.146]],'a77142',leather,.041)
+  patch(m,[[-.079,-.279,.142],[-.086,-.36,.133],[0,-.431,.147],[.093,-.378,.123],[.073,-.282,.152]],'a77142',leather,.03)
  }else if(a.set==='night'){
   m.at(Y(s*.689),()=>{
    for(let k=0;k<2;k++){
@@ -222,8 +222,8 @@ export function localBoot(m,a,s){
  if(a.set==='cinder')for(let j=0;j<3;j++)m.at(chain(T(s*.108,-.229+j*.026,-.036),Y(s*1.49),Z(-s*(.827-j*.196)),S(.163+.019*j)),()=>plume(m,j===1?light:gold,trim))
  if(a.set==='silken'||a.set==='briar'){
   for(let i=0;i<2;i++)band(m,Array.from({length:24},(_,j)=>{
-   const angle=i*PI+j*.678
-   return [sin(angle)*.109,-.354+j*.012,cos(angle)*.127]
+   const angle=i*PI+j*.678,h=-.354+j*.012,up=max(0,min(1,(h+.36)/.2))
+   return [sin(angle)*(.084+.027*up),h,cos(angle)*(.093+.038*up)-.015]
   }),.016,a.set==='silken'?boot:cream,leather)
  }else if(a.set==='night')m.at(chain(T(.074*s,-.144,.138),Y(.45*s)),()=>moon(m,.064,cream))
  else if(a.set==='rosen')band(m,[[-.108,-.166,.094],[0,-.221,.139],[.102,-.166,.084]],.016,gold)

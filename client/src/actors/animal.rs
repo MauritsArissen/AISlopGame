@@ -8,6 +8,12 @@ use std::f32::consts::{PI, TAU};
 pub const HORSE_SCALE: f32 = 1.148;
 pub const RIDE_STRIDE: f32 = 4.23;
 pub const TROT_STRIDE: f32 = 2.18;
+/// The sculpture was modelled with a foal's proportions. A grown horse has a
+/// finer head and stands higher on the leg than its rest shape.
+const SKULL: Vec3 = vec3(0.71, 0.74, 0.79);
+const LEG: f32 = 1.13;
+/// From the hip to the pastern when the horse stands square.
+const DROP: f32 = 0.871 * LEG;
 
 fn back(m: Motion) -> Mat4 {
     let bob = 0.044 * (m.phase - 0.91).sin() * (1. - m.slow)
@@ -15,7 +21,7 @@ fn back(m: Motion) -> Mat4 {
     let slope = (m.hooves[2] + m.hooves[3] - m.hooves[0] - m.hooves[1]) * 0.47;
     let leap = smooth(0., 0.19, m.jump) * (1. - smooth(0.47, 0.75, m.jump));
     let spring = 0.046 * (m.land * PI).sin();
-    tr(0., 0.969 + (bob - 0.031) * m.speed - spring, 0.)
+    tr(0., 0.098 + DROP + (bob - 0.031) * m.speed - spring, 0.)
         * rx(slope
             + 0.013 * (m.t * 2.).sin()
             + m.speed * 0.064 * m.phase.cos()
@@ -109,8 +115,9 @@ fn step(b: &mut Pose, m: Motion, i: usize) {
         + fore * reach
         + spring * if rear { -0.239 } else { 0.184 };
     let goal = vec3(hip.x, y, z);
+    let [elbow, knee, ankle] = [elbow, knee, ankle].map(|bone| bone * LEG);
     let follow = goal.z - origin.z - elbow.z - knee.z - ankle.z;
-    let compression = (y - origin.y + 0.871).max(0.);
+    let compression = (y - origin.y + DROP).max(0.);
     let swing = if rear { 0.259 } else { 0.313 };
     let curl = if rear { 1. } else { -1. };
     let bend = vec3(
@@ -119,7 +126,7 @@ fn step(b: &mut Pose, m: Motion, i: usize) {
         swing * follow + curl * compression * 0.151,
     );
     let root = origin + elbow + bend;
-    b[leg] = limb::span(origin, elbow, root - origin);
+    b[leg] = limb::span(origin, elbow / LEG, root - origin);
     let pole = if rear { Vec3::NEG_Z } else { Vec3::Z };
     let [mid, cannon] = limb::solve(
         knee,
@@ -129,8 +136,8 @@ fn step(b: &mut Pose, m: Motion, i: usize) {
         pole,
         if rear { 0.507 } else { 0.584 },
     );
-    b[24 + i] = mid;
-    b[leg + 1] = cannon;
+    b[24 + i] = mid * limb::longer(knee.normalize(), LEG);
+    b[leg + 1] = cannon * limb::longer(ankle.normalize(), LEG);
     b[16 + i] = Mat4::from_translation(goal)
         * rx(pitch * reach + spring * if rear { 0.384 } else { 0.583 });
 }
@@ -180,17 +187,18 @@ fn horse(m: Motion, feeding: Option<(f32, f32)>) -> Pose {
         // With the reins off, frames 20 and 21 bend the continuous crest.
         // Lean from the withers, flex the poll and counter-rotate the nose.
         b[20] = b[0]
-            * tr(0., 0.135 - 0.076 * dip, 0.48 + 0.109 * dip)
+            * tr(0., 0.135 - 0.165 * dip, 0.48 + 0.137 * dip)
             * ry(turn)
-            * rx(1.43 * dip)
+            * rx(1.65 * dip)
             * tr(0., -0.135, -0.48);
         b[21] =
-            b[20] * tr(0., 0.514, 0.625 + 0.037 * dip) * rx(0.276 * dip) * tr(0., -0.514, -0.625);
+            b[20] * tr(0., 0.514, 0.625 + 0.037 * dip) * rx(0.36 * dip) * tr(0., -0.514, -0.625);
         b[1] = b[21]
             * tr(0., 0.761, 0.808)
-            * rx(0.69 - 1.151 * dip + 0.027 * (t * 2.67).sin())
+            * rx(0.69 - 1.38 * dip + 0.027 * (t * 2.67).sin())
             * rz(turn * 0.23);
     }
+    b[1] *= Mat4::from_scale(SKULL);
     for i in 0..4 {
         step(&mut b, m, i);
     }
@@ -269,6 +277,7 @@ mod tests {
                     assert_eq!(pose[i].w_axis, standing[i].w_axis);
                 }
             }
+            println!("lowest {lowest}");
             assert!(lowest < 0.079);
             assert!(graze(2., 2., second)[1].w_axis.y > 1.68);
         }

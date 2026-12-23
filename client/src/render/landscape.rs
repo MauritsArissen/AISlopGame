@@ -154,9 +154,8 @@ pub struct Landscape {
     cover: Vec<Understory>,
     grass: [MeshId; 2],
     rooms: Vec<crate::content::Room>,
-    sails: Vec<Mat4>,
+    rotors: Vec<(MeshId, Mat4, f32)>,
     carillon: Vec<(MeshId, Mat4, ClockPart)>,
-    wheel: MeshId,
 }
 // Only materialize grass inside the current camera neighbourhood.
 // Independent seeds preserve the exact same meadow on every visit.
@@ -339,7 +338,7 @@ impl Landscape {
                     .cutaway(),
             });
         }
-        let mut sails = vec![];
+        let mut rotors = vec![];
         let mut carillon = vec![];
         for a in &r.buildings {
             let p = vec2(a.x, a.z);
@@ -374,7 +373,12 @@ impl Landscape {
                 continue;
             }
             if a.kind == "mill" {
-                sails.push(inst.world * Mat4::from_translation(vec3(0., 6.38, 4.27)))
+                let hub = Mat4::from_translation(vec3(0., 6.38, 4.27));
+                rotors.push((lib.id("sails"), inst.world * hub, 0.33))
+            }
+            if a.kind == "rotor" {
+                rotors.push((id, inst.world, a.spin));
+                continue;
             }
             let section = match a.kind.as_str() {
                 "bridge" => Section::Bridge,
@@ -439,9 +443,8 @@ impl Landscape {
             grass: [lib.id("grass/0"), lib.id("grass/1")],
             views: HORIZON.map(view_offsets),
             rooms: r.rooms.clone(),
-            sails,
+            rotors,
             carillon,
-            wheel: lib.id("sails"),
         }
     }
 
@@ -568,11 +571,11 @@ impl Landscape {
                 b.add(mesh, Instance::at(mat * part.turn(realm_time)).cutaway());
             }
         }
-        for &mat in &self.sails {
+        for &(mesh, mat, spin) in &self.rotors {
             if mat.w_axis.xz().distance(eye) < sight {
                 b.add(
-                    self.wheel,
-                    Instance::at(mat * Mat4::from_rotation_z(c.params[0] * 0.33)),
+                    mesh,
+                    Instance::at(mat * Mat4::from_rotation_z(c.params[0] * spin)),
                 );
             }
         }

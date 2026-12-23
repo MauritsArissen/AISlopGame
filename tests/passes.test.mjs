@@ -6,7 +6,8 @@ import {fixture} from './fixture.mjs'
 import {crownRadius} from '../shared/world/flora.mjs'
 import {trails} from '../tools/art/world/trails.mjs'
 import {oak,spruce} from '../tools/art/world/landscape.mjs'
-import {bridges,move,walkable,height,bounds,width as across,bridgePoint,roads,solid,trees,pathDistance,start,npcs,landmarks,nodes,spawns,waystones,ground,buildings,dist,maxGrade,steep,scenery,settlements,camps} from '../shared/world.mjs'
+import {bridges,move,walkable,height,bounds,width as across,bridgePoint,roads,solid,trees,pathDistance,start,npcs,landmarks,nodes,spawns,waystones,ground,buildings,dist,maxGrade,steep,scenery,settlements,camps,bosses} from '../shared/world.mjs'
+import {haunts} from '../shared/world/lairs.mjs'
 
 test('every crossing has rails, a real drop and no ramp from the river',()=>{
  for(const b of bridges)for(const side of [-1,1]){
@@ -71,7 +72,9 @@ test('encampments belong to their habitat and stand clear of trails and other ac
  for(const site of [...settlements.filter(s=>s.id!=='haven'), ...npcs.filter(n=>['dell','tess','gull'].includes(n.id))]) {
   assert(represented.has(site.id),site.id)
  }
- for(const {type} of camps)assert(represented.has(type),type)
+ // A named resident either has furniture of its own or a whole landmark.
+ const home=new Set(haunts.map(([type])=>type))
+ for(const {type} of camps)assert(represented.has(type)||bosses.includes(type)&&home.has(type),type)
  for(const kind of ['rub','earth','bower','hatch','molt','holt'])assert(scenery.some(s=>s.kind===kind),kind)
  for(const prop of scenery){
   const {kind,x,z,w}=prop,r=w*.59

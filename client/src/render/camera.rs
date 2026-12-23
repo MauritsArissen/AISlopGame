@@ -213,7 +213,8 @@ impl Camera {
         let hero = (self.eye.truncate() + self.forward.truncate() * self.forward.w).xz();
         let mut all: Vec<_> = discs.collect();
         all.sort_by(|a, b| {
-            let d = |p: &Vec4| p.xy().distance(hero) - p.z;
+            // A spell on the ground matters more than a grazing sheep.
+            let d = |p: &Vec4| p.xy().distance(hero) - p.z + if p.w < 0.8 { 1000. } else { 0. };
             d(a).total_cmp(&d(b))
         });
         for (slot, disc) in self.clearings.iter_mut().zip(all) {

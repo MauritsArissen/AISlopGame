@@ -1,6 +1,6 @@
 import {Visibility} from './visibility.mjs'
 import {input,simulate,teleport} from './movement.mjs'
-import {dist,spawns} from '../../shared/world.mjs'
+import {dist,spawns,pace} from '../../shared/world.mjs'
 import {manaRate} from '../../shared/attributes.mjs'
 import {peerFields} from '../../shared/protocol.mjs'
 import {attach,saveFields} from './character.mjs'
@@ -13,20 +13,27 @@ import {gather,finishGather,craft,technique} from './professions.mjs'
 import {questCommand} from './quests.mjs'
 import {startPost,startRounds,tickPost,hail,nearbyPost} from './post.mjs'
 import {party,leave,social} from './social.mjs'
-import {pulses,think,cast,spawn,petTick} from './combat.mjs'
+import {think,spawn,petTick} from './combat.mjs'
+import {cast,offers,pulses,tickCasting,tickCooldowns} from './casting.mjs'
+import {emit,build} from './impact.mjs'
 import {waystone} from './waystones.mjs'
 import {tickBuffs} from './buffs.mjs'
 
 const decimals=n=>Math.round(n*100)/100
 const select=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]))
-const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','strength','agility','intellect','physical','spellPower','healingPower','crit','maxMana','armor','capacity','mounted','gcd','cd','jump','lift','vy','haste','guard','charge','echoes','barrier','tonic','food','home','combat','gather','dead','rescue','special','buffs','anchor','waypoint','loot']
+const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','strength','agility','intellect','physical','spellPower','healingPower','crit','maxMana','armor','capacity','mounted','gcd','cd','used','book','pace','jump','lift','vy','guard','charge','barrier','tonic','food','home','combat','gather','dead','rescue','buffs','anchor','waypoint','loot']
+// Ability, seconds from start to finish, realm time at the start, channel.
+// Boons that hold several uses, so the hero can see how many are left.
+const stacked=p=>Object.fromEntries(Object.keys(p.buffs).filter(id=>p.force[id]?.stacks>1).map(id=>[id,p.force[id].stacks]))
+const castBar=({casting:c})=>c&&[c.k,decimals(c.total),decimals(c.start),c.channel]
 function publicState(p){
  const state=select(p,peerFields)
  for(let field of ['x','z','angle','hp','energy','barrier','jump','lift','vy'])state[field]=decimals(p[field])
  state.buffs=Object.fromEntries(Object.entries(p.buffs).map(([id,left])=>[id,Math.ceil(left)]))
- state.fed=Math.ceil(p.fed);state.haste=Math.ceil(p.haste);state.guard=Math.ceil(p.guard)
+ state.fed=Math.ceil(p.fed);state.guard=Math.ceil(p.guard)
  // A single start/stop change is enough to animate the whole job for peers.
  state.work=p.gather?[p.gather.index,p.gather.duration,p.gather.start]:null
+ state.casting=castBar(p)
  state.walk=!!(p.dx||p.dz)
  state.combat=!!p.combat
  if(p.pet){
@@ -37,7 +44,8 @@ function publicState(p){
 }
 function home(p){
  Object.assign(p,hearth(p),{dx:0,dz:0,hp:p.maxHp,energy:p.maxMana,mounted:false,combat:0,gather:null,restTime:0})
- p.anchor=null;p.pet=null;p.jump=0;delete p.buffs.borrowed
+ p.anchor=null;p.casting=null;p.jump=0;delete p.buffs.borrowed
+ if(p.pet)Object.assign(p.pet,{x:p.x+1.2,z:p.z,target:null})
  teleport(p)
 }
 export class Realm{
@@ -56,7 +64,7 @@ export class Realm{
  }
  logout(p){
   leave(p);this.players.delete(p.id)
-  for(const a of this.mobs){a.threat.delete(p.id);a.contributors.delete(p.id);a.marks.delete(p.id)}
+  for(const a of this.mobs){a.threat.delete(p.id);a.contributors.delete(p.id);if(a.hexes.length)a.hexes=a.hexes.filter(h=>h.p!==p)}
  }
  fx(type,source,target,extra={}){
   const packet={t:'fx',type,a:source.id,b:target.id,x:target.x,z:target.z,
@@ -85,7 +93,7 @@ export class Realm{
    case 'loot':return claim(this,p,m)
    case 'specialize':return specialize(this,p,m)
    case 'learn':return learn(p,m)
-   case 'talent':case 'respec':return train(p,m)
+   case 'talent':case 'untalent':case 'starter':case 'respec':return train(p,m)
    case 'cast':return cast(this,p,m)
    case 'talk':
     if(this.post.has(m.npc)||this.rounds.has(m.npc)){
@@ -97,6 +105,7 @@ export class Realm{
    case 'craft':return craft(p,m,this)
    case 'technique':return technique(p)
    case 'stopWork':p.gather=null;return
+   case 'stopCast':if(p.casting){if(!p.casting.channel)p.gcd=0;p.casting=null}return
    case 'lodging':case 'mirror':case 'helm':return visitInn(p,m)
    case 'deliver':case 'companion':case 'barding':return guildCommand(p,m)
    case 'gather':return gather(p,m,this)
@@ -109,13 +118,22 @@ export class Realm{
   for(let [i,t] of this.depleted)if(t<=dt)this.depleted.delete(i);else this.depleted.set(i,t-dt)
   for(let p of this.players.values()){
    if(p.invitation&&(p.invitation.left-=dt)<=0)p.invitation=null
-   for(let key of ['gcd','combat','tonic','food','chatCd','inviteCd','guard','haste','home','dead','rescue', 'special','waypoint','thornHeal'])if(p[key])p[key]=Math.max(0,p[key]-dt)
+   for(let key of ['gcd','combat','tonic','food','chatCd','inviteCd','home','dead','rescue','waypoint','thornHeal'])if(p[key])p[key]=Math.max(0,p[key]-dt)
    tickBuffs(this,p,dt)
    if(p.fed&&(p.fed=Math.max(0,p.fed-dt))===0)p.refresh()
-   p.cd.forEach((v,i)=>{if(v)p.cd[i]=Math.max(0,v-dt)})
-   if(!p.guard)p.barrier=0
+   tickCooldowns(p,dt)
+   if(p.guard&&(p.guard=Math.max(0,p.guard-dt))===0){
+    if(p.barrier&&p.hp)emit(this,p,'lapse',{n:p.barrier})
+    p.barrier=0
+   }
    if(!p.hp)continue
+   p.pace=pace(p)
    simulate(p,dt)
+   tickCasting(this,p,dt)
+   // Outside a fight the moment passes. A charge fades every four seconds.
+   if(p.combat||!p.charge)p.idle=0
+   else if((p.idle+=dt)>=4)build(p,-1)
+   if(p.gifts.grove&&p.combat&&p.hp<p.maxHp*.4)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*p.gifts.grove.p/100)
    hospitality(p,this,dt)
    p.energy=Math.min(p.maxMana,p.energy+dt*manaRate(p))
    if(!p.combat)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.055)
@@ -130,13 +148,13 @@ export class Realm{
  broadcast(){
   let users=Array.from(this.players.values(),publicState)
   const depleted=[...this.depleted.keys()]
-  const fields=this.pulses.filter(s=>s.until&&s.p.hp&&this.players.has(s.p.id)).map(s=>({
-   x:decimals((s.center||s.target).x),z:decimals((s.center||s.target).z),kind:s.kind,owner:s.p.id,
-   radius:s.radius||0,until:decimals(s.until)
+  const fields=this.pulses.filter(s=>s.until&&s.center&&s.p.hp&&this.players.has(s.p.id)).map(s=>({
+   x:decimals(s.center.x),z:decimals(s.center.z),kind:s.k,owner:s.p.id,
+   radius:s.radius||0,span:s.span,until:decimals(s.until)
   }))
   const observers=this.vision.collect(this.players,this.mobs,decimals)
   for(const [p,nearby] of observers){
-   p.send({t:'state',time:decimals(this.time),me:select(p,privateKeys),users,party:party(p),post:nearbyPost(this,p),monsters:nearby,depleted,fields:fields.filter(a=>dist(a,p)<43)})
+   p.send({t:'state',time:decimals(this.time),me:{...select(p,privateKeys),casting:castBar(p),offers:offers(p),stacks:stacked(p)},users,party:party(p),post:nearbyPost(this,p),monsters:nearby,depleted,fields:fields.filter(a=>dist(a,p)<43)})
   }
  }
 }

@@ -47,18 +47,19 @@ impl Hud {
             return;
         };
         let spell = &g.snapshot.me.path(ui.rules).spells[id];
+        let own = g.snapshot.me.lesson(spell);
         let distance = at.distance(g.driver.pos);
-        let valid = distance <= spell.range
+        let valid = distance <= own.range()
             && t.bounds.contains(at)
             && !t.blocked(at, 0.12, f32::NEG_INFINITY)
             && t.sight(g.driver.pos, g.driver.lift, at);
         g.view.reticle = Some(Reticle {
             at,
-            radius: spell.radius,
+            radius: own.radius(),
             valid,
         });
         let color = if valid { GREEN } else { RED };
-        let label = if distance > spell.range {
+        let label = if distance > own.range() {
             "Out of range"
         } else if !valid {
             "Blocked"

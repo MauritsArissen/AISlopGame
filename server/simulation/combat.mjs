@@ -1,116 +1,25 @@
 import {creature} from './visibility.mjs'
-import {teleport} from './movement.mjs'
-import {dist,move,beasts,bosses,solid,inside,lineOfSight} from '../../shared/world.mjs'
+import {dist,beasts,bosses,lineOfSight} from '../../shared/world.mjs'
 import {windup,resolveAttack} from './encounters.mjs'
 import {approach,chase,homeward,wander} from './navigation.mjs'
-import {pathFor} from '../../shared/spellbook.mjs'
-import {castValues} from '../../shared/ranks.mjs'
-import {discipline} from './disciplines.mjs'
-import {grant,rewind} from './buffs.mjs'
-import {focus,hit,heal,hurt,around,taunt,members,location,patients} from './impact.mjs'
-import {calling,tideTick} from './callings.mjs'
-import {art,artTick} from './arts.mjs'
+import {hit,hurt} from './impact.mjs'
+import {tickHexes} from './casting.mjs'
+import {bitten} from './kits/thornkeeper.mjs'
 
-export {members}
+// Long necks and long jaws bite from further off than a wolf does, so the
+// body keeps clear of whoever it is biting.
+const stretch={31:2.5,32:3.2}
 export function spawn(s,i){
- const [name,face,level,maxHp,damage]=beasts[s.type]
- return {...s,id:'e'+i,name,face,level,maxHp,hp:maxHp,damage,home:s,boss:bosses.includes(s.type),angle:i*2.4,
-  cd:1,root:0,stun:0,taunt:0,recover:0,threat:new Map(),contributors:new Set(),marks:new Map(),victim:null,cast:null,next:5,walk:false,route:null,returning:false,blocked:0}
-}
-export function pulses(r,dt){
- r.pulses=r.pulses.filter(s=>{
-  const {p,kind,center,target,scale=1}=s
-  if(!p.hp||!r.players.has(p.id))return false
-  if(kind>=40)return tideTick(r,s,dt)
-  if(kind>=24)return artTick(r,s,dt)
-  if((s.delay-=dt)>0)return true
-  s.delay+=1
-  if(kind===23){
-   if(!target.hp||dist(p,target)>32||p.spec===1&&!members(p).includes(target))return false
-   if(lineOfSight(p,target)){
-    r.fx('dive',p,target,{turn:s.times})
-    if(p.spec===1){
-     heal(r,p,target,p.healingPower*1.4*scale)
-     const ally=patients(p,target,6,target)[0]
-     if(ally){r.fx('arc',target,ally);heal(r,p,ally,p.healingPower*.7*scale)}
-    }else{
-     grant(r,p,'tailwind',4)
-     hit(r,p,target,1.35*scale)
-     const neighbor=around(r,target,6).find(e=>e!==target)
-     if(neighbor){r.fx('arc',target,neighbor);hit(r,p,neighbor,.55*scale)}
-    }
-   }
-  }else if(kind===19){
-   r.fx('storm',p,center)
-   for(const a of around(r,center,7)){
-    if(s.times===5)a.root=Math.max(a.root,3)
-    hit(r,p,a,1.05*scale)
-   }
-  }else if(kind===11){
-   if(members(p).includes(target)&&dist(p,target)<=25&&lineOfSight(p,target))heal(r,p,target,p.healingPower*.45*scale)
-  }else{
-   r.fx('bloom',p,p,{kind})
-   for(let f of members(p))if(dist(p,f)<13&&lineOfSight(p,f))heal(r,p,f,p.healingPower*scale*(kind===4?.57:.8),kind===14)
-  }
-  return --s.times>0
- })
-}
-function heroic(r,p,to,from,{k,cd,scale,duration}){
- p.special=cd
- switch(k){
-  case 20:{
-   const d=dist(p,to)
-   if(d>1.3){move(p,(to.x-p.x)*(1-1.3/d),(to.z-p.z)*(1-1.3/d));teleport(p)}
-   grant(r,p,'relay',8+duration);grant(r,to,'relay',8+duration)
-   if(p.spec===1){p.charge=3;break}
-   for(let foe of around(r,p,6))if(foe.threat.size)taunt(foe,p,6)
-   break
-  }
-  case 21:p.anchor={...from,hp:p.hp,energy:p.energy};grant(r,p,'borrowed',7+duration);break
-  case 22:grant(r,to,'seed',12+duration);break
-  case 23:grant(r,p,'hawk',3);r.pulses.push({p,kind:k,target:to,times:3,delay:0,scale});break
- }
-}
-export function cast(r,p,m){
- const i=m.slot,book=pathFor(p).spells
- if(!Number.isInteger(i)||i<0||i>=book.length||p.gcd>0)return
- if(!p.learned.includes(i))return p.fail('Visit your class trainer in Bellhaven to learn this spell.')
- if(p.buffs.silence&&i!==0&&!((p.c===2||p.c===5)&&i===7))return p.fail('Hushed. Use your basic attack.')
- if(i===5&&p.c===1&&rewind(r,p))return
- if(i===5?p.special>0:p.cd[i]>0)return
- const spell=castValues(book[i],p)
- const {k,level,range,aim,cd}=spell
- const cost=k===16&&p.buffs.quiver?0:spell.cost
- if(p.level<level)return p.fail('Requires level '+level+'.')
- if(p.energy<cost)return p.fail('Not enough mana.')
- let a=p
- if(aim==='ground'){
-  const {x,z}=m
-  if(!Number.isFinite(x)||!Number.isFinite(z)||!inside(x,z)||solid(x,z,.12))return p.fail('Choose open ground.')
-  a={x,z}
- }else if(aim==='enemy'){
-  a=creature(r,m.target)
- }else if(aim==='ally'){
-  a=members(p).find(ally=>ally.id===m.target)||p
- }
- if(aim!=='ground'&&!a?.hp)return p.fail('Select a living target.')
- if(range&&dist(p,a)>range+(a.boss?1:0))return p.fail('Out of range • '+range+'m')
- if(range&&!lineOfSight(p,a))return p.fail('Line of sight blocked.')
- p.gather=null;p.mounted=false;p.gcd=.64;p.energy-=cost
- if(i!==5)p.cd[i]=cd
- if(i===0&&p.gear.ring==='quillband')focus(p,1)
- if(p!==a)p.angle=Math.atan2(a.x-p.x,a.z-p.z)
- const from=location(p)
- r.fx('cast',p,a,{k,from,...(p.spec?{spec:p.spec,rank:spell.rank}:{}),...(aim==='ground'?{radius:spell.radius}:{})})
- if(k>=40)return calling(r,p,a,spell)
- if(i===5)return heroic(r,p,a,from,spell)
- if(i>=6)return art(r,p,a,spell)
- return discipline(r,p,a,spell)
+ const [name,face,level,maxHp,damage]=beasts[s.type],boss=bosses.includes(s.type)
+ return {...s,id:'e'+i,name,face,level,maxHp,hp:maxHp,damage,home:s,boss,reach:Math.max(boss?2.75:1.85,(stretch[face]||0)+(boss&&stretch[face]?.5:0)),angle:i*2.4,
+  cd:1,root:0,stun:0,taunt:0,recover:0,threat:new Map(),contributors:new Set(),hexes:[],slow:0,weak:0,weakBy:0,victim:null,cast:null,next:5,walk:false,route:null,returning:false,blocked:0}
 }
 export function petTick(r,p,dt){
  const w=p.pet
  if(!w)return
- if((w.time-=dt)<=0||w.hp<=0){p.pet=null;return}
+ if(w.hp<=0){p.pet=null;p.tell('Your wolf returns to the wood. Call it again when you are ready.','info');return}
+ // A companion left far behind finds its own way back.
+ if(dist(w,p)>34){w.x=p.x-Math.sin(p.angle)*1.5;w.z=p.z-Math.cos(p.angle)*1.5;w.target=null}
  const quarry=creature(r,w.target)
  const a=quarry?.hp&&dist(quarry,p)<28?quarry:null
  if(!a)w.target=null
@@ -119,11 +28,14 @@ export function petTick(r,p,dt){
  w.angle=Math.atan2(to.x-w.x,to.z-w.z)
  w.walk=false
  if(d>1.45||!lineOfSight(w,to))approach(w,to,10*dt,r.time)
- else if(a&&w.cd<=0){w.cd=p.buffs.wild?.5:1;r.fx('fang',w,a);hit(r,p,a,(w.scale||1)*(p.spec===1?(a.root?1.35:.8):.59))}
+ else if(a&&w.cd<=0){
+  w.cd=1.15/(p.buffs.hunt?2:1)/(1+(p.gifts.packleader?.p||0)/100)
+  r.fx('fang',w,a);bitten(r,p,hit(r,p,a,w.bite,{quiet:true,key:'wolf'}))
+ }
 }
 function reset(a,respawn=false){
- a.victim=null;a.marks.clear();a.threat.clear();a.contributors.clear()
- a.taunt=a.root=a.stun=0
+ a.victim=null;a.hexes=[];a.threat.clear();a.contributors.clear()
+ a.taunt=a.root=a.stun=a.slow=a.weak=0
  a.cd=1;a.next=5;a.cast=null;a.followUp=false;a.hp=a.maxHp;a.route=null;a.blocked=0
  a.returning=!respawn&&dist(a,a.home)>.15
  if(!a.returning){a.x=a.home.x;a.z=a.home.z;a.trail=null}
@@ -137,8 +49,8 @@ export function think(r,a,dt){
   }
   return
  }
- for(let [id,m] of a.marks)if((m.time-=dt)<=0)a.marks.delete(id)
- for(let k of ['taunt','cd','root','stun','next'])a[k]=Math.max(0,a[k]-dt)
+ if(a.hexes.length){tickHexes(r,a,dt);if(!a.hp)return}
+ for(let k of ['taunt','cd','root','stun','next','slow','weak'])a[k]=Math.max(0,a[k]-dt)
  if(a.stun)return
  let p=null,best=-1
  for(let [id,n] of a.threat){
@@ -197,12 +109,12 @@ export function think(r,a,dt){
  const pet=p.pet?.target===a.id&&dist(a,p.pet)<2.5&&!a.taunt?p.pet:null
  let target=pet||p,d=dist(a,target)
  a.angle=Math.atan2(target.x-a.x,target.z-a.z)
- if(!a.next&&a.level>=2&&dist(a,p)<(a.boss?24:[19,22,24].includes(a.face)?11:5)&&lineOfSight(a,p)){
+ if(!a.next&&a.level>=2&&dist(a,p)<(a.boss?24:[19,22,24,32].includes(a.face)?11:5)&&lineOfSight(a,p)){
   a.cast=windup(r,a,p)
   a.next=a.boss&&a.hp<a.maxHp*.5?4.2:7
- }else if(d>(a.boss?2.75:1.85)||!lineOfSight(a,target)){
+ }else if(d>a.reach||!lineOfSight(a,target)){
   if(!a.root){
-   a.blocked=chase(a,target,(a.boss?4.25:3.65)*dt,r.time)?0:a.blocked+dt
+   a.blocked=chase(a,target,(a.boss?4.25:3.65)*(a.slow?a.boss?.75:.5:1)*dt,r.time)?0:a.blocked+dt
    if(a.blocked>4)reset(a)
   }
  }else if(!a.cd){

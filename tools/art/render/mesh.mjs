@@ -121,7 +121,14 @@ export class Mesh{
   let bottom=[],top=[]
   for(let i=0;i<xy.length;i++){
    let [a,b]=xy[i],[u,v]=xy[(i+1)%xy.length],p=[x+a,y-h,z+b],q=[x+u,y-h,z+v],r=[x+u,y+h,z+v],s=[x+a,y+h,z+b]
-   this.face(p,q,r,s,col,tex,Math.max(.22,Math.hypot(u-a,v-b)*.42),Math.max(.33,height*.34))
+   const wide=Math.max(.22,Math.hypot(u-a,v-b)*.42),tall=Math.max(.33,height*.34)
+   if(tex<0||!c)this.face(p,q,r,s,col,tex,wide,tall)
+   else{
+    // Chamfers are rubbed pale. Dirt gathers towards the foot.
+    const n=norm(cross(sub(q,p),sub(r,p))),tone=i%2?.97:1.3,ids=[p,q,r,s].map((v,k)=>
+     this.vertex(v,n,[k===1||k===2?wide:0,k<2?tall:0],dye(col,tone*(k<2?.8:1.06)),tex))
+    this.tri(ids[0],ids[1],ids[2]);this.tri(ids[0],ids[2],ids[3])
+   }
    bottom.push(this.vertex(p,[0,-1,0],[a*.4,b*.4],col,tex));top.push(this.vertex(s,[0,1,0],[a*.4,b*.4],col,tex))
   }
   for(let i=2;i<xy.length;i++){this.tri(bottom[0],bottom[i-1],bottom[i]);this.tri(top[0],top[i],top[i-1])}

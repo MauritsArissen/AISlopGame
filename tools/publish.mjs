@@ -22,7 +22,7 @@ const lists=(...args)=>git(...args).split('\0').filter(Boolean)
 const paths=lists('ls-files','-z','--cached','--others','--exclude-standard','--',...sources)
 const pathsSet=new Set(paths)
 for(const name of lists('ls-files','-z','--cached')){
- if(!pathsSet.has(name)&&!/^snapshots\/[0-9]+\.[0-9]+\.[0-9]+\/[\w-]+\.png$/.test(name))throw Error('Check tracked file '+name)
+ if(!pathsSet.has(name)&&!/^snapshots\/([0-9]+\.[0-9]+\.[0-9]+)\/(?:[\w-]+\.png|Everchime-\1\.mp4)$/.test(name))throw Error('Check tracked file '+name)
 }
 let size=0
 for(const p of paths){

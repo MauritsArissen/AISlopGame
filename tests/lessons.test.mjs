@@ -3,16 +3,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
 import {npcs,nodes} from '../shared/world.mjs'
-import {spellbooks,startingBar} from '../shared/spellbook.mjs'
+import {pathsByClass,startingBar} from '../shared/spellbook.mjs'
 import {items,quests,destinations} from '../shared/content.mjs'
 import {attach,newCharacter,serialize} from '../server/simulation/character.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 
 test('the first two spells are free. All further learning needs the correct trainer, level and fee',()=>{
- for(let c=0;c<spellbooks.length;c++){
+ for(const [c,[{spells}]] of pathsByClass.entries()){
   const {add,place,send,realm}=fixture(),p=add('Reed',c)
   const npc=npcs.find(n=>n.trainer===c).id
-  const wrong=npcs.find(n=>n.trainer===(c+1)%4).id
+  const wrong=npcs.find(n=>n.trainer===(c+1)%5).id
   const learn=(id,teacher=npc)=>send(p,'learn',{npc:teacher,id})
   assert.deepEqual(p.bar,startingBar());assert.deepEqual(p.learned,[0,1])
   send(p,'bind',{slot:2,action:'s:6'})
@@ -21,28 +21,19 @@ test('the first two spells are free. All further learning needs the correct trai
   place(p,{x:60,z:60});learn(6)
   place(p,wrong);learn(6,wrong)
   place(p,npc);p.combat=4;learn(6);p.combat=0
-  for(const id of [3,-1,11,{},'2',null,2.1])learn(id)
+  p.level=2;for(const id of [6,-1,10,11,{},'2',null,2.1])learn(id);p.level=1
   assert.deepEqual(p.learned,[0,1])
-  learn(6);learn(2);learn(2)
-  assert.deepEqual(p.learned,[0,1,2,6]);assert.equal(p.coins,24)
+  learn(3);learn(2);learn(2)
+  assert.deepEqual(p.learned,[0,1,2,3]);assert.equal(p.coins,24,'the first four are free')
   assert.deepEqual(p.bar,startingBar())
-  send(p,'bind',{slot:4,action:'s:6'})
+  send(p,'bind',{slot:4,action:'s:3'})
   p.level=9;p.coins=0;learn(9);assert(!p.learned.includes(9))
   p.coins=500
   for(let id=2;id<10;id++){learn(id);learn(id)}
-  assert.equal(p.coins,500-spellbooks[c].reduce((n,s)=>n+s.price,0))
+  assert.equal(p.coins,500-spells.slice(0,10).reduce((n,s)=>n+s.ranks[0].price,0))
   const saved=attach(JSON.parse(serialize(p)),'new',()=>{})
-  assert.deepEqual(saved.learned,spellbooks[c].map(s=>s.id));assert.equal(saved.bar[4],'s:6')
+  assert.deepEqual(saved.learned,spells.slice(0,10).map(s=>s.id));assert.equal(saved.bar[4],'s:3')
  }
-})
-test('one-time migration clears unearned legacy defaults, retaining custom placement and eligible learned spells',()=>{
- const old=newCharacter('Rim',2,1);delete old.learned
- old.bar=['s:0','s:1','s:2','s:6','s:3','s:4','i:potion','i:focus','s:5']
- assert.deepEqual(attach(old,'p',()=>{}).bar,startingBar())
- old.bar=['i:bread','s:0','s:1','s:9','s:3','s:4','s:6','s:6','s:2']
- old.learned=[9,2,2,6,40,'3']
- const q=attach(old,'p',()=>{})
- assert.deepEqual(q.learned,[0,1,2,6]);assert.deepEqual(q.bar,['i:bread','s:0','s:1','','','','s:6','s:6','s:2'])
 })
 test('personal loot enforces distance, ownership, death generation and expiry. Quest items use no slots',()=>{
  const {add,mob,tick,send,place,realm,messages}=fixture(),p=add(),other=add('Vale')

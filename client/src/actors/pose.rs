@@ -5,6 +5,99 @@ use crate::content::Rig;
 use glam::{Mat4, Vec3, vec3};
 use std::f32::consts::PI;
 pub const JOINTS: usize = 30;
+
+/// Heroic proportions. Bodies, clothes, hair and armour are sculpted in one
+/// bind pose. Scaling each bone about its own joint dresses them all alike.
+pub struct Build {
+    /// Length of a leg against the sculpted one.
+    pub leg: f32,
+    /// Girth of each part against the sculpted one.
+    pub thigh: Vec3,
+    pub shin: Vec3,
+    pub boot: Vec3,
+    pub hips: Vec3,
+    pub chest: Vec3,
+    pub arm: Vec3,
+    pub forearm: Vec3,
+    pub hand: f32,
+    /// A face taller than it is wide.
+    pub head: Vec3,
+    /// Space between the collar and the jaw.
+    pub neck: f32,
+    /// From the breastbone to the ball of the shoulder.
+    pub shoulder: f32,
+    /// How far a free hand hangs in towards the thigh.
+    pub tuck: f32,
+}
+const STRONG: Build = Build {
+    leg: 1.14,
+    thigh: vec3(0.98, 1., 1.),
+    shin: vec3(0.88, 1., 0.91),
+    boot: vec3(0.97, 1., 0.99),
+    hips: vec3(1., 1., 1.03),
+    chest: vec3(1.03, 1., 1.07),
+    arm: vec3(0.86, 1., 0.91),
+    forearm: vec3(0.89, 1., 0.9),
+    hand: 1.01,
+    head: vec3(0.69, 0.71, 0.705),
+    neck: -0.018,
+    shoulder: 0.256,
+    tuck: 0.052,
+};
+const FINE: Build = Build {
+    leg: 1.14,
+    thigh: vec3(1.02, 1., 1.03),
+    shin: vec3(0.94, 1., 0.96),
+    boot: vec3(0.99, 1., 0.99),
+    hips: vec3(1.04, 1., 1.05),
+    chest: vec3(1., 1., 1.06),
+    arm: vec3(0.92, 1., 0.98),
+    forearm: vec3(0.93, 1., 0.94),
+    hand: 0.94,
+    head: vec3(0.695, 0.705, 0.71),
+    neck: -0.022,
+    shoulder: 0.238,
+    tuck: 0.022,
+};
+const FOE: Build = Build {
+    thigh: vec3(1.24, 1., 1.2),
+    shin: vec3(1.2, 1., 1.16),
+    boot: vec3(1.2, 1., 1.12),
+    hips: vec3(1.04, 1., 1.06),
+    chest: vec3(1.08, 1., 1.14),
+    arm: vec3(1.02, 1., 1.06),
+    forearm: vec3(1.18, 1., 1.16),
+    hand: 1.16,
+    shoulder: 0.33,
+    tuck: 0.,
+    head: vec3(0.76, 0.78, 0.77),
+    ..STRONG
+};
+/// The people of the towns share both bodies and carry the head closer to
+/// the shoulders, above their collars and scarves.
+const FOLK: Build = Build {
+    neck: -0.021,
+    ..STRONG
+};
+const FOLK_FINE: Build = Build {
+    neck: -0.026,
+    ..FINE
+};
+impl Build {
+    pub fn of(rig: &Rig, foe: bool) -> &'static Build {
+        if foe {
+            &FOE
+        } else if !rig.job.is_empty() && rig.fine {
+            &FOLK_FINE
+        } else if !rig.job.is_empty() {
+            &FOLK
+        } else if rig.fine {
+            &FINE
+        } else {
+            &STRONG
+        }
+    }
+}
 pub type Pose = [Mat4; JOINTS];
 pub fn tr(x: f32, y: f32, z: f32) -> Mat4 {
     Mat4::from_translation(vec3(x, y, z))
@@ -25,7 +118,7 @@ pub fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let k = ((x - a) / (b - a)).clamp(0., 1.);
     k * k * (3. - 2. * k)
 }
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
+pub(super) fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 pub(super) fn frame(start: Vec3, end: Vec3) -> Mat4 {
@@ -78,6 +171,11 @@ pub struct Motion {
     pub phase: f32,
     pub speed: f32,
     pub slow: f32,
+    /// 1 while walking backwards.
+    pub back: f32,
+    /// How far the shoulders turn back to where the hero looks while the
+    /// legs run sideways.
+    pub twist: f32,
     pub ground: [f32; 2],
     pub hooves: [f32; 4],
     pub span: f32,
@@ -93,8 +191,14 @@ pub struct Motion {
     pub land: f32,
     pub mounted: bool,
     pub fighting: bool,
+    /// 0 holds the weapon ready, 1 carries it on the back.
+    pub sheathed: f32,
     pub work: Option<super::trades::Activity>,
     pub portrait: bool,
+    /// 1 with the muzzle in the grass.
+    pub feed: f32,
+    /// 1 when a pet sits down or a cow lies in the pasture.
+    pub rest: f32,
 }
 struct Action {
     unarmed: bool,
@@ -174,31 +278,33 @@ impl Action {
         if !job.is_empty() && class != 4 {
             match job {
                 "keeper" | "captain" | "ferry" if lead => {
-                    x -= 0.055;
-                    y = 0.052 + 0.014 * weight;
-                    z = 0.297 + 0.017 * roll;
-                    pitch = -0.034;
-                    tilt = 0.032;
+                    // The foot of the staff stands on the ground beside the boot.
+                    x = -0.455 * width - 0.045;
+                    y = 0.055;
+                    z = 0.205;
+                    pitch = -0.02;
+                    tilt = 0.03;
                 }
                 "smith" if lead => {
-                    let cycle = (t * 0.68).fract();
-                    let hammer = smooth(0.08, 0.64, cycle) * (1. - smooth(0.67, 0.863, cycle))
-                        + 0.07 * smooth(0.863, 0.92, cycle) * (1. - smooth(0.92, 1., cycle));
-                    x = -0.524;
-                    y = 0.021 + 0.408 * hammer;
-                    z = 0.361 - 0.122 * hammer;
-                    pitch = 0.982 - 1.6 * hammer;
-                    tilt = 0.12;
+                    // The hammer hangs at the full length of the arm.
+                    x = -0.4 * width - 0.03;
+                    y = -0.115;
+                    z = 0.105;
+                    pitch = 1.86 + 0.02 * roll;
+                    tilt = 0.06;
                 }
                 "scholar" => {
-                    x = if lead { -0.185 } else { 0.098 };
-                    y = 0.177
-                        + if lead {
-                            0.169 + 0.024 * (t * 3.4).sin()
-                        } else {
-                            0.009 * weight
-                        };
-                    z = 0.433 + if lead { 0.018 * (t * 4.3).cos() } else { 0.048 };
+                    x = if lead { -0.152 } else { 0.092 };
+                    y = if lead {
+                        0.235 + 0.012 * (t * 3.4).sin() * gesture
+                    } else {
+                        0.128
+                    };
+                    z = if lead {
+                        0.352 + 0.009 * (t * 4.3).cos() * gesture
+                    } else {
+                        0.33
+                    };
                     if lead {
                         yaw = 0.26;
                         pitch = 0.15;
@@ -207,39 +313,29 @@ impl Action {
                         tilt = 0.
                     }
                 }
-                "keeper" => {
-                    x = 0.352;
-                    y = 0.019 + 0.08 * gesture;
-                    z = 0.31
-                }
                 "vendor" if lead => {
-                    x = -0.521;
-                    y = -0.052 + 0.023 * gesture;
-                    z = 0.174
+                    x = -0.455 * width - 0.02;
+                    y = 0.012 + 0.006 * roll;
+                    z = 0.2;
                 }
-                "herbalist" => {
-                    x = side * (0.327 + 0.064 * weight);
-                    y = if lead { 0.102 + 0.047 * gesture } else { 0.029 };
-                    z = 0.285 + 0.061 * gesture;
-                    tilt = side * 0.169
+                "herbalist" if lead => {
+                    x = -0.2;
+                    y = 0.128 + 0.006 * roll;
+                    z = 0.27;
+                    tilt = -0.16;
+                    pitch = 0.1;
                 }
                 "miller" if lead => {
-                    x = -0.364;
-                    y = 0.038 + 0.156 * gesture;
-                    z = 0.343;
-                    tilt = 0.412 * weight;
-                    pitch = 0.438 * gesture
-                }
-                "captain" | "vendor" | "ferry" | "smith" => {
-                    x = 0.36 * width;
-                    z = 0.181;
-                    y = -0.034;
-                    tilt = -0.62
+                    x = -0.262;
+                    y = 0.092 + 0.008 * roll;
+                    z = 0.248;
+                    tilt = 0.12;
+                    pitch = -0.2;
                 }
                 _ => {}
             }
             return Hand {
-                p: vec3(x * 0.89, y + 0.008 * (t * 2.169).sin(), z),
+                p: vec3(x, y + 0.006 * (t * 2.169).sin(), z),
                 pitch,
                 yaw,
                 tilt,
@@ -461,6 +557,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         ..
     } = m;
     let job = model.job.as_str();
+    let build = Build::of(model, class == 4);
     let caster = matches!(job, "spectre" | "cantor");
     let mut b = [Mat4::IDENTITY; JOINTS];
     let stride = (phase + 0.89).cos();
@@ -471,7 +568,10 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     let air = smooth(0., 0.22, jump) * (1. - smooth(0.48, 0.75, jump));
     let landing = (m.land * PI).sin();
     let progress = if cast > 0. { 1. - cast } else { 0. };
-    let weight = (t * 0.86).sin();
+    let leisure = super::leisure::Leisure::of(model, m, unarmed && class != 4);
+    let calm = leisure.share;
+    let hip = leisure.weight * calm;
+    let weight = (t * 0.86).sin() * (1. - calm);
     let roll = (t * 1.51).sin();
     let archery = super::combat::Archery::new(m);
     let shooting = class == 3 && job.is_empty() && !unarmed && !mounted && m.work.is_none();
@@ -499,9 +599,8 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         0.
     } else {
         match job {
-            "scholar" => 0.31,
-            "herbalist" => 0.087,
-            "smith" => 0.093 - 0.045 * (t * 3.745).sin(),
+            "scholar" if model.stand == "read" => 0.29,
+            "herbalist" => 0.05,
             _ => 0.,
         }
     };
@@ -518,7 +617,9 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         } else {
             0.
         };
-    let hips = super::stride::pelvis(m, model, weight, bob);
+    // The pelvis rides out over the standing leg and drops on the other side.
+    let hips = super::stride::pelvis(m, model, build, weight, bob)
+        * tr(0.047 * hip, 0.002 * calm, -0.006 * calm);
     let yaw = if mounted {
         0.
     } else if !job.is_empty() {
@@ -541,20 +642,23 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     };
     b[0] = hips
         * ry(-0.122 * wave - 0.083 * idle + yaw * 0.61 + turn * 0.35 + job_turn * 0.44)
-        * rz(0.048 * wave + 0.026 * weight);
+        * ry(-0.09 * hip)
+        * rz(0.048 * wave + 0.026 * weight + 0.078 * hip)
+        * Mat4::from_scale(build.hips);
     b[1] = hips
-        * ry(0.152 * wave + 0.049 * idle + yaw + turn + 0.27 * gaze + job_turn)
-        * rx(0.204 * travel * (1. - 0.68 * m.slow)
+        * ry(0.152 * wave + 0.049 * idle + yaw + turn + 0.27 * gaze + job_turn + 0.5 * m.twist)
+        * rx(0.204 * travel * (1. - 0.68 * m.slow) * (1. - 1.35 * m.back)
             + 0.016 * breath
             + 0.044 * ready
             + 0.421 * work
             + 0.107 * air
             + 0.12 * landing
             + 0.088 * thrust
-            + 0.08 * look)
-        * rz(-0.055 * wave - 0.025 * weight + 0.047 * pull);
+            + 0.08 * look
+            - 0.036 * calm)
+        * rz(-0.055 * wave - 0.025 * weight + 0.047 * pull - 0.046 * hip);
     b[2] = b[1]
-        * tr(0., 0.594 + 0.006 * breath, 0.021)
+        * tr(0., 0.594 + build.neck + 0.006 * breath, 0.021)
         * ry(-0.14 * wave
             + 0.075 * (t * 0.718).sin()
             + if job.is_empty() || class == 4 {
@@ -564,16 +668,19 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             }
             - job_turn * 0.627
             - turn * 0.87
-            - yaw * 0.84)
+            - yaw * 0.84
+            + 0.42 * m.twist
+            + 0.05 * hip)
         * rx(-0.142 * travel * (1. - 0.68 * m.slow)
             + 0.024 * idle
             + 0.157 * work
             + 0.07 * air
             + look
             + 0.045 * thrust
+            + 0.022 * calm
             - (m.elevation + 0.182) * aim)
-        * rz(0.027 * roll)
-        * scale(if class == 4 { 0.973 } else { 0.902 });
+        * rz(0.027 * roll * (1. - 0.6 * calm) + (0.035 + 0.045 * leisure.nod) * hip)
+        * Mat4::from_scale(build.head);
     let action = Action {
         unarmed,
         class,
@@ -629,6 +736,23 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
                 hand.pitch -= ease * 0.226;
             }
         }
+        // Reach over the shoulder to draw or put away.
+        let over = (m.sheathed * PI).sin();
+        if over > 0.01 && m.work.is_none() && !mounted && (i == 0 || matches!(class, 0 | 1 | 5)) {
+            let at = vec3(side * 0.236, 0.561, -0.047);
+            hand.p = hand.p.lerp(at, over * over);
+        }
+        // An empty hand hangs beside the thigh and swings out for a fight.
+        let empty = unarmed || i == 1 && class != 0 && class != 5 && job.is_empty();
+        if empty && !mounted && m.work.is_none() && model.carry.is_empty() {
+            hand.p.x -= side * build.tuck * (1. - 0.6 * ready) * (1. - thrust) * (1. - pull);
+        }
+        // A hand without a tool finds a place of its own.
+        let rest =
+            (calm > 0. && !leisure.busy(model, i)).then(|| leisure.hand(model, build, side, m));
+        if let Some(rest) = &rest {
+            hand.p = hand.p.lerp(rest.wrist, calm);
+        }
         let mut handle = ry(hand.yaw) * rz(hand.tilt) * rx(hand.pitch);
         let bow_grip = if shooting {
             archery.hands(i, b[1].inverse() * hips, &mut hand.p, &mut handle)
@@ -642,11 +766,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         } else if job.is_empty() {
             !unarmed && (i == 0 || class <= 1 || class == 5)
         } else {
-            i == 0
-                && matches!(
-                    job,
-                    "keeper" | "captain" | "smith" | "miller" | "scholar" | "herbalist" | "ferry"
-                )
+            i == 0 && leisure.busy(model, i) && job != "vendor"
         };
         let contact = if mounted {
             b[1].inverse()
@@ -683,7 +803,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         let reach_forward = smooth(0.135, 0.63, hand.p.z);
         let rise = smooth(0.273, 0.815, hand.p.y);
         let shoulder = vec3(
-            side * (if class == 4 { 0.30 } else { 0.264 } * model.width - 0.021 * reach_forward),
+            side * (build.shoulder * model.width - 0.021 * reach_forward),
             0.412 + 0.006 * breath + 0.046 * rise + 0.011 * side * wave - 0.009 * weight * side,
             0.048 * reach_forward + side * 0.024 * wave,
         );
@@ -709,6 +829,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
                 0.
             })
         };
+        let spread = rest.as_ref().map_or(spread, |r| lerp(spread, r.open, calm));
         let (mut upper, mut lower, mut wrist) = reach(shoulder, hand.p, side, spread);
         if let Some(activity) = m.work {
             // The centre of the tool stays fixed even for a precision
@@ -730,10 +851,11 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
                 grasp = Some(rotation);
             }
         }
-        b[arm] = b[1] * upper * Mat4::from_scale(vec3(0.88, 1., 0.94));
-        b[arm + 1] = b[1] * lower;
+        b[arm] = b[1] * upper * Mat4::from_scale(build.arm);
+        b[arm + 1] = b[1] * lower * Mat4::from_scale(build.forearm);
         let resting = (unarmed
             || class != 0 && i == 1 && job.is_empty()
+            || rest.is_some()
             || job == "courier"
             || !model.carry.is_empty() && i == 1)
             && !mounted
@@ -749,8 +871,13 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             let (_, rotation, _) = aligned.to_scale_rotation_translation();
             let neutral =
                 glam::Quat::from_rotation_y(side * 0.374) * glam::Quat::from_rotation_x(-0.122);
-            Mat4::from_translation(wrist)
-                * Mat4::from_quat(neutral.slerp(rotation, 0.49 + 0.43 * travel))
+            let mut turn = neutral.slerp(rotation, 0.49 + 0.43 * travel);
+            if let Some(rest) = &rest {
+                let (_, along, _) = lower.to_scale_rotation_translation();
+                let (_, own, _) = rest.palm.to_scale_rotation_translation();
+                turn = turn.slerp(along * own, calm);
+            }
+            Mat4::from_translation(wrist) * Mat4::from_quat(turn)
         } else {
             let turn = hand.yaw.clamp(-0.7, 0.7) * 0.46;
             Mat4::from_translation(wrist)
@@ -758,7 +885,13 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
                 * rz(hand.tilt * 0.45)
                 * rx(-0.11 + 0.33 * hand.pitch)
         };
-        b[arm + 2] = b[1] * palm;
+        // A larger fist grows around whatever it holds.
+        let center = palm_center(i);
+        b[arm + 2] = b[1]
+            * palm
+            * Mat4::from_translation(center)
+            * scale(build.hand)
+            * Mat4::from_translation(-center);
         // Two flexion joints close the fingers progressively. A caster
         // opens the free hand on release and the rider holds the reins.
         let curl = if mounted || m.work.is_some() {
@@ -769,6 +902,8 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             1.
         } else if i == 1 && !unarmed && class != 0 && job.is_empty() {
             0.479 + 0.162 * travel - 0.387 * thrust
+        } else if let Some(rest) = &rest {
+            rest.curl
         } else if resting {
             0.36 + 0.061 * roll + 0.331 * travel + 0.302 * ready
         } else if i == 1 && class != 0 {
@@ -797,8 +932,12 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             ready,
             landing,
             caster,
+            ease: {
+                let (p, heel, toes) = leisure.foot(side, model.fine);
+                (p, heel, toes, calm)
+            },
         }
-        .solve(&mut b, model, m, i);
+        .solve(&mut b, model, build, m, i);
     }
     // Keep the yoke against the shoulders while the hem trails behind.
     b[23] = b[1] * tr(0., 0.483, -0.099) * rx(0.027);
@@ -835,5 +974,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     if shooting {
         archery.string(&mut b);
     }
+    // Every joint that hangs from the ribs is placed. Fill the chest last.
+    b[1] *= Mat4::from_scale(build.chest);
     b
 }

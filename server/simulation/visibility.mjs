@@ -59,8 +59,9 @@ export class Visibility{
     const dx=p.x-a.x,dz=p.z-a.z
     if(dx*dx+dz*dz>=sight*sight)continue
     data??=[a.id,a.type,round(a.x),round(a.z),round(a.angle),a.hp,+a.walk,a.victim,a.cast,a.root>0,a.stun>0]
-    const mark=a.marks.get(p.id)
-    visible.push(mark?[...data,mark.count]:data)
+    // Only its author sees how long a wound will last.
+    const own=a.hexes.filter(h=>h.p===p)
+    visible.push(own.length||a.slow||a.weak?[...data,own.map(h=>[h.k,Math.ceil(h.left)]),(a.slow>0)+2*(a.weak>0)]:data)
    }
   }
   return out

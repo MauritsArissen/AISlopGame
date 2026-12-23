@@ -6,7 +6,7 @@ use crate::{
 };
 use serde_json::json;
 
-fn compatible(item: &Item, p: &Hero) -> bool {
+pub(super) fn compatible(item: &Item, p: &Hero) -> bool {
     item.c.is_none_or(|c| c == p.c)
 }
 pub(super) fn usable(item: &Item) -> bool {
@@ -59,7 +59,29 @@ pub(super) fn bonus(item: &Item) -> String {
 pub(super) fn price(item: &Item, ordered: bool) -> u32 {
     (item.price * if ordered { 80 } else { 45 } / 100).max(1)
 }
-fn info(r: &Rules, item: &Item, ordered: bool) -> String {
+/// What the numbers do when this piece replaces the one you wear.
+fn change(r: &Rules, item: &Item, p: &Hero) -> Option<String> {
+    if item.slot.is_empty() || !compatible(item, p) {
+        return None;
+    }
+    let id = r.items.iter().find(|(_, it)| std::ptr::eq(*it, item))?.0;
+    let mut gear = p.gear.clone();
+    let worn = gear.insert(item.slot.clone(), id.clone());
+    if worn.as_ref() == Some(id) {
+        return Some("You are wearing this".into());
+    }
+    let (old, new) = (r.outfit(&p.gear), r.outfit(&gear));
+    let names = ["health", "Str", "armor", "slots", "Agi", "Int"];
+    let steps: Vec<_> = names
+        .iter()
+        .zip(old.iter().zip(&new))
+        .filter(|(_, (a, b))| a != b)
+        .map(|(name, (a, b))| format!("{:+} {name}", *b as i32 - *a as i32))
+        .collect();
+    let worn = worn.map_or("an empty slot", |id| r.items[&id].name.as_str());
+    (!steps.is_empty()).then(|| format!("Against {worn}:  {}", steps.join("   ")))
+}
+pub(super) fn info(r: &Rules, item: &Item, ordered: bool, p: Option<&Hero>) -> String {
     let mut lines = vec![format!("{}  ·  {}", r.qualities[item.q], item_kind(item))];
     let points = bonus(item);
     if !points.is_empty() {
@@ -73,6 +95,9 @@ fn info(r: &Rules, item: &Item, ordered: bool) -> String {
     }
     if !item.note.is_empty() {
         lines.push(item.note.clone())
+    }
+    if let Some(change) = p.and_then(|p| change(r, item, p)) {
+        lines.push(change)
     }
     if item.price > 0 {
         lines.push(format!(
@@ -99,163 +124,71 @@ fn gap(ui: &Ink, p: Pos2, title: &str, value: u32, old: u32, new: u32) {
 }
 impl Hud {
     pub fn item_tip(&self, ui: &mut Ink, rect: Rect, item: &Item) {
-        self.sale_tip(ui, rect, item, false)
-    }
-    fn sale_tip(&self, ui: &mut Ink, rect: Rect, item: &Item, ordered: bool) {
         if ui.under(rect) {
             ui.hint(
                 rect,
                 &item.name,
-                info(ui.rules, item, ordered),
+                info(ui.rules, item, false, None),
                 hex(&ui.rules.colors[item.q]),
             );
         }
     }
-    pub fn equipment(&mut self, ui: &mut Ink, g: &mut Game) {
-        let (left, right) =
-            super::layout::equipment(ui, &mut g.options, self.panel == Panel::Vault && !self.sell);
+    /// The goods of a merchant or your own things in the vault.
+    pub(super) fn goods(&mut self, ui: &mut Ink, g: &mut Game) {
+        let base = super::layout::side(ui.screen, 581., 622.);
+        let right = super::layout::pane(ui, &mut g.options, super::layout::GOODS, base, 581.);
         let r = ui.rules;
-        let p = &g.snapshot.me;
-        let shop = self.panel == Panel::Shop;
-        let vault = self.panel == Panel::Vault;
-        let vendor = shop || vault;
-        let (buying, withdraw) = (shop && !self.sell, vault && !self.sell);
-        let title = if buying {
-            "Buy goods"
-        } else if withdraw {
-            "Withdraw"
-        } else if shop {
-            "Sell goods"
-        } else if vault {
-            "Deposit"
-        } else {
-            "Bags"
-        };
+        let buying = self.panel == Panel::Shop;
         let npc = r.npc(&self.npc);
         ui.panel(right);
         let a = right.min;
+        let title = if buying { "Goods" } else { "Vault" };
         ui.title(a + v(25., 34.), LEFT, title, 24., GOLD);
-        if !vendor
-            && ui.button(
-                box_at(a.x + 129., a.y + 17., 149., 35.),
-                "Item guide  [I]",
-                false,
-                true,
-            )
-        {
-            let id = if self.item.is_empty() {
-                p.gear.get(&self.selected_slot).cloned().unwrap_or_default()
-            } else {
-                self.item.clone()
-            };
-            self.open(g, Panel::Guide);
-            if r.items.contains_key(&id) {
-                self.guide.jump(id)
-            }
-            return;
+        if let Some(n) = npc {
+            ui.label(a + v(113., 36.), LEFT, &n.name, 16., PALE);
         }
-        ui.label(
-            right.right_top() + v(-75., 34.),
-            RIGHT,
-            format!("{} copper", p.coins),
-            18.,
-            GOLD,
-        );
         if self.close_button(ui, g, right) {
             return;
         }
         let p = &g.snapshot.me;
-        let slots = p.capacity;
         ui.rule(a.x + 12., a.y + 62., right.width() - 24.);
-        if vendor {
-            if ui.button(
-                box_at(a.x + 22., a.y + 76., 158., 34.),
-                if self.sell {
-                    if shop { "Buy" } else { "Withdraw" }
-                } else if shop {
-                    "Sell"
-                } else {
-                    "Deposit"
-                },
-                false,
-                true,
-            ) {
-                self.sell = !self.sell;
-                self.item.clear();
-                self.preview.clear();
-                self.offset = 0;
-            }
-            if ui.button(
-                box_at(a.x + 190., a.y + 76., 170., 34.),
-                "Conversation",
-                false,
-                true,
-            ) {
-                self.open(g, Panel::Talk);
-                return;
-            }
-            if let Some(n) = npc {
-                let junk = p
-                    .inventory
-                    .iter()
-                    .filter(|(id, _)| r.items[*id].junk)
-                    .map(|(id, count)| {
-                        u64::from(*count) * u64::from(price(&r.items[id], n.order == *id))
-                    })
-                    .sum::<u64>();
-                if shop && junk > 0 {
-                    let sale = box_at(a.x + 371., a.y + 76., 189., 34.);
-                    if ui.button(sale, &format!("Sell junk  ·  {junk}c"), false, true) {
-                        g.send(json!({"t":"sellJunk","npc":self.npc}));
-                    }
-                    if ui.under(sale) {
-                        ui.hint(
-                            sale,
-                            "Sell all vendor junk",
-                            "Keeps every usable item, quest find and crafting material.",
-                            GOLD,
-                        );
-                    }
-                } else {
-                    ui.label(right.right_top() + v(-22., 93.), RIGHT, &n.name, 16., PALE);
-                }
-            }
+        if ui.button(
+            box_at(a.x + 22., a.y + 76., 150., 34.),
+            "Conversation",
+            false,
+            true,
+        ) {
+            self.open(g, Panel::Talk);
+            return;
+        }
+        let order = npc.filter(|n| buying && r.items.contains_key(&n.order));
+        if let Some(n) = order {
+            let item = &r.items[&n.order];
+            let wanted = box_at(a.x + 186., a.y + 76., 372., 34.);
+            ui.flat(wanted, alpha(rgb(0x1d4a2c), 120));
+            ui.border(wanted, 1., alpha(GREEN, 150));
+            ui.item(
+                item,
+                box_at(wanted.left() + 4., wanted.top() + 4., 26., 26.),
+            );
+            ui.label(
+                wanted.left_center() + v(38., 0.),
+                LEFT,
+                format!("Wanted  ·  {} for {} copper", item.name, price(item, true)),
+                15.,
+                GREEN,
+            );
+            self.item_tip(ui, wanted, item);
         } else {
-            for (i, (label, x, width)) in [
-                ("All", 23., 60.),
-                ("Pack", 90., 76.),
-                ("Materials", 173., 118.),
-                ("Junk", 298., 66.),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let field = box_at(a.x + x, a.y + 76., width, 34.);
-                if ui.button(field, label, self.page == i, true) {
-                    self.page = i;
-                    self.offset = 0;
-                    self.item.clear();
-                    self.preview.clear();
-                }
-                if i == 2 && ui.under(field) {
-                    ui.hint(
-                        field,
-                        "Reagent roll",
-                        "Materials stack in their own pockets and never take up bag slots.",
-                        AQUA,
-                    );
-                }
-            }
-            let used = p
-                .inventory
-                .keys()
-                .filter(|id| !r.items[*id].material)
-                .count();
             ui.label(
                 right.right_top() + v(-23., 94.),
                 RIGHT,
-                format!("{used} / {slots} bag slots"),
-                16.,
+                if buying {
+                    "Right-click an item in your bag to sell it"
+                } else {
+                    "Right-click moves items between vault and bag"
+                },
+                15.,
                 PALE,
             );
         }
@@ -269,46 +202,28 @@ impl Hud {
             })
             .unwrap_or_default()
         } else {
-            let bag = if withdraw { &p.bank } else { &p.inventory };
-            let mut contents: Vec<_> = bag
-                .iter()
-                .filter(|(id, _)| {
-                    let item = &r.items[*id];
-                    vendor
-                        || match self.page {
-                            1 => !item.material,
-                            2 => item.material,
-                            3 => item.junk,
-                            _ => true,
-                        }
-                })
-                .map(|(id, n)| (id.as_str(), *n))
-                .collect();
+            let mut contents: Vec<_> = p.bank.iter().map(|(id, n)| (id.as_str(), *n)).collect();
             contents
                 .sort_by_key(|(id, _)| (!usable(&r.items[*id]), r.items[*id].slot.is_empty(), *id));
             contents
         };
         if !entries.iter().any(|(id, _)| *id == self.item) {
             self.item.clear();
-            self.preview.clear()
         }
-        // Keep every slot in an equipped pouch on a single page. The vault
-        // can hold many more stacks and can shrink while its last page is open.
-        let cols = if slots > 32 && !buying && !withdraw || entries.len() > 32 {
-            9
-        } else {
-            8
-        };
+        let cols = 8;
         let per_page = cols * 4;
-        self.pages(
-            ui,
-            box_at(a.x + 201., a.y + 17., 157., 34.),
-            entries.len(),
-            per_page,
-        );
+        if entries.len() > per_page {
+            self.pages(
+                ui,
+                box_at(a.x + 350., a.y + 17., 157., 34.),
+                entries.len(),
+                per_page,
+            );
+        } else {
+            self.offset = 0;
+        }
         let pitch = 536. / cols as f32;
         let size = pitch - 7.;
-        let mut hover = None;
         for i in 0..per_page {
             let index = i + self.offset * per_page;
             let rect = box_at(
@@ -317,27 +232,17 @@ impl Hud {
                 size,
                 size,
             );
-            let free = buying
-                || withdraw
-                || index < entries.len()
-                || index < slots
-                || !vendor && self.page == 2;
-            ui.flat(rect, if free { rgb(0x0b111c) } else { rgb(0x161b22) });
-            ui.border(rect, 1., if free { rgb(0x634b36) } else { rgb(0x272b35) });
+            ui.gradient(rect, rgb(0x080c14), rgb(0x141a25), false);
+            ui.border(rect, 1., rgb(0x634b36));
             let Some(&(id, n)) = entries.get(index) else {
-                if !free {
-                    ui.gem(rect.center(), 3., rgb(0x464649));
-                }
                 continue;
             };
             let item = &r.items[id];
-            let ordered = shop && self.sell && npc.is_some_and(|n| n.order == id);
-            let bindable = !vendor && usable(item);
-            let res = ui.sense(rect, bindable);
-            if bindable && res.drag_started_by(egui::PointerButton::Primary) {
-                self.drag_binding = Some(super::bindings::Drag::item(id));
-            }
+            let res = ui.sense(rect, false);
             ui.item(item, rect.shrink(2.));
+            if item.q > 0 {
+                ui.border(rect, 1.6, alpha(hex(&r.colors[item.q]), 205));
+            }
             if buying || n > 1 {
                 let number = if buying {
                     format!("{}c", item.price)
@@ -358,21 +263,28 @@ impl Hud {
                 );
             }
             if res.hovered() {
-                self.sale_tip(ui, rect, item, ordered);
-                hover = Some(id)
+                let foot = if buying {
+                    format!("Right-click to buy for {} copper", item.price)
+                } else {
+                    "Right-click to put it in your bag".into()
+                };
+                let color = hex(&r.colors[item.q]);
+                ui.tip =
+                    Some(Tip::new(&item.name, info(r, item, false, Some(p)), color).foot(foot));
             }
             if res.clicked() {
                 self.item = id.into();
-                self.preview = id.into();
-                self.selected_slot.clear();
+                if !self.preview.is_empty() {
+                    self.preview = if item.slot.is_empty() {
+                        String::new()
+                    } else {
+                        id.into()
+                    };
+                }
             }
-            if res.secondary_clicked() && !vendor && usable(item) {
-                g.send(json!({"t":"use","id":id}));
-                self.item.clear();
-                self.preview.clear()
-            }
-            if ordered {
-                ui.border(rect.expand(2.), 2.4, GREEN);
+            if res.secondary_clicked() {
+                let command = if buying { "buy" } else { "withdraw" };
+                g.send(json!({"t":command,"id":id,"npc":self.npc}));
             }
             if res.hovered() || self.item == id {
                 ui.border(rect.expand(2.), 2.4, GOLD)
@@ -380,7 +292,6 @@ impl Hud {
         }
         ui.rule(a.x + 16., a.y + 400., right.width() - 32.);
         if let Some(item) = r.items.get(&self.item) {
-            let ordered = shop && self.sell && npc.is_some_and(|n| n.order == self.item);
             let pos = a + v(24., 424.);
             ui.item(item, Rect::from_min_size(pos, v(65., 65.)));
             ui.title(
@@ -414,30 +325,7 @@ impl Hud {
                 },
             );
             ui.label(pos + v(83., 57.), LEFT, bonus(item), 16., GREEN);
-            let text = if item.material && !vendor {
-                let recipes = r
-                    .recipes
-                    .iter()
-                    .filter_map(|(id, (_, _, cost, _))| {
-                        cost.contains_key(&self.item)
-                            .then_some(r.items[id].name.as_str())
-                    })
-                    .collect::<Vec<_>>();
-                if recipes.is_empty() {
-                    item.note.clone()
-                } else {
-                    let more = if recipes.len() > 3 {
-                        format!(" and {} more", recipes.len() - 3)
-                    } else {
-                        String::new()
-                    };
-                    format!(
-                        "Used in {}{}",
-                        recipes[..recipes.len().min(3)].join(", "),
-                        more
-                    )
-                }
-            } else if !item.note.is_empty() {
+            let text = if !item.note.is_empty() {
                 item.note.clone()
             } else if !item.slot.is_empty() {
                 if let Some(id) = p.gear.get(&item.slot) {
@@ -446,46 +334,17 @@ impl Hud {
                     format!("{} slot is empty", slot_name(&item.slot))
                 }
             } else {
-                format!("Sells for {} copper", price(item, ordered))
+                format!("Sells for {} copper", price(item, false))
             };
             ui.wrap(pos + v(0., 81.), 514., text, body(16.), PALE);
-            let (cmd, title, allow) = if !item.commission.is_empty()
-                && (!vendor || shop && !buying && item.commission == self.npc)
-            {
-                ("orders", "View guild order".into(), true)
-            } else if item.material && !vendor {
-                ("crafting", "Find recipes".into(), true)
-            } else if buying {
+            let (cmd, title, allow) = if buying {
                 (
                     "buy",
                     format!("Buy  ·  {} copper", item.price),
                     p.coins >= item.price,
                 )
-            } else if shop {
-                (
-                    "sell",
-                    format!(
-                        "{}  ·  {} copper",
-                        if ordered { "Fill order" } else { "Sell" },
-                        price(item, ordered)
-                    ),
-                    true,
-                )
-            } else if withdraw {
-                ("withdraw", "Withdraw".into(), true)
-            } else if vault {
-                ("deposit", "Deposit".into(), true)
             } else {
-                (
-                    "use",
-                    if item.slot.is_empty() {
-                        "Use item"
-                    } else {
-                        "Equip"
-                    }
-                    .into(),
-                    usable(item) && item.level <= p.level && compatible(item, p),
-                )
+                ("withdraw", "Withdraw".into(), true)
             };
             if ui.button(
                 box_at(right.right() - 240., right.bottom() - 66., 216., 43.),
@@ -493,24 +352,7 @@ impl Hud {
                 true,
                 allow,
             ) {
-                if cmd == "orders" {
-                    let key = self.item.clone();
-                    self.open(g, Panel::Guild);
-                    self.page = 0;
-                    self.info = key;
-                    return;
-                }
-                if cmd == "crafting" {
-                    let key = self.item.clone();
-                    self.open(g, Panel::Trades);
-                    self.info = key;
-                    return;
-                }
                 g.send(json!({"t":cmd,"id":self.item,"npc":self.npc}));
-                if cmd == "use" {
-                    self.preview.clear();
-                    self.item.clear()
-                }
             }
             if !self.preview.is_empty() && !item.slot.is_empty() {
                 if ui.button(
@@ -549,15 +391,28 @@ impl Hud {
                 if buying {
                     "Try on an outfit before you buy it."
                 } else {
-                    "Equipment, supplies and materials appear here."
+                    "Whatever you leave here waits in every vault."
                 },
                 16.,
                 MUTED,
             );
         }
-        let id = hover
-            .filter(|id| !r.items[*id].slot.is_empty())
-            .unwrap_or(&self.preview);
+    }
+    /// Your own equipment, and the mirror for anything you try on.
+    pub(super) fn sheet(&mut self, ui: &mut Ink, g: &mut Game) {
+        let mut base = super::layout::side(ui.screen, 551., 622.);
+        if self.panel != Panel::Hero {
+            base = base.translate(v(592., 0.));
+        }
+        let left = super::layout::pane(ui, &mut g.options, super::layout::GEAR, base, 480.);
+        let r = ui.rules;
+        let p = &g.snapshot.me;
+        // Whatever the pointer rests on in the bag is on trial as well.
+        let id = r
+            .items
+            .get(&self.eyeing)
+            .filter(|it| !it.slot.is_empty())
+            .map_or(&self.preview, |_| &self.eyeing);
         let trying = r
             .items
             .get(id)
@@ -572,10 +427,23 @@ impl Hud {
             look.gear.remove("chest");
         }
         ui.panel(left);
+        if self.panel == Panel::Hero {
+            if self.close_button(ui, g, left) {
+                return;
+            }
+        } else if ui.button(
+            box_at(left.right() - 51., left.top() + 16., 34., 32.),
+            "×",
+            false,
+            true,
+        ) {
+            self.preview.clear();
+        }
+        let p = &g.snapshot.me;
         let a = left.min;
         ui.title(a + v(25., 34.), LEFT, &p.name, 24., GOLD);
         ui.title(
-            left.right_top() + v(-25., 35.),
+            left.right_top() + v(-62., 35.),
             RIGHT,
             format!(
                 "{}  ·  {}  ·  {}",

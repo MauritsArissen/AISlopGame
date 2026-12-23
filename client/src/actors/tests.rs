@@ -5,7 +5,10 @@ use super::{
     pose::{Motion, Pose, palm_center},
     trades::{Activity, Trade},
 };
-use crate::{assets::Assets, content::Rules};
+use crate::{
+    assets::Assets,
+    content::{Act, Rules},
+};
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 
@@ -250,32 +253,80 @@ fn a_drawn_arrow_tracks_the_bow_hand_and_string_until_release() {
             );
         }
     }
-    for k in [15, 16, 17, 19, 23, 36, 37, 39] {
-        assert_eq!(combat::launch(k), LOOSE * DURATION);
-    }
-    for k in [18, 38] {
-        assert!(!combat::shot(k));
+    for act in [Act::Strike, Act::Shot, Act::Channel] {
+        assert_eq!(combat::launch(act, 3, 0.), LOOSE * DURATION);
     }
 }
 
 #[test]
-fn gestures_preserve_advanced_spell_slots_and_turn_by_the_short_arc() {
-    use super::combat;
-    for class in 0..4 {
-        for slot in 0..10 {
-            let k = match slot {
-                0..=4 => 5 * class + slot,
-                5 => 20 + class,
-                _ => 24 + class * 4 + slot - 6,
-            };
-            assert_eq!(combat::slot(k), slot);
+fn every_act_leaves_the_hand_in_time_and_turns_by_the_short_arc() {
+    use super::combat::{self, DURATION};
+    let acts = [
+        Act::Strike,
+        Act::Ward,
+        Act::Raise,
+        Act::Leap,
+        Act::Finish,
+        Act::Shot,
+        Act::Channel,
+    ];
+    for stance in 0..8 {
+        for act in acts {
+            assert!(combat::slot(act, stance) < 10);
+            let quick = combat::launch(act, stance, 0.);
+            assert!(quick > 0.1 && quick < DURATION, "{act:?} {stance}");
+            // A spell that was already held up leaves sooner.
+            let held = combat::brace(act, stance);
+            assert!(combat::launch(act, stance, held) < quick);
             let m = Motion {
                 bearing: Some(-3.1),
-                cast: 1. - combat::launch(k) / combat::DURATION,
+                cast: 1. - quick / DURATION,
                 ..Default::default()
             };
             assert!((combat::facing(3.1, m) - 3.1 - 0.083185).abs() < 0.001);
             assert_eq!(combat::facing(3.1, Motion { cast: 0., ..m }), 3.1);
+        }
+    }
+}
+
+#[test]
+fn an_adventurer_at_ease_keeps_both_hands_free_and_both_feet_down() {
+    let rules = Rules::read(&Assets::bundled().unwrap()).unwrap();
+    for class in 0..rules.classes.len() {
+        for style in 0..2 {
+            let mut hero = Look::hero(class, style);
+            hero.gear.insert("weapon".into(), format!("starter{class}"));
+            let pose = |sheathed, fighting| {
+                hero.animate(
+                    &rules,
+                    Motion {
+                        sheathed,
+                        fighting,
+                        ..Default::default()
+                    },
+                )
+            };
+            let (calm, ready) = (pose(1., false), pose(0., true));
+            // Hands hang beside the thighs until the weapon is needed.
+            for j in [5, 8] {
+                let hand = calm[j].transform_point3(palm_center(usize::from(j == 8)));
+                assert!(hand.y < calm[0].w_axis.y + 0.05, "class {class} hand {j}");
+            }
+            assert!(!calm[5].abs_diff_eq(ready[5], 0.05));
+            let lowest = |p: &Pose, j: usize| p[j].w_axis.y;
+            assert!((lowest(&calm, 11) - lowest(&calm, 14)).abs() < 0.09);
+            // Nothing jumps while the weapon travels over the shoulder.
+            let mut last = calm;
+            for i in (0..=60).rev() {
+                let now = pose(i as f32 / 60., false);
+                if i != 30 {
+                    for j in 3..9 {
+                        let moved = now[j].w_axis.distance(last[j].w_axis);
+                        assert!(moved < 0.3, "class {class} joint {j} step {i}: {moved}");
+                    }
+                }
+                last = now;
+            }
         }
     }
 }

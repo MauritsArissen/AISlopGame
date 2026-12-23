@@ -1,110 +1,22 @@
+import {fixture} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixture} from './fixture.mjs'
-import {CLASSES,SKILL_LEVEL} from '../shared/classes.mjs'
+import {attach,serialize} from '../server/simulation/character.mjs'
+import {grant} from '../server/simulation/buffs.mjs'
+import {hurt} from '../server/simulation/impact.mjs'
+import {pathsByClass} from '../shared/spellbook.mjs'
+import {buffs,levelCap,xpFor} from '../shared/classes.mjs'
+import {cells} from '../tools/art/icons.mjs'
 import {dist} from '../shared/world.mjs'
+import {damageTrial,healingTrial} from '../tools/balance.mjs'
 
-function fight(c){
- const f=fixture({mastered:true}),p=f.add('Fable',c),enemy=f.mob('king',0,10)
- p.level=6;p.refresh();p.hp=p.maxHp
+function fight(c,level=18){
+ const f=fixture({mastered:level}),p=f.add('Fable',c),enemy=f.mob('king',0,10)
  const cast=(slot,to=enemy)=>f.send(p,'cast',{slot,target:to.id})
  return {...f,p,enemy,cast}
 }
-test('all basic class lessons validate level and focus and share a global cooldown',()=>{
- for(let c=0;c<CLASSES.length;c++)for(let i=0;i<5;i++){
-  const {p,cast,messages}=fight(c)
-  let [name,cd,cost]=CLASSES[c].skills[i]
-  if(SKILL_LEVEL[i]>1){
-   p.level=1;cast(i);assert.equal(p.cd[i],0,name)
-   p.level=6
-  }
-  if(cost){
-   p.energy=cost-1;cast(i);assert.equal(p.cd[i],0,name);p.energy=100
-  }
-  cast(i)
-  assert.equal(p.cd[i],cd,name);assert(p.gcd>0)
-  assert(messages(p).some(m=>m.type==='cast'&&m.k===(c<4?c*5+i:c*10+i)))
-  cast((i+1)%5)
-  assert.equal(messages(p).filter(m=>m.type==='cast').length,1)
- }
-})
-test('target and range rejection do not spend cooldowns',()=>{
- const {p,enemy,cast}=fight(1)
- cast(0,{id:'missing'});assert.equal(p.gcd,0)
- const mana=p.energy;enemy.z=-29;cast(1);assert.equal(p.energy,mana)
- enemy.z=9;enemy.hp=0;cast(0);assert.equal(p.gcd,0)
-})
-test('Sunwarden stores blocked hits, converts them to health and interrupts nearby wind-ups',()=>{
- const {p,enemy,cast,tick}=fight(0)
- enemy.z=11;enemy.cd=0;enemy.threat.set(p.id,1)
- cast(1);const hp=p.hp,barrier=p.barrier;tick(.7)
- assert.equal(p.hp,hp);assert(p.barrier<barrier);assert.equal(p.charge,1)
- p.hp-=42;cast(0);assert.equal(p.charge,0);assert(p.hp>hp-42)
- tick(.7);enemy.cast={x:p.x,z:p.z,left:1,radius:5}
- cast(3);assert.equal(enemy.cast,null);assert.equal(enemy.victim,p.id)
- assert(enemy.taunt>=5.9)
- tick(.7);cast(4);assert.equal(p.charge,3)
-})
-test('Oathchain pulls small foes and only marks a boss',()=>{
- const {p,enemy,cast,tick,mob}=fight(0)
- const wolf=mob('wolf',0,3)
- cast(2,wolf);assert(dist(p,wolf)<2);assert.equal(wolf.victim,p.id)
- const other=fight(0);other.enemy.z=1;other.cast(2)
- assert.equal(other.enemy.z,1);assert.equal(other.p.charge,1)
-})
-test('Riftweaver consumes personal stars, splashes neighbors, rewinds and echoes',()=>{
- const {p,enemy,cast,tick,mob,add,send}=fight(1)
- const neighbor=mob('guard',1,10)
- const other=add('Silver',1)
- cast(0);send(other,'cast',{slot:0,target:enemy.id})
- tick(1.5);cast(0);tick(1.5)
- assert.equal(enemy.marks.get(p.id).count,2)
- const life=enemy.hp
- cast(1)
- assert(!enemy.marks.has(p.id));assert.equal(enemy.marks.get(other.id).count,1)
- assert(enemy.hp<life-p.spellPower*3);assert(neighbor.hp<neighbor.maxHp)
- tick(.7);cast(4)
- assert.equal(p.echoes,3);assert.equal(p.cd[1],0)
- tick(.7);cast(0)
- assert.equal(enemy.marks.get(p.id).count,2);assert.equal(p.echoes,2)
-})
-test('Afterimage stuns foes and Event Horizon pulls them into the center',()=>{
- const {p,cast,tick,mob,enemy}=fight(1)
- const near=mob('guard',1,12),to=mob('guard',-5,10)
- cast(2);assert(near.stun>=2);assert(p.z>19)
- tick(.7);cast(3)
- assert(dist(to,enemy)<1.1);assert.equal(to.marks.get(p.id).count,2)
-})
-test('Thornkeeper healing, pet, roots and party revival respect group range',()=>{
- const {p,cast,tick,add,join,enemy}=fight(2)
- const ally=add('Leyla'),other=add('Dara')
- join(p,ally);ally.hp=10;other.hp=1;ally.combat=9
- cast(0);assert(ally.hp>10);assert.equal(other.hp,1)
- tick(.7);const hp=ally.hp
- cast(1,ally);assert(ally.hp>hp)
- tick(.7);cast(2);assert(p.pet)
- const life=enemy.hp
- tick(.85);assert(enemy.hp<life)
- cast(3);assert(enemy.root>0)
- tick(.7);ally.hp=0;ally.dead=4;other.hp=0
- p.energy=100;cast(4);tick(.1)
- assert(ally.hp>0);assert.equal(ally.dead,0);assert.equal(other.hp,0)
- tick(16);assert.equal(p.pet,null)
-})
-test('Stormstrider rides Tailwind, chains without marks, roots, resets and pulses five times',()=>{
- const {p,cast,tick,mob,enemy,messages}=fight(3)
- const a=mob('guard',1,10),b=mob('guard',-1,10)
- p.dx=.7;p.moveTime=.2;tick(.05);p.energy=60
- cast(0);assert.equal(p.energy,58);assert(p.buffs.tailwind);assert(!enemy.marks.has(p.id))
- tick(.7);cast(1);assert(!enemy.marks.has(p.id))
- assert(a.hp<a.maxHp&&b.hp<b.maxHp)
- tick(.7);cast(2);assert(enemy.root&&a.root&&b.root)
- tick(.7);cast(3);assert(p.haste>0);assert.equal(p.cd[1],0)
- tick(.7);p.energy=100;cast(4);tick(5.1)
- assert.equal(messages(p).filter(m=>m.type==='storm').length,5)
-})
 test('telegraphed hits can be dodged, legendary rescue only fires once, death has a timer',()=>{
- const {p,tick,enemy,send}=fight(0)
+ const {p,tick,enemy,send}=fight(0,6)
  enemy.next=0;enemy.cd=20;tick(.1)
  assert(enemy.cast&&enemy.cast.left>1)
  const hp=p.hp;p.z+=8.5;tick(enemy.cast.left+.1);assert(!enemy.cast);assert.equal(p.hp,hp)
@@ -123,6 +35,79 @@ test('no kill credit for a bystander who only pulled aggro and respawn clears co
  a.hp=1;send(fighter,'cast',{slot:0,target:a.id})
  assert.equal(bystander.kills,0);assert.equal(fighter.kills,1)
  a.root=4;a.taunt=5;tick(22.2)
- assert.equal(a.hp,a.maxHp);assert.equal(a.root,0);assert.equal(a.taunt,0)
+ assert.equal(a.hp,a.maxHp);assert.equal(a.root,0);assert.equal(a.taunt,0);assert(!a.hexes.length)
 })
-
+test('a pursued healer draws attention and a guardian holds it',()=>{
+ const {p,enemy,cast,add,join,place,realm,send,tick}=fight(0),leaf=add('Leaf',2)
+ join(p,leaf);place(leaf,{x:2,z:14});enemy.cd=enemy.next=1e3
+ p.crit=leaf.crit=-9
+ cast(0);const mine=enemy.threat.get(p.id)
+ p.hp=20;send(leaf,'cast',{slot:leaf.kit.find(s=>s.key==='mothlight').id,target:p.id})
+ assert(enemy.threat.get(leaf.id)>0&&enemy.threat.get(leaf.id)<mine)
+ enemy.threat.set(leaf.id,9e5);tick(.1);assert.equal(enemy.victim,leaf.id)
+ p.gcd=0;cast(p.kit.find(s=>s.key==='oathchain').id);tick(.1);assert.equal(enemy.victim,p.id)
+ assert(realm.players.size===2)
+})
+test('Ghostwing and Violet Cloak let every blow through until they fade',()=>{
+ for(const [c,key,buff] of [[3,'ghostwing','ghost'],[4,'cloak','cloak']]){
+  const {p,enemy,cast,realm,tick,messages}=fight(c),hp=p.hp
+  enemy.cd=enemy.next=1e3
+  cast(p.kit.find(s=>s.key===key).id,p);assert(p.buffs[buff])
+  hurt(realm,enemy,p);hurt(realm,enemy,p)
+  assert.equal(p.hp,hp);assert.equal(messages(p).filter(m=>m.type==='evade').length,2)
+  p.combat=99;tick(5.1);assert(!p.buffs[buff]);hurt(realm,enemy,p);assert(p.hp<hp)
+ }
+})
+test('resources gather in a fight and drift away outside one',()=>{
+ const {p,enemy,cast,tick}=fight(4);enemy.cd=enemy.next=1e3
+ for(let i=0;i<7;i++){p.gcd=0;cast(0)}
+ assert.equal(p.charge,5)
+ tick(5);assert.equal(p.charge,5);p.combat=0;enemy.hp=0;enemy.recover=99
+ tick(4.2);assert.equal(p.charge,4);tick(16.5);assert.equal(p.charge,0)
+})
+test('a wolf stays by its hero, follows the last quarry and ends with its owner',()=>{
+ const {p,enemy,cast,tick,place,realm}=fight(2),id=p.kit.find(s=>s.key==='wolf').id
+ enemy.cd=enemy.next=1e3
+ cast(id,p);p.gcd=0;cast(0);tick(1)
+ const hp=enemy.hp;tick(2);assert(enemy.hp<hp)
+ place(p,{x:0,z:40});enemy.hp=0;enemy.recover=99;tick(4);assert(dist(p.pet,p)<4)
+ hurt(realm,{...enemy,hp:1,damage:1e6,name:'Storm'},p);assert(!p.hp&&!p.pet)
+})
+test('herbal buffs survive reconnect with elapsed time, combat effects do not',()=>{
+ const {p,send,tick,realm}=fight(2)
+ p.inventory.sap=1;send(p,'use',{id:'sap'});assert(p.buffs.sap)
+ grant(realm,p,'bark',9,{taken:.7})
+ const state=attach(JSON.parse(serialize(p,5000)),'new',()=>{},12000)
+ assert.equal(state.buffs.sap,293);assert(!state.buffs.bark)
+ grant(realm,p,'silence',1);send(p,'cast',{slot:2,target:p.id});assert(!p.buffs.lily)
+ tick(1.1);assert.equal(p.buffs.silence,undefined)
+ for(const buff of Object.values(buffs)){
+  const count=cells(buff.sheet??'heroics')
+  assert(Number.isInteger(buff.icon)&&buff.icon>=0&&buff.icon<count,'Invalid buff icon for '+buff.name)
+ }
+})
+test('old hunting grounds yield diminishing XP and progression starts slower',()=>{
+ assert(xpFor(1)>=400)
+ const {p,mob,cast}=fight(3,8)
+ const e=mob('wolf',0,8);e.hp=1;cast(0,e);assert(!e.hp&&p.xp<5)
+})
+// The numbers are allowed to move. Leaving somebody behind is not.
+test('damage dealers stay within reach of each other and guardians outlast them',()=>{
+ const rows=[]
+ for(const [c,pair] of pathsByClass.entries())for(const {spec,role,name} of pair){
+  const {dps,p}=damageTrial(c,spec,{seconds:90})
+  rows.push({name,role,dps,wall:p.maxHp*(1+p.armor/100)/(1-(p.mods.taken||0)/100)})
+ }
+ const of=role=>rows.filter(r=>r.role===role),mean=list=>list.reduce((n,r)=>n+r.dps,0)/list.length
+ const base=mean(of('DPS')),text=JSON.stringify(rows.map(r=>[r.name,Math.round(r.dps)]))
+ for(const r of of('DPS'))assert(Math.abs(r.dps/base-1)<.2,r.name+' '+text)
+ for(const r of of('Tank'))assert(r.dps>base*.3&&r.dps<base*.65,r.name+' '+text)
+ for(const r of of('Healer'))assert(r.dps>base*.2&&r.dps<base*.6,r.name+' '+text)
+ assert(Math.min(...of('Tank').map(r=>r.wall))>Math.max(...of('DPS').map(r=>r.wall))*1.25)
+})
+test('every healer keeps a wounded party of five on its feet without running dry',()=>{
+ for(const [c,spec] of [[1,1],[2,0],[3,1]])for(const level of [6,levelCap]){
+  const {fallen,hps,power,p}=healingTrial(c,spec,{level,seconds:60})
+  assert.equal(fallen,0,pathsByClass[c][spec].name+' '+level);assert(hps>power,p.name)
+ }
+})

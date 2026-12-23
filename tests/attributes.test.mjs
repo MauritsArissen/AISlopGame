@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {derived,manaRate} from '../shared/attributes.mjs'
 import {items} from '../shared/content.mjs'
-import {spellbooks} from '../shared/spellbook.mjs'
+import {pathsByClass} from '../shared/spellbook.mjs'
 import {fixture} from './fixture.mjs'
 import {attach,serialize} from '../server/simulation/character.mjs'
 
@@ -14,13 +14,13 @@ test('strength, agility and intellect have independent effects',()=>{
  assert.equal(wise.physical,base.physical)
  assert.equal(wise.maxMana-base.maxMana,40)
  assert(wise.spellPower>base.spellPower&&wise.healingPower>base.healingPower)
- assert.equal(derived(1,9999,1).crit,.5)
+ assert.equal(derived(1,9999,1).crit,.6)
  for(const it of Object.values(items))assert(!('power' in it))
 })
 test('basic attacks must have mana, pay on success and recover slower while fighting',()=>{
- for(const [c,book] of spellbooks.entries()){
+ for(const [c,[{spells}]] of pathsByClass.entries()){
   const {add,mob,send,tick}=fixture(),p=add('Reed',c),enemy=mob('king',0,10)
-  const {cost}=book[0]
+  const {cost,cast:wait}=spells[0]
   assert(cost>0)
   p.energy=cost-1
   const cast=()=>send(p,'cast',{slot:0,target:enemy.id})
@@ -28,7 +28,10 @@ test('basic attacks must have mana, pay on success and recover slower while figh
   assert(!p.gcd&&enemy.hp===enemy.maxHp)
   p.energy=cost
   cast()
-  assert(p.gcd>0&&enemy.hp<enemy.maxHp)
+  assert(p.gcd>0)
+  // A drawn spell is paid for when it leaves the hand.
+  if(wait){assert.equal(p.energy,cost);for(let n=0;enemy.hp===enemy.maxHp&&n<40;n++){p.energy=cost;tick(.05)}p.energy=0}
+  assert(enemy.hp<enemy.maxHp)
   assert.equal(p.energy,0)
   assert(p.combat>0)
   const rate=manaRate(p)

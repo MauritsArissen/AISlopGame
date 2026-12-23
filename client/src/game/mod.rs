@@ -31,6 +31,8 @@ pub enum Mode {
 }
 pub struct View {
     pub yaw: f32,
+    /// A mouse button holds the camera where the player put it.
+    pub held: bool,
     pub pitch: f32,
     pub distance: f32,
     pub target: Option<String>,
@@ -44,6 +46,7 @@ impl Default for View {
     fn default() -> Self {
         Self {
             yaw: 0.,
+            held: false,
             pitch: 0.244,
             distance: 7.08,
             target: None,
@@ -62,6 +65,10 @@ pub struct Effect {
     pub to: Vec2,
     origin: Option<glam::Vec3>,
     pub delay: f32,
+    /// Phase of the gesture when this effect began.
+    held: f32,
+    /// It reaches a player instead of a foe.
+    pub friendly: bool,
 }
 pub struct Game {
     pub options: crate::options::Options,
@@ -91,6 +98,8 @@ pub struct Game {
     pub view: View,
     pub controls: Controls,
     next_cast: f32,
+    recovering: f32,
+    pub gcd_span: f32,
     queued: Option<actions::PendingCast>,
     pub notices: VecDeque<chat::Line>,
     pub last_whisper: Option<String>,
@@ -131,6 +140,8 @@ impl Game {
             view: View::default(),
             controls: Controls::default(),
             next_cast: 0.,
+            recovering: 0.,
+            gcd_span: 1.,
             queued: None,
             notices: VecDeque::new(),
             last_whisper: None,
@@ -292,6 +303,12 @@ impl Game {
                     t,
                 );
                 self.elapsed = 0.;
+                // Remember how long this recovery is, to draw its clock hand.
+                let gcd = self.snapshot.me.gcd;
+                if gcd > self.recovering + 0.01 {
+                    self.gcd_span = gcd
+                }
+                self.recovering = gcd;
                 if self.mode != Mode::World {
                     self.mode = Mode::World;
                     if self.snapshot.me.level == 1
@@ -313,7 +330,7 @@ impl Game {
                     );
                     self.log(
                         "info",
-                        "WASD to move   ·   Drag to look   ·   F to interact",
+                        "W S to run and back up   ·   A D to strafe   ·   Hold the right mouse button to steer   ·   F to interact",
                     );
                     if self.snapshot.me.learned.len() == 2
                         && let Some(n) = r
@@ -323,7 +340,7 @@ impl Game {
                     {
                         self.log(
                             "quest",
-                            &format!("K to find {} for two free lessons.", n.name),
+                            &format!("P to find {} for two free lessons.", n.name),
                         );
                     }
                     if !self.snapshot.me.gear.contains_key("weapon") {
@@ -403,12 +420,26 @@ impl Game {
             "fx" => {
                 let kind = s(&m["type"]);
                 let mut from = vec2(n(&m["x"]), n(&m["z"]));
+                let mut held = 0.;
                 if let Some(a) = self.actors.all.get_mut(s(&m["a"])) {
-                    if matches!(kind, "cast" | "hurt" | "slam") {
-                        a.motion.cast = 1.;
+                    let ability = r
+                        .ability(n(&m["k"]) as usize)
+                        .filter(|_| matches!(kind, "cast" | "begin"));
+                    if matches!(kind, "cast" | "begin" | "hurt" | "slam") {
                         let delta = from - a.pos;
-                        let aimed = kind == "cast" && delta.length_squared() > 0.001;
-                        a.motion.spell = crate::actors::combat::slot(n(&m["k"]) as usize);
+                        let aimed = ability.is_some() && delta.length_squared() > 0.001;
+                        match ability {
+                            Some(spell) => {
+                                held = a.perform(spell, kind == "begin");
+                                if kind == "begin" {
+                                    held = a.brace
+                                }
+                            }
+                            None => {
+                                a.motion.cast = 1.;
+                                a.motion.spell = 0
+                            }
+                        }
                         a.motion.bearing = aimed.then(|| delta.x.atan2(delta.y));
                         a.motion.elevation = if aimed {
                             let height = t.sample(from, true) + n(&m["targetLift"]) + 1.03
@@ -424,7 +455,12 @@ impl Game {
                 if m["from"].is_object() {
                     from = vec2(n(&m["from"]["x"]), n(&m["from"]["z"]))
                 }
-                let delay = self.effect_delay(&m);
+                let delay = self.effect_delay(&m, r);
+                if matches!(kind, "cast" | "begin") {
+                    // The wind-up of a slow spell ends when the spell leaves.
+                    self.effects
+                        .retain(|fx| s(&fx.data["type"]) != "begin" || fx.data["a"] != m["a"]);
+                }
                 if let Some(b) = self.actors.all.get_mut(s(&m["b"])) {
                     if matches!(kind, "hit" | "heal" | "hurt") {
                         b.impact = delay;
@@ -439,6 +475,8 @@ impl Game {
                     }
                 }
                 let to = vec2(n(&m["x"]), n(&m["z"]));
+                let role = self.actors.all.get(s(&m["b"])).map(|b| b.role);
+                let friendly = role == Some(actors::Role::Player);
                 if self.effects.len() < 512 {
                     self.effects.push(Effect {
                         data: m,
@@ -447,6 +485,8 @@ impl Game {
                         to,
                         origin: None,
                         delay,
+                        held,
+                        friendly,
                     })
                 }
             }
@@ -460,7 +500,13 @@ impl Game {
         for fx in &mut self.effects {
             fx.age += dt
         }
-        self.effects.retain(|fx| fx.age - fx.delay < 1.6);
+        // A broken cast takes its gathering light with it.
+        let casting = |id: &str| self.actors.all.get(id).is_some_and(|a| a.casting.is_some());
+        self.effects.retain(|fx| {
+            fx.age - fx.delay < 1.6
+                && (s(&fx.data["type"]) != "begin"
+                    || fx.age < fx.delay && (fx.age < 0.3 || casting(s(&fx.data["a"]))))
+        });
         self.bubbles.retain(|v| v.2 > self.time);
         if self.invitation.as_ref().is_some_and(|v| v.2 < self.time) {
             self.invitation = None
@@ -490,7 +536,19 @@ impl Game {
         }
         self.elapsed += dt;
         let step = dt.min(0.09);
-        self.view.yaw += self.controls.turn * step * 2.166;
+        // The camera starts behind the hero and turns along with the keys.
+        // On the move it swings back there by itself, never against a hand
+        // on the mouse and never while the hero stands still.
+        let behind = self.driver.face + std::f32::consts::PI;
+        if std::mem::take(&mut self.driver.fresh) {
+            self.view.yaw = behind;
+        } else if !self.view.held {
+            self.view.yaw += self.controls.turn * step;
+            if self.controls.axis != Vec2::ZERO {
+                self.view.yaw =
+                    movement::mix_angle(self.view.yaw, behind, 1. - (-step * 3.1).exp());
+            }
+        }
         if let Some(cmd) =
             self.driver
                 .step(self.controls, self.view.yaw, step, &self.snapshot.me, t)
@@ -516,8 +574,7 @@ impl Game {
             .or(self.view.auto.then_some(0))
             .filter(|_| self.view.aiming.is_none() && self.queued.is_none())
         {
-            let p = &self.snapshot.me;
-            if self.time >= self.next_cast && p.alive() && p.cooldown(slot) <= 0. && p.gcd <= 0. {
+            if self.may_repeat(r, slot) {
                 self.spell(r, slot, true)
             }
         }

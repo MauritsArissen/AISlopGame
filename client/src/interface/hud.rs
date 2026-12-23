@@ -14,6 +14,8 @@ pub struct Hud {
     pub inspect: String,
     pub drag_binding: Option<super::bindings::Drag>,
     pub refund: bool,
+    /// The choice whose two answers are on the table.
+    pub fork: Option<usize>,
     pub info: String,
     pub last_order: (String, usize),
     pub last_craft: (String, String, usize),
@@ -21,6 +23,14 @@ pub struct Hud {
     pub item: String,
     pub selected_slot: String,
     pub preview: String,
+    /// The bag floats next to whatever else is open.
+    pub bag: bool,
+    /// A merchant opened it and closes it again.
+    pub lent: bool,
+    pub bag_tab: usize,
+    pub bag_row: usize,
+    /// The item under the pointer in the bag.
+    pub eyeing: String,
     pub reflection: Option<crate::content::Appearance>,
     pub turn: f32,
     pub page: usize,
@@ -30,6 +40,8 @@ pub struct Hud {
     pub walking: bool,
     pub drag_world: bool,
     pub orbit_moved: bool,
+    /// How long the right button has steered the character.
+    pub right_held: f32,
     pub chatting: bool,
     pub focus_chat: bool,
     pub chat: String,
@@ -58,6 +70,7 @@ impl Hud {
             if !g.online
                 || !g.snapshot.me.alive()
                 || self.panel != Panel::None
+                || self.bag
                 || self.chatting
                 || self.editing
                 || g.view.aiming.is_some()
@@ -70,7 +83,7 @@ impl Hud {
                 return;
             }
         }
-        if matches!(self.panel, Panel::None | Panel::Map) {
+        if !self.covers() || self.panel == Panel::Map {
             self.update_trail(g, r, t);
         }
         let hover = self.world_labels(ui, g, t, cam);
@@ -83,7 +96,7 @@ impl Hud {
                 PALE,
             );
         }
-        if self.panel == Panel::None {
+        if !self.covers() {
             self.frames(ui, g);
             if self.editing && g.online && g.snapshot.me.alive() {
                 self.frame_editor(ui, g);
@@ -98,17 +111,18 @@ impl Hud {
         }
         let x = ui.screen.center().x;
         let y = ui.screen.bottom();
-        if self.panel == Panel::None {
+        if !self.covers() {
             self.danger(ui, g, t);
             if let Some(id) = g.view.aiming {
                 let spell = &g.snapshot.me.path(r).spells[id];
-                let banner = center(x, y - 165., 529., 52.);
+                let reach = g.snapshot.me.lesson(spell).range();
+                let banner = center(x, y - 169., 529., 52.);
                 ui.p().rect_filled(banner, 4., alpha(SHADE, 213));
                 ui.border(banner, 1., RIM);
                 ui.title(
                     banner.center() - v(0., 10.),
                     CENTER,
-                    format!("{}  ·  {} m range", spell.name, spell.range),
+                    format!("{}  ·  {} m range", spell.name, reach),
                     16.,
                     GOLD,
                 );
@@ -121,7 +135,7 @@ impl Hud {
                 );
             } else if g.snapshot.me.gather.is_some() {
                 self.work_meter(ui, g, center(x, y - 179., 406., 62.));
-            } else if let Some(a) = self.interaction(g) {
+            } else if let Some(a) = self.interaction(g).filter(|_| self.panel == Panel::None) {
                 let text = if a.lootable {
                     format!("[F]   Loot {}", a.name)
                 } else {
@@ -129,7 +143,7 @@ impl Hud {
                 };
                 let r = center(
                     x,
-                    y - 175.,
+                    y - 192.,
                     276_f32.max(text.chars().count() as f32 * 9.5 + 32.),
                     39.,
                 );
@@ -140,14 +154,15 @@ impl Hud {
                     self.interact(g, None)
                 }
             }
-            if (self.auto_run || self.walking || g.view.auto) && g.view.aiming.is_none() {
+            let still = g.view.aiming.is_none() && g.snapshot.me.casting.is_none();
+            if (self.auto_run || self.walking || g.view.auto) && still {
                 ui.label(
-                    pt(x, y - 135.),
+                    pt(x, y - 150.),
                     CENTER,
                     if self.auto_run && self.walking {
-                        "Auto-walk [Z]   ·   Run [V]"
+                        "Auto-walk [`]   ·   Run [V]"
                     } else if self.auto_run {
-                        "Auto-run [Z]"
+                        "Auto-run [`]"
                     } else if g.view.auto {
                         "Attacking [T]"
                     } else {
@@ -159,13 +174,18 @@ impl Hud {
             }
         }
         if self.panel != Panel::None {
-            ui.tip = None;
+            if self.covers() {
+                ui.tip = None;
+            }
             self.panels(ui, g, quit);
+        }
+        if !matches!(self.panel, Panel::Map | Panel::Menu) {
+            self.satchel(ui, g);
         }
         if self.editing {
             self.frame_editor(ui, g)
         }
-        if self.panel == Panel::None && self.unit_menu.is_some() {
+        if !self.covers() && self.unit_menu.is_some() {
             ui.ui.interact(
                 ui.screen,
                 egui::Id::new("contact-overlay"),
@@ -269,10 +289,18 @@ impl Hud {
         }
         self.hovered_interaction = hover
             .as_ref()
-            .filter(|_| !ui.busy && !self.drag_world && self.panel == Panel::None)
+            .filter(|_| !ui.busy && !self.drag_world && !self.covers())
             .cloned();
         self.contextual_pointer(ui, g, hover.as_deref());
         self.pointer(ui, g, hover)
+    }
+    /// Large books and charts take over the screen. Every other window
+    /// leaves the world and the frames around it in view.
+    pub fn covers(&self) -> bool {
+        matches!(
+            self.panel,
+            Panel::Map | Panel::Menu | Panel::Book | Panel::Guide
+        )
     }
     pub fn close_button(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) -> bool {
         if ui.button(
@@ -292,11 +320,13 @@ impl Hud {
             self.map(ui, g);
             return;
         }
-        if matches!(
-            self.panel,
-            Panel::Hero | Panel::Bags | Panel::Shop | Panel::Vault
-        ) {
-            self.equipment(ui, g);
+        if matches!(self.panel, Panel::Hero | Panel::Shop | Panel::Vault) {
+            if self.panel != Panel::Hero {
+                self.goods(ui, g);
+            }
+            if self.panel == Panel::Hero || self.panel != Panel::None && !self.preview.is_empty() {
+                self.sheet(ui, g);
+            }
             return;
         }
         if self.panel == Panel::Inspect {
@@ -313,7 +343,7 @@ impl Hud {
         }
         let (w, h) = match self.panel {
             Panel::Paths => (626., 652.),
-            Panel::Book => (1170., 636.),
+            Panel::Book => (1180., 712.),
             Panel::Social => (759., 607.),
             Panel::Trades => (825., 626.),
             Panel::Guild => (900., 626.),
@@ -322,12 +352,14 @@ impl Hud {
             Panel::Menu => (856., 729.),
             _ => (536., 563.),
         };
-        let r = super::layout::window(
-            ui,
-            &mut g.options,
-            self.panel,
-            Rect::from_center_size(ui.screen.center(), v(w, h)),
-        );
+        let base = if self.covers() {
+            // The spellbook stays clear of the keys its spells are dragged to.
+            let lift = if self.panel == Panel::Book { 43. } else { 0. };
+            Rect::from_center_size(ui.screen.center() - v(0., lift), v(w, h))
+        } else {
+            super::layout::side(ui.screen, w, h)
+        };
+        let r = super::layout::window(ui, &mut g.options, self.panel, base);
         ui.panel(r);
         ui.title(r.min + v(27., 33.), LEFT, self.panel.title(), 24., GOLD);
         ui.rule(r.left() + 15., r.top() + 65., r.width() - 30.);

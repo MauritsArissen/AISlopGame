@@ -23,6 +23,8 @@ impl Motion {
         } else {
             1. - smooth(2.33, 3.8, velocity)
         };
+        // Quick short steps backwards.
+        let walk = walk.max(0.74 * self.back);
         let blend = 1. - (-dt * 13.).exp();
         let activity = if moving {
             smooth(0.055, 0.61, velocity)
@@ -48,11 +50,12 @@ impl Motion {
             (STRIDE + (WALK_STRIDE - STRIDE) * self.slow) * self.span.max(1.)
         };
         if moving {
-            self.phase = (self.phase + distance * TAU / stride).rem_euclid(TAU);
+            let way = if self.back > 0.5 { -1. } else { 1. };
+            self.phase = (self.phase + way * distance * TAU / stride).rem_euclid(TAU);
         }
     }
 }
-pub fn pelvis(m: Motion, model: &Rig, weight: f32, bob: f32) -> Mat4 {
+pub fn pelvis(m: Motion, model: &Rig, build: &Build, weight: f32, bob: f32) -> Mat4 {
     if m.mounted {
         // Put the pelvis at a fixed distance above the saddle even for
         // short characters. The same transform drives the stirrups below.
@@ -64,7 +67,9 @@ pub fn pelvis(m: Motion, model: &Rig, weight: f32, bob: f32) -> Mat4 {
     let rise = ((-0.061 - 0.045 * compression) * (1. - m.slow) + walk * m.slow) * jog;
     let lean = 0.029 * (m.phase + 0.4).cos() * (1. - m.slow) - 0.042 * m.phase.sin() * m.slow;
     let sway = (-0.017 * weight) * (1. - jog) + lean * jog;
-    scale(model.stature) * tr(sway, 1.022 + bob + rise, 0.)
+    // The sculpted leg measures 0.853 m from hip to ankle.
+    let height = 1.022 + 0.853 * (build.leg - 1.);
+    scale(model.stature) * tr(sway, height + bob + rise, 0.)
 }
 
 fn track(phase: f32) -> Vec3 {
@@ -147,9 +152,12 @@ pub struct Leg {
     pub ready: f32,
     pub landing: f32,
     pub caster: bool,
+    /// Where a resident off duty puts this foot, its pitch, its turn and
+    /// how much of that applies.
+    pub ease: (Vec3, f32, f32, f32),
 }
 impl Leg {
-    pub fn solve(&self, b: &mut Pose, model: &Rig, m: Motion, i: usize) {
+    pub fn solve(&self, b: &mut Pose, model: &Rig, build: &Build, m: Motion, i: usize) {
         let side = 2. * i as f32 - 1.;
         let leg = 9 + i * 3;
         let hip = b[0].transform_point3(vec3(side * 0.117 * model.width, -0.052, 0.));
@@ -163,11 +171,13 @@ impl Leg {
             track(phase).lerp(walking(phase), m.slow)
         };
         let rest = vec3(
-            side * (0.183 + 0.027 * self.ready - 0.012 * model.fine as u8 as f32),
+            side * (0.193 + 0.027 * self.ready - 0.03 * model.fine as u8 as f32),
             0.132 + m.ground[i] / s,
             -side * (0.086 + 0.114 * self.ready),
         );
-        let stride = vec3(side * 0.116, 0.132 + run.y + m.ground[i] / s, run.x / s);
+        let (foot, heel, toes, calm) = self.ease;
+        let rest = rest.lerp(foot + Vec3::Y * (0.132 + m.ground[i] / s), calm);
+        let stride = vec3(side * 0.128, 0.132 + run.y + m.ground[i] / s, run.x / s);
         let ankle = rest.lerp(stride, self.travel);
         let tucked = if i == 0 {
             vec3(-0.15, 0.277, -0.35)
@@ -176,8 +186,15 @@ impl Leg {
         };
         let mut goal = s * ankle.lerp(tucked, self.air);
         let mut pitch = run.z * self.travel + if i == 0 { 0.72 } else { 0.21 } * self.air;
-        let mut pole = vec3(side * (0.084 + 0.12 * self.ready), 0., 1.);
+        // The knee points where the toes point.
+        let mut pole = vec3(
+            side * (0.084 + 0.12 * self.ready) + (toes * 1.1) * calm,
+            0.,
+            1.,
+        );
+        pitch += heel * calm;
         let mut yaw = side * (0.16 - 0.103 * self.travel);
+        yaw += (toes - yaw) * calm;
         if self.caster {
             goal += s * vec3(0., 0.145 + 0.031 * (m.t * 2. + side).sin(), -0.267);
             pitch += 0.49
@@ -200,21 +217,26 @@ impl Leg {
             goal.x += side * brace * 0.063;
         }
         let axis = (goal - hip).normalize_or_zero();
-        let d = goal.distance(hip).clamp(0.08 * s, 0.8529 * s);
-        let l = 0.429 * s;
-        let r = 0.424 * s;
+        let l = 0.429 * build.leg * s;
+        let r = 0.424 * build.leg * s;
+        let d = goal.distance(hip).clamp(0.08 * s, l + r - 0.0001 * s);
         let along = (d * d + l * l - r * r) / (2. * d);
         let bend = (pole - axis * axis.dot(pole)).normalize_or_zero();
         let knee = hip + axis * along + bend * (l * l - along * along).max(0.).sqrt();
         let end = hip + axis * d;
-        b[leg] = frame(hip, knee) * scale(s);
-        b[leg + 1] = frame(knee, end) * scale(s);
+        let long = vec3(1., build.leg, 1.) * s;
+        b[leg] = frame(hip, knee) * Mat4::from_scale(build.thigh * long);
+        b[leg + 1] = frame(knee, end) * Mat4::from_scale(build.shin * long);
         let boot = if m.mounted {
             Mat4::from_quat(animal::saddle(m).to_scale_rotation_translation().1)
         } else {
             Mat4::IDENTITY
         };
-        b[leg + 2] = Mat4::from_translation(end) * boot * ry(yaw) * rx(pitch) * scale(s);
+        b[leg + 2] = Mat4::from_translation(end)
+            * boot
+            * ry(yaw)
+            * rx(pitch)
+            * Mat4::from_scale(build.boot * s);
     }
 }
 
@@ -269,6 +291,7 @@ mod tests {
                 fine: false,
                 job: String::new(),
                 carry: String::new(),
+                stand: String::new(),
             };
             for frame in 0..60 {
                 let m = Motion {

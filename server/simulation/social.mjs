@@ -1,5 +1,5 @@
 import {dist} from '../../shared/world.mjs'
-import {members} from './combat.mjs'
+import {members} from './impact.mjs'
 
 export function party(p){
  return p.group?members(p).map(v=>v.id):[]

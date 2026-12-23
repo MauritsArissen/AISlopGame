@@ -3,7 +3,7 @@
 export function attributes(id,{slot,c,set,power:n=0}){
  if(!n)return {}
  if(slot==='weapon'){
-  if(c===1||c===2||c===5)return {intellect:n}
+  if(c===1||c===2)return {intellect:n}
   if(c===3||c===4)return {agility:n,strength:Math.ceil(n/2)}
   return {strength:n}
  }
@@ -18,16 +18,20 @@ export function attributes(id,{slot,c,set,power:n=0}){
 }
 export const manaPool=intellect=>80+4*intellect
 export function manaRate(p){
- const extra=p.talents[2]*2+(p.buffs.honey?2:0)+(p.buffs.toffee?1:0)
- return (p.combat>0?3:14)+extra
+ const extra=(p.mods?.regen||0)+(p.buffs.honey?2:0)+(p.buffs.toffee?1:0)
+ return (p.combat>0?3.4:14)+extra
 }
-export function derived(strength,agility,intellect){
+// A bow mends as well as it wounds. Classes that fight with their hands heal
+// with whichever is stronger, so nobody needs a second set of clothes.
+export function derived(strength,agility,intellect,{power=0,crit=0,mana=0}={},c){
+ const more=1+power/100
+ const physical=Math.round((8+strength+Math.floor(agility/2))*more)
+ const mending=Math.round((10+Math.round(intellect*1.25))*more)
  return {
-  strength,agility,intellect,
-  physical:8+strength+Math.floor(agility/2),
-  spellPower:10+intellect,
-  healingPower:10+Math.round(intellect*1.25),
-  crit:Math.min(.5,.05+agility*.0045),
-  maxMana:manaPool(intellect)
+  strength,agility,intellect,physical,
+  spellPower:Math.round((10+intellect)*more),
+  healingPower:c===1||c===2||c===undefined?mending:Math.max(mending,physical),
+  crit:Math.min(.6,.05+agility*.0034+intellect*.0012+crit/100),
+  maxMana:Math.round(manaPool(intellect)*(1+mana/100))
  }
 }

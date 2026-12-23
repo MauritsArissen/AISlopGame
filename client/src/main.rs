@@ -66,7 +66,7 @@ fn main() -> anyhow::Result<()> {
         }
         anyhow::ensure!(
             !t.cells.is_empty()
-                && rules.classes.len() == 7
+                && rules.classes.len() == 5
                 && assets.names().filter(|n| n.starts_with("mesh/")).count() > 100,
             "Missing packaged content"
         );

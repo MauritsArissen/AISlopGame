@@ -1,3 +1,4 @@
+import {CLASSES} from '../shared/classes.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {items,quests,questDrops,recipes,gift,guaranteedDrops,guaranteedPrize,chanceDrops,bonusPrize,searches} from '../shared/content.mjs'
@@ -11,12 +12,12 @@ import {fixture} from './fixture.mjs'
 
 test('all items can be acquired through the deployed world, every ingredient has a recipe',()=>{
  const all=Object.values(quests)
- const sources=new Set(['trousers','homespun','shoes','starter0','starter1','starter2','starter3','starter4','starter5','starter6','amber'])
+ const sources=new Set(['trousers','homespun','shoes','starter0','starter1','starter2','starter3','starter4','amber'])
  for(const source of [...npcs,...couriers])for(const id of source.shop??[])sources.add(id)
  for(const m of spawns)for(const id of [...guaranteedDrops[m.type],...chanceDrops[m.type]])sources.add(id)
  for(const n of nodes)sources.add(n.kind)
  for(const q of all){
-  for(let c=0;c<7;c++)sources.add(gift(q,c))
+  for(let c=0;c<CLASSES.length;c++)sources.add(gift(q,c))
   for(const [type,id] of q.objectives)if(type==='collect'&&spawns.some(a=>a.type===questDrops[id])||type==='search'&&landmarks.some(n=>n.id===searches[id].site))sources.add(id)
  }
  let changed=true
@@ -110,7 +111,7 @@ test('item guide distinguishes every guaranteed trophy from possible rolls, gear
   assert.deepEqual(rolls,new Set(expected),type)
   const candidates=new Set([...rolls,...junkDrops[type]??[]])
   if(level>=3){
-   for(const c of [0,1,2,3,4,5,6])candidates.add(fieldArm(c,level,boss))
+   for(const c of CLASSES.keys())for(const roll of [0,1])candidates.add(fieldArm(c,level,boss,roll))
    for(const arm of fieldOutfits(level,boss))candidates.add(arm)
   }
   for(const id of guaranteed)candidates.delete(id)

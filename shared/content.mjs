@@ -15,6 +15,7 @@ export const questDrops={...passDrops,...provinceDrops}
 export {searches}
 import {frontier} from './frontier.mjs'
 import {CLASSES} from './classes.mjs'
+import {pathFor,muster} from './spellbook.mjs'
 import {npcs,landmarks,nodes,spawns,dist,beasts,bosses} from './world.mjs'
 // Camp hints and personal loot use the same guaranteed drops. Random
 // extras are deliberately excluded from directions in the recipe book.
@@ -37,7 +38,7 @@ export const bonusPrize=(type,roll)=>pools[type].find(([end])=>roll<end)[1]
 export const chanceDrops=Object.fromEntries(Object.keys(beasts).map(type=>{
  const level=beasts[type][2],boss=bosses.includes(type)
  const extras=[...pools[type].map(r=>r[1]),...(junkDrops[type]||[])]
- if(level>=3)extras.push(...fieldOutfits(level,boss),...CLASSES.map((_,c)=>fieldArm(c,level,boss)))
+ if(level>=3)extras.push(...fieldOutfits(level,boss),...CLASSES.map((_,c)=>fieldArm(c,level,boss)),...CLASSES.map((_,c)=>fieldArm(c,level,boss,0)))
  return [type,[...new Set(extras.filter(id=>!guaranteedDrops[type].includes(id)))]]
 }))
 import {attributes,derived} from './attributes.mjs'
@@ -52,11 +53,12 @@ for(const [i,key] of ['lance','wand','bough','bow'].entries()){
  item(key,'Dawnsteel '+CLASSES[i].weapon,i+4,2,65,{slot:'weapon',sheet:'outfit',power:9,c:i,level:2})
  item('star'+i,'Eclipsed '+CLASSES[i].weapon,i+8,4,270,{slot:'weapon',sheet:'outfit',power:21,c:i,level:5})
 }
-import {tools} from './callings.mjs'
-for(const [i,key] of tools.entries()){
- const c=i+4
- for(const [tier,id] of ['starter'+c,key,'star'+c].entries()){
-  item(id,['Apprentice','Dawnsteel','Eclipsed'][tier]+' '+CLASSES[c].weapon,4*i+tier,[1,2,4][tier],[1,65,270][tier],
+// Tideforks and kiln mauls outlived their schools. Thornkeepers and
+// Sunwardens carry them now. Their item IDs still count from the old rooms.
+const implements_=[['knives',4,'Hooked Knives'],['trident',2,'Tidefork'],['maul',0,'Kiln Maul']]
+for(const [i,[key,c,kind]] of implements_.entries()){
+ for(const [tier,id] of ['starter'+(4+i),key,'star'+(4+i)].entries()){
+  item(id,['Apprentice','Dawnsteel','Eclipsed'][tier]+' '+kind,4*i+tier,[1,2,4][tier],[1,65,270][tier],
     {slot:'weapon',sheet:'implements',power:[2,9,21][tier],c,level:[1,2,5][tier]})
  }
 }
@@ -116,7 +118,7 @@ const relicLines=[
  ['Malachite Pounder','Thunder in the Geode','Vigil of the Winged Guard','Last Roar of the Pride']
 ]
 for(const [i,row] of relicLines.entries())for(const [tier,name] of row.entries()){
- const c=4+i,id='relic'+c+tier
+ const c=implements_[i][1],id='relic'+(4+i)+tier
  item(id,name,i*4+tier,[2,3,4,5][tier],128+175*tier,{slot:'weapon',sheet:'relics',power:[26,36,47,61][tier],
    c,hp:(tier+1)*6,armor:i===2?tier+3:0,level:[7,10,14,18][tier]})
  recipes[id]=[i===1?'Woodworking':'Smithing',[4,7,10,13][tier],
@@ -260,13 +262,12 @@ export function destinations(p,q,monsters,resources){
 }
 export function stats(p){
  const cl=CLASSES[p.c],l=p.level-1,bonus=setBonus(p.gear)
- let hp=cl.maxHp+l*18+p.talents[0]*28+bonus.hp,armor=cl.armor+l+p.talents[0]*4+bonus.armor,capacity=16
- if(p.spec===1){
-  if(p.c===4){hp+=42;armor+=9}
-  if(p.c===0||p.c===6){hp-=27;armor-=6}
- }
+ const {role}=pathFor(p),mods=p.mods||muster(p).mods
+ let hp=cl.maxHp+l*18+bonus.hp,armor=cl.armor+l+bonus.armor,capacity=16
+ if(role==='Tank'){hp+=40+3*l;armor+=9+l}
+ else if(p.c===0){hp-=20;armor-=4}
  let strength=cl.strength+l,agility=cl.agility+l,intellect=cl.intellect+2*l
- let training=p.talents[1]*4+(p.fed>0?6:0)+bonus.power
+ let training=(p.fed>0?6:0)+bonus.power
  for(const [slot,id] of Object.entries(p.gear)){
   const item=items[id]
   if(!item||item.slot!==slot)continue
@@ -277,5 +278,6 @@ export function stats(p){
   const buff=sustenance[effect]
   if(buff){hp+=buff.hp||0;training+=buff.power||0;armor+=buff.armor||0}
  }
- return {maxHp:hp,armor,capacity,...derived(strength+training,agility,intellect+training)}
+ return {maxHp:Math.round(hp*(1+mods.hp/100)),armor:Math.round(armor*(1+mods.armor/100)),capacity,
+  ...derived(strength+training,agility,intellect+training,mods,p.c)}
 }

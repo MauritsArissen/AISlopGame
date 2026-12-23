@@ -83,12 +83,13 @@ for(const room of rooms){
   layer(room,0,0,a,b,36,8,(x,z)=>{
    const t=abs(x)/a,i=min(8,floor(t*9)),u=z/b
    const lo=curve(1,i/9,u)[1],hi=curve(1,(i+1)/9,u)[1]
-   return lo+(hi-lo)*(9*t-i)+max(0,.222-abs(x),.169-(a-abs(x)),.172-(b-abs(z)))
+   // Feet rest on the raised lips of the shingles.
+   return lo+(hi-lo)*(9*t-i)+.055+max(0,.247-abs(x),.169-(a-abs(x)),.172-(b-abs(z)))
   })
   if(hall)layer(room,0,-d*.145,2.95,2.95,1,1,()=>y+rise+10.2)
   else if(kind==='inn'||kind==='forge'||room.use==='kitchen'){
    layer(room,-w*.196,-d*.26,.58,.54,1,1,()=>y+rise*.863+1.063)
-  }
+  }else layer(room,w*.09,-d*.3,.47,.44,1,1,()=>y+rise*.94+.62)
  }
 }
 

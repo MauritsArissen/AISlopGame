@@ -2,7 +2,7 @@
 //! A fresh baseline replaces all caches, including during reconnect.
 use crate::{
     actors::Look,
-    content::{Appearance, Bag, Gear, Rules},
+    content::{Appearance, Bag, Gear, Lesson, Rules},
 };
 use anyhow::{Context, Result, ensure};
 use glam::{Vec2, vec2};
@@ -48,6 +48,23 @@ pub struct Gathering {
     pub duration: f32,
     pub index: usize,
 }
+/// Ability, seconds from start to finish, realm time at the start, channel.
+#[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+pub struct Casting(pub usize, pub f32, pub f64, pub bool);
+impl Casting {
+    pub fn left(&self, now: f64) -> f32 {
+        (self.2 + self.1 as f64 - now).max(0.) as f32
+    }
+    /// How full the bar is. A channel drains instead.
+    pub fn progress(&self, now: f64) -> f32 {
+        let left = (self.left(now) / self.1.max(0.01)).min(1.);
+        if self.3 { left } else { 1. - left }
+    }
+}
+/// What the moment changed about one spell: its price, whether it needs no
+/// cast time, is ready at once, finds any foe and can be cast on the move.
+#[derive(Deserialize, Clone, Copy, Debug, Default)]
+pub struct Offer(pub f32, pub u32, pub bool, pub bool, pub bool, pub bool);
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Anchor {
     pub x: f32,
@@ -66,7 +83,12 @@ pub struct Parcel {
 #[serde(default, rename_all = "camelCase")]
 pub struct Hero {
     pub anchor: Option<Anchor>,
-    pub special: f32,
+    pub casting: Option<Casting>,
+    pub offers: BTreeMap<usize, Offer>,
+    pub stacks: BTreeMap<String, u32>,
+    pub book: Vec<Lesson>,
+    pub used: Vec<u32>,
+    pub pace: f32,
     pub waypoint: f32,
     pub id: String,
     pub name: String,
@@ -107,10 +129,10 @@ pub struct Hero {
     pub bank: Bag,
     pub learned: Vec<usize>,
     pub ranks: [usize; 10],
-    pub reserve_talents: [u32; 9],
+    pub reserve_talents: Vec<u32>,
     pub loot: BTreeMap<String, Parcel>,
-    pub talents: [u32; 9],
-    pub bar: [String; 9],
+    pub talents: Vec<u32>,
+    pub bar: [String; 12],
     pub skills: Bag,
     pub tools: Gear,
     pub work_marks: Bag,
@@ -122,7 +144,6 @@ pub struct Hero {
     pub gcd: f32,
     pub barrier: f32,
     pub guard: f32,
-    pub echoes: u32,
     pub charge: u32,
     pub jump: f32,
     pub lift: f32,
@@ -132,7 +153,6 @@ pub struct Hero {
     pub food: f32,
     pub tonic: f32,
     pub fed: f32,
-    pub haste: f32,
     pub rescue: f32,
     pub lodging: String,
     pub home: f32,
@@ -191,7 +211,7 @@ pub struct Peer {
     pub barrier: f32,
     pub buffs: BTreeMap<String, f32>,
     pub fed: f32,
-    pub haste: f32,
+    pub casting: Option<Casting>,
     pub guard: f32,
     pub pet: Option<Pet>,
 }
@@ -280,7 +300,10 @@ pub struct Foe {
     pub cast: Option<Danger>,
     pub rooted: bool,
     pub stunned: bool,
-    pub marks: u32,
+    /// Our own lingering spells on it, with the seconds they have left.
+    pub hexes: Vec<(usize, f32)>,
+    pub slowed: bool,
+    pub weakened: bool,
 }
 pub fn s(v: &Value) -> &str {
     v.as_str().unwrap_or_default()
@@ -305,7 +328,12 @@ impl Foe {
             cast: serde_json::from_value(v[8].clone())?,
             rooted: v[9] == true,
             stunned: v[10] == true,
-            marks: n(&v[11]) as u32,
+            hexes: match v.get(11) {
+                Some(hexes) => serde_json::from_value(hexes.clone())?,
+                None => vec![],
+            },
+            slowed: n(&v[12]) as u32 & 1 != 0,
+            weakened: n(&v[12]) as u32 & 2 != 0,
         })
     }
 }
@@ -316,6 +344,8 @@ pub struct Field {
     pub kind: usize,
     pub owner: String,
     pub radius: f32,
+    /// How long it lasts from beginning to end.
+    pub span: f32,
     pub until: f32,
 }
 #[derive(Default)]

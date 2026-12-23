@@ -12,7 +12,18 @@ const families={
  18:['Horn avalanche','chill',true],19:['Sleep dust','silence'],
  20:['Bramble stamp','bleed',true],21:['Heel snare','chill',true],
  22:['Warning fan','silence'],23:['Carapace quake','chill',true],
- 24:['Fang rain','bleed'],25:['Undertow','chill',true]
+ 24:['Fang rain','bleed'],25:['Undertow','chill',true],
+ 26:['Heavy swing','bleed'],27:['Sticky business','chill'],28:['Mauling','bleed'],
+ 29:['Pounce','bleed',true],30:['Stampede','chill',true],31:['Death roll','bleed',true],32:['Wing beat','chill']
+}
+// Upright folk share a skeleton, not a fighting school.
+const schools={
+ tunnelrat:['Pickaxe party','bleed'],foreman:['Overtime','chill'],
+ cutpurse:['Hand in pocket','bleed',true],howler:['Moon chorus','silence'],tatterqueen:['Royal pack','bleed',true],
+ gill:['Harpoon cast','bleed'],deepgill:['Cold current','chill',true],brinejaw:['Undercrown tide','chill',true],
+ squire:['Rusted lunge','bleed'],oarsman:['Stroke, stroke','chill'],halfgone:['Hopping mad','bleed'],
+ cairn:['Rockfall','chill'],clinker:['Hot slag','bleed'],colossus:['Kneel','chill',true],
+ rootkin:['Root snare','chill',true],frostbark:['Root snare','chill',true],grandfather:['Deep roots','chill',true]
 }
 // The radius of a line is its half-width. Rings leave a safe inner circle.
 const signatures={
@@ -65,7 +76,48 @@ const signatures={
  memoria:['Leaves of the fallen','ring','silence',12.67,2.37],
  bailiff:['Tax collection','volley','bleed',3.74,2.01,true],
  ouro:['Circle of noon','ring','bleed',14.28,2.39],
- lutra:['Ripples in the reeds','line','chill',2.38,1.87,true]
+ lutra:['Ripples in the reeds','line','chill',2.38,1.87,true],
+ grizzle:['Salmon slap','fan','bleed',5.6,1.92],
+ ashbear:['Cinder breath','fan','bleed',7.2,1.98],
+ floe:['Breaking floe','ring','chill',7.8,2.02,true],
+ gloam:['Unseen leap','line','bleed',1.72,1.82,true],
+ jungle:['Orchard ambush','line','bleed',1.84,1.8,true],
+ sabre:['Noon divide','fan','bleed',7.1,1.84],
+ bison:['Dust charge','line','chill',1.86,2.02,true],
+ muskox:['Bellringing','ring','silence',7,1.98],
+ snapper:['Ankle deep','line','bleed',1.52,1.88,true],
+ basker:['Sunstroke','fan','bleed',7.4,1.96],
+ spinner:['Loose thread','line','chill',1.3,2.04],
+ hoarspinner:['Frozen lace','volley','chill',2.06,1.94],
+ goldspinner:['Golden snare','ring','chill',7.6,1.95,true],
+ howler:['Three-part howl','fan','silence',6.8,1.88],
+ gill:['Skewer','line','bleed',1.42,1.86],
+ deepgill:['Bubble and squeak','volley','silence',2.02,1.98],
+ ogre:['Ground pounder','ring','chill',7.2,2.08,true],
+ mireogre:['Second helping','fan','silence',7,2.04],
+ frostogre:['Icebox','volley','chill',2.32,2.02],
+ oarsman:['All hands','line','chill',1.68,1.9,true],
+ cairn:['Loose stones','volley','bleed',1.94,2.06],
+ clinker:['Slag spill','line','bleed',1.88,1.94],
+ rootkin:['Turning the soil','ring','bleed',7.4,2,true],
+ frostbark:['Shedding ice','volley','chill',2.08,1.98],
+ slatewing:['Slate gale','fan','chill',9.2,1.9],
+ frostwing:['White breath','fan','chill',9.8,1.92],
+ emberwing:['Red breath','fan','bleed',10,1.88],
+ foreman:['Fire in the hole','volley','bleed',2.14,2.2],
+ halfgone:['Losing his head','line','silence',2.06,2.12],
+ matriarch:['Not near my cubs','fan','bleed',8.6,2.06],
+ thimble:['A stitch in time','volley','chill',2.62,2.04],
+ thunder:['Rolling thunder','line','chill',2.74,1.98,true],
+ tatterqueen:['Off with their tails','ring','bleed',9.6,2.08],
+ ogrelord:['Bring down the lights','volley','bleed',3.02,2.12],
+ grin:['Say cheese','line','bleed',2.82,1.9,true],
+ brinejaw:['High tide in court','ring','chill',11.6,2.14,true],
+ regent:['Crown of claws','fan','bleed',12.4,1.96],
+ thaw:['The long night','ring','chill',12.8,2.22,true],
+ grandfather:['Hundred-year fall','line','silence',3.24,2.26],
+ colossus:['The ground gives in','volley','chill',3.62,2.28,true],
+ valdrenoth:['Chorus of ash','fan','bleed',15.2,2.34]
 }
 const pair=p=>[p.x,p.z]
 export function windup(realm,a,target){
@@ -104,8 +156,8 @@ export function windup(realm,a,target){
   return c
  }
  a.followUp=false
- const [title,debuff,jumpable=false]=families[a.face]
- const center=a.boss||[14,18,19,20,22,23,24,25].includes(a.face)?target:a
+ const [title,debuff,jumpable=false]=schools[a.type]||families[a.face]
+ const center=a.boss||[14,18,19,20,22,23,24,25,27,30].includes(a.face)?target:a
  const duration=a.face===18?1.95:1.65
  return {...location(center),left:duration,duration,radius:a.boss?4.7:a.face===16?4:3.2,title,debuff,jumpable}
 }

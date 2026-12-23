@@ -1,7 +1,7 @@
 use super::super::{camera::Camera, mesh::Geometry};
-use crate::terrain::Terrain;
-use glam::{Vec3, Vec3Swizzles, vec2, vec3};
-use std::f32::consts::TAU;
+use crate::{content::Tint, terrain::Terrain};
+use glam::{Vec2, Vec3, Vec3Swizzles, vec2, vec3};
+use std::f32::consts::{PI, TAU};
 
 pub const SUN: Vec3 = vec3(1., 0.61, 0.12);
 pub const BLUSH: Vec3 = vec3(1., 0.26, 0.09);
@@ -11,6 +11,46 @@ pub const LEAF: Vec3 = vec3(0.16, 0.95, 0.38);
 pub const PINK: Vec3 = vec3(1., 0.39, 0.61);
 pub const SKY: Vec3 = vec3(0.1, 0.69, 1.);
 pub const FOAM: Vec3 = vec3(0.89, 0.98, 1.);
+impl Tint {
+    pub fn light(self) -> Vec3 {
+        match self {
+            Tint::Sun => SUN,
+            Tint::Ember => vec3(1., 0.31, 0.055),
+            Tint::Moon => MOON,
+            Tint::Leaf => LEAF,
+            Tint::Pink => PINK,
+            Tint::Pale => vec3(0.52, 0.8, 1.),
+            Tint::Blush => vec3(1., 0.15, 0.17),
+            Tint::Sky => SKY,
+            Tint::Rose => vec3(1., 0.19, 0.44),
+        }
+    }
+    /// The heart of the same light, close to white.
+    pub fn heart(self) -> Vec3 {
+        match self {
+            Tint::Sun => vec3(1., 0.88, 0.56),
+            Tint::Ember => vec3(1., 0.74, 0.3),
+            Tint::Moon => vec3(0.81, 0.76, 1.),
+            Tint::Leaf => vec3(0.86, 1., 0.57),
+            Tint::Pink => vec3(1., 0.85, 0.88),
+            Tint::Pale => FOAM,
+            Tint::Blush => vec3(1., 0.67, 0.52),
+            Tint::Sky => vec3(0.79, 0.97, 1.),
+            Tint::Rose => vec3(1., 0.77, 0.83),
+        }
+    }
+}
+/// Rise and fall once.
+pub fn pulse(x: f32) -> f32 {
+    (x.clamp(0., 1.) * PI).sin().max(0.)
+}
+pub fn fade(x: f32) -> f32 {
+    (1. - x).clamp(0., 1.)
+}
+/// Leave fast, arrive softly.
+pub fn rush(x: f32) -> f32 {
+    1. - (1. - x.clamp(0., 1.)).powi(3)
+}
 pub fn radial(a: f32) -> Vec3 {
     vec3(a.cos(), 0., a.sin())
 }
@@ -152,6 +192,12 @@ impl<'a> Brush<'a> {
         }
     }
     pub fn ring(&mut self, p: Vec3, radius: f32, width: f32, c: Vec3, fraction: f32) {
+        // The line is opaque. It fades by growing thin, never by going dark.
+        let strength = c.max_element().min(1.);
+        if strength < 0.05 {
+            return;
+        }
+        let (c, width) = (c / strength, width * strength);
         let segments = (radius * 14.).ceil().clamp(37., 95.) as usize;
         let outside = radius + width * 0.5;
         let inside = (radius - width * 0.5).max(0.001);
@@ -169,24 +215,6 @@ impl<'a> Brush<'a> {
             }
             prev = [start, end];
         }
-    }
-    pub fn rune(&mut self, p: Vec3, r: f32, c: Vec3, theta: f32) {
-        let mut prior = p;
-        for j in 0..=10 {
-            let d = radial(theta + TAU * j as f32 / 10.);
-            let a = self
-                .t
-                .point((p + d * if j % 2 == 0 { r * 0.92 } else { r * 0.41 }).xz())
-                + Vec3::Y * 0.09;
-            if j > 0 {
-                self.strip(prior, a, 0.023, 0.023, c * 0.71, true)
-            }
-            if j % 2 == 0 {
-                self.gem(a + Vec3::Y * 0.113, Vec3::Y, 0.122, 0.047, c)
-            }
-            prior = a;
-        }
-        self.ring(p, r, 0.042, c, 1.);
     }
     pub fn wing(&mut self, p: Vec3, span: f32, c: Vec3, phase: f32) {
         for s in [-1., 1.] {
@@ -208,5 +236,190 @@ impl<'a> Brush<'a> {
                 self.strip(mid, point, 0.021 * span, 0., tint * 0.6, true);
             }
         }
+    }
+    /// A flat drawing laid over the ground, following every slope.
+    fn decal(&mut self, p: Vec3, r: f32, theta: f32, c: Vec3, tex: f32) {
+        if r <= 0.01 || c.max_element() <= 0.004 {
+            return;
+        }
+        let n = (r * 1.2).ceil().clamp(2., 9.) as u32;
+        let raise = p.y - self.t.point(p.xz()).y + 0.09;
+        let (sin, cos) = theta.sin_cos();
+        let first = self.light.v.len() as u32;
+        for i in 0..=n {
+            for j in 0..=n {
+                let d = vec2(i as f32, j as f32) * (2. / n as f32) - Vec2::ONE;
+                let at = self.t.point(p.xz() + d * r) + Vec3::Y * raise;
+                let uv = [
+                    (d.x * cos - d.y * sin) * 0.5 + 0.5,
+                    (d.x * sin + d.y * cos) * 0.5 + 0.5,
+                ];
+                self.light.vertex(at, Vec3::Y, uv, c.to_array(), tex);
+            }
+        }
+        for i in 0..n {
+            for j in 0..n {
+                let k = first + i * (n + 1) + j;
+                self.light
+                    .idx
+                    .extend([k, k + 1, k + n + 2, k, k + n + 2, k + n + 1]);
+            }
+        }
+    }
+    /// The seal of a school on the ground.
+    pub fn seal(&mut self, p: Vec3, r: f32, school: usize, c: Vec3, theta: f32) {
+        self.decal(p, r, theta, c, -40. - school.min(4) as f32)
+    }
+    /// The same seal standing in the air, turned to the camera.
+    pub fn emblem(&mut self, at: Vec3, r: f32, school: usize, c: Vec3, theta: f32) {
+        let (x, y) = (
+            self.right * theta.cos() + self.up * theta.sin(),
+            self.up * theta.cos() - self.right * theta.sin(),
+        );
+        self.light.quad(
+            [
+                at + (-x - y) * r,
+                at + (x - y) * r,
+                at + (x + y) * r,
+                at + (y - x) * r,
+            ],
+            c.to_array(),
+            -40. - school.min(4) as f32,
+        );
+    }
+    /// A pressure wave with its front at this radius.
+    pub fn shock(&mut self, p: Vec3, r: f32, c: Vec3) {
+        self.decal(p, r * 1.05, r * 0.31, c, -45.)
+    }
+    fn billow(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize, tex: f32) {
+        let turn = seed as f32 * 1.7;
+        let x = (self.right * turn.cos() + self.up * turn.sin()) * size;
+        let y = (self.up * turn.cos() - self.right * turn.sin()) * size;
+        let points = [at - x - y, at + x - y, at + x + y, at + y - x];
+        let base = (seed % 16) as f32;
+        let sheet = if tex == -49. {
+            &mut *self.solid
+        } else {
+            &mut *self.light
+        };
+        let j = sheet.v.len() as u32;
+        for (p, uv) in points
+            .into_iter()
+            .zip([[0.01, 0.], [0.99, 0.], [0.99, 1.], [0.01, 1.]])
+        {
+            let uv = [base + uv[0], uv[1]];
+            sheet.vertex(p, -self.forward, uv, c.to_array(), tex);
+        }
+        sheet.idx.extend([j, j + 1, j + 2, j, j + 2, j + 3]);
+    }
+    /// A tongue of flame or glowing vapour.
+    pub fn puff(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize) {
+        if size > 0.01 && c.max_element() > 0.004 {
+            self.billow(at, size, c, seed, -46.)
+        }
+    }
+    /// Smoke that darkens what is behind it.
+    pub fn smoke(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize) {
+        if size > 0.01 {
+            self.billow(at, size, c, seed, -49.)
+        }
+    }
+    /// One continuous band through these points, each with a half width and
+    /// a colour. It always turns its face to the camera.
+    pub fn ribbon(&mut self, path: &[(Vec3, f32, Vec3)], tex: f32) {
+        if path.len() < 2 {
+            return;
+        }
+        let first = self.light.v.len() as u32;
+        let mut along = 0.;
+        for (i, &(at, w, c)) in path.iter().enumerate() {
+            let next = path[(i + 1).min(path.len() - 1)].0;
+            let prev = path[i.saturating_sub(1)].0;
+            if i > 0 {
+                along += at.distance(prev)
+            }
+            let side = cross(self.forward, next - prev) * w;
+            for (x, p) in [(0., at - side), (1., at + side)] {
+                self.light
+                    .vertex(p, -self.forward, [x, along], c.to_array(), tex);
+            }
+        }
+        for i in 0..path.len() as u32 - 1 {
+            let k = first + i * 2;
+            self.light.idx.extend([k, k + 1, k + 3, k, k + 3, k + 2]);
+        }
+    }
+    /// A ribbon along a curve, narrow at the tail and widest near the head.
+    pub fn trail(&mut self, f: impl Fn(f32) -> Vec3, tail: f32, head: f32, w: f32, c: Vec3) {
+        if head - tail < 0.004 {
+            return;
+        }
+        let path: Vec<_> = (0..=16)
+            .map(|i| {
+                let u = i as f32 / 16.;
+                let taper = u.powf(1.3) * (1. - u.powi(9) * 0.7);
+                (f(tail + (head - tail) * u), w * taper, c * u)
+            })
+            .collect();
+        self.ribbon(&path, -48.);
+    }
+    pub fn beam(&mut self, a: Vec3, b: Vec3, w: f32, c: Vec3) {
+        self.ribbon(&[(a, w, c), (b, w, c)], -48.)
+    }
+    /// A column of light that thins out towards the sky.
+    pub fn pillar(&mut self, p: Vec3, height: f32, w: f32, c: Vec3) {
+        let path: [_; 5] = std::array::from_fn(|i| {
+            let u = i as f32 / 4.;
+            let c = c * (1. - u) * (u * 5. + 0.35).min(1.);
+            (p + Vec3::Y * height * u, w * (1. - u * 0.24), c)
+        });
+        self.ribbon(&path, -48.)
+    }
+    /// The path of an edge around `at`. `u` and `v` span the outer circle.
+    pub fn slash(&mut self, at: Vec3, u: Vec3, v: Vec3, w: f32, c: Vec3, start: f32, span: f32) {
+        let count = (span.abs() * 7.).clamp(9., 44.) as u32;
+        let first = self.light.v.len() as u32;
+        for i in 0..=count {
+            let f = i as f32 / count as f32;
+            let a = start + span * f;
+            let d = u * a.cos() + v * a.sin();
+            let inner = 1. - w * (0.12 + 0.88 * pulse(f.powf(1.5)));
+            for (x, k) in [(0., inner), (1., 1.)] {
+                self.light
+                    .vertex(at + d * k, -self.forward, [x, f], c.to_array(), -47.);
+            }
+        }
+        for i in 0..count {
+            let k = first + i * 2;
+            self.light.idx.extend([k, k + 1, k + 3, k, k + 3, k + 2]);
+        }
+    }
+    /// Lights rising in a loose column.
+    pub fn motes(&mut self, p: Vec3, r: f32, height: f32, c: Vec3, t: f32, n: usize) {
+        for i in 0..n {
+            let u = (t * (0.7 + 0.5 * hash(i + 71)) + hash(i + 9)).fract();
+            let d = radial(i as f32 * 2.39996 + t * 1.3) * r * (0.35 + 0.65 * hash(i + 23));
+            let at = p + d * (1. - 0.3 * u) + Vec3::Y * (0.1 + u * height);
+            let k = pulse(u);
+            self.flare(at, 0.07 + 0.11 * k, c * k);
+            self.flare(at, 0.034 * k, FOAM * k);
+        }
+    }
+    /// The moment something lands: light, fire and a wave over the ground.
+    pub fn burst(&mut self, at: Vec3, ground: Vec3, r: f32, c: Vec3, heart: Vec3, t: f32) {
+        if !(0.0..1.).contains(&t) {
+            return;
+        }
+        let k = fade(t * 2.4);
+        self.flare(at, r * (0.9 + t), heart * k * k);
+        self.flare(at, r * 1.9, c * k * 0.5);
+        for i in 0..6 {
+            let d = radial(i as f32 * 1.05 + 0.4) * 0.8 + Vec3::Y * (hash(i + 61) * 1.3 - 0.15);
+            let at = at + d * r * 0.62 * rush(t * 1.7);
+            let heat = c.lerp(heart, fade(t * 3.)) * fade(t * 1.6);
+            self.puff(at, r * (0.36 + 0.55 * rush(t)), heat, i + 3);
+        }
+        self.shock(ground, r * 1.7 * rush(t * 1.25), c * fade(t * 1.25));
+        self.sparks(at, c, r * 1.15, t * 1.3, 15);
     }
 }

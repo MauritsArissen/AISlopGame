@@ -28,6 +28,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         "Mirror" => Panel::Mirror,
         "Menu" => Panel::Menu,
         "Bags" => Panel::Bags,
+        "Hero" => Panel::Hero,
         "Social" => Panel::Social,
         "Paths" => Panel::Paths,
         _ => Panel::None,
@@ -60,12 +61,23 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         for _ in 0..12 {
             g.actors.tick(&g.snapshot, &g.driver, t, age / 12.)
         }
+        // Weapons are out or on the back, never halfway.
+        for actor in g.actors.all.values_mut() {
+            if actor.role == crate::game::actors::Role::Player {
+                actor.motion.fighting |= v["drawn"] == true;
+                let busy = actor.motion.fighting || actor.motion.cast > 0.;
+                actor.motion.sheathed = f32::from(!busy);
+            }
+        }
         if v["phase"].is_number()
             && let Some(actor) = g.actors.all.get_mut(&g.snapshot.me.id)
         {
             actor.motion.phase = num("phase", 0.);
             actor.motion.speed = num("run", 0.);
             actor.motion.slow = num("slow", 0.);
+            actor.motion.back = num("back", 0.);
+            actor.motion.twist = -num("lean", 0.);
+            actor.angle += num("lean", 0.);
             actor.motion.jump = num("air", 0.);
             let air = actor.motion.jump;
             actor.lift = (air * (7.8 - 10.4 * air)).max(0.);
@@ -73,7 +85,36 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         if v["study"].is_object() {
             let study = &v["study"];
             let f = |k: &str| study[k].as_f64().unwrap_or_default() as f32;
-            if let Some(target) = &g.view.target {
+            // A resident stands in for the hero, out in the open.
+            let folk = r.npcs.iter().chain(&r.couriers).chain(&r.walkers);
+            if let Some(site) = folk.into_iter().find(|n| n.id == s(&study["npc"])) {
+                let id = g.snapshot.me.id.clone();
+                g.actors.all.retain(|key, _| *key == id);
+                let sitter = g.actors.all.get_mut(&id).unwrap();
+                sitter.look = Some(crate::actors::Look::npc(site));
+                sitter.role = crate::game::actors::Role::Npc;
+                sitter.motion.span = 1.075;
+                sitter.motion.fighting = false;
+                sitter.angle = f("angle");
+            } else if r.fauna.contains_key(s(&study["stock"])) {
+                // So does a sheep.
+                let id = g.snapshot.me.id.clone();
+                g.actors.all.retain(|key, _| *key == id);
+                let sitter = g.actors.all.get_mut(&id).unwrap();
+                sitter.look = Some(crate::actors::Look::creature(s(&study["stock"])));
+                sitter.role = crate::game::actors::Role::Npc;
+                sitter.angle = f("angle");
+                sitter.motion = crate::actors::pose::Motion {
+                    t: f("t") + 1.3,
+                    speed: f("run"),
+                    slow: 1.,
+                    phase: f("phase"),
+                    feed: f("feed"),
+                    rest: f("rest"),
+                    pace: crate::actors::pace(r.family(s(&study["stock"]))),
+                    ..Default::default()
+                };
+            } else if let Some(target) = &g.view.target {
                 g.actors.all.retain(|id, _| id == target);
                 let mob = g.actors.all.get_mut(target).unwrap();
                 mob.motion.speed = f("run");
@@ -92,6 +133,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         hud.sell = v["sell"] == true;
         hud.reflection = serde_json::from_value(v["reflection"].clone()).ok();
         hud.offset = num("offset", 0.) as usize;
+        hud.fork = v["fork"].as_u64().map(|id| id as usize);
         if hud.panel == Panel::Map {
             hud.town_map = v["town"].as_bool().unwrap_or(false);
             hud.town_tab = num("directory", 0.) as usize;
@@ -109,9 +151,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
                 hud.update_trail(&g, r, t);
             }
         }
-        if v["aim"].as_bool().unwrap_or(false) {
-            g.view.aiming = Some(6)
-        }
+        g.view.aiming = v["aim"].as_u64().map(|id| id as usize);
         hud.npc = s(&v["npc"]).to_owned();
         hud.item = s(&v["item"]).to_owned();
         hud.view_guide(
@@ -121,7 +161,11 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
             num("tab", 0.) as usize,
             v["set"] == true,
         );
-        hud.preview = hud.item.clone();
+        if hud.panel == Panel::Hero || v["trying"] == true {
+            hud.preview = hud.item.clone();
+        }
+        hud.bag |= v["bag"] == true;
+        hud.bag_tab = num("pocket", 0.) as usize;
         hud.info = s(&v["info"]).to_owned();
         if v["station"].is_string() {
             hud.npc = s(&v["station"]).to_owned();
@@ -159,7 +203,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
             ui.spec = num("spec", 0.) as usize;
             ui.style = num("style", 0.) as usize;
             ui.customizing = v["customizing"] == true;
-            ui.looks[ui.class + ui.style * 7] = serde_json::from_value(v["design"].clone()).ok();
+            ui.looks[ui.class + ui.style * 5] = serde_json::from_value(v["design"].clone()).ok();
         }
         rig.capture(&mut g, r, t, w, h, &format!("tmp/gallery/{id}.png"))?;
         if bench {

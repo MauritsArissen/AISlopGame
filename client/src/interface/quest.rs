@@ -88,7 +88,7 @@ impl Hud {
             ui,
             &mut g.options,
             Panel::Talk,
-            box_at(41., ui.screen.center().y - 326., 536., 636.),
+            super::layout::side(ui.screen, 536., 636.),
         );
         let a = r.min;
         ui.panel(r);
@@ -346,8 +346,6 @@ impl Hud {
                         );
                         if res.clicked() {
                             self.open(g, Panel::Shop);
-                            self.sell = true;
-                            self.item = n.order.clone();
                             return;
                         }
                     } else {
@@ -440,7 +438,7 @@ impl Hud {
             ui,
             &mut g.options,
             Panel::Journal,
-            Rect::from_center_size(ui.screen.center(), v(930., 617.)),
+            super::layout::side(ui.screen, 930., 617.),
         );
         let a = panel.min;
         ui.panel(panel);

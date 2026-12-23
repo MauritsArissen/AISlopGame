@@ -3,6 +3,7 @@ import {shade,lock,band,stud,ring,patch,stoneCut,stone,ink,fabric,metal,leather,
 import {jewel,clasp,pocket,crest,plume} from './insignia.mjs'
 import {parcel} from './parcels.mjs'
 import {armament} from './arsenal.mjs'
+import {busy} from './identity.mjs'
 export {mask} from './visors.mjs'
 import {mainHand,offHand} from './weapons.mjs'
 const {abs,cos,sin}=Math
@@ -21,20 +22,10 @@ function book(m,a){
 }
 function tool(m,a,side){
  if(a.carry){if(side<0)parcel(m,a.carry);return}
+ if(!busy(a))return
  const [cloth,deep,trim,light,steel]=a.palette
  if(side===1){
-  if(a.job==='scholar')book(m,a)
-  if(a.job==='herbalist'){
-   m.loft([[-.064,.037],[-.034,.058],[.001,.059],[.042,.022],[.093,.022]],10,'42bc86',stone)
-   m.loft([[.083,.032],[.114,.029]],10,'a87a4a',leather)
-   ring(m,[[.064,.029],[.082,.031]],trim)
-  }
-  if(a.job==='keeper'){
-   m.loop(0,0,0,.051,.011,gold,metal,12)
-   m.loft([[-.218,.108],[-.187,.092],[-.122,.079],[-.078,.069],[-.054,.031]],14,'c49247',metal)
-   ring(m,[[-.223,.116],[-.203,.107]],cream)
-   stud(m,0,-.224,0,.033)
-  }
+  if(a.stand==='read')book(m,a)
   return
  }
  switch(a.job){
@@ -47,8 +38,8 @@ function tool(m,a,side){
    })
    break
   case 'captain':case 'keeper':case 'ferry':
-   band(m,[[0,-.861,0],[.011,-.286,0],[0,.144,0],[.022,.88,0]],.031,'704026',leather,10)
-   for(let y of [-.801,.706,.771])ring(m,[[y,.042],[y+.044,.046]],trim)
+   band(m,[[0,-1.115,0],[.011,-.386,0],[0,.144,0],[.022,.88,0]],.031,'704026',leather,10)
+   for(let y of [-1.112,.706,.771])ring(m,[[y,.042],[y+.044,.046]],trim)
    if(a.job==='captain')patch(m,[[0,1.249,.013],[.076,.923,.017],[0,.798,.031],[-.075,.923,.018]],steel,metal,.046)
    if(a.job==='keeper'){
     m.loop(.021,.916,0,.115,.021,trim,metal,15,1.14)

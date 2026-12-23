@@ -5,13 +5,14 @@ export {buildings} from './buildings.mjs'
 import {overlooks} from './terraces.mjs'
 import {merchants} from './merchants.mjs'
 import {residents} from './residents.mjs'
+import {newcomers} from './newcomers.mjs'
 import {frontiers} from './provinces.mjs'
 import {settlements,place,local} from './atlas.mjs'
 
 export const npcs=[
  {id:'orrin',name:'Keeper Orrin',role:'Bell keeper',x:-4.21,z:7.32,angle:.61,face:8,c:0,say:'When the great bell split, every shadow in the valley heard it. Listen.'},
  {id:'ness',name:'Nesta Reed',role:'Provisioner',...counter('fruit'),face:9,c:3,shop:['potion','focus','bread','linen','breeches','tide','satchel','saddle'],say:'Bread for the road, or a bigger bag to carry it in?'},
- {id:'tor',name:'Tor Copperhand',role:'Smith & outfitter',...workplace('tor'),face:10,c:0,station:'Smithing',shop:['grips','boots','mail','chausses','visor','jade','pack','lance','wand','bough','bow','knives','trident','maul'],say:'My forge is yours, if you bring your own copper.'},
+ {id:'tor',name:'Tor Copperhand',role:'Smith & outfitter',...workplace('tor'),face:10,c:0,station:'Smithing',shop:['grips','boots','mail','chausses','visor','jade','pack','lance','wand','bough','bow','knives','starter5','trident','starter6','maul'],say:'My forge is yours, if you bring your own copper.'},
  {id:'ama',name:'Mother Ama',role:'Apothecary',...workplace('ama'),face:11,c:2,station:'Alchemy',shop:['potion','focus','bud','lily'],say:'A leaf knows how to close a wound. We only have to ask.'},
  {id:'ida',name:'Ida Venn',role:'Hunt captain',x:2.41,z:-45.54,angle:-.81,face:16,c:3,say:'Wolves near the north road. Boars in the south. Mind your footing.'},
  {id:'lark',name:'Lark of the Ferry',role:'River warden',x:-60,z:6.17,angle:2.17,face:17,c:2,say:'We used to count our crossings by the sound of the bells.'},
@@ -59,10 +60,10 @@ for(const [id,name,c,face,say] of [
  ['rowan','Rowan Softstep',2,32,'A good healer knows a hundred roots. A great one knows who needs them.'],
  ['linnet','Linnet Gale',3,33,'Loose an arrow into the wind. When it comes back, be somewhere else.'],
  ['pick','Pip Softlock',4,105,'The key to any lock is timing. And a tiny, tiny crowbar.'],
- ['foam','Ora Seawick',5,106,'Watch the tide between spells. The wave you hold back can save a life.'],
- ['rusk','Rusk Kilnborn',6,107,'Keep the hammer cold and the furnace hot. I used to teach it backwards.']
+ ['foam','Ora Seawick',2,106,'I taught the tide for twenty years. Reeds turned out to be better listeners.'],
+ ['rusk','Rusk Kilnborn',0,107,'A kiln and a sunrise want the same thing from you. Stand close and do not flinch.']
 ]){
- npcs.push({id,name,role:['Sunwarden','Riftweaver','Thornkeeper','Stormstrider','Shadehand','Tidecaller','Forgeheart'][c]+' trainer',...workplace(id),face,c:[0,1,2,3,3,2,0][c],say,shop:[],station:'',trainer:c})
+ npcs.push({id,name,role:['Sunwarden','Riftweaver','Thornkeeper','Stormstrider','Shadehand'][c]+' trainer',...workplace(id),face,c:[0,1,2,3,3][c],say,shop:[],station:'',trainer:c})
 }
 keeper('mott','Mott Halfpenny','Acting mayor',...local('penny',-5,2),34,0,
  'The council elected a goose. I stood for treasurer and lost to a button.', ['bread','focus'],'Cooking',1.8)
@@ -101,7 +102,7 @@ keeper('orca','Captain Oriel','Ice pilot',...local('sleet',-5,6),116,0,
  'When the great whales sing, the ice answers. Last night it answered in my voice.', ['potion','feast','saddle'],'',1.8)
 keeper('melt','Pella Wick','Lamplighter of the rookery',...local('firn',6,-5),117,2,
  'The light in the tower has no wick. Someone has to tell it a story every night.', ['potion','focus','thistle'],'',-.2)
-npcs.push(...residents,...merchants)
+npcs.push(...residents,...merchants,...newcomers)
 for(const [id,name,role,c,x,z,face,say] of [
  ['alto','Sister Alto','Keeper of the rests',1,...local('chord',-5,-5),108,'Please keep the noise down. The bells are nesting.'],
  ['mossbell','Nella Mossbell','Root doctor',2,...local('wren',5,5),109,'When the forest has a toothache it sends for me.'],

@@ -55,6 +55,7 @@ export function sessions(realm,store,cap,closing){
     p=realm.login(saved,message=>ws.send(stream.encode(message)));p.account=username;ws.entered=true;ws.player=p
     ws.send({t:'entered',id:p.id,name:p.name,c:p.c,style:p.style,v:VERSION})
     if(p.relocated)p.tell('The landscape has changed. You arrived on safe ground.','info')
+    if(p.renewed)p.tell('The schools have rewritten their books. Your lessons carry over and every talent point is yours to spend again. Press N.','level')
     return
    }
    realm.command(p,m)

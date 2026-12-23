@@ -17,7 +17,7 @@ pub struct Entrance {
     pub style: usize,
     pub customizing: bool,
     pub full: bool,
-    pub looks: [Option<crate::content::Appearance>; 14],
+    pub looks: [Option<crate::content::Appearance>; 10],
     pub name: String,
     pub angle: f32,
     choice: u32,
@@ -37,7 +37,7 @@ impl Default for Entrance {
             style: 0,
             customizing: false,
             full: false,
-            looks: [None; 14],
+            looks: [None; 10],
             name: String::new(),
             angle: -0.12,
             choice: 0,
@@ -309,7 +309,7 @@ impl Entrance {
             );
             for i in 0..ui.rules.classes.len() {
                 let class = &ui.rules.classes[i];
-                let row = box_at(left, y + 267. + i as f32 * 68., 347., 61.);
+                let row = box_at(left, y + 267. + i as f32 * 78., 347., 69.);
                 if self.choice_row(
                     ui,
                     row,
@@ -339,7 +339,7 @@ impl Entrance {
                     ui.p().circle_filled(pos, 26., alpha(GOLD, 127));
                 }
                 let mut sample = Look::hero(self.class, i);
-                sample.appearance = self.looks[sample.class + 7 * sample.style];
+                sample.appearance = self.looks[sample.class + 5 * sample.style];
                 ui.portrait(
                     &sample,
                     pos,
@@ -392,7 +392,7 @@ impl Entrance {
             ));
         }
         if create {
-            chosen.appearance = self.looks[chosen.class + 7 * chosen.style];
+            chosen.appearance = self.looks[chosen.class + 5 * chosen.style];
             for (i, title) in ["Class guide", "Customize"].iter().enumerate() {
                 if ui.button(
                     box_at(right + 171. * i as f32, y + 151., 160., 42.),
@@ -409,7 +409,7 @@ impl Entrance {
         }
         let editing = create && self.customizing;
         if editing {
-            let id = chosen.class + chosen.style * 7;
+            let id = chosen.class + chosen.style * 5;
             let original = ui.rules.styles.presets[chosen.preset()];
             let colors = self.looks[id].get_or_insert(original);
             ui.title(pt(right, y + 235.), LEFT, "Appearance", 29., GOLD);
@@ -459,10 +459,10 @@ impl Entrance {
             {
                 ui.label(pt(right + 327., y + 563.), RIGHT, &npc.name, 14., PALE);
             }
-            for (i, offset) in [(0, 443.), (1, 493.), (2, 585.), (6, 635.)] {
+            for (i, offset) in [(0, 443.), (1, 493.), (2, 585.), (3, 635.)] {
                 let ability = &book[i];
                 let r = box_at(right, y + offset, 40., 40.);
-                ui.spell(chosen.class, i, r);
+                ui.spell(ability, r);
                 ui.title(r.center() + v(36., 0.), LEFT, &ability.name, 16., PALE);
                 if ability.aim == "ground" {
                     ui.label(pt(right + 327., r.center().y), RIGHT, "Area", 13., GOLD);

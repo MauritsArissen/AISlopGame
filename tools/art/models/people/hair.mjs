@@ -1,298 +1,345 @@
-import {PI,TAU,T,X,chain} from '../../render/math.mjs'
-import {mix,smooth} from '../../../../shared/world.mjs'
-import {surface,hair,shade,band,metal,gold,ring,profile} from './sculpt.mjs'
+// Hair grows on the skull. Every lock runs from a root to a tip along the
+// curve of the head and keeps a chosen height above it, so a style can have
+// direction and depth without turning into a helmet.
+import {PI,TAU,T,X,chain,add,times,norm,sub,cross} from '../../render/math.mjs'
+import {mix,smooth,clamp} from '../../../../shared/world.mjs'
+import {surface,spline,hair,shade,band,metal,gold,ring,profile} from './sculpt.mjs'
 import {contour} from './face.mjs'
+import {pressed} from './hats.mjs'
 import {tress,bun,plait,crownBraid} from './tresses.mjs'
 export {beard} from './whiskers.mjs'
-const {cos,sin,abs,pow,max,min}=Math
+const {cos,sin,abs,pow,max,min,sign,sqrt,acos}=Math
 
-function scalp(m,a,tucked){
- const {hair:c,cut,low}=a,shorn=cut==='cropped'||cut==='ridge',grey=cut==='elder'
+// A place on the head: yaw from the nose, then 0 at the crown, 1 level with
+// the brow and further down the side of the neck beyond that.
+const level=.285,crown=.446,fall=.3
+export function skull(a){
  const {shape}=contour(a)
- const width=shorn?.009:tucked?.014:.027
- // The hairline drops in front of the ear, slips back above its rim and
- // broadens at the nape. Match the cranium for both short and long cuts.
- surface(m,low?23:48,low?8:15,(u,t)=>{
-  const yaw=u*TAU,x=sin(yaw),front=cos(yaw),f=smooth(-.23,.86,front)
-  const widow=.014*pow(max(front,0),44)
-  const edge=.097+.219*f+.036*abs(x)+.006*sin(5*yaw)-widow
-              +.024*pow(abs(x),35)+(grey?.067*f:0)
-  const v=sin(t*PI*.498)
-  const y=mix(edge,.446,v)
-  const [,r,d,z]=profile(shape,y)
-  const swish=1+.016*sin(14*yaw+v*5)
-  const w=(.38+.62*smooth(0,.15,t))*width*cos(t*PI*.5)
-  return [x*(r+w)*swish,y+width*smooth(.28,.92,v),front*(d+w+.006)*swish+z]
- },(u,t)=>shade(c,(shorn?.71:.63)+.254*t+.081*cos(u*TAU*15-5*t)),hair,{closed:true})
- // Give sideburns a separate edge over the side of the upper cheek.
- for(const s of [-1,1]){
-  const tip=shorn?.207:a.fine?.111:.152
-  tress(m,[[s*.127,.362,.089,.011],[s*.158,.313,.094,.037],[s*.168,.242,.077,.023],[s*.163,tip,.091,.002]],shade(c,.84),[s*.67,0,.73],low)
+ return (dir,drop,lift)=>{
+  const [x,up,z]=dir,flat=max(.0001,Math.hypot(x,z))
+  const y=level+(crown-level)*up-drop*fall
+  // Below the ears the hair hangs free of the narrow neck.
+  const [,r,d,back]=profile(shape,max(y,.24)),narrow=1-.1*clamp((.2-y)/.3,0,1)
+  const n=norm([x/.173,up/.162,z/.187])
+  return {p:[x/flat*r*narrow+n[0]*lift,y+n[1]*lift,z/flat*d*narrow+back+n[2]*lift],n}
  }
 }
+export const toward=(yaw,t)=>{const k=min(t,1)*PI/2;return [sin(yaw)*sin(k),cos(k),cos(yaw)*sin(k)]}
+const slerp=(a,b,u)=>{
+ const q=clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1),w=acos(q)
+ if(w<.001)return a
+ return add(times(a,sin((1-u)*w)/sin(w)),times(b,sin(u*w)/sin(w)))
+}
+// One combed lock. It is flat underneath, ridged on top and closes in a
+// point. Paint darkens its root and both edges so neighbours stay apart.
+function ribbon(m,rows,c,low){
+ const last=rows.length-1
+ surface(m,low?5:8,last,(u,v,i,j)=>{
+  const {p,n,w,h}=rows[j]
+  const along=norm(sub(rows[min(last,j+1)].p,rows[max(0,j-1)].p))
+  const x=norm(cross(along,n)),out=norm(cross(x,along)),q=u*TAU,f=cos(q)
+  return add(p,add(times(x,sin(q)*max(.0003,w)),times(out,f*max(.0003,f>0?h:h*.4))))
+ },(u,v)=>{
+  const q=u*TAU,ridge=max(0,cos(q))
+  return shade(c,(.5+.5*smooth(0,.22,v)+.1*smooth(.4,.95,v))*(.72+.3*pow(ridge,.7)+.075*cos(5*q+2*v)*ridge+.05*sin(3*q-v*3)*ridge))
+ },hair,{closed:true})
+}
+function lock(m,g,{from,to,lift=[.004,.012,.004],w=.034,h=.42,sway=0,turns=1,kick=0,tone=1,blunt=0}){
+ const A=toward(...from),B=toward(...to),d0=max(0,from[1]-1),d1=max(0,to[1]-1)
+ const arc=acos(clamp(A[0]*B[0]+A[1]*B[1]+A[2]*B[2],-1,1))*.17,drop=(d1-d0)*fall
+ const share=arc/(arc+abs(drop)+.0001),steps=g.low?5:7
+ const rows=Array.from({length:steps},(_,i)=>{
+  const u=i/(steps-1),k=min(1,u/max(.001,share)),deep=share>.999?0:max(0,(u-share)/(1-share))
+  const [l0,l1,l2]=lift,height=(1-u)**2*l0+2*u*(1-u)*(2*l1-.5*(l0+l2))+u*u*l2
+  const {p,n}=g.on(slerp(A,B,k),d0+(d1-d0)*(share>.999?u:deep),height)
+  const x=norm(cross(B[1]>.9?[0,0,1]:[0,1,0],n)),swing=sway*sin(u*PI*2*turns)+kick*u**3
+  return [...add(p,times(x,swing)),...n]
+ })
+ const fine=spline(rows,g.low?1:2)
+ ribbon(m,fine.map((r,i)=>{
+  const u=i/(fine.length-1),body=.5+.5*sin(PI*min(.5,u*.9+.06)),tip=blunt?sqrt(max(0,1-max(0,(u-.8)/.2)**2)):1-max(0,(u-.42)/.58)**1.7
+  const width=w*body*tip*(g.low?1.5:1)
+  return {p:r.slice(0,3),n:norm(r.slice(3)),w:width,h:width*h}
+ }),shade(g.c,tone),g.low)
+}
+// The hairline, from the forehead over the ear and down to the nape.
+function brim(yaw){
+ const q=abs(yaw)
+ return mix(mix(mix(.755,.86,smooth(.55,1.02,q)),.965,smooth(1.02,1.3,q)),1.6,smooth(1.85,2.75,q))
+}
+const spread=(n,f)=>{for(let i=0;i<n;i++)f(n===1?.5:i/(n-1),i)}
+const wobble=i=>sin(i*4.7)*.5+sin(i*2.13+1)*.5
 
-function drape(m,a){
- const {cut,hair:c,low}=a
- const bob=cut==='bob',wave=cut==='cascade',long=wave||cut==='silk',braided=cut==='braid'||cut==='pony'
- const short=['short','elder','coils','bun','curly'].includes(cut)
- const wind=cut==='windswept'||cut==='swept'
- const n=low?8:14
- for(let i=0;i<n;i++){
-  const u=i/(n-1),yaw=1.156+u*(TAU-2.312),s=sin(yaw),z=cos(yaw),depth=sin(u*PI)
-  const angle=i*4.68
-  const bottom=(short?.166:wind?.092:.132)-.047*depth+.029*sin(angle)+.013*sin(i*1.35)
-  let path=[[s*.048,.452,z*.064,.032],[s*.142,.393,z*.153-.025,.064],[s*.182,.285,z*.208-.026,.065]]
-  const ruffle=.027*sin(3*angle)
-  if(long||bob){
-   let end=bob?.028-.039*abs(s)+.026*cos(3*u):wave?-.296-.126*depth:-.119-.068*depth
-   const spread=wave?.092:.021
-   const sway=wave?.063*cos(4.626*u):.009*s
-   path.push([s*(.203+spread*.12),.132,z*.215-.049,.067,.039,.14])
-   if(!bob)path.push([s*(.189+spread*.21)+sway,.024,z*.218-.066,.07,.046,-.2])
-   if(wave)path.push([s*.221-sway,-.125,z*.206-.093,.081,.05,.22])
-   path.push([s*(.212+spread*.72)-.013*cos(angle),end+(bob?.06:.094),z*.224-.077,.058,.038,.12],
-    [s*(bob?.165:.209+spread)+sway,end+ruffle,z*.212-(bob?.036:.143),.002,.001,-.07])
-  }else if(braided){
-   path[2]=[s*.182,.236,z*.211-.04,.075]
-   path.push([s*.149,.137+.096*depth,z*.155-.119,.039],[s*.186,.061+.148*depth,z*.145-.161,.001])
-  }else{
-   const width=wind?.053+.044*depth:short?.004:.021
-   path.push([s*(.184+width*.28),bottom+.076,z*.21-.043-width*.33,.053,.039],
-     [s*(.158+width)+.044*sin(i*1.62),bottom,z*.169-.057-width,.002])
-  }
-  const tone=shade(c,.86+.13*sin(i*1.72)+.046*s)
-  if(long)m.part(19,()=>tress(m,path,tone,[s,0,z],low))
-  else tress(m,path,tone,[s,0,z],low)
- }
+function scalp(m,g,a,shorn){
+ const {shape}=contour(a),width=shorn?.0075:.0065,grey=a.cut==='elder'
+ surface(m,a.low?23:48,a.low?6:12,(u,t)=>{
+  const yaw=u*TAU,q=yaw>PI?yaw-TAU:yaw,x=sin(yaw),front=cos(yaw)
+  const at=brim(q),edge=(at<=1?level+(crown-level)*cos(at*PI/2):level-(at-1)*fall)+.0045*sin(9*yaw)+(grey?.06*smooth(.2,.9,front):0)
+  const y=mix(edge,crown,sin(t*PI*.498))
+  const [,r,d,z]=profile(shape,y),w=smooth(0,.12,t)*width*cos(t*PI*.5)+.0012
+  return [x*(r+w),y+width*smooth(.28,.92,t),front*(d+w)+z]
+ },(u,t)=>shade(g.c,(shorn?.74:.5)+.13*t+.07*cos(u*TAU*23-5*t)),hair,{closed:true})
+ if(g.fine)return
+ // Sideburns taper in front of the ear.
+ for(const s of [-1,1])lock(m,g,{from:[s*1.17,.93],to:[s*1.24,1.42],lift:[.003,.006,.002],w:.019,tone:.9})
+}
+// Overlapping rows from the nape to the crown, like shingles.
+function layers(m,g,{rows,start=1.12,lift=.009,w=.036,messy=0,back=.12}){
+ for(const [k,[root,tip,count]] of rows.entries())spread(g.low?Math.ceil(count*.6):count,(u,i)=>{
+  const yaw=mix(start,TAU-start,u),side=sign(PI-yaw),q=PI-abs(PI-yaw),j=i+k*5
+  const end=min(tip,brim(q)+.02+.03*wobble(j))
+  if(end<root+.12)return
+  lock(m,g,{from:[yaw-side*back*(1-u*0),root],to:[yaw+side*back*(1-smooth(2.1,PI,q))+messy*.12*wobble(j),end+messy*.09*wobble(j+3)],
+   lift:[.003,lift+k*.0022,.002+messy*.012*max(0,wobble(j))],w:w*(1+.12*wobble(j)),tone:.86+.05*k+.07*wobble(j)})
+ })
+}
+// Strands drawn from the whole hairline to one tie.
+// Loose strands in front of the ears soften a face with its hair tied back.
+function framing(m,g,{side=[-1,1],low=1.62,w=.021}={}){
+ if(!g.fine)return
+ for(const s of side)for(let i=0;i<3;i++)lock(m,g,{from:[s*(.42+.17*i),.7+.03*i],to:[s*(1.1+.07*i),low-.24*i],lift:[.005,.021-.004*i,.013-.003*i],w:w*(1-.16*i),kick:-s*.009,sway:s*.005,tone:1.1-.08*i})
+}
+function gather(m,g,{tie,count=19,lift=.008,w=.034,from=PI,rope=false}){
+ // Hair drawn back over the crown keeps some body.
+ if(g.fine&&!rope)lift+=.009
+ spread(g.low?Math.ceil(count*.6):count,(u,i)=>{
+  const yaw=mix(-from,from,u)
+  const root=brim(yaw)-.03
+  lock(m,g,{from:[yaw,root],to:tie,lift:[.002,lift,.011],w:rope?w:w*(1+.14*wobble(i)),h:rope?.95:.36,tone:.93+.09*wobble(i),blunt:1})
+ })
+}
+// Both sides of a parting, combed down to the ends of the hair.
+function curtain(m,g,{part=0,ends,wave=0,lift=.012,count=9,w=.042,tuck=0}){
+ for(const s of [-1,1])for(let layer=0;layer<2;layer++)spread(g.low?Math.ceil(count*.55):count,(u,i)=>{
+  if(layer&&i===count-1)return
+  const v=u+layer*.5/(count-1),yaw=s*mix(.98,2.98,v),j=i+layer*7+(s>0?3:0)
+  const end=ends(abs(yaw))+.05*wobble(j)-layer*.16
+  const root=[mix(part,PI*.99*s,pow(v,.8)),mix(.62,.2,smooth(0,.55,v))]
+  // Tucked hair passes behind the ear instead of over the cheek.
+  const to=abs(yaw)<1.5?s*mix(abs(yaw),1.62,tuck):yaw
+  lock(m,g,{from:root,to:[to,end],lift:[.003,lift+layer*.006,.004+.012*wave],w:w*(1-.12*layer),sway:wave*.016*(i%2?1:-1),turns:1+wave*.4,kick:.01*wobble(j),tone:.86+.13*layer+.07*wobble(j)})
+ })
+}
+// The long part of a style moves with the hair joint.
+const tail=(m,draw)=>m.part(19,draw)
+
+// Hair combed from the forehead towards the back or to one side.
+function quiff(m,g,{count=9,side=0,rise=.03,reach=.62,w=.036,width=.72}){
+ for(let layer=0;layer<2;layer++)spread(g.low?Math.ceil(count*.6):count-layer,(u,i)=>{
+  const x=mix(-width,width,u+layer*.5/count),root=brim(x)-.02-layer*.17
+  lock(m,g,{from:[x,root],to:[PI-x*1.1+side,reach-layer*.08+.05*wobble(i)],lift:[.004,rise*(1-.55*abs(x/width)**2)-layer*.002,.005],
+   w:w*(1+.1*wobble(i+layer*3)),h:.5,tone:1+.08*wobble(i)+layer*.06})
+ })
+}
+// A fringe crosses the forehead from its parting.
+function fringe(m,g,{part=.3,side=-1,count=5,low=.95,rise=.013,w=.03}){
+ spread(count,(u,i)=>lock(m,g,{from:[part*(1-.5*u),.5-.13*u],to:[part+side*mix(.42,1.28,u),low+.05*wobble(i)-.03*u],
+  lift:[.004,rise+.006*u,.007],w:w*(1-.1*u),kick:side*.006,tone:1.06+.06*wobble(i)}))
+}
+function sweep(m,g,{part=.42,rise=.018,light=.009,low=.98,count=8,w=.04,messy=0}){
+ // The heavy side covers the crown, the light side lies flat.
+ for(const [s,n,l] of [[1,count-1,light],[-1,count,rise]])for(let layer=0;layer<2;layer++)spread(g.low?Math.ceil(n*.6):n,(u,i)=>{
+  const j=i+layer*4,v=min(1,u+layer*.06)
+  lock(m,g,{from:[mix(part,PI*s*.97,pow(v,1.1)),mix(.66,.18,smooth(0,.7,v))],to:[s*mix(.86,2.75,v)+messy*.1*wobble(j),low-layer*.17+messy*.07*wobble(j+2)],
+   lift:[.004,l+layer*.004,.004+messy*.014*max(0,wobble(j))],w:w*(1+.1*wobble(j)),tone:.92+.08*layer+.08*wobble(j)})
+ })
 }
 
-function curtain(m,a){
- const {cut,hair:c,low}=a
- const wave=cut==='cascade',bob=cut==='bob'
- for(let s of [-1,1]){
-  const edge=.203+.021*s
-  const side=[s*.49,0,.92]
-  const x=bob?.054*s:.031
-  tress(m,[[x,.425,.061,.034],[s*.096,.433,.138,.059],[s*.162,.35,.148,.055,.036],
-   [s*.183,.204,.105,.047,.03],[s*edge,.099,.149,.034,.021],[s*.148,.034,.168,.002]
-  ],shade(c,1.126),side,low)
-  for(let i=0;i<(wave?3:2);i++){
-   const k=i*.023
-   const end=(bob?.021:wave?-.184:-.124)+.047*i+.012*s
-   const path=[
-    [x,.426,.075,.02],[s*(.145+k),.373,.101-k,.061,.035,.28],
-    [s*(.19+k),.252,.093,.047],[s*(.17+k),.144,.14,.037],
-   ]
-   if(!bob)path.push([s*(.203+k),.023,.166-k,.044,.032,-.24])
-   if(wave)path.push([s*(.173+k),-.087,.217,.032])
-   path.push([s*(wave?.221+k:.129+k),end,.21-.018*i,.002])
-   tress(m,path,shade(c,1.067-i*.082),side,low)
-  }
- }
- if(bob)tress(m,[[.117,.343,.109,.024],[.072,.384,.168,.048],[.014,.344,.204,.048],
-   [-.042,.335,.207,.037],[-.078,.279,.196,.001]],shade(c,1.07),[0,0,1],low)
- else tress(m,[[.038,.417,.108,.028],[.004,.426,.148,.041],[-.078,.378,.181,.036],
-   [-.123,.326,.168,.036],[-.094,.271,.194,.001]],shade(c,1.13),[0,0,1],low)
+function curls(m,g,{size=.03,rows=[[.12,5],[.32,9],[.53,13],[.74,16],[.95,17],[1.18,13],[1.4,9]],lift=.012}){
+ for(const [k,[t,n]] of rows.entries())spread(g.low?Math.ceil(n*.55):n,(u,i)=>{
+  const yaw=(u+k*.37/n)*TAU*(n-1)/n,q=yaw>PI?yaw-TAU:yaw
+  if(t>brim(q)+.02)return
+  const s=i%2?1:-1,{p,n:out}=g.on(toward(q,t),max(0,t-1),lift*.5)
+  const x=norm(cross([0,1,.001],out)),y=cross(out,x),r=size*(1+.18*wobble(i+k))
+  // A loose whorl that lies on the head and lifts at its heart.
+  const path=Array.from({length:g.low?5:9},(_,j,l=g.low?4:8)=>{
+   const v=j/l,q=s*(v*TAU*1.15+i),d=r*(1-.68*v)
+   return [...add(p,add(times(x,cos(q)*d),add(times(y,sin(q)*d),times(out,lift*(.2+.9*v))))),r*.46*sin(PI*min(1,.24+v*.78)),r*.34*sin(PI*min(1,.24+v*.78))]
+  })
+  tress(m,path,shade(g.c,.94+.09*wobble(i+k*3)),out,true)
+ })
 }
-
-// Separate the front into triangular sections. Each one crosses its part
-// at a slightly different angle so light moves across the entire fringe.
-function swept(m,a){
- const {cut,hair:c,low}=a
- const crown=cut==='crest',short=cut==='short',flare=cut==='swept',fan=cut==='windswept'
- const side=fan?1:-1
- const volume=crown?.052:short?-.019:fan?.031:.008
- if(flare){
-  for(const s of [-1,1])for(let i=0;i<4;i++){
-   let start=.006*s+.006*sin(i*3),k=.018*i
-   const path=[[start,.32+i*.021,.173-i*.021,.011],[s*(.071+k),.351+k*1.35,.194-k,.056],
-    [s*(.149+k*.36),.374+k,.114-k,.06],[s*(.186-k*.51),.352+k*.93,.009-k,.054,.034,-.44],
-    [s*(.199-k*.61),.297+k*1.72,-.118-k,.049,.03,-.55],[s*(.141+.018*sin(i*2)),.261+k*1.9,-.263+.028*sin(5*i),.001]]
-   tress(m,path,shade(c,1.08+i*.031),[s*.267,.63,.77],low)
-  }
-  tress(m,[[-.043,.317,.194,.015],[-.008,.375,.182,.056],[.012,.439,.105,.07],
-    [.031,.481,-.025,.069],[.018,.452,-.155,.053],[-.026,.394,-.258,.002]],shade(c,1.09),[0,0,1],low)
-  return
- }
- const part=short?.099:.061
- const n=low?3:5
- for(let i=0;i<n;i++){
-  const j=i*4/(n-1),k=j*.024
-  const path=[
-   [-side*part,.366,-.109-k*.56,.047],
-   [-side*(part-j*.039),.438+volume-j*.012,-.015,.074,.047,.05],
-   [side*(.018+.042*j),.427+volume-.026*j,.137-k*.84,.081-j*.005,.052,-.15],
-   [side*(.087+j*.028),.361+volume*.62-.021*j,.183-k,.063-j*.004,.032,-.28],
-   [side*(.126+j*.021),.303-.015*j+(fan?.046:0),.168-k,.031-j*.003,.017,-.12],
-   [side*((short?.169:fan?.218:.14)+.018*j),.269-.017*j+.024*sin(2.42*j),.138-.033*j,.001]
-  ]
-  tress(m,path,shade(c,1.097+.066*cos(i*4)-.041*j),[0,.62,.65],low)
- }
- for(let i=0;i<3;i++){
-  const y=.381+volume*.7-.024*i
-  tress(m,[[-side*part,.428+volume,-.061,.026],[-side*.122,.4+volume*.7-.017*i,.053-i*.055,.057],
-    [-side*(.164+i*.017),y-.021,.111-i*.062,.048],[-side*(.179+.02*i),.262-.008*i,.08-.102*i,.001]
-  ],shade(c,1.01-i*.09),[-side*.56,.36,.71],low)
- }
- if(crown||fan||cut==='pony'){
-  const swing=fan?.065:0
-  tress(m,[[-side*.061,.413+volume,.067,.028],[-side*.059,.402+volume,.149,.046],
-   [-side*.033,.36,.202,.036],[-side*(.041-swing*.39),.311,.216,.019],
-   [-side*(.015-swing),.272,.225,.001]],shade(c,1.237),[0,0,1],low)
+function ponytail(m,g,a,{at:[x,y,z],length=.5,w=.05,out=.12}){
+ m.at(chain(T(x,y,z),X(1.2)),()=>ring(m,[[-.022,.05,.05],[0,.054,.054],[.024,.049,.049]],gold))
+ for(let j=0;j<(a.low?4:7);j++){
+  const q=j*TAU/7,s=sin(q),k=.5+.5*cos(q),l=length*(1-.16*k+.07*wobble(j))
+  tress(m,[[x,y,z-.005,.026],[x+s*.022,y+.03-.02*k,z-out*.55-.02*k,w*.72],[x+s*.045,y-l*.22,z-out-.025*k,w*.86],
+   [x+s*.046,y-l*.6,z-out*.92-.018*k,w*.72],[x+s*.03+.012*wobble(j),y-l*.86,z-out*1.02,w*.42],[x+s*.02,y-l,z-out*1.15,.001]],shade(g.c,.92+.13*k),[s*.5,0,-1],a.low)
  }
 }
-
-function curls(m,a){
- const {cut,hair:c,low}=a
- const coils=cut==='coils'
- // Nest the whorls on a common rounded cap, then grow them taller
- // towards the back and break the rhythm against the forehead.
- surface(m,low?21:44,low?8:16,(u,t)=>{
-  const yaw=TAU*u,z=cos(yaw),theta=mix(-.29+.202*z,PI*.499,t)
-  const r=cos(theta)*(.215+.016*sin(7*yaw-3*t)+.012*sin(13*yaw+6*t))
-  return [r*sin(yaw),.354+.162*sin(theta)+.015*sin(yaw*4)*cos(theta),r*z-.029]
- },(u,t)=>shade(c,.82+.12*sin(7*u*TAU-3*t)+.091*sin(13*u*TAU+6*t)),hair,{closed:true})
- const n=low?7:13
- for(let i=0;i<n;i++){
-  const yaw=i*TAU/n,s=sin(yaw),z=cos(yaw)
-  const r=(coils?.063:.081)+.016*cos(i*11)
-  bun(m,s*.153,.315+.054*z+.019*sin(i*2.38),z*.147-.016,r,shade(c,.93+.099*sin(i*3.1)),true)
- }
- if(coils){
-  bun(m,0,.443,-.101,.139,c,low)
-  if(a.job==='herbalist'){
-   m.loft([[.316,.206,.219],[.377,.215,.23],[.409,.198,.22]],19,'687866',-11,{warp:([x,y,z],a,j)=>[x,y-.14*x,z]})
-   band(m,[[-.146,.369,.166],[.02,.342,.221],[.157,.316,.149]],.011,'b89b43',metal)
-  }
-  for(const s of [-1,1]){
-   const cc=a.fine?shade(c,1.16):c
-   tress(m,[[s*.127,.351,.119,.03],[s*.191,.265,.133,.05],[s*.188,.19,.146,.044],[s*.184,.147,.171,.037]],cc,[s*.37,0,1],low)
-   plait(m,a,[s*.184,.184,.146],cc,a.job==='herbalist'?4:6,.863,s)
-  }
- }else if(cut==='bun'){
-  bun(m,.034,.468,-.152,.142,c,low)
-  m.at(chain(T(.034,.401,-.131),X(-.6)),()=>ring(m,[[-.044,.133,.132],[.013,.15,.142],[.029,.146,.139]],'39777a',-11))
-  for(let s of [-1,1])tress(m,[[s*.168,.318,.113,.034],[s*.193,.242,.115,.028],[s*.173,.194,.146,.021],[s*.195,.143,.151,.012],[s*.161,.123,.151,.002]],c,[0,0,1],low)
- }else{
-  for(const s of [-1,1])bun(m,s*.091,.448,.057,.091,shade(c,1.03),low)
-  tress(m,[[-.098,.431,.113,.009],[-.031,.422,.198,.042],[-.009,.35,.2,.04],
-   [.019,.307,.199,.024],[-.016,.287,.2,.011],[-.028,.304,.203,.001]],shade(c,1.15),[0,0,1],low)
+const petals=(m,x,y,z,c,low)=>{
+ for(let j=0;j<5;j++){
+  const u=j*TAU/5,h=.022*sin(u),v=.022*cos(u)
+  tress(m,[[x,y,z,.004],[x+h,y+v,z+.01,.012],[x+h*1.21,y+v*1.24,z+.013,.001]],c,[0,0,1],low)
  }
 }
+const straight=(front,back)=>q=>mix(front,back,smooth(1.2,2.3,q))
 
-function fringe(m,a){
- const {cut,hair:c,low}=a
- if(cut==='ridge'||cut==='elder')return
- for(let s of [-1,1]){
-  const long=['silk','cascade','bob'].includes(cut)
-  const tip=long?.029:.128
-  tress(m,[[s*.113,.365,.111,.032],[s*.158,.298,.117,.037],
-    [s*.171,.209,.102,.027],[s*.157,tip,.128,.001]],shade(c,.91),[s*.52,0,.81],low)
- }
- if(cut==='coils'||cut==='bun'||cut==='curly'){
-  for(let i=-2;i<=2;i++)bun(m,i*.059,.332+.018*cos(i*2),.178-.013*i*i,.038,shade(c,1+i*.047),true)
- }else if(cut!=='short'){
-  tress(m,[[.076,.374,.119,.022],[.044,.353,.176,.039],[-.008,.324,.198,.03],
-   [-.074,.304,.184,.023],[-.11,.268,.169,.001]],shade(c,1.04),[0,0,1],low)
- }
-}
-
-// Each silhouette grows out of the fitted scalp. Keep top knots on the
-// skull and weight the free ends of the longer braids to the hair joint.
-function highroadStyle(m,a){
- const {cut,hair:c,low}=a
- if(cut==='buns'||cut==='trails'){
-  swept(m,{...a,cut:'pony'})
-  for(const s of [-1,1]){
-   const twin=cut==='buns',x=s*(twin?.166:.149),y=twin?.432:.298,z=twin?-.051:-.132
-   bun(m,x,y,z,twin?.123:.081,shade(c,.91),low)
-   if(twin){
-    for(let i=0;i<3;i++){
-     const d=i*.019
-     tress(m,[[s*.113,.433,z+d,.019],[s*.202,.503,z+d,.029],[s*.263,.441,z+d,.024],[s*.213,.361,z+d,.002]],shade(c,1+i*.086),[s,0,.4],low)
-    }
-   }else m.part(19,()=>plait(m,a,[x,y,z-.053],c,6,.94,s,true))
-  }
- }else if(cut==='wreath'){
-  curtain(m,{...a,cut:'bob'})
-  crownBraid(m,c,low)
-  for(let i=-3;i<=3;i++){
-   const yaw=i*.424,x=.193*sin(yaw),z=.194*cos(yaw),y=.37+.018*cos(3*yaw)
-   for(let j=0;j<5;j++){
-    const u=j*TAU/5,h=.028*sin(u),v=.028*cos(u)
-    tress(m,[[x,y,z,.005],[x+h,y+v,z+.015,.016],[x+h*1.21,y+v*1.24,z+.019,.001]],i%2?'f5ab82':'f45264',[0,0,1],low)
+const styles={
+ crest(m,g){
+  layers(m,g,{rows:[[1.02,1.7,11],[.72,1.36,13],[.5,1.02,13]],lift:.007,w:.032})
+  quiff(m,g,{count:9,side:.22,rise:.034,reach:.66})
+ },
+ short(m,g){
+  layers(m,g,{rows:[[1.02,1.7,11],[.74,1.36,13],[.52,1.04,11]],lift:.007,w:.032})
+  sweep(m,g,{part:.46,rise:.017,low:.92,count:8})
+  fringe(m,g,{part:.44,count:4,low:.84,rise:.022,w:.032})
+ },
+ swept(m,g){
+  layers(m,g,{rows:[[1.05,1.95,11],[.78,1.6,13]],lift:.011,w:.036,back:.3,messy:.5})
+  quiff(m,g,{count:11,rise:.02,reach:1.02,w:.038,width:1.02})
+ },
+ windswept(m,g){
+  layers(m,g,{rows:[[1.05,1.8,11],[.75,1.5,13],[.55,1.16,11]],lift:.011,w:.036,messy:1.2,back:.26})
+  sweep(m,g,{part:.38,rise:.027,light:.013,low:1.04,count:9,messy:1})
+  fringe(m,g,{part:.34,count:4,low:.98,rise:.026,w:.03})
+ },
+ elder(m,g){
+  layers(m,g,{rows:[[1.04,1.75,11],[.86,1.45,13],[.74,1.16,13]],lift:.011,w:.034,back:.3,messy:.6,start:1.02})
+ },
+ brush(m,g){
+  layers(m,g,{rows:[[1.02,1.65,13],[.8,1.32,15],[.62,1.05,15]],lift:.005,w:.026})
+  for(let k=0;k<5;k++)spread(g.low?5:9,(u,i)=>{
+   const x=mix(-1,1,u),t=.72-k*.15,{p,n}=g.on(toward(x*(.75+k*.42),max(.05,t)),0,.002)
+   const tip=add(p,add(times(n,.034+.006*wobble(i+k*3)),[0,.006,-.012]))
+   tress(m,[[...p,.017,.014],[...mix3(p,tip,.55),.018,.014],[...tip,.001]],shade(g.c,.98+.1*wobble(i+k*2)),[0,.3,1],true)
+  })
+ },
+ ridge(m,g){
+  spread(g.low?6:11,(u,i)=>{
+   const t=mix(.74,1.35,u),front=t<.75,yaw=u<.42?0:PI,at=u<.42?mix(.74,.02,u/.42):mix(.02,1.36,(u-.42)/.58)
+   const {p,n}=g.on(toward(yaw,at),max(0,at-1),.001),rise=.075*sin(PI*mix(.24,.9,u))
+   for(const s of [-1,0,1]){
+    const tip=add(p,add(times(n,rise*(s?0.82:1)),[s*.014,.008,-.04-.018*u]))
+    tress(m,[[p[0]+s*.017,p[1],p[2],.024,.019],[...mix3([p[0]+s*.017,p[1],p[2]],tip,.5),.026,.018],[...tip,.001]],shade(g.c,1+.1*wobble(i*3+s)+(s?-.08:.05)),[s*.7,.2,1],g.low)
    }
-  }
- }else if(cut==='mane'||cut==='brush'){
-  const long=cut==='mane'
-  if(long)curtain(m,{...a,cut:'cascade'})
-  for(let j=0;j<(long?4:6);j++)for(let i=-4;i<=4;i++){
-   const u=i*.31,v=j*.22,r=.148+.057*v
-   const x=r*sin(u),z=(.16-.24*v)*cos(u),y=.353+.076*cos(u)+.032*v
-   const h=long?.127-.057*abs(i/4):.046
-   tress(m,[[x*.71,y-.052,z,.018],[x,y,z,.044],[x*1.12,y+h*.68,z-.041,.049],[x*1.33,y+h,z-(long?.172:.057),.001]],shade(c,.91+.102*sin(i+j*3)),[0,.62,1],low)
-  }
- }else if(cut==='siren'){
-  swept(m,{...a,cut:'braid'})
-  for(let i=0;i<7;i++){
-   const path=Array.from({length:13},(_,j)=>{
-    const u=j/12,t=u*TAU*1.18-.6,r=.17-.129*u
-    return [.054+cos(t)*r,.326+sin(t)*r,-.15-.018*i+.026*u,j===12?.002:.046]
+  })
+ },
+ curly(m,g){curls(m,g,{size:.034,lift:.02})},
+ bob(m,g){
+  curtain(m,g,{part:.3,ends:straight(1.78,1.98),lift:.015,count:9,w:.044})
+  fringe(m,g,{part:.3,count:4,low:.94,rise:.018,w:.03})
+ },
+ silk(m,g){
+  curtain(m,g,{part:0,ends:straight(1.98,1.62),lift:.017,count:10,w:.04,tuck:.3})
+  tail(m,()=>curtain(m,g,{part:0,ends:straight(2.3,2.9),lift:.021,count:10,w:.046,tuck:.45,wave:.35}))
+  for(const s of [-1,1])for(let i=0;i<3;i++)lock(m,g,{from:[s*(.04+.05*i),.62-.1*i],to:[s*(1.02+.13*i),2.5-.22*i],lift:[.004,.022+.003*i,.017],w:.026-.002*i,kick:-s*.014,sway:.006*s,tone:1.12-.07*i})
+ },
+ cascade(m,g){
+  curtain(m,g,{part:.24,ends:straight(1.7,1.6),lift:.015,count:9,w:.044,wave:.6})
+  tail(m,()=>curtain(m,g,{part:.24,ends:straight(2.7,3.0),lift:.019,count:9,w:.05,wave:1.3}))
+  fringe(m,g,{part:.24,count:3,low:1.02,rise:.02,w:.028})
+ },
+ mane(m,g){
+  layers(m,g,{rows:[[1.0,1.9,13],[.72,1.55,13]],lift:.014,w:.04,messy:1.1,back:.22})
+  quiff(m,g,{count:11,rise:.026,reach:1.12,w:.04,width:1.1})
+  tail(m,()=>layers(m,g,{rows:[[1.05,2.62,13],[.9,2.35,11]],lift:.02,w:.044,messy:1.3,start:1.75}))
+ },
+ crestfall(m,g){
+  layers(m,g,{rows:[[1.02,1.66,11],[.78,1.32,13]],lift:.005,w:.03})
+  spread(g.low?5:9,(u,i)=>lock(m,g,{from:[mix(.6,PI,u),mix(.74,.5,u)],to:[-mix(.72,2.4,u),mix(1.24,1.42,u)+.05*wobble(i)],lift:[.006,.03,.014],w:.042,kick:-.014,tone:1+.1*wobble(i)}))
+ },
+ rook(m,g,a){
+  layers(m,g,{rows:[[1.02,1.72,11],[.78,1.36,13]],lift:.006,w:.03})
+  spread(g.low?5:9,(u,i)=>lock(m,g,{from:[-mix(.6,PI,u),mix(.74,.5,u)],to:[mix(.76,2.4,u),mix(1.3,1.5,u)+.05*wobble(i)],lift:[.006,.028,.012],w:.04,kick:.016,tone:1+.1*wobble(i)}))
+  for(let j=0;j<3;j++)lock(m,g,{from:[-1.02-j*.16,.72],to:[-2.5,1.2+j*.08],lift:[.003,.011,.008],w:.013,h:1,sway:.003,turns:4,tone:.8})
+ },
+ pony(m,g,a){
+  gather(m,g,{tie:[PI,.62],lift:.009})
+  framing(m,g,{low:1.5})
+  fringe(m,g,{part:.2,count:2,low:.98,rise:.016,w:.022})
+  tail(m,()=>ponytail(m,g,a,{at:[0,.372,-.182],length:.47}))
+ },
+ braid(m,g,a){
+  gather(m,g,{tie:[PI,1.02],lift:.009})
+  framing(m,g,{low:1.7})
+  crownBraid(m,g.c,g.low)
+  tail(m,()=>{bun(m,0,.286,-.196,.052,shade(g.c,.8),g.low);plait(m,a,[0,.276,-.214],g.c,7,.94,1,true)})
+ },
+ bun(m,g,a){
+  gather(m,g,{tie:[PI,.56],lift:.011})
+  framing(m,g,{low:1.66,w:.024})
+  bun(m,0,.415,-.176,.078,g.c,g.low)
+  m.at(chain(T(0,.392,-.15),X(-.95)),()=>ring(m,[[-.016,.058,.058],[.002,.064,.062],[.018,.058,.057]],'39777a',-11))
+  for(const s of [-1,1])lock(m,g,{from:[s*.8,.8],to:[s*1.1,1.66],lift:[.003,.008,.008],w:.011,sway:.006,tone:1.08})
+ },
+ buns(m,g){
+  for(const s of [-1,1]){
+   spread(g.low?7:12,(u,i)=>{
+    const yaw=s*mix(.06,PI*.98,u)
+    lock(m,g,{from:[yaw,brim(yaw)-.03],to:[s*1.75,.5],lift:[.002,.009,.012],w:.033,tone:.93+.09*wobble(i),blunt:1})
    })
-   tress(m,path,shade(c,.92+.035*i),[0,0,-1],low)
+   bun(m,s*.137,.421,-.034,.066,shade(g.c,1.02),g.low)
   }
- }else if(cut==='crestfall'||cut==='rook'){
-  const s=cut==='rook'?1:-1
-  for(let i=0;i<8;i++){
-   const u=i/7,z=.135-u*.294,y=.418-.061*u*u
-   tress(m,[[s*.106,.339,z*.66,.031],[s*.079,y,z,.064],[-s*.038,y+.052,z+.053,.061],
-    [-s*.169,y-.026,z+.086,.052],[-s*(.194+.041*u),.254-.122*u,z+.026,.001]],shade(c,1.16-u*.37),[0,.71,1],low)
+  fringe(m,g,{part:.1,count:2,low:.94,rise:.014,w:.02})
+ },
+ trails(m,g,a){
+  gather(m,g,{tie:[PI,1.06],lift:.009})
+  framing(m,g,{low:1.58})
+  for(const s of [-1,1])tail(m,()=>plait(m,a,[s*.095,.262,-.178],g.c,6,.82,s,true))
+  fringe(m,g,{part:.25,count:3,low:.94,rise:.016,w:.024})
+ },
+ siren(m,g){
+  gather(m,g,{tie:[PI,.92],lift:.011})
+  framing(m,g,{low:1.74})
+  for(let i=0;i<(g.low?3:5);i++)tress(m,Array.from({length:12},(_,j)=>{
+   const u=j/11,t=u*TAU*1.15-.6,r=.085-.062*u
+   return [.012+cos(t)*r,.31+sin(t)*r,-.188-.011*i+.012*u,j===11?.002:.025]
+  }),shade(g.c,.94+.04*i),[0,0,-1],g.low)
+  fringe(m,g,{part:.36,count:4,low:.94,rise:.021,w:.03})
+ },
+ coils(m,g,a){
+  // Tight ropes start at the hairline, meet behind and hang over the nape.
+  gather(m,g,{tie:[PI,.72],count:17,w:.016,lift:.011,rope:true})
+  bun(m,0,.375,-.178,.056,shade(g.c,.95),g.low)
+  m.at(chain(T(0,.37,-.165),X(-1.2)),()=>ring(m,[[-.014,.052,.052],[.002,.057,.056],[.016,.052,.051]],gold))
+  for(let i=0;i<(g.low?4:7);i++){
+   const s=(i-3)/3,x=s*.082
+   tress(m,[[x*.4,.365,-.19,.013],[x,.32,-.222,.016],[x*1.25,.19,-.206,.0165],[x*1.4,.05+.02*abs(s),-.19,.015],[x*1.4,-.03+.05*abs(s),-.196,.009],[x*1.4,-.05+.05*abs(s),-.198,.001]],shade(g.c,.94+.1*wobble(i)),[0,0,-1],g.low)
   }
-  if(s>0)for(let j=0;j<3;j++)plait(m,a,[.144,.375-j*.037,-.07],shade(c,.91),3,.62,1,true)
- }else return false
- return true
+  for(const s of [-1,1])plait(m,a,[s*.158,.262,.066],g.c,a.job==='herbalist'?4:5,.6,s)
+ },
+ wreath(m,g){
+  curtain(m,g,{part:0,ends:straight(1.95,2.15),lift:.012,count:9,w:.042,wave:.5})
+  for(let i=-3;i<=3;i++){
+   const {p}=g.on(toward(i*.43,.62),0,.017)
+   petals(m,...p,i%2?'f5ab82':'f45264',g.low)
+  }
+  band(m,Array.from({length:19},(_,i)=>g.on(toward((i/18-.5)*PI*1.5,.64),0,.012).p),.006,'49663a',-11,5)
+ }
 }
+const mix3=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
+const long={silk:2.7,cascade:2.8,mane:2.4,bob:1.9,wreath:2.05,swept:1.8}
 
+// Under a hood the hair is drawn back flat from the brow.
+function combed(m,g){
+ spread(g.low?9:17,(u,i)=>{const x=mix(-1.05,1.05,u);lock(m,g,{from:[x,brim(x)-.012],to:[PI-x*1.4,.62+.06*wobble(i)],lift:[.002,.009,.003],w:.027,h:.34,tone:1+.08*wobble(i),blunt:1})})
+}
 export function haircut(m,a){
- const {cut,hair:c,hood,job,low}=a
+ const {cut,hood,job,low}=a
  if(cut==='bare')return
- const tucked=a.turban||a.crown||a.set||hood||job==='miller'||job==='ferry'||a.gear.head==='visor'||a.gear.head==='regent'
- scalp(m,a,tucked)
+ const g={on:skull(a),c:a.hair,low,fine:a.fine}
+ const tucked=a.turban||a.crown||a.set||hood||pressed(a)||job==='courier'||a.gear.head==='visor'||a.gear.head==='regent'
+ scalp(m,g,a,cut==='cropped'||cut==='ridge')
  if(cut==='cropped')return
  if(tucked){
-  if(cut==='coils'&&a.civil)curls(m,a)
-  else fringe(m,a)
+  // Only what shows below a brim: the nape, the temples and long ends.
+  if(cut==='ridge')return
+  layers(m,g,{rows:[[1.02,1.62,11]],lift:.006,w:.03})
+  if(!a.folk&&!a.foe)combed(m,g)
+  if(a.fine)for(const s of [-1,1])for(let i=0;i<3;i++)lock(m,g,{from:[s*(.62+.17*i),.84],to:[s*(1.1+.07*i),1.72-.2*i],lift:[.004,.015-.003*i,.012-.003*i],w:.021*(1-.14*i),kick:-s*.008,sway:s*.005,tone:1.1-.08*i})
+  const end=long[cut]
+  if(end)tail(m,()=>layers(m,g,{rows:[[1.1,end,11]],lift:.01,w:.04,messy:cut==='silk'?.2:.7,start:1.75}))
+  if(end>2)for(const s of [-1,1])lock(m,g,{from:[s*1.02,.92],to:[s*1.12,end-.3],lift:[.003,.008,.01],w:.021,tone:1.05})
+  if(cut==='braid'||cut==='trails')tail(m,()=>cut==='braid'?plait(m,a,[0,.18,-.19],g.c,6,.9,1,true):[-1,1].forEach(s=>plait(m,a,[s*.095,.2,-.17],g.c,5,.8,s,true)))
+  if(cut==='coils')for(const s of [-1,1])plait(m,a,[s*.158,.24,.066],g.c,5,.6,s)
   return
  }
- if(cut==='ridge'){
-  for(let i=0;i<8;i++){
-   const yaw=.873-i*.319,h=.094+.05*sin(.3+i*.65)
-   const z=sin(yaw)*.192,y=.271+cos(yaw)*.185
-   tress(m,[[.012,y,z,.014],[.017,y+.036,z+.013,.047],[-.008,y+h,z-.043,.053],
-     [-.027,y+h+.038,z-.081,.024],[-.019,y+h+.047,z-.161,.001]],shade(c,1+.11*sin(i*3.1)),[0,.21,1],low)
-  }
-  return
+ styles[cut](m,g,a)
+ // A herbalist ties a cloth around the brow.
+ if(cut==='coils'&&job==='herbalist'&&!a.folk){
+  const wrap=[.012,.018].map(lift=>Array.from({length:25},(_,i)=>g.on(toward(i/24*TAU,.72),0,lift).p))
+  surface(m,24,3,(u,v)=>{const {p}=g.on(toward(u*TAU,mix(.62,.78,v)),0,.013+.006*sin(PI*v));return p},'687866',-11,{closed:true,flip:1})
+  band(m,wrap[1].slice(0,7).concat(wrap[1].slice(-6)).slice(0,7),.006,'b89b43',metal)
  }
- drape(m,a)
- if(highroadStyle(m,a))return
- if(cut==='elder'){
-  for(let s of [-1,1])for(let i=0;i<3;i++)tress(m,[
-   [s*.066,.413,.111,.039],[s*(.154+i*.013),.389-i*.026,.126-i*.039,.049],
-   [s*(.177+i*.01),.31-i*.013,.042-i*.062,.043],[s*.209,.248-i*.018,-.095-i*.054,.002]
-  ],shade(c,1.01-i*.061),[s*.5,0,.7],low)
-  if(job==='keeper')tress(m,[[-.136,.376,.122,.021],[-.087,.397,.178,.044],[.008,.392,.177,.047],[.076,.371,.181,.036],[.132,.318,.158,.001]],c,[0,0,1],low)
- }else if(['curly','bun','coils'].includes(cut))curls(m,a)
- else if(['silk','cascade','bob'].includes(cut))curtain(m,a)
- else swept(m,a)
- if(cut==='braid')crownBraid(m,c,low)
- if(cut==='braid'||cut==='pony')m.part(19,()=>{
-  bun(m,0,.32,-.206,.096,shade(c,.71),low)
-  if(cut==='braid')plait(m,a,[0,.318,-.232],c,7,1.125,1,true)
-  else{
-   m.at(chain(T(0,.334,-.238),X(1.11)),()=>ring(m,[[-.036,.084,.093],[.005,.082,.083],[.023,.089,.092]],gold))
-   for(let j=-2;j<=2;j++)tress(m,[[0,.326,-.214,.062],[j*.051,.298,-.338,.065],[j*.052,.122,-.356,.077],
-    [j*.054,-.074,-.312,.067],[j*.066,-.219+.047*abs(j),-.37,.041],[j*.063,-.304+.054*abs(j),-.461,.001]
-   ],shade(c,.968+.121*sin(j*4)),[0,0,-1],low)
-  }
- })
 }

@@ -88,6 +88,8 @@ function fumes(m,w,h){
  clothOfGold(m,0,h-.441,1.697,2.443,'kiln','8f2211')
 }
 
+const teaching=['watch','briar','hours','sound','kiln','key','fletchers','saddle','print','needle','copper','elm','hide','flour','wort']
+export const owned=room=>teaching.includes(room.plot)
 // Reserve outer bays for real windows. The teacher's tools occupy a
 // deeper, uninterrupted stretch of wall in the middle.
 export function rear(m,room,depth,p){
@@ -100,7 +102,7 @@ export function rear(m,room,depth,p){
    m.at(chain(T(x,y,-depth-.01),Y(PI)),()=>casement(m,0,0,0,r,b,style,p.light,true))
   }
  }
- if(!['watch','briar','hours','sound','kiln','key','fletchers','saddle','print','needle','copper','elm','hide','flour','wort'].includes(plot))return false
+ if(!owned(room))return false
  m.at(chain(T(0,0,-depth),Y(PI)),()=>{
   if(plot==='hours')firmament(m,w,h)
   else if(plot==='sound')tidal(m,w,h,p.cloth)

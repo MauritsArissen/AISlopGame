@@ -67,8 +67,11 @@ export function weapons(item,recipes){
  }
 }
 // A regional hunt may also supply a weapon for the looter's own class.
-export function fieldArm(c,level,boss){
+export const alternates={0:'star6',2:'star5'}
+export function fieldArm(c,level,boss,roll=1){
  const tier=Math.min(boss?7:5,Math.max(0,Math.floor(level/2)-1))
- if(c>=4)return tier<2?['knives','trident','maul'][c-4]:tier<3?'star'+c:'relic'+c+Math.min(3,Math.floor((tier-3)*.74))
+ // Mauls and tideforks turn up among the lances and staves.
+ if(tier>1&&roll<.28&&alternates[c])return alternates[c]
+ if(c===4)return tier<2?'knives':tier<3?'star4':'relic4'+Math.min(3,Math.floor((tier-3)*.74))
  return line[c][tier][0]
 }

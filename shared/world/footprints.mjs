@@ -6,6 +6,7 @@ import {dressStreets} from './civic.mjs'
 import {linkStreets} from './streets.mjs'
 import {balustrades,displays} from './terraces.mjs'
 import {siege,monuments} from './capitals.mjs'
+import {outbuildings,works} from './outbuildings.mjs'
 import {roofAt} from './roofs.mjs'
 import {roomAt} from './rooms.mjs'
 import {height,bridges,bridgePoint} from './terrain.mjs'
@@ -65,6 +66,10 @@ for(const a of siege){
 for(const a of displays)block(a.x,a.z,a.w,a.d,a.h,true)
 for(const a of balustrades)block(a.x,a.z,a.w,a.d,a.h,true)
 for(const a of monuments)block(a.x,a.z,a.w,a.d,a.height)
+for(const a of outbuildings)for(const [u,v,w,d,h,see=false,turn=0] of works[a.kind].parts){
+ const p=localPoint(a,u,v)
+ rotatedBlock(p.x,p.z,a.q+turn,w,d,h,see)
+}
 for(const [kind,x,z,w,d,h,q] of furniture){
  if(kind==='table'){
   rotatedBlock(x,z,q,2.302,.92,.935,true)

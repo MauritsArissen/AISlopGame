@@ -3,23 +3,27 @@ import {supportAt,solidAtFoot} from '../../shared/world/footprints.mjs'
 import {towns} from '../../shared/world/atlas.mjs'
 import {roofAt,start,height,solid,inside,deepWater,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
 import {CLASSES,levelCap,xpFor} from '../../shared/classes.mjs'
-import {startingBar,spellbooks,talentTrees,pathFor} from '../../shared/spellbook.mjs'
+import {startingBar,pathFor,muster,summary,allowance} from '../../shared/spellbook.mjs'
+import {modernize,school} from './heritage.mjs'
+import {hookup} from './kits/index.mjs'
 import {validLodging} from './inns.mjs'
 import {restoreGuilds} from './guilds.mjs'
 import {normalize} from './loadout.mjs'
 import {defaultSkills} from '../../shared/catalog/harvest.mjs'
 import {persistent} from './buffs.mjs'
-import {manaPool} from '../../shared/attributes.mjs'
 import {stats} from '../../shared/content.mjs'
 
+export const talentCount=24
+// More than any hero can hold. The first refresh trims it to a full bar.
+const full=1e5
 export function newCharacter(name,c,style){
- return {name,c,style,appearance:appearance(c,style),...start,angle:Math.PI,level:1,xp:0,coins:24,hp:CLASSES[c].maxHp,energy:manaPool(CLASSES[c].intellect),
-  inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:7,
+ return {name,c,style,appearance:appearance(c,style),...start,angle:Math.PI,level:1,xp:0,coins:24,hp:full,energy:full,
+  inventory:{potion:3,bread:2,focus:1,linen:1,breeches:1,['starter'+c]:1},gear:{shirt:'homespun',pants:'trousers',feet:'shoes'},skills:defaultSkills(),mapRevision:7,school,
   lodging:'',tools:{},workMarks:{},deliveries:{},companion:'',barding:'',
-  active:{},done:[],attuned:['way_haven'],learned:[0,1],ranks:[1,1,...Array(8).fill(0)],spec:0,reserveTalents:Array(9).fill(0),bar:startingBar(),talents:talentTrees[c].map(()=>0),horse:false,fed:0,bank:{},kills:0}
+  active:{},done:[],attuned:['way_haven'],learned:[0,1],ranks:[1,1,...Array(8).fill(0)],spec:0,reserveTalents:Array(talentCount).fill(0),bar:startingBar(),talents:Array(talentCount).fill(0),horse:false,fed:0,bank:{},kills:0}
 }
 export const saveFields=Object.keys(newCharacter('',0,0))
-const timers=['tonic','food','home','combat','rescue','dead','gcd','chatCd','inviteCd','special','waypoint','thornHeal']
+const timers=['tonic','food','home','combat','rescue','dead','gcd','chatCd','inviteCd','waypoint','thornHeal']
 export function serialize(p,now=Date.now()){
  const state=Object.fromEntries(saveFields.map(k=>[k,p[k]]))
  const roof=p.lift>0&&roofAt(p.x,p.z)
@@ -27,7 +31,7 @@ export function serialize(p,now=Date.now()){
  if(p.cd){
   // Timers continue to elapse offline. Network connections, targets and
   // groups deliberately never enter a save file.
-  state.recovery={at:now,cd:p.cd,buffs:{}}
+  state.recovery={at:now,cd:p.cd,used:p.used,buffs:{}}
   for(const id of [...persistent,'bleed','silence','chill'])if(p.buffs[id])state.recovery.buffs[id]=p.buffs[id]
   for(let key of timers)if(p[key])state.recovery[key]=p[key]
  }
@@ -75,13 +79,14 @@ function arrive(p,legacy,rooftop){
  }
  Object.assign(p,start,{relocated:true})
 }
-export function attach(saved,id,send,now=Date.now()){
- const {recovery,rooftop,...fields}=saved
+export function attach(record,id,send,now=Date.now()){
+ const saved=modernize(record)
+ const {recovery,rooftop,renewed,...fields}=saved
  const p={...newCharacter(saved.name,saved.c,saved.style),...fields,id,send,dx:0,dz:0,moveTime:0,seq:0,moveBudget:.12,lift:0,vy:0,group:null,invitation:null,mounted:false,
-  haste:0,guard:0,barrier:0,charge:0,echoes:0,jump:0,gather:null,pet:null,buffs:{},anchor:null,loot:{}}
+  guard:0,barrier:0,charge:0,idle:0,jump:0,gather:null,casting:null,pet:null,buffs:{},force:{},anchor:null,loot:{},renewed}
  // Before the trainer patch every hero had a bar full of unearned spells.
  // Migrate the old default layout once. Leave custom item slots alone.
- if(!Array.isArray(saved.learned)&&saved.bar?.join?.(',')==='s:0,s:1,s:2,s:6,s:3,s:4,i:potion,i:focus,s:5')p.bar=startingBar()
+ if(!Array.isArray(record.learned)&&record.bar?.join?.(',')==='s:0,s:1,s:2,s:6,s:3,s:4,i:potion,i:focus,s:5')p.bar=startingBar()
  p.skills={...defaultSkills(),...p.skills}
  p.appearance=readAppearance(p.appearance)||appearance(p.c,p.style)
  if(!validLodging(p.lodging))p.lodging=''
@@ -89,7 +94,10 @@ export function attach(saved,id,send,now=Date.now()){
  restoreGuilds(p)
  const away=recovery?Math.max(0,(now-recovery.at)/1000):0
  const remaining=value=>Math.max(0,(value||0)-away)
- p.cd=Array.from({length:spellbooks[p.c].length},(_,i)=>remaining(recovery?.cd?.[i]))
+ // Recovery belongs to a spell. Old timers no longer name the same ones.
+ const known=record.school===school?recovery:undefined
+ p.cd=pathFor(p).spells.map((_,i)=>remaining(known?.cd?.[i]))
+ p.used=p.cd.map((left,i)=>left?Math.max(1,known?.used?.[i]||1):0)
  for(let key of timers)p[key]=remaining(recovery?.[key])
  for(const [id,value] of Object.entries(recovery?.buffs||{}))if(remaining(value))p.buffs[id]=remaining(value)
  p.fed=remaining(p.fed)
@@ -105,7 +113,10 @@ export function attach(saved,id,send,now=Date.now()){
  if(away>=8&&p.hp&&indoors(p.x,p.z,p.lift)?.use==='tavern')p.buffs.rested=900
  p.tell=(text,kind='info',sound)=>send({t:'notice',text,kind,sound})
  p.fail=text=>{p.tell(text,'error')}
- p.refresh=()=>{Object.assign(p,stats(p));p.hp=Math.min(p.maxHp,p.hp);p.energy=Math.min(p.maxMana,Math.max(0,p.energy))}
+ p.refresh=()=>{
+  Object.assign(p,muster(p));hookup(p);Object.assign(p,stats(p))
+  p.book=p.kit.map(s=>summary(p,s));p.hp=Math.min(p.maxHp,p.hp);p.energy=Math.min(p.maxMana,Math.max(0,p.energy))
+ }
  p.refresh()
  return p
 }
@@ -117,8 +128,8 @@ export function xp(p,n){
   p.level++
   if(p.level===levelCap)p.xp=0
   p.refresh();p.hp=p.maxHp;p.energy=p.maxMana
-  const lessons=pathFor(p).spells.filter(s=>s.ranks[p.ranks[s.id]]?.level===p.level)
+  const lessons=pathFor(p).spells.filter(s=>s.talent===undefined&&s.ranks[p.ranks[s.id]]?.level===p.level)
   const notice=lessons.map(s=>s.name+' '+s.ranks[p.ranks[s.id]].label).join(', ')
-  p.tell('Level '+p.level+(notice?'  •  Trainer offers '+notice:'')+'  •  +1 talent point (N)','level')
+  p.tell('Level '+p.level+(notice?'  •  Trainer offers '+notice:'')+'  •  +1 '+(allowance(p.level)[1]>allowance(p.level-1)[1]?pathFor(p).name:CLASSES[p.c].name)+' talent point (N)','level')
  }
 }

@@ -129,7 +129,7 @@ impl Ring {
             let mesh = &mut lib.meshes[slot.mesh];
             let data = bytemuck::cast_slice(&self.vertices);
             mesh.bounds = crate::render::visibility::Bounds::from_vertices(data);
-            g.q.write_buffer(&mesh.vertices, 0, data);
+            g.q.write_buffer(&mesh.vertices, 0, &crate::render::mesh::pack(data));
         }
         slot.mesh
     }

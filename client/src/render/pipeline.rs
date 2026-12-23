@@ -248,17 +248,19 @@ impl Pipes {
                 cache: None,
             })
         };
-        let meshes = [mesh::layout()];
+        let meshes = [mesh::compact()];
+        let drawn = [mesh::layout()];
         let blades = [turf::layout()];
         let shader = shaders::module(g, "Scene", shaders::SCENE);
         let nearer = CompareFunction::GreaterEqual;
+        // Effects are drawn afresh every frame and skip the packing.
         let world = |name, fragment, blend: Option<BlendState>| {
             make(Plan {
                 name,
                 module: &shader,
                 stages: ["world_vs", fragment],
                 groups: &[scene, light],
-                buffers: &meshes,
+                buffers: if blend.is_some() { &drawn } else { &meshes },
                 format: Some(HDR),
                 blend,
                 samples: SAMPLES,

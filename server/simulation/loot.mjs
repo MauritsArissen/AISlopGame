@@ -18,7 +18,7 @@ export function reward(p,a,now){
  p.kills++;xp(p,exp);advance(p,'kill',a.type)
  const prize=bonusPrize(a.type,Math.random())
  const goods=Object.fromEntries([...guaranteedDrops[a.type],prize].map(id=>[id,1]))
- if(a.level>=3&&Math.random()<(a.boss?.248:.021))goods[fieldArm(p.c,a.level,a.boss)]=1
+ if(a.level>=3&&Math.random()<(a.boss?.248:.021))goods[fieldArm(p.c,a.level,a.boss,Math.random())]=1
  else if(a.level>=3&&Math.random()<(a.boss?.314:.039))goods[fieldWardrobe(a.level,a.boss)]=1
  const salvage=junkDrops[a.type]
  if(salvage&&Math.random()<.32)goods[salvage[Math.floor(Math.random()*salvage.length)]]=1

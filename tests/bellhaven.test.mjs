@@ -118,20 +118,24 @@ test('the first view and walks from the square reach real people without guessin
 test('the survey chooses exactly the school for each character and only credits a real visit',()=>{
  const {add,place,send}=fixture()
  const all=npcs.filter(n=>n.trainer!=null)
- assert.equal(all.length,CLASSES.length)
- assert.equal(new Set(all.map(n=>n.room)).size,CLASSES.length)
- for(const [i,teacher] of all.entries()){
+ // Two schools closed. Their old teachers now give a second class in another.
+ assert.equal(new Set(all.map(n=>n.trainer)).size,CLASSES.length)
+ assert.equal(new Set(all.map(n=>n.room)).size,all.length)
+ for(const teacher of all){
   const p=add(teacher.name.split(' ')[0],teacher.trainer)
   place(p,'mira')
   send(p,'accept',{id:'here',npc:'mira'})
   place(p,'ness')
   send(p,'talk',{npc:'ness'})
-  const other=all[(i+1)%all.length]
+  const other=all.find(n=>n.trainer!==teacher.trainer)
   place(p,other)
   send(p,'talk',{npc:other.id})
   send(p,'talk',{npc:teacher.id})
   assert.deepEqual(p.active.here,[1,0])
-  assert.deepEqual(destinations(p,quests.here),[teacher])
+  // The map points to the nearest teacher of the class.
+  const goals=destinations(p,quests.here)
+  assert.equal(goals.length,1)
+  assert.equal(goals[0].trainer,teacher.trainer)
   place(p,teacher)
   send(p,'talk',{npc:teacher.id})
   assert(ready(p,quests.here))

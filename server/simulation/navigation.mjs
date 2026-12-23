@@ -94,7 +94,7 @@ export function approach(a,to,step,now,reach=1.35){
 // bounds the search cost when a whole group disengages at once.
 export function chase(a,to,step,now){
  const previous={x:a.x,z:a.z}
- if(!approach(a,to,step,now,a.boss?2.54:1.75))return false
+ if(!approach(a,to,step,now,(a.reach||1.9)-.15))return false
  const trail=a.trail??=[a.home]
  const last=trail.at(-1)
  if(dist(a,last)>4.8||!clear(a,last.x,last.z))trail.push(previous)

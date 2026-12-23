@@ -3,9 +3,9 @@ use super::{
     playback::{Playback, Sample, Track},
 };
 use crate::{
-    actors::{Look, pose::Motion},
-    content::Rules,
-    net::replication::Snapshot,
+    actors::{Look, combat, pose::Motion},
+    content::{Ability, Act, Rules},
+    net::replication::{Casting, Snapshot},
     terrain::Terrain,
 };
 use glam::{Vec2, Vec3, vec2, vec3};
@@ -40,6 +40,9 @@ pub struct Actor {
     pub y: f32,
     pub lift: f32,
     pub angle: f32,
+    /// Where a player looks. The legs may be running another way.
+    heading: f32,
+    lean: f32,
     home_angle: f32,
     itinerant: bool,
     pub local_guide: bool,
@@ -51,6 +54,10 @@ pub struct Actor {
     pub energy: f32,
     pub max_mana: f32,
     pub moving: bool,
+    /// Seconds since the last blow or spell.
+    idle: f32,
+    /// The weapon stays out until it is put away by hand.
+    drawn: bool,
     pub motion: Motion,
     pub lootable: bool,
     pub flash: f32,
@@ -58,12 +65,98 @@ pub struct Actor {
     pub collapse: f32,
     pub fall: f32,
     pub barrier: f32,
+    pub casting: Option<Casting>,
+    /// Phase at which the gesture waits for a slow spell. Zero when free.
+    pub brace: f32,
+    /// Seconds until the latest spell leaves the hand.
+    pub launch: f32,
+    relax: bool,
     stamp: u64,
 }
 impl Actor {
+    /// Start, hold or let go of the gesture that belongs to an ability.
+    pub fn perform(&mut self, spell: &Ability, begin: bool) -> f32 {
+        let stance = self.look.as_ref().map_or(0, Look::stance);
+        let held = std::mem::take(&mut self.brace);
+        self.motion.spell = combat::slot(spell.act, stance);
+        self.relax = false;
+        if begin || held == 0. {
+            self.motion.cast = 1.
+        }
+        if begin || spell.act == Act::Channel {
+            self.brace = combat::brace(spell.act, stance)
+        }
+        let from = if begin { 0. } else { held };
+        self.launch = combat::launch(spell.act, stance, from);
+        from
+    }
+    fn gesture(&mut self, dt: f32) {
+        let volley = self.casting.is_some_and(|c| c.3)
+            && self.look.as_ref().is_some_and(|l| l.stance() == 3);
+        let step = dt / combat::DURATION * if volley { 0.51 } else { 1. };
+        let v = &mut self.motion;
+        if self.relax {
+            // A broken spell sinks back instead of being thrown.
+            v.cast += step * 1.4;
+            if v.cast >= 1. {
+                v.cast = 0.;
+                self.relax = false;
+            }
+            return;
+        }
+        v.cast = (v.cast - step).max(0.);
+        if self.brace == 0. {
+            return;
+        }
+        if volley {
+            // An arrow every half second for as long as the volley lasts.
+            if v.cast < 0.42 {
+                v.cast = 0.84
+            }
+        } else {
+            v.cast = v.cast.max(1. - self.brace)
+        }
+    }
+    /// Draw the weapon, or put it away before the few seconds are over.
+    pub fn sheathe(&mut self) {
+        self.drawn = self.motion.sheathed > 0.5;
+        self.idle = 9.;
+    }
+    /// Turn the hips along the path of a player who strafes or backs up.
+    fn stride(&mut self, from: Vec2, dt: f32) {
+        let moved = self.pos - from;
+        let mut goal = 0.;
+        let mut back = 0.;
+        if self.moving && dt > 0. && moved.length() > dt * 0.4 {
+            let d = moved.x.atan2(moved.y) - self.heading;
+            let mut d = d.sin().atan2(d.cos());
+            if d.abs() > 1.75 {
+                back = 1.;
+                d -= d.signum() * std::f32::consts::PI;
+            }
+            goal = d.clamp(-1.18, 1.18);
+        }
+        let v = &mut self.motion;
+        self.lean += (goal - self.lean) * (1. - (-dt * 11.).exp());
+        v.back += (back - v.back) * (1. - (-dt * 14.).exp());
+        v.twist = if v.mounted { 0. } else { -self.lean };
+        self.angle = self.heading + self.lean;
+    }
+    /// Weapons come out for a fight and go on the back a few seconds after.
+    fn arm(&mut self, dt: f32) {
+        if self.role != Role::Player {
+            return;
+        }
+        let v = &mut self.motion;
+        let busy = v.fighting || v.cast > 0. || self.casting.is_some();
+        self.idle = if busy { 0. } else { self.idle + dt };
+        let goal = (self.idle > 4.5 && !self.drawn) as u8 as f32;
+        v.sheathed += (goal - v.sheathed).clamp(-dt / 0.26, dt / 0.45);
+    }
     fn display(&mut self, frame: Sample, terrain: &Terrain) {
         self.pos = frame.pos;
         self.angle = frame.angle;
+        self.heading = frame.angle;
         self.lift = if frame.air > 0. || frame.lift > 0. {
             (frame.floor + frame.lift - terrain.sample(frame.pos, true)).max(0.)
         } else {
@@ -97,7 +190,20 @@ impl Actor {
                         "reeve" | "gander" => 2.03,
                         "crab" | "hermit" | "fiddler" => 1.19,
                         "rime" | "thorn" | "orchard" | "ram" | "flue" | "copperhorn" => 2.01,
-                        _ => 1.68,
+                        "tunnelrat" | "foreman" => 1.83,
+                        "gill" | "deepgill" | "brinejaw" => 1.66,
+                        "cairn" | "clinker" | "colossus" => 1.99,
+                        "cutpurse" | "howler" | "tatterqueen" | "ogre" | "mireogre"
+                        | "frostogre" | "ogrelord" | "squire" | "oarsman" | "halfgone"
+                        | "rootkin" | "frostbark" | "grandfather" => 2.27,
+                        kind => match r.beasts.get(kind).map_or(12, |b| b.1) {
+                            27 => 1.25,
+                            28 | 29 => 1.62,
+                            30 => 1.94,
+                            31 => 0.98,
+                            32 => 2.31,
+                            _ => 1.68,
+                        },
                     }) * a.size(r)
                 } else {
                     let h = match a.kind.as_str() {
@@ -151,6 +257,8 @@ impl Actors {
             y: terrain.sample(pos, true),
             lift: 0.,
             angle,
+            heading: angle,
+            lean: 0.,
             home_angle: angle,
             itinerant: false,
             local_guide: false,
@@ -162,7 +270,10 @@ impl Actors {
             energy: 0.,
             max_mana: 1.,
             moving: false,
+            idle: 9.,
+            drawn: false,
             motion: Motion {
+                sheathed: (role == Role::Player) as u8 as f32,
                 t: id.bytes().fold(0., |s, b| s + (b as f32) * 0.491) % 29.,
                 ..Default::default()
             },
@@ -172,6 +283,10 @@ impl Actors {
             collapse: 0.,
             fall: 0.,
             barrier: 0.,
+            casting: None,
+            brace: 0.,
+            launch: 0.,
+            relax: false,
             stamp: 0,
         });
         a.stamp = self.stamp;
@@ -216,6 +331,19 @@ impl Actors {
             a.max_mana = v.max_mana.max(1.);
             a.barrier = v.barrier;
             a.motion.mounted = v.mounted;
+            let channel = a.casting.is_some_and(|c| c.3);
+            a.casting = v.casting;
+            match v.casting.and_then(|c| r.ability(c.0)) {
+                // They were already casting when they came into view.
+                Some(spell) if a.brace == 0. && a.motion.cast == 0. => {
+                    a.perform(spell, true);
+                }
+                None if a.brace > 0. => {
+                    a.brace = 0.;
+                    a.relax = !channel;
+                }
+                _ => {}
+            }
             // Do not put companions in the actor map. They share the owner’s
             // visibility and cannot acquire a target or absorb an attack.
             if v.hp <= 0. || v.companion.is_empty() || v.pos().distance_squared(p) > 38. * 38. {
@@ -352,7 +480,7 @@ impl Actors {
             a.reachable = false;
             if a.id == s.me.id {
                 a.pos = d.pos;
-                a.angle = d.angle;
+                a.heading = d.angle;
                 a.motion.jump = d.air;
                 a.motion.land = d.land_weight;
                 a.lift = d.visible_lift(t);
@@ -393,6 +521,9 @@ impl Actors {
             } else if let Some(frame) = a.history.sample(playhead) {
                 a.motion.land = (a.motion.land - dt * 5.7).max(0.);
                 a.display(frame, t);
+            }
+            if a.role == Role::Player {
+                a.stride(previous, dt);
             }
             if let Some(look) = &a.look {
                 let v = &mut a.motion;
@@ -456,7 +587,8 @@ impl Actors {
                 if let Some(friend) = &mut a.companion {
                     friend.follow(t, a.pos, a.angle, v.mounted, dt, a.lift);
                 }
-                v.cast = (v.cast - dt / crate::actors::combat::DURATION).max(0.);
+                a.gesture(dt);
+                a.arm(dt);
                 a.flash = (a.flash - (dt - a.impact).max(0.) * 3.2).max(0.);
                 a.impact = (a.impact - dt).max(0.);
                 a.collapse = (a.collapse - dt).max(0.);

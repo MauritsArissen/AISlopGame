@@ -1,7 +1,8 @@
 mod mixer;
+mod spells;
 use crate::{
     assets::Assets,
-    content::Gear,
+    content::{Act, Gear},
     game::{Game, Mode},
     net::replication::{n, s},
     terrain::Terrain,
@@ -18,28 +19,6 @@ use std::{
     },
 };
 
-const SPELLS: [&str; 20] = [
-    "verdict",
-    "dawn",
-    "oathchain",
-    "defiance",
-    "sunrise",
-    "thread",
-    "prism",
-    "afterimage",
-    "horizon",
-    "midnight",
-    "bond",
-    "lily",
-    "fang",
-    "roots",
-    "rain",
-    "skyneedle",
-    "fork",
-    "snare",
-    "feather",
-    "tempest",
-];
 fn files(assets: &Assets) -> Result<Vec<(String, &'static [u8])>> {
     let mut files = Vec::new();
     for name in assets
@@ -187,6 +166,7 @@ impl Audio {
                 (format!("cues/{id}"), 1.03)
             }
             "loot" if self.gate("loot", 0.27) => ("effects/handleSmallLeather2".into(), 0.93),
+            "talent" => ("effects/metalLatch".into(), 0.72),
             "drink" => ("foley/sip".into(), 0.86),
             "forge" => ("foley/anvil-2".into(), 0.77),
             "water" => ("foley/splash".into(), 0.85),
@@ -511,105 +491,58 @@ impl Audio {
             let kind = s(&m["type"]);
             let (a, b) = (s(&m["a"]), s(&m["b"]));
             let own = a == g.snapshot.me.id || b == g.snapshot.me.id;
-            let (gain, pan) = Self::location(g, if kind == "cast" { fx.from } else { fx.to }, own);
+            let (gain, pan) = Self::location(
+                g,
+                if matches!(kind, "cast" | "begin") {
+                    fx.from
+                } else {
+                    fx.to
+                },
+                own,
+            );
             if gain < 0.015 {
                 continue;
             }
             match kind {
                 "cast" => {
-                    let k = n(&m["k"]) as usize;
-                    if crate::actors::combat::shot(k) {
+                    let Some(spell) = r.ability(n(&m["k"]) as usize) else {
+                        continue;
+                    };
+                    if spell.act == Act::Shot {
                         self.take("foley/leather-", 1, 4, 0.31 * gain, pan);
                     }
-                    if let Some(spell) = SPELLS.get(k) {
-                        let speed = 0.974 + 0.052 * self.random();
-                        self.play(
-                            &format!("magic/{spell}"),
-                            3,
-                            gain * 1.14,
-                            pan,
-                            fx.delay,
-                            speed,
-                        )
-                    } else if let Some(pair) = [
-                        ("dawn", "toll"),
-                        ("afterimage", "midnight"),
-                        ("lily", "rain"),
-                        ("feather", "storm"),
-                        ("dawn", "defiance"),
-                        ("oathchain", "verdict"),
-                        ("sunrise", "dawn"),
-                        ("toll", "verdict"),
-                        ("horizon", "prism"),
-                        ("thread", "prism"),
-                        ("afterimage", "horizon"),
-                        ("midnight", "thread"),
-                        ("roots", "rain"),
-                        ("feather", "lily"),
-                        ("bond", "heal"),
-                        ("fang", "roots"),
-                        ("snare", "fork"),
-                        ("feather", "skyneedle"),
-                        ("feather", "afterimage"),
-                        ("skyneedle", "tempest"),
-                        ("fang", "snare"),
-                        ("fang", "afterimage"),
-                        ("afterimage", "feather"),
-                        ("snare", "oathchain"),
-                        ("prism", "afterimage"),
-                        ("feather", "midnight"),
-                        ("prism", "snare"),
-                        ("skyneedle", "fang"),
-                        ("midnight", "feather"),
-                        ("fang", "bond"),
-                        ("rain", "thread"),
-                        ("lily", "heal"),
-                        ("thread", "rain"),
-                        ("oathchain", "roots"),
-                        ("rain", "dawn"),
-                        ("horizon", "heal"),
-                        ("lily", "rain"),
-                        ("feather", "heal"),
-                        ("prism", "dawn"),
-                        ("rain", "tempest"),
-                        ("verdict", "toll"),
-                        ("dawn", "defiance"),
-                        ("oathchain", "snare"),
-                        ("toll", "storm"),
-                        ("defiance", "dawn"),
-                        ("sunrise", "toll"),
-                        ("roots", "verdict"),
-                        ("verdict", "defiance"),
-                        ("defiance", "toll"),
-                        ("toll", "sunrise"),
-                    ]
-                    .get(k.saturating_sub(20))
-                    {
-                        self.play(
-                            &format!("magic/{}", pair.0),
-                            3,
-                            gain * 0.81,
-                            pan,
-                            fx.delay,
-                            0.91,
-                        );
-                        self.play(
-                            &format!("magic/{}", pair.1),
-                            3,
-                            gain * 0.72,
-                            pan * 0.66,
-                            fx.delay + 0.22,
-                            1.09,
-                        );
+                    let pitch = 0.974 + 0.052 * self.random();
+                    for voice in spells::chord(&spell.sound).unwrap_or_default() {
+                        let spells::Voice(clip, strength, wait, speed) = *voice;
+                        let level = gain * strength * 1.08;
+                        self.play(clip, 3, level, pan, fx.delay + wait, speed * pitch)
                     }
+                }
+                // A slow spell hums its own first note until it is ready.
+                "begin" => {
+                    let spell = r.ability(n(&m["k"]) as usize);
+                    if spell.is_some_and(|s| s.act == Act::Shot) {
+                        self.take("foley/leather-", 1, 4, 0.4 * gain, pan);
+                    }
+                    let chord = spell.and_then(|s| spells::chord(&s.sound));
+                    if let Some(voice) = chord.and_then(|c| c.first()) {
+                        self.play(voice.0, 3, gain * 0.24, pan, 0., 0.74)
+                    }
+                }
+                "tick" if self.gate("tick", 0.4) => {
+                    self.play("magic/thread", 3, gain * 0.42, pan, 0., 0.86)
                 }
                 "comet" => self.play("foley/slam", 3, gain * 0.83, pan, 0., 0.84),
                 "evade" => self.one("foley/swoosh", gain * 0.75, pan),
                 "field" if self.gate("field", 0.31) => {
-                    let name = match n(&m["k"]) as u32 {
-                        24 => "magic/toll",
-                        28 => "magic/thread",
-                        32 => "magic/heal",
+                    let form = r.ability(n(&m["k"]) as usize).map(|s| s.form.as_str());
+                    let name = match form {
+                        Some("halo" | "kiln") => "magic/defiance",
+                        Some("well") => "magic/thread",
+                        Some("grove" | "whirl") => "magic/heal",
+                        Some("briarbed") => "magic/roots",
+                        Some("arrowrain") => "magic/skyneedle",
+                        Some("caltrops" | "smoke") => "foley/leaves-1",
                         _ => "magic/storm",
                     };
                     self.play(name, 3, gain * 0.37, pan, 0., 1.1)
@@ -678,40 +611,52 @@ impl Audio {
             ) {
                 continue;
             }
-            let skin = r.skin(&foe.kind);
-            let id = match (skin, ending) {
-                ("boar" | "alpha", true) => "squeal",
-                ("boar" | "alpha", _) => {
-                    if self.random() > 0.5 {
-                        "boar1"
-                    } else {
-                        "boar2"
-                    }
-                }
-                ("wolf" | "dire", true) => "beast",
-                ("wolf" | "dire", _) => {
-                    if self.random() > 0.5 {
-                        "snarl2"
-                    } else {
-                        "snarl1"
-                    }
-                }
-                ("shade" | "cantor", _) => "wraith",
-                _ => "roar",
+            let family = r.beasts.get(&foe.kind).map_or(12, |a| a.1);
+            let (calls, last, tone) = voice(r.skin(&foe.kind), family);
+            let id = if ending {
+                last
+            } else {
+                calls[(self.random() * calls.len() as f32) as usize % calls.len()]
             };
+            // A bigger chest rings lower. No two calls match exactly.
+            let size = crate::actors::bulk(&foe.kind, r);
+            let pitch = tone * (1.08 / size).powf(0.55) * (0.95 + 0.1 * self.random());
             self.play(
                 &format!("foley/{id}"),
                 3,
                 gain * if ending { 0.63 } else { 0.46 },
                 pan,
                 fx.delay,
-                if matches!(skin, "dire" | "king" | "alpha") {
-                    0.8
-                } else {
-                    1.
-                },
+                pitch.clamp(0.5, 1.9),
             );
         }
+    }
+    /// A pig grunts over its trough and a cow blows through its nose.
+    fn livestock(&mut self, g: &Game, r: &crate::content::Rules) {
+        if !self.gate("livestock", 5.5) {
+            return;
+        }
+        let near = r.flock.iter().filter_map(|beast| {
+            let (clip, tone) = match beast.kind.as_str() {
+                "pig" | "spotpig" => (["boar1", "boar2"], 1.24),
+                "cow" | "fawncow" | "ox" => (["snort", "snort"], 0.72),
+                "buck" => (["snort", "snort"], 1.05),
+                _ => return None,
+            };
+            let at = Vec2::new(beast.x, beast.z);
+            let d = at.distance(g.driver.pos);
+            (d < 13.).then_some((d, at, clip, tone * if beast.young { 1.35 } else { 1. }))
+        });
+        let Some((_, at, clip, tone)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else {
+            return;
+        };
+        if self.random() < 0.55 {
+            return;
+        }
+        let (gain, pan) = Self::location(g, at, false);
+        let id = clip[usize::from(self.random() < 0.5)];
+        let speed = tone * (0.94 + 0.12 * self.random());
+        self.play(&format!("foley/{id}"), 2, gain * 0.3, pan, 0., speed);
     }
     pub fn tick(
         &mut self,
@@ -734,6 +679,7 @@ impl Audio {
         if g.mode == Mode::World {
             self.movement(g, t);
             self.combat(g, r);
+            self.livestock(g, r);
         } else {
             self.initial = false
         }
@@ -743,6 +689,26 @@ impl Audio {
     }
 }
 
+// What a creature says when it bites, its last word and the pitch of both.
+fn voice(skin: &str, family: u32) -> (&'static [&'static str], &'static str, f32) {
+    match (skin, family) {
+        ("boar" | "alpha", _) => (&["boar1", "boar2"], "squeal", 1.),
+        ("wolf" | "dire", _) => (&["snarl1", "snarl2"], "beast", 1.),
+        ("shade" | "cantor", _) => (&["wraith"], "wraith", 1.),
+        ("squire" | "oarsman" | "halfgone" | "rootkin" | "frostbark" | "grandfather", _) => {
+            (&["wraith"], "wraith", 0.8)
+        }
+        ("tunnelrat" | "foreman", _) => (&["boar1", "squeal"], "squeal", 1.55),
+        ("cutpurse" | "howler" | "tatterqueen", _) => (&["snarl1", "snarl2"], "beast", 1.18),
+        ("gill" | "deepgill" | "brinejaw", _) => (&["boar2", "snarl2"], "squeal", 1.3),
+        ("ogre" | "mireogre" | "frostogre" | "ogrelord", _) => (&["boar1", "beast"], "roar", 0.86),
+        (_, 27) => (&["snarl2"], "squeal", 1.72),
+        (_, 28 | 30) => (&["beast", "roar"], "beast", 0.95),
+        (_, 29) => (&["snarl1", "snarl2", "beast"], "beast", 1.12),
+        (_, 31) => (&["snarl1"], "roar", 0.78),
+        _ => (&["roar"], "roar", 1.),
+    }
+}
 #[cfg(test)]
 mod tests {
     #[test]
