@@ -1,4 +1,4 @@
-import {fixture,master,talented} from './fixture.mjs'
+import {fixture,luckless,master,talented} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -37,7 +37,7 @@ function session(c,spec=0,{level=18,talents=''}={}){
  const use=(key,to,at)=>{prepare(key);cast(key,to,at)}
  const finish=()=>{for(let i=0;i<200&&p.casting;i++)f.tick(.05)}
  const mark=(a,key)=>a.hexes.find(h=>h.p===p&&h.key===key)
- p.crit=-9
+ luckless(p)
  return {...f,p,q,foe,cast,use,prepare,fresh,finish,spell,mark}
 }
 const sayings=(f,p)=>f.messages(p).filter(m=>m.t==='notice').map(m=>m.text)
@@ -84,7 +84,7 @@ test('every ability of every path resolves, pays and reaches the intended side',
    if(spell.passive||spell.hidden)continue
    const where=path.name+': '+spell.name
    if(spell.talent!==undefined)p.talents[spell.talent]=1
-   p.buffs={};p.force={};p.refresh();p.crit=-9
+   p.buffs={};p.force={};p.refresh()
    realm.pulses=[];p.helpers=[];p.wards=[]
    const a=foe(0,10.5)
    if(spell.below)a.hp=a.maxHp*spell.below/100
@@ -265,7 +265,7 @@ test('Deadeye: stand still, breathe out, shoot once',()=>{
  a.hp=a.maxHp;p.gcd=0;cast('splittingarrow',a);const steady=a.maxHp-a.hp;assert.equal(p.charge,0)
  a.hp=a.maxHp;p.gcd=0;cast('splittingarrow',a);assert(steady>(a.maxHp-a.hp)*1.25)
  use('longshot',a);assert(p.casting);finish();assert(p.buffs.followthrough);p.gcd=0;p.energy=0;cast('splittingarrow',a);assert(!p.buffs.followthrough,'the next one is free')
- p.charge=0;use('breatheout',p);assert.equal(p.charge,3);a.hp=a.maxHp;p.crit=-9;p.gcd=0;p.energy=100;cast('splittingarrow',a);assert(a.maxHp-a.hp>steady*1.4)
+ p.charge=0;use('breatheout',p);assert.equal(p.charge,3);a.hp=a.maxHp;p.gcd=0;p.energy=100;cast('splittingarrow',a);assert(a.maxHp-a.hp>steady*1.4)
  p.charge=3;p.gcd=0;f.send(p,'move',{x:1,z:0,angle:0,seq:1});tick(.3);assert.equal(p.charge,2)
  tick(.5);use('theonearrow',a);finish();assert(p.buffs.theotherarrow);p.gcd=0;const hp=a.hp;cast('theonearrow',a);assert(a.hp<hp&&!p.casting)
  const far=foe(0,-24.5);p.gcd=0;p.x=0;p.z=13;assert(dist(p,far)>36);use('longshot',far);assert(!p.casting)

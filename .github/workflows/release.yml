@@ -300,7 +300,8 @@ jobs:
           zip="Everchime-$VERSION.zip"
           code=$(curl --retry 4 --retry-all-errors --max-time 60 -sS -r 1000000-9999999 -o part -w '%{http_code}' "$base/releases/v$VERSION/$zip")
           [[ "$code" == 206 ]]
-          tail -c +1000001 "$zip" | head -c 9000000 | cmp - part
+          cmp -i 1000000:0 -n 9000000 "$zip" part
+          [[ "$(stat -c %s part)" == 9000000 ]]
       - name: Verify the public QUIC game connection from outside the VPS
         working-directory: upload
         run: |

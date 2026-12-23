@@ -25,6 +25,9 @@ export function master(p,level=18,spec=p.spec,talents){
  p.cd=p.kit.map(()=>0);p.used=p.kit.map(()=>0)
  return p
 }
+// Two blows can only be compared without lucky ones. New stats, which come with
+// every boon, would otherwise bring the luck back.
+export const luckless=p=>Object.defineProperty(p,'crit',{get:()=>-9,set(){},enumerable:true,configurable:true})
 // Talents by their short names. A name can appear twice for a second point,
 // and an option of a choice goes by its own name.
 export function talented(c,spec,names=''){

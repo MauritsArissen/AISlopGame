@@ -1,4 +1,4 @@
-import {byTree,fixture,master,talented} from './fixture.mjs'
+import {byTree,fixture,luckless,master,talented} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {serialize,attach} from '../server/simulation/character.mjs'
@@ -51,7 +51,7 @@ test('a talent ability can be bound once it is learned and leaves the bar with i
 })
 function scenario(c,spec=0){
  const f=fixture({mastered:18}),p=f.add('Alto',c)
- master(p,18,spec,talented(c,spec));p.crit=-9
+ luckless(master(p,18,spec,talented(c,spec)))
  const [target,other]=[0,1].map(x=>Object.assign(f.mob('king',x,10),{cd:1e3,next:1e3,root:1e3}))
  const id=key=>p.kit.find(s=>s.key===key).id
  const cast=(slot,args={})=>f.send(p,'cast',{slot:typeof slot==='string'?id(slot):slot,target:target.id,...args})
