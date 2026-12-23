@@ -160,72 +160,6 @@ pub fn pierce(b: &mut Brush, s: &Cast) {
         b.kick(s.foot, 1.1, t / 0.75, 7);
     }
 }
-/// A paper kite with two silk tails.
-pub fn kite(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.1;
-    if t >= 1.15 {
-        return;
-    }
-    let u = (t * 1.5).min(1.);
-    let far = s.hand.distance(s.body).min(12.);
-    let path = |u: f32| s.at(u) + Vec3::Y * ((1. + far * 0.08) * pulse(u) + 0.75 * u);
-    let k = fade((t - 0.85) * 3.4) * rush(t * 6.);
-    one_kite(b, path, u, 0.62 * k, s.c, s.heart, t * 25.);
-    b.trail(path, u - 0.5, u, 0.12, s.c * k);
-    let t = t - 0.62;
-    if t > 0. {
-        b.flare(s.body, 0.9 * pulse(t * 2.), s.c * 0.5);
-        gusts(b, s.foot, 0.8, [s.c, s.heart], t * 1.9, 4);
-        b.motes(s.foot, 0.8, 2.1, s.heart * fade(t * 1.8), t * 1.6, 13);
-    }
-}
-fn one_kite(
-    b: &mut Brush,
-    path: impl Fn(f32) -> Vec3,
-    u: f32,
-    span: f32,
-    c: Vec3,
-    heart: Vec3,
-    beat: f32,
-) {
-    if span < 0.02 {
-        return;
-    }
-    let at = path(u);
-    let (right, up) = (b.right * span, b.up * span);
-    let bank = beat.sin() * 0.18;
-    let (nose, tail) = (at + up * 0.9 + right * bank, at - up * 1.15 - right * bank);
-    let (left, side) = (at - right * 0.8 + up * 0.2, at + right * 0.8 + up * 0.2);
-    b.solid
-        .quad([nose, left, tail, at], (c * 0.9).to_array(), -21.);
-    b.solid.quad(
-        [nose, at, tail, side],
-        (c.lerp(heart, 0.65)).to_array(),
-        -21.,
-    );
-    b.strip(nose, tail, 0.014, 0.014, heart, false);
-    b.strip(left, side, 0.014, 0.014, heart, false);
-    b.flare(at, span * 1.6, c * 0.5);
-    for side in [-1., 1.] {
-        let mut prev = tail;
-        for j in 1..=12 {
-            let v = j as f32 / 12.;
-            let wave = (beat - 7. * v).sin() * 0.3;
-            let to = path((u - v * 0.26).max(0.)) - up * (1.15 + v * 1.1)
-                + right * side * v * (0.42 + wave);
-            let c = if side > 0. { c } else { heart };
-            b.strip(
-                prev,
-                to,
-                0.05 * span * (1.3 - v),
-                0.045 * span * (1.2 - v),
-                c,
-                false,
-            );
-            prev = to;
-        }
-    }
-}
 pub fn fork(b: &mut Brush, s: &Cast) {
     shaft(b, s, s.body, 0.12);
     let t = s.after();
@@ -481,68 +415,6 @@ pub fn whirl(b: &mut Brush, s: &Cast) {
     b.dust(s.foot, s.r * rush(t * 1.8), 0.7 * fade(t), 9);
     feathers(b, s.foot, s.r * 0.6, t, f, 13);
 }
-pub fn tempest(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.5;
-    if t >= 1. {
-        return;
-    }
-    let f = pulse(t.powf(0.5));
-    let cloud = s.feet + Vec3::Y * 5.2;
-    for i in 0..19 {
-        let d = radial(i as f32 * 2.39996 + t * 1.4) * 2.7 * hash(i + 2).sqrt();
-        let ink = vec3(0.07, 0.1, 0.17).lerp(vec3(0.2, 0.26, 0.36), hash(i));
-        b.haze(cloud + d + Vec3::Y * hash(i + 5) * 0.6, 1.45, ink, i, f);
-        if (t * 15. + i as f32).sin() > 0.6 {
-            b.puff(cloud + d * 0.8, 1. * f, s.c * f * 0.8, i + 4);
-        }
-    }
-    let flicker = (t * 26.) as usize;
-    for i in 0..6 {
-        let beat = (flicker / 4 + i * 3) as f32;
-        let d = radial(i as f32 * TAU / 6. + beat * 1.3);
-        let ground = b.t.point((s.feet + d * (1.5 + hash(i + flicker / 4))).xz());
-        let live = pulse((t * 6.5 + hash(i)).fract());
-        b.bolt(
-            cloud + d * 0.7,
-            ground,
-            0.85,
-            s.c,
-            f * live * 1.2,
-            i * 5 + flicker / 4,
-        );
-        b.flare(ground + Vec3::Y * 0.15, 0.8 * live, s.c * f * live);
-        b.grind(
-            ground + Vec3::Y * 0.1,
-            Vec3::Y,
-            0.8,
-            (t * 6.5 + hash(i)).fract(),
-            5,
-        );
-    }
-    gusts(b, s.feet, 1.2, [s.c, s.heart], t, 9);
-    b.dust(s.feet, 3.6 * rush(t * 1.4), 0.8 * fade(t), 11);
-    b.shock(s.feet, 3.6 * rush(t * 1.5), s.c * fade(t) * 0.6);
-}
-pub fn kites(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.55;
-    if t >= 1. {
-        return;
-    }
-    let f = pulse(t.sqrt());
-    for i in 0..11 {
-        let turn = i as f32 * TAU / 11.;
-        let path = |u: f32| {
-            let r = 0.7 + (3.4 + 1.8 * hash(i)) * rush(u);
-            let rise = 0.8 + (2.6 + 1.4 * hash(i + 5)) * u;
-            s.feet + radial(turn + u * 2.6) * r + Vec3::Y * rise
-        };
-        let c = [s.c, PINK, SUN, LEAF][i % 4];
-        one_kite(b, path, t, 0.55 * f, c, FOAM, t * 24. + i as f32);
-    }
-    gusts(b, s.feet, 1.1, [s.c, s.heart], t, 9);
-    b.dust(s.feet, 4.5 * rush(t * 1.3), 0.6 * fade(t), 9);
-    b.shock(s.feet, 7. * rush(t * 1.3), s.c * fade(t) * 0.4);
-}
 /// A wall of air, away from the hero.
 pub fn gust(b: &mut Brush, s: &Cast) {
     let k = fade(s.t * 1.3);
@@ -561,22 +433,93 @@ pub fn gust(b: &mut Brush, s: &Cast) {
     }
     b.kick(s.feet, 1.2, s.t / 0.7, 9);
 }
+/// An iron trap, thrown so that it lands open.
 pub fn mine(b: &mut Brush, s: &Cast) {
-    let seed = s.foot + Vec3::Y * 0.5;
-    shaft(b, s, seed, 0.12);
-    let t = s.after();
-    if t > 0. {
-        let k = fade(t * 1.5);
-        glint(b, seed, 1.3 * rush(t * 7.), s.heart, fade(t * 3.));
-        b.shell(
-            seed,
-            0.75 * rush(t * 4.),
-            0.75 * rush(t * 4.),
-            s.c,
-            k * 1.2,
-            5,
-        );
-        b.kick(s.foot, 0.8, t / 0.7, 5);
-        b.grind(seed, Vec3::Y, 1., t / 0.55, 11);
+    let u = (s.t * 3.2).min(1.);
+    let path = |u: f32| s.hand.lerp(s.foot + Vec3::Y * 0.1, u) + Vec3::Y * 0.9 * pulse(u);
+    let iron = vec3(0.3, 0.31, 0.36);
+    if u < 1. {
+        let at = path(u);
+        for side in [0., TAU / 2.] {
+            let turn = s.t * 11. + side;
+            let d = b.right * turn.cos() + b.up * turn.sin();
+            let e = b.right * (turn + 1.1).cos() + b.up * (turn + 1.1).sin();
+            b.strip(at + d * 0.34, at + e * 0.34, 0.045, 0.045, iron, false);
+            b.gem(at + d * 0.34, -d, 0.2, 0.05, iron * 1.6);
+        }
+        return;
     }
+    let t = s.t - 0.31;
+    b.kick(s.foot, 0.8, t / 0.7, 5);
+    b.grind(s.foot + Vec3::Y * 0.2, Vec3::Y, 0.8, t / 0.5, 9);
+    glint(b, s.foot + Vec3::Y * 0.4, 0.9 * rush(t * 7.), s.heart, fade(t * 3.));
+}
+/// Twigs and grass drop into place around the feet.
+pub fn nest(b: &mut Brush, s: &Cast) {
+    let t = s.t / 1.1;
+    if t >= 1. {
+        return;
+    }
+    let k = fade((t - 0.6) * 2.5);
+    for i in 0..26 {
+        let a = i as f32 * 2.39996;
+        let u = (t * 2.6 - 0.9 * hash(i)).clamp(0., 1.);
+        let end = s.feet + radial(a) * s.r.max(2.) * 0.88 + Vec3::Y * 0.2;
+        let at = end + Vec3::Y * 2.7 * (1. - u) * (1. - u);
+        let lean = radial(a + 1.6 + (1. - u) * 5.) * 0.42;
+        b.strip(at - lean, at + lean, 0.045 * k * u, 0.012, vec3(0.33, 0.23, 0.13), false);
+    }
+    b.scatter(s.feet + Vec3::Y * 1.2, 2., [s.c * 0.6, s.heart * 0.6], t, 17);
+    b.kick(s.feet, 1.1, (t - 0.3) / 0.7, 7);
+}
+
+/// A sheet of paper that folds itself on the way over.
+pub fn crane(b: &mut Brush, s: &Cast) {
+    let u = s.flown();
+    let path = |u: f32| s.at(u) + Vec3::Y * (0.9 * pulse(u) + 0.35 * u);
+    let k = rush(s.t * 5.) * fade((s.after() - 0.55) * 2.4);
+    if k > 0. {
+        // Once it is there it circles the one it is meant for.
+        let turn = s.after().max(0.) * 4.;
+        let round = radial(turn) * 0.8 * rush(s.after() * 3.);
+        let at = path(u) + round + Vec3::Y * 0.5 * rush(s.after() * 2.);
+        let way = if u < 1. { s.way() } else { radial(turn + TAU / 4.) };
+        origami(b, at, way, 0.62 * k, (s.t * 15.).sin());
+        b.trail(path, u - 0.45, u, 0.07, s.c * k * fade(s.after() * 3.));
+    }
+    let t = s.after() / 1.1;
+    if t > 0. {
+        for i in 0..11 {
+            // Loose sheets close around the target.
+            let near = 1.5 - 0.9 * rush(t * 1.4);
+            let d = radial(i as f32 * 2.39996 + t * 4.) * near;
+            let at = s.foot + d + Vec3::Y * (0.3 + 1.5 * hash(i));
+            let lean = radial(t * 8. + i as f32) + Vec3::Y * hash(i + 4);
+            b.petal(at, lean, (0.24, 0.1), FOAM * 0.9, fade(t), 1.);
+        }
+        b.flare(s.body, 1.1 * fade(t * 2.), s.c * 0.5);
+        b.motes(s.foot, 0.7, 2., s.heart * fade(t), t, 9);
+    }
+}
+fn origami(b: &mut Brush, at: Vec3, way: Vec3, size: f32, beat: f32) {
+    if size < 0.03 {
+        return;
+    }
+    let (up, side) = (b.up * size, b.right * size);
+    let flat = way - b.forward * way.dot(b.forward);
+    let nose = (flat.normalize_or_zero() * 0.8 + b.right * 0.3).normalize() * size;
+    let paper = vec3(0.95, 0.93, 0.86);
+    for (turn, shade) in [(-1., 0.72), (1., 1.)] {
+        let tip = at + side * turn * 0.95 + up * (0.35 + 0.6 * beat);
+        let fold = at + side * turn * 0.4 + up * (0.3 + 0.22 * beat);
+        let (front, back) = (at + nose * 0.3, at - nose * 0.3);
+        b.solid.quad([front, fold, tip, at], (paper * shade).to_array(), -21.);
+        let dark = paper * shade * 0.78;
+        b.solid.quad([back, fold, tip, at], dark.to_array(), -21.);
+    }
+    let neck = at + nose * 0.75 + up * 0.5;
+    b.strip(at, neck, 0.13 * size, 0.05 * size, paper * 0.9, false);
+    b.strip(neck, neck + nose * 0.3 - up * 0.16, 0.06 * size, 0.004, paper, false);
+    b.strip(at, at - nose * 0.95 + up * 0.42, 0.15 * size, 0.006, paper * 0.82, false);
+    b.flare(at, size * 1.3, FOAM * 0.25);
 }

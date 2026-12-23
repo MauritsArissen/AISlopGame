@@ -54,7 +54,7 @@ impl Game {
     /// Threat only matters while there is somebody to share it with.
     pub fn shares_threat(&self) -> bool {
         let me = self.snapshot.users.get(&self.snapshot.me.id);
-        self.snapshot.party.len() > 1 || me.is_some_and(|me| me.pet.is_some())
+        self.snapshot.party.len() > 1 || me.is_some_and(|me| !me.helpers.is_empty())
     }
     /// Who the creature is after, by name.
     pub fn quarry(&self, foe: &Foe) -> Option<String> {
@@ -62,8 +62,9 @@ impl Game {
         if let Some(hero) = users.get(&foe.victim) {
             return Some(hero.name.clone());
         }
-        let owner = users.get(foe.victim.strip_prefix('w')?)?;
-        Some(format!("{}'s companion", owner.name))
+        // A helper carries the name of whoever called it behind a dot.
+        let helper = self.actors.all.get(&foe.victim)?;
+        Some(helper.name.clone())
     }
 }
 #[cfg(test)]

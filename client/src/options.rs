@@ -1,6 +1,16 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// When the bar beside the screen is there.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    /// As soon as something stands on it.
+    #[default]
+    Used,
+    Always,
+    Never,
+}
 // Only presentation preferences live on disk here. Credentials and reconnect
 // tickets never enter the settings file.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -19,6 +29,11 @@ pub struct Options {
     pub fullscreen: bool,
     pub camera_speed: f32,
     pub show_fps: bool,
+    /// The row above the main bar, pressed with Shift.
+    pub second_bar: bool,
+    pub third_bar: Side,
+    /// Keys stay where they are until this is off again.
+    pub lock_bars: bool,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -34,6 +49,9 @@ impl Default for Options {
             fullscreen: false,
             camera_speed: 1.,
             show_fps: false,
+            second_bar: true,
+            third_bar: Side::Used,
+            lock_bars: false,
         }
     }
 }

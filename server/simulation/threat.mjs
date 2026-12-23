@@ -4,12 +4,14 @@ import {dist} from '../../shared/world.mjs'
 import {pathFor} from '../../shared/spellbook.mjs'
 
 export const tank=p=>pathFor(p).role==='Tank'
-// Guardians draw attention with every blow. A wolf does the same for a hero
-// who hunts alone, and holds back when there is a party.
+// Guardians draw attention with every blow. A helper does the same for a
+// hero who hunts alone, and holds back when there is a party.
 export const grip=3
 const zeal=(p,by)=>by?p.group?.size>1?1:grip:(tank(p)?grip:1)*(p.buffs.paleoil?.75:1)
 export function rile(a,p,n,by){
  if(a.returning)return
+ // Somebody else can get the blame for a while.
+ if(p.buffs.framejob&&p.scapegoat?.hp&&!by)p=p.scapegoat
  const id=by?.id||p.id
  a.threat.set(id,(a.threat.get(id)||0)+n*zeal(p,by))
  if(by&&!a.threat.has(p.id))a.threat.set(p.id,0)
@@ -19,9 +21,18 @@ export function soothe(r,p,share=.5){
  if(tank(p))return
  for(const a of r.mobs)if(a.threat.has(p.id)&&!a.taunt)a.threat.set(p.id,a.threat.get(p.id)*share)
 }
-export function being(r,id){
- return id[0]==='w'?r.players.get(id.slice(1))?.pet:r.players.get(id)
+// Struck off every list. A creature with nobody left on it goes home.
+export function forget(r,p){
+ const all=[p.id,...(p.helpers||[]).map(h=>h.id)]
+ for(const a of r.mobs)for(const id of all)a.threat.delete(id)
+ p.combat=0
 }
+// A helper's name ends in that of its hero: w12.p3.
+export function being(r,id){
+ if(id[0]!=='w')return r.players.get(id)
+ return r.players.get(id.slice(id.indexOf('.')+1))?.helpers.find(h=>h.id===id)
+}
+export const master=(r,t)=>t.owner?r.players.get(t.owner):t
 // Up close it takes a tenth more threat than the present target has. From a
 // distance it takes three tenths.
 export const margin=(a,t)=>dist(a,t)<=a.reach+3?1.1:1.3

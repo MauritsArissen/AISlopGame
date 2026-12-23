@@ -14,7 +14,6 @@ use anyhow::Result;
 use glam::{Vec2, vec2};
 use mixer::{Clip, Command, Faders, Hit, Mixer};
 use std::{
-    borrow::Cow,
     collections::HashMap,
     sync::{
         Arc,
@@ -28,10 +27,7 @@ fn files(assets: &Assets) -> Result<Vec<(String, &'static [u8])>> {
         .names()
         .filter(|n| n.starts_with("audio/") && n.ends_with(".ogg"))
     {
-        let Cow::Borrowed(bytes) = assets.get(name)? else {
-            anyhow::bail!("Audio needs seekable data")
-        };
-        files.push((name[6..name.len() - 4].to_string(), bytes))
+        files.push((name[6..name.len() - 4].to_string(), assets.keep(name)?))
     }
     files.sort_by_key(|(name, _)| {
         if name == "music/lantern-road" {
@@ -543,7 +539,15 @@ impl Audio {
                     }
                 }
                 "tick" if self.gate("tick", 0.4) => {
-                    self.play("magic/thread", 3, gain * 0.42, pan, 0., 0.86)
+                    let form = r.ability(n(&m["k"]) as usize).map(|s| s.form.as_str());
+                    let (name, k) = match form {
+                        Some("wrap") => ("foley/swoosh", 0.3),
+                        Some("rampart") => ("magic/dawn", 0.24),
+                        Some("petals") => ("magic/heal", 0.34),
+                        Some("arrow") => ("magic/skyneedle", 0.4),
+                        _ => ("magic/thread", 0.42),
+                    };
+                    self.play(name, 3, gain * k, pan, 0., 0.86)
                 }
                 "comet" => self.play("foley/slam", 3, gain * 0.83, pan, 0., 0.84),
                 "evade" => self.one("foley/swoosh", gain * 0.75, pan),
@@ -551,11 +555,13 @@ impl Audio {
                     let form = r.ability(n(&m["k"]) as usize).map(|s| s.form.as_str());
                     let name = match form {
                         Some("halo" | "kiln") => "magic/defiance",
-                        Some("well") => "magic/thread",
                         Some("grove" | "whirl") => "magic/heal",
                         Some("briarbed") => "magic/roots",
                         Some("arrowrain") => "magic/skyneedle",
-                        Some("caltrops" | "smoke") => "foley/leaves-1",
+                        Some("mine") => "foley/chain-2",
+                        Some("roots" | "nest" | "smoke") => "foley/leaves-1",
+                        Some("standard" | "bar") => "magic/dawn",
+                        Some("vial") => "foley/puddle-1",
                         _ => "magic/storm",
                     };
                     self.play(name, 3, gain * 0.37, pan, 0., 1.1)
@@ -608,6 +614,37 @@ impl Audio {
                 "arc" if self.gate("arc", 0.054) => self.take("foley/ice-", 1, 3, gain * 0.59, pan),
                 "slam" if self.gate("slam", 0.2) => self.one("foley/slam", gain * 0.91, pan),
                 "storm" if self.gate("storm", 0.26) => self.one("magic/storm", gain * 0.73, pan),
+                "summon" => {
+                    let (name, speed) = match s(&m["kind"]) {
+                        "wolf" | "hunter" => ("foley/howl", 1.),
+                        "kin" => ("foley/roar", 1.1),
+                        "copy" => ("magic/afterimage", 1.1),
+                        "sprout" => ("foley/leaves-2", 1.2),
+                        "elder" => ("magic/roots", 0.62),
+                        _ => ("magic/roots", 0.86),
+                    };
+                    self.play(name, 3, gain * 0.62, pan, 0., speed)
+                }
+                "dismiss" if self.gate("dismiss", 0.4) => {
+                    self.one("foley/leaves-3", gain * 0.4, pan)
+                }
+                "fang" if self.gate("fang", 0.24) => self.one("magic/fang", gain * 0.4, pan),
+                "whip" if self.gate("whip", 0.19) => {
+                    self.play("foley/swoosh", 3, gain * 0.3, pan, 0., 1.5)
+                }
+                "stomp" if self.gate("stomp", 0.3) => {
+                    self.play("foley/slam", 3, gain * 0.62, pan, 0., 0.78)
+                }
+                "thread" if self.gate("thread", 0.3) => {
+                    self.play("magic/thread", 3, gain * 0.36, pan, 0., 1.2)
+                }
+                "broken" => self.play("magic/prism", 3, gain * 0.66, pan, 0., 1.36),
+                "rewind" => self.play("magic/afterimage", 3, gain * 0.8, pan, 0., 0.74),
+                "blink" => self.play("magic/afterimage", 3, gain * 0.7, pan, 0., 1.2),
+                "bloom" if self.gate("bloom", 0.2) => {
+                    self.play("magic/lily", 3, gain * 0.6, pan, 0., 1.1)
+                }
+                "rage" => self.play("foley/roar", 3, gain * 0.7, pan, 0., 0.9),
                 "home" if own => self.interface("revive"),
                 _ => {}
             }

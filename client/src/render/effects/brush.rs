@@ -23,6 +23,8 @@ impl Tint {
             Tint::Blush => vec3(1., 0.15, 0.17),
             Tint::Sky => SKY,
             Tint::Rose => vec3(1., 0.19, 0.44),
+            Tint::Violet => vec3(0.42, 0.2, 1.),
+            Tint::Lime => vec3(0.55, 0.92, 0.09),
         }
     }
     /// The heart of the same light, close to white.
@@ -37,6 +39,8 @@ impl Tint {
             Tint::Blush => vec3(1., 0.67, 0.52),
             Tint::Sky => vec3(0.79, 0.97, 1.),
             Tint::Rose => vec3(1., 0.77, 0.83),
+            Tint::Violet => vec3(0.9, 0.82, 1.),
+            Tint::Lime => vec3(0.95, 1., 0.6),
         }
     }
 }

@@ -1,9 +1,11 @@
-import {readFileSync,mkdtempSync,mkdirSync,existsSync} from 'node:fs'
+import {copyFileSync,readFileSync,readdirSync,mkdtempSync,mkdirSync,existsSync,unlinkSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
-import {execFileSync} from 'node:child_process'
+import {execFile,execFileSync} from 'node:child_process'
+import {promisify} from 'node:util'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {VERSION} from '../shared/classes.mjs'
+import {serve} from './package/serve.mjs'
 
 const version=process.argv[2]||VERSION
 assert.match(version,/^\d+\.\d+\.\d+$/)
@@ -35,6 +37,47 @@ const env={...process.env,BUILD_DIR:extracted,EVERCHIME_TEST_SILENT:'1',EVERCHIM
 const run=(tool,args)=>execFileSync(tool,args,{windowsHide:true,stdio:'inherit',env,timeout:150000})
 run(exe,['--verify-package',version])
 run(exe,['--audit-sound'])
+
+// An update as installed games receive it: the program alone, then only the
+// art it misses, out of the published ZIP.
+const alone=join(temp,'alone'),content=join(alone,'content'),game=join(alone,'Everchime.exe')
+mkdirSync(alone)
+copyFileSync(exe,game)
+const host=await serve('/v'+version+'/Everchime-'+version+'.zip',resolve('releases','Everchime-'+version+'.zip'))
+const play=async(...args)=>(await promisify(execFile)(game,args,{windowsHide:true,timeout:150000,
+ env:{...env,EVERCHIME_CONTENT:content,EVERCHIME_LOCAL_DOWNLOADS:host.url}})).stdout.trim().split(/\r?\n/)
+try{
+ assert.match((await play('--verify-package',version)).at(-1),/art still has to be fetched/)
+ assert(!host.asked.length&&!existsSync(content),'A check of the program must not use the network')
+ const [done,total]=(await play('--fetch-content')).at(-1).split(' ').map(Number)
+ assert(done===total&&total>50e6,'The art did not arrive')
+ assert.equal(host.asked.reduce((n,[,size])=>n+size,0),total)
+ await play('--verify-package',version)
+ const blocks=readdirSync(content)
+ assert(blocks.every(n=>/^[0-9a-f]{64}\.block$/.test(n)))
+ // A later version that changes one block fetches one block.
+ const lost=blocks[blocks.length>>1],size=readFileSync(join(content,lost)).length
+ unlinkSync(join(content,lost))
+ host.asked.length=0
+ await play('--fetch-content')
+ assert.deepEqual(host.asked.map(a=>a[1]),[size])
+ assert.equal(hash(join(content,lost)),lost.slice(0,64))
+ host.asked.length=0
+ await play('--fetch-content')
+ assert.equal(host.asked.length,0)
+ // A first start fetches it in a window, here a hidden one, and then opens
+ // the game. One that finds a damaged block repairs it the same way.
+ const broken=join(content,blocks[7])
+ unlinkSync(join(content,lost))
+ await play('--window-check')
+ assert.equal(hash(join(content,lost)),lost.slice(0,64))
+ const bytes=readFileSync(broken)
+ bytes[bytes.length>>1]^=1
+ writeFileSync(broken,bytes)
+ await play('--window-check')
+ assert.equal(hash(broken),blocks[7].slice(0,64))
+ console.log('The game alone fetched',(total/1048576).toFixed(1),'MiB of art in',blocks.length,'blocks, then one block of',(size/1048576).toFixed(1),'MiB')
+}finally{host.close()}
 run(runtime,['tests/bundle.mjs',extracted])
 run(runtime,['--test','tests/launcher.test.mjs'])
 run(runtime,['tools/native-test.mjs'])

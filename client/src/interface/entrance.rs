@@ -316,7 +316,7 @@ impl Entrance {
                     &Look::hero(i, self.style),
                     self.class == i,
                     &class.name,
-                    &format!("{}   ·   {}", class.role, ui.rules.paths[i][1].role),
+                    &ui.rules.roles(i),
                     hex(&class.color),
                 ) {
                     if self.class != i {
@@ -364,7 +364,7 @@ impl Entrance {
             for (i, hero) in g.heroes.iter().enumerate() {
                 let class = &ui.rules.classes[hero.c];
                 let row = box_at(left, y + 226. + i as f32 * 74., 347., 67.);
-                let path = &ui.rules.paths[hero.c][hero.spec.min(1)];
+                let path = ui.rules.path(hero.c, hero.spec);
                 let sub = format!("{}  ·  {}  ·  {}", hero.level, class.name, path.role);
                 if self.choice_row(
                     ui,
@@ -429,9 +429,10 @@ impl Entrance {
             let spec = if create {
                 self.spec
             } else {
-                g.heroes[self.selected.unwrap_or_default()].spec.min(1)
+                g.heroes[self.selected.unwrap_or_default()].spec
             };
             let paths = &ui.rules.paths[chosen.class];
+            let spec = spec.min(paths.len() - 1);
             let path = &paths[spec];
             ui.label(
                 pt(right, y + 286.),
@@ -440,46 +441,52 @@ impl Entrance {
                 15.,
                 hex(&class.color),
             );
-            ui.wrap(
-                pt(right, y + 307.),
-                331.,
-                if spec == 0 { &class.intro } else { &path.note },
-                serif(16.),
-                PALE,
-            );
-            ui.rule(right, y + 395., 331.);
-            ui.label(pt(right, y + 421.), LEFT, "STARTING SPELLS", 13., GOLD);
-            let book = &path.spells;
-            ui.label(pt(right, y + 563.), LEFT, "FREE LESSONS", 13., GOLD);
-            if let Some(npc) = ui
-                .rules
-                .npcs
-                .iter()
-                .find(|npc| npc.trainer == Some(chosen.class))
-            {
-                ui.label(pt(right + 327., y + 563.), RIGHT, &npc.name, 14., PALE);
-            }
-            for (i, offset) in [(0, 443.), (1, 493.), (2, 585.), (3, 635.)] {
-                let ability = &book[i];
-                let r = box_at(right, y + offset, 40., 40.);
-                ui.spell(ability, r);
-                ui.title(r.center() + v(36., 0.), LEFT, &ability.name, 16., PALE);
-                if ability.aim == "ground" {
-                    ui.label(pt(right + 327., r.center().y), RIGHT, "Area", 13., GOLD);
-                }
-                ui.ability_tip(box_at(r.min.x, r.min.y, 332., 40.), chosen.class, spec, i);
-            }
+            let end = ui.wrap(pt(right, y + 306.), 331., &class.intro, serif(15.), PALE);
+            ui.rule(right, end + 11., 331.);
+            let wide = (331. - 8. * (paths.len() - 1) as f32) / paths.len() as f32;
             for (i, p) in paths.iter().enumerate() {
-                let rect = box_at(right + i as f32 * 170., y + 692., 161., 39.);
-                if ui.button(rect, &p.name, i == spec, create) {
+                let r = box_at(right + i as f32 * (wide + 8.), end + 26., wide, 62.);
+                let response = ui.sense(r, false);
+                let tone = role_tone(&p.role);
+                let lit = i == spec || create && response.hovered();
+                let top = if lit { 0x32465a } else { 0x1c2430 };
+                ui.gradient(r, rgb(top), rgb(0x121825), false);
+                let edge = if i == spec { tone } else { BRASS };
+                ui.border(r, if i == spec { 2. } else { 1. }, edge);
+                let icon = Rect::from_min_size(r.min + v(6., 6.), v(24., 24.));
+                ui.icon(&p.sheet, p.icon, icon, tone);
+                ui.label(r.min + v(36., 18.), LEFT, &p.role, 13.5, tone);
+                let name = if i == spec { GOLD } else { PALE };
+                ui.title(r.min + v(wide * 0.5, 46.), CENTER, &p.name, 15., name);
+                if response.clicked() && create && self.spec != i {
                     self.spec = i;
+                    g.sound.push("click".into());
                 }
-                ui.hint(rect, &format!("{}  ·  {}", p.name, p.role), &p.note, GOLD);
+            }
+            let end = ui.wrap(pt(right, end + 99.), 331., &path.note, body(15.), PALE);
+            ui.label(pt(right, end + 24.), LEFT, "STARTS WITH", 13., GOLD);
+            let start = path.spells.iter();
+            let start = start.filter(|s| s.level <= 1 && s.talent.is_none() && !s.hidden);
+            let room = ((y + 735. - end - 40.) / 45.).floor().max(1.) as usize;
+            for (i, ability) in start.take(room).enumerate() {
+                let r = box_at(right, end + 40. + i as f32 * 45., 39., 39.);
+                ui.spell(ability, r);
+                ui.title(r.center() + v(33., 0.), LEFT, &ability.name, 16., PALE);
+                let kind = if ability.passive {
+                    "Always on"
+                } else if ability.aim == "ground" {
+                    "Area"
+                } else {
+                    ""
+                };
+                ui.label(pt(right + 327., r.center().y), RIGHT, kind, 13., GOLD);
+                let row = Rect::from_min_size(r.min, v(332., 39.));
+                ui.spell_tip(row, ability, path, None, format!("Level {}", ability.level));
             }
             ui.label(
                 pt(right, y + 752.),
                 LEFT,
-                "Switch paths freely in Talents  ·  N",
+                "You can change your path whenever you like.",
                 14.,
                 PALE,
             );

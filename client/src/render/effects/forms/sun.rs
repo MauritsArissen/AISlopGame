@@ -664,6 +664,14 @@ pub fn standard(b: &mut Brush, s: &Cast) {
             + right * (time * 2.7 - v * 2.).sin() * 0.05 * v
     };
     let gold = vec3(1., 0.74, 0.25);
+    // Iron marches under blue, zeal under red and the bastion under white.
+    let dye = if s.c.z > s.c.x {
+        vec3(0.07, 0.16, 0.36)
+    } else if s.c.y > 0.55 {
+        vec3(0.7, 0.64, 0.5)
+    } else {
+        vec3(0.6, 0.085, 0.05)
+    };
     const ACROSS: usize = 11;
     const DOWN: usize = 24;
     for i in 0..ACROSS {
@@ -672,7 +680,7 @@ pub fn standard(b: &mut Brush, s: &Cast) {
             let (v0, v1) = (j as f32 / DOWN as f32, (j + 1) as f32 / DOWN as f32);
             let (u, v) = ((u0 + u1) * 0.5, (v0 + v1) * 0.5);
             let hem = !(0.09..=0.91).contains(&u) || !(0.05..=0.93).contains(&v);
-            let dye = if hem { gold } else { vec3(0.6, 0.085, 0.05) };
+            let dye = if hem { gold } else { dye };
             let light = 0.72 + 0.3 * sway(u, v).cos() * v.sqrt();
             b.solid.quad(
                 [cloth(u0, v0), cloth(u0, v1), cloth(u1, v1), cloth(u1, v0)],
@@ -785,4 +793,32 @@ pub fn kiln(b: &mut Brush, s: &Cast) {
         b.haze(p + rise * 1.5, 0.55 + 0.7 * t, SOOT, i + 5, pulse(t) * 0.75);
     }
     b.embers(s.foot, s.r * 0.8, 3.5, s.c, s.heart, t, 30);
+}
+
+/// A wall of light, bent around those who stand behind it. Every beat of
+/// the spell builds it again before the last one is gone.
+pub fn rampart(b: &mut Brush, s: &Cast) {
+    let t = s.t / 0.8;
+    if t >= 1. {
+        return;
+    }
+    let ahead = s.hand - s.feet;
+    let facing = ahead.x.atan2(ahead.z);
+    let k = fade((t - 0.6) * 2.5) * (0.4 + 0.6 * rush(s.t * 8.));
+    let n = 11;
+    for i in 0..n {
+        let u = (i as f32 + 0.5) / n as f32 - 0.5;
+        let d = |u: f32| radial(TAU / 4. - facing - u * PI * 0.78);
+        let foot = b.t.point((s.feet + d(u) * 2.3).xz());
+        let side = d(u + 0.045) - d(u - 0.045);
+        let tall = (2.7 - 2.6 * u * u) * rush(s.t * 6. - u.abs() * 1.2);
+        let warm = s.c.lerp(s.heart, 0.3 + 0.3 * hash(i));
+        // Every stone is a tall leaf of light with a bright spine.
+        b.plume(foot, Vec3::Y, (tall, 0.42), warm, 0.55 * k, 1.5);
+        b.gleam(foot, foot + Vec3::Y * tall * 0.94, 0.05, s.heart, 0.8 * k);
+        let brim = foot + Vec3::Y * tall * 0.52;
+        b.gleam(brim - side, brim + side, 0.035, s.c, 0.7 * k);
+        b.flare(foot + Vec3::Y * 0.1, 0.5, s.c * k * 0.5);
+    }
+    b.motes(s.feet, 2.2, 2.2, s.heart * k, s.t, 9);
 }

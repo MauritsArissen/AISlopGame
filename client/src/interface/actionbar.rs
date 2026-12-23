@@ -1,6 +1,9 @@
-use super::bindings::{Drag, KEYS, bar_rect, key_rect};
+use super::bindings::{Drag, caption};
 use super::{controller::PANELS, hud::Hud, power::beckon, skin::*, units::meter};
-use crate::game::{Game, actions::SLOTS};
+use crate::game::{
+    Game,
+    actions::{HEARTH, REINS},
+};
 use egui::{Key, PointerButton};
 use serde_json::json;
 use std::f32::consts::TAU;
@@ -106,27 +109,188 @@ fn timer(ui: &Ink, r: Rect, remaining: f32, total: f32) {
     }
     ui.p().add(m);
     if remaining > 1. {
-        ui.title(
-            pivot,
-            CENTER,
-            format!("{:.0}", remaining.ceil()),
-            21.,
-            Color::WHITE,
-        );
+        let text = if remaining > 60. {
+            format!("{:.0}m", (remaining / 60.).ceil())
+        } else {
+            format!("{:.0}", remaining.ceil())
+        };
+        ui.title(pivot + v(0., 2.), CENTER, text, 17., Color::WHITE);
     }
 }
+/// The arrow on the Shift key.
+pub(super) fn raised(ui: &Ink, at: Pos2, c: Color) {
+    ui.p().add(Shape::convex_polygon(
+        vec![at + v(0., -4.), at + v(4., 0.5), at + v(-4., 0.5)],
+        c,
+        Stroke::NONE,
+    ));
+    ui.flat(Rect::from_center_size(at + v(0., 2.), v(3.4, 3.4)), c);
+}
+/// What a key looks like at this moment.
+#[derive(Default)]
+struct Face {
+    left: f32,
+    total: f32,
+    /// Nothing happens when it is pressed.
+    dark: bool,
+    /// There is not enough to pay for it.
+    broke: bool,
+    /// The foe is too far away.
+    far: bool,
+    /// It is at work, or it is the stance we are in.
+    active: bool,
+    /// It asks to be pressed now.
+    lit: bool,
+    number: String,
+}
 impl Hud {
+    fn face(&self, ui: &mut Ink, g: &Game, slot: usize, r: Rect, clear: bool) -> Face {
+        let rules = ui.rules;
+        let p = &g.snapshot.me;
+        if slot == REINS {
+            let item = rules.items.get(&p.barding);
+            let item = item.unwrap_or(&rules.items["saddle"]);
+            ui.item(item, r);
+            let name = if p.barding.is_empty() {
+                "Chestnut mount"
+            } else {
+                item.name.as_str()
+            };
+            let text = if p.horse {
+                "Ride or dismount outside combat."
+            } else {
+                "Buy Chestnut Reins from Nesta or help Lark in Briarwood."
+            };
+            ui.hint(r, name, text, GOLD);
+            return Face {
+                dark: !p.horse || p.combat > 0.,
+                active: p.mounted,
+                ..Default::default()
+            };
+        }
+        if slot == HEARTH {
+            ui.icon("items", 31, r, RIM);
+            let seconds = match p.gear.get("charm").map(String::as_str) {
+                Some("hour") => 30.,
+                Some("mariner") => 45.,
+                _ => 90.,
+            };
+            let inn = rules.npc(&p.lodging).filter(|n| n.mirror);
+            let name = inn.map_or("Bellhaven", |n| n.role.as_str());
+            ui.hint(
+                r,
+                "Hearthstone",
+                format!("Return to {name} outside combat. {seconds}s recovery.\n\nAsk an innkeeper to set your home. Right-click to mark it on the map."),
+                GOLD,
+            );
+            return Face {
+                left: p.home,
+                total: seconds,
+                dark: p.combat > 0.,
+                ..Default::default()
+            };
+        }
+        if let Some(id) = p.bound_spell(rules, slot) {
+            let path = p.path(rules);
+            let a = &path.spells[id];
+            let own = p.lesson(a);
+            ui.spell(a, r);
+            let foot = match (a.demand(), clear) {
+                (Some(demand), _) => demand,
+                (_, true) => "Drag to move  ·  Right-click to clear",
+                _ => "The bars are locked. Unlock them in the settings.",
+            };
+            ui.spell_tip(r, a, path, Some((&own, p.max_mana)), foot);
+            let left = p.recovery(a);
+            let stance = |id: &str| {
+                let buff = &rules.buffs[id];
+                p.buffs.contains_key(id) && (buff["hold"] == true || buff["coat"] == true)
+            };
+            let back = a.key == "afterimage" && p.anchor.is_some();
+            let mut face = Face {
+                active: id == p.basic(rules) && g.view.auto
+                    || g.view.aiming == Some(id)
+                    || back
+                    || stance(&a.key)
+                    || a.key == "bearform" && stance("bear")
+                    || a.key == "stagform" && stance("stag"),
+                broke: !p.affords(rules, a),
+                dark: p.silenced(a) || p.refusal(rules, a).is_some(),
+                lit: left <= 0. && p.lit(rules, a),
+                ..Default::default()
+            };
+            if a.aim == "enemy" {
+                match g.selected().filter(|_| g.has_enemy()) {
+                    None => ui.flat(r, Color::from_black_alpha(43)),
+                    Some(foe) => {
+                        face.far = foe.pos.distance(g.driver.pos) > p.reach(a) + 1.2;
+                        if a.below > 0. && !p.offer(id).is_some_and(|o| o.4) {
+                            let low = foe.hp <= foe.max_hp * own.8 / 100.;
+                            face.dark |= !low;
+                            face.lit |= low && left <= 0.;
+                        }
+                    }
+                }
+            }
+            (face.left, face.total) = if left > p.gcd {
+                (left, own.cd())
+            } else if a.reflex {
+                (0., 1.)
+            } else {
+                (p.gcd, g.gcd_span)
+            };
+            face.number = if back {
+                "Back".to_owned()
+            } else if own.charges() > 1 {
+                p.stock(a).to_string()
+            } else {
+                String::new()
+            };
+            return face;
+        }
+        if let Some(item) = p.binding(slot).strip_prefix("i:").and_then(|id| rules.items.get(id)) {
+            ui.item(item, r);
+            self.item_tip(ui, r, item);
+            let count = p.count(&p.binding(slot)[2..]);
+            let (left, total) = if item.food {
+                (p.food, 5.)
+            } else if item.heal > 0. || item.focus > 0 {
+                (p.tonic, 14.)
+            } else {
+                (0., 1.)
+            };
+            return Face {
+                left,
+                total,
+                dark: count == 0 || p.level < item.level || item.c.is_some_and(|c| c != p.c),
+                number: count.to_string(),
+                ..Default::default()
+            };
+        }
+        ui.gradient(r, rgb(0x101621), rgb(0x1b2230), false);
+        ui.border(r, 1., alpha(BRASS, 170));
+        ui.hint(
+            r,
+            "Empty key",
+            "Drag an ability from the spellbook (P) or a usable item from your bag (B).",
+            PALE,
+        );
+        Face::default()
+    }
     pub fn actions(&mut self, ui: &mut Ink, g: &mut Game) {
         let (x, y) = (ui.screen.center().x, ui.screen.bottom());
-        let bar = bar_rect(ui);
+        let bars = self.bars(ui, g);
+        let bar = bars.main;
         ui.panel(bar);
         for point in [bar.left_center(), bar.right_center()] {
-            ui.gem(point, 11., GOLD);
+            ui.gem(point, 9., GOLD);
         }
-        let p = &g.snapshot.me;
+        if let Some(side) = bars.side {
+            ui.panel(side);
+        }
         let mut action = None;
         let mut clear = None;
-        let line = key_rect(ui, SLOTS).left() - 8.5;
+        let line = bars.key(REINS).left() - 7.;
         ui.line(
             pt(line, bar.top() + 9.),
             pt(line, bar.bottom() - 9.),
@@ -134,191 +298,86 @@ impl Hud {
             BRASS,
         );
         ui.gem(pt(line, bar.center().y), 4., RIM);
-        for (i, key) in KEYS.into_iter().enumerate() {
-            let r = key_rect(ui, i);
-            let response = ui.sense(r, i < SLOTS);
-            let (mut active, mut lit, mut far) = (false, false, false);
-            let (cooldown, total, disabled, number) = if i == SLOTS {
-                let item = ui
-                    .rules
-                    .items
-                    .get(&p.barding)
-                    .unwrap_or(&ui.rules.items["saddle"]);
-                ui.item(item, r);
-                ui.hint(
-                    r,
-                    if p.barding.is_empty() {
-                        "Chestnut mount"
-                    } else {
-                        item.name.as_str()
-                    },
-                    if p.horse {
-                        "Ride or dismount outside combat."
-                    } else {
-                        "Buy Chestnut Reins from Nesta or help Lark in Briarwood."
-                    },
-                    GOLD,
-                );
-                active = p.mounted;
-                (0., 1., !p.horse || p.combat > 0., String::new())
-            } else if i == SLOTS + 1 {
-                ui.icon("items", 31, r, RIM);
-                let seconds = match p.gear.get("charm").map(String::as_str) {
-                    Some("hour") => 30.,
-                    Some("mariner") => 45.,
-                    _ => 90.,
-                };
-                let inn = ui.rules.npc(&p.lodging).filter(|n| n.mirror);
-                let name = inn.map_or("Bellhaven", |n| n.role.as_str());
-                if response.secondary_clicked() && g.view.aiming.is_none() {
-                    g.view.pin = inn.map(|n| n.pos()).or_else(|| {
-                        ui.rules
-                            .waystones
-                            .iter()
-                            .find(|w| w.kind == "haven")
-                            .map(|w| w.pos())
-                    })
-                }
-                ui.hint(
-                    r,
-                    "Hearthstone",
-                    format!("Return to {name} outside combat. {seconds}s recovery.\n\nAsk an innkeeper to set your home. Right-click to mark it on the map."),
-                    GOLD,
-                );
-                (p.home, seconds, p.combat > 0., String::new())
-            } else if let Some(id) = p.bound_spell(ui.rules, i) {
-                let rules = ui.rules;
-                let a = &p.path(rules).spells[id];
-                let own = p.lesson(a);
-                ui.spell(a, r);
-                ui.spell_tip(
-                    r,
-                    a,
-                    &rules.classes[p.c].resource.name,
-                    p.rank(a),
-                    Some(&own),
-                    "Drag to move  ·  Right-click to clear",
-                );
-                let stock = p.stock(a);
-                let back = a.key == "borrowed" && p.anchor.is_some();
-                let left = p.recovery(a);
-                active = id == 0 && g.view.auto || g.view.aiming == Some(id) || back;
-                lit = left <= 0. && p.lit(rules, a);
-                if a.aim == "enemy" {
-                    match g.selected().filter(|_| g.has_enemy()) {
-                        None => ui.flat(r, Color::from_black_alpha(43)),
-                        Some(foe) => far = foe.pos.distance(g.driver.pos) > own.range() + 1.2,
-                    }
-                }
-                let broke = p.charge < p.spends(a);
-                let muted = p.energy < p.price(a) || broke || p.silenced(a) || a.level > p.level;
-                if broke {
-                    ui.flat(r, alpha(rgb(0x14203a), 90))
-                }
-                let (time, max) = if left > p.gcd {
-                    (left, own.cd())
-                } else if a.reflex {
-                    (0., 1.)
-                } else {
-                    (p.gcd, g.gcd_span)
-                };
-                let number = if a.level > p.level {
-                    format!("Lv {}", a.level)
-                } else if back {
-                    "Back".to_owned()
-                } else if own.charges() > 1 {
-                    stock.to_string()
-                } else {
-                    String::new()
-                };
-                (time, max, muted, number)
-            } else if let Some(id) = p.bar[i]
-                .strip_prefix("i:")
-                .filter(|id| ui.rules.items.contains_key(*id))
-            {
-                let item = &ui.rules.items[id];
-                ui.item(item, r);
-                self.item_tip(ui, r, item);
-                let count = p.count(id);
-                let (left, max) = if item.food {
-                    (p.food, 5.)
-                } else if item.heal > 0. || item.focus > 0 {
-                    (p.tonic, 14.)
-                } else {
-                    (0., 1.)
-                };
-                (
-                    left,
-                    max,
-                    count == 0 || p.level < item.level || item.c.is_some_and(|c| c != p.c),
-                    count.to_string(),
-                )
-            } else {
-                ui.gradient(r, rgb(0x101621), rgb(0x202838), false);
-                ui.border(r, 1., BRASS);
-                ui.label(r.center(), CENTER, "+", 24., MUTED);
-                ui.hint(
-                    r,
-                    "Empty slot",
-                    "Drag an ability from the spellbook (P) or a usable item from your bag (B).",
-                    PALE,
-                );
-                (0., 1., false, String::new())
-            };
-            if disabled {
+        let free = !g.options.lock_bars;
+        for slot in bars.slots().chain([REINS, HEARTH]) {
+            let r = bars.key(slot);
+            let own = slot < REINS;
+            let response = ui.sense(r, own && free);
+            let face = self.face(ui, g, slot, r, free);
+            let filled = !g.snapshot.me.binding(slot).is_empty();
+            if face.dark {
                 ui.flat(r, Color::from_black_alpha(156))
+            } else if face.broke {
+                ui.flat(r, alpha(rgb(0x0c1530), 150))
             }
-            timer(ui, r, cooldown - g.elapsed, total);
-            if lit && !disabled {
+            timer(ui, r, face.left - g.elapsed, face.total);
+            if face.lit && !face.dark && !face.broke {
                 beckon(ui, r, g.time, GOLD)
             }
-            if p.bound_spell(ui.rules, i)
-                .is_some_and(|id| g.queued_spell() == Some(id))
-            {
+            let id = g.snapshot.me.bound_spell(ui.rules, slot);
+            if id.is_some() && g.queued_spell() == id {
                 ui.border(r.expand(1.), 2.5, rgb(0x87e3ff));
                 ui.gem(r.center_top() + v(0., 2.), 5., WHITE);
-            } else if active || response.hovered() {
-                ui.border(r.expand(1.), 2., if active { GREEN } else { GOLD })
+            } else if face.active || response.hovered() {
+                ui.border(r.expand(1.), 2., if face.active { GREEN } else { GOLD })
             }
             if response.is_pointer_button_down_on() {
                 ui.flat(r, alpha(GOLD, 47))
             }
-            ui.flat(
-                box_at(r.min.x, r.min.y, 16., 19.),
-                Color::from_black_alpha(182),
-            );
-            let tone = if far { RED } else { PALE };
-            ui.title(r.min + v(8., 9.), CENTER, key, 14., tone);
-            if !number.is_empty() {
-                let w = number.len() as f32 * 8. + 6.;
+            if let Some((key, shift)) = caption(slot) {
+                let w = if shift { 21. } else { 13. };
+                ui.flat(box_at(r.min.x, r.min.y, w, 14.), Color::from_black_alpha(182));
+                let tone = if face.far {
+                    RED
+                } else if filled || !own {
+                    PALE
+                } else {
+                    MUTED
+                };
+                if shift {
+                    raised(ui, r.min + v(6., 7.), tone)
+                }
+                ui.title(r.min + v(w - 6.5, 6.8), CENTER, key, 11.5, tone);
+            } else if face.far {
+                ui.border(r.shrink(1.), 1.6, RED);
+            }
+            if !face.number.is_empty() {
+                let w = face.number.len() as f32 * 7. + 5.;
                 ui.flat(
-                    box_at(r.max.x - w, r.max.y - 16., w, 16.),
+                    box_at(r.max.x - w, r.max.y - 14., w, 14.),
                     Color::from_black_alpha(182),
                 );
-                ui.title(r.max - v(3., 9.), RIGHT, number, 13., WHITE);
+                ui.title(r.max - v(2.5, 7.8), RIGHT, face.number, 11.5, WHITE);
             }
-            if i < SLOTS && !p.bar[i].is_empty() {
+            if own && filled && free {
                 if response.drag_started_by(PointerButton::Primary) {
-                    self.drag_binding = Some(Drag::key(i, &p.bar[i]))
+                    let key = g.snapshot.me.binding(slot);
+                    self.drag_binding = Some(Drag::key(slot, key))
                 }
                 if response.secondary_clicked() && g.view.aiming.is_none() {
-                    clear = Some(i)
+                    clear = Some(slot)
                 }
             }
+            if slot == HEARTH && response.secondary_clicked() && g.view.aiming.is_none() {
+                let inn = ui.rules.npc(&g.snapshot.me.lodging).filter(|n| n.mirror);
+                let haven = || ui.rules.waystones.iter().find(|w| w.kind == "haven");
+                g.view.pin = inn.or_else(haven).map(|n| n.pos());
+            }
             if response.clicked() {
-                action = Some(i)
+                action = Some(slot)
             }
         }
         if let Some(i) = clear {
             g.send(json!({"t":"bind","slot":i,"action":""}))
         }
+        let p = &g.snapshot.me;
         let max = ui.rules.xp[p.level as usize];
         let label = if p.level < ui.rules.cap {
             format!("Level {}  ·  {} / {} XP", p.level, p.xp, max)
         } else {
             format!("Level {}  ·  Maximum", p.level)
         };
-        let xp = center(x, y - 31., 669., 15.);
+        let xp = center(x, y - 31., bar.width(), 15.);
         meter(
             ui,
             xp,
@@ -329,7 +388,7 @@ impl Hud {
             &label,
         );
         ui.border(xp.expand(1.), 1., RIM);
-        self.power(ui, g);
+        self.power(ui, g, bars.deck());
         if let Some(i) = action {
             g.hotkey(ui.rules, i);
             if g.view.aiming.is_some() && self.covers() {

@@ -1,7 +1,7 @@
 use super::{Game, Role};
 use crate::{
-    content::{Lesson, NodeKind, Rules, Spell},
-    net::replication::{Hero, Offer},
+    content::{Gauge, Lesson, NodeKind, Pool, Resource, Rules, Spell},
+    net::replication::{Hero, Offer, s},
 };
 use glam::Vec2;
 use serde_json::json;
@@ -12,8 +12,14 @@ pub struct Reticle {
     pub radius: f32,
     pub valid: bool,
 }
-/// Twelve keys belong to the player. The reins and the hearthstone follow.
+/// Twelve keys stand in a row. The rows are the main bar, the one above it,
+/// the one beside the screen and the bar of another shape.
 pub const SLOTS: usize = 12;
+pub const KEYS: usize = 4 * SLOTS;
+const SHAPE: usize = 3 * SLOTS;
+/// The reins and the hearthstone follow after everything a player can place.
+pub const REINS: usize = KEYS;
+pub const HEARTH: usize = KEYS + 1;
 // One manual input can wait through the end of a cast or its recovery.
 // Never redirect it if a player switches targets or the server warps them.
 const BUFFER: f32 = 0.24;
@@ -27,24 +33,15 @@ pub(super) struct PendingCast {
 
 impl Hero {
     pub fn path<'a>(&self, r: &'a Rules) -> &'a crate::content::Specialization {
-        &r.paths[self.c][self.spec.min(1)]
+        r.path(self.c, self.spec)
     }
-    /// A lesson is learned from a teacher, a talent grants the rest.
+    /// A lesson is paid for and asks for a level. A talent grants the rest.
     pub fn knows(&self, spell: &Spell) -> bool {
-        match spell.talent {
-            Some(node) => self.talents.get(node).is_some_and(|rank| *rank > 0),
-            None => self.learned.contains(&spell.id),
-        }
-    }
-    pub fn rank(&self, spell: &Spell) -> usize {
-        if !self.knows(spell) {
-            0
-        } else if spell.talent.is_some() {
-            let grown = spell.ranks.iter().filter(|step| step.level <= self.level);
-            grown.count().max(1)
-        } else {
-            self.ranks[spell.id].clamp(1, 4)
-        }
+        !spell.hidden
+            && match spell.talent {
+                Some(node) => self.talents.get(node).is_some_and(|rank| *rank > 0),
+                None => self.level >= spell.level && self.learned.contains(&spell.id),
+            }
     }
     pub fn lesson(&self, spell: &Spell) -> Lesson {
         self.book
@@ -52,15 +49,40 @@ impl Hero {
             .cloned()
             .unwrap_or_else(|| spell.plain())
     }
-    pub fn bound_spell(&self, r: &Rules, key: usize) -> Option<usize> {
-        let id = self
-            .bar
-            .get(key)?
-            .strip_prefix("s:")?
-            .parse::<usize>()
-            .ok()?;
+    /// The body a buff has given us, such as "bear".
+    pub fn shape<'a>(&self, r: &'a Rules) -> &'a str {
+        let shapes = self.buffs.keys().map(|id| s(&r.buffs[id]["shape"]));
+        shapes.into_iter().find(|v| !v.is_empty()).unwrap_or("")
+    }
+    /// Nobody can see us, whatever the trick is called.
+    pub fn unseen(&self, r: &Rules) -> bool {
+        self.buffs.keys().any(|id| r.buffs[id]["fade"] == true)
+    }
+    /// Another shape brings its own keys to the main bar.
+    pub fn shifted(&self, r: &Rules) -> bool {
+        let row = self.path(r).bar[SHAPE..].iter().chain(self.bar.iter().skip(SHAPE));
+        (self.shape(r) == "bear" || self.buffs.contains_key("fade")) && !row.clone().all(String::is_empty)
+    }
+    /// The place on the bars behind one of the twelve keys of the main row.
+    pub fn slot(&self, r: &Rules, key: usize) -> usize {
+        if key < SLOTS && self.shifted(r) {
+            SHAPE + key
+        } else {
+            key
+        }
+    }
+    pub fn binding(&self, slot: usize) -> &str {
+        self.bar.get(slot).map_or("", String::as_str)
+    }
+    pub fn bound_spell(&self, r: &Rules, slot: usize) -> Option<usize> {
+        let id = self.binding(slot).strip_prefix("s:")?.parse::<usize>().ok()?;
         let spell = self.path(r).spells.get(id)?;
         self.knows(spell).then_some(id)
+    }
+    /// The blow that goes on by itself.
+    pub fn basic(&self, r: &Rules) -> usize {
+        let bite = (self.shape(r) == "bear").then(|| self.path(r).spell("bite"));
+        bite.flatten().map_or(0, |s| s.id)
     }
     /// Points left for the class half and the specialization half.
     pub fn points(&self, r: &Rules) -> [u32; 2] {
@@ -74,13 +96,44 @@ impl Hero {
     pub fn offer(&self, id: usize) -> Option<Offer> {
         self.offers.get(&id).copied()
     }
-    pub fn price(&self, spell: &Spell) -> f32 {
-        self.offer(spell.id)
-            .map_or_else(|| self.lesson(spell).cost(), |o| o.0)
+    pub fn price(&self, r: &Rules, spell: &Spell) -> f32 {
+        let price = self
+            .offer(spell.id)
+            .map_or_else(|| self.lesson(spell).cost(), |o| o.0);
+        // Mana is a share of the full bar.
+        match self.path(r).pool {
+            Pool::Mana => price * self.max_mana / 100.,
+            _ => price,
+        }
     }
-    pub fn spends(&self, spell: &Spell) -> u32 {
+    pub fn spends(&self, spell: &Spell) -> f32 {
         self.offer(spell.id)
             .map_or_else(|| self.lesson(spell).spend(), |o| o.1)
+    }
+    pub fn reach(&self, spell: &Spell) -> f32 {
+        self.offer(spell.id)
+            .map_or_else(|| self.lesson(spell).range(), |o| o.6)
+    }
+    /// Whether there is enough of what the spell asks for.
+    pub fn affords(&self, r: &Rules, spell: &Spell) -> bool {
+        self.energy + 0.001 >= self.price(r, spell) && !self.starved(spell)
+    }
+    fn starved(&self, spell: &Spell) -> bool {
+        let spends = self.spends(spell);
+        self.charge + 0.001 < if spell.all { spends.min(1.) } else { spends }
+    }
+    /// What keeps a spell from working here and now, before anybody looks at
+    /// the target.
+    pub fn refusal(&self, r: &Rules, spell: &Spell) -> Option<&'static str> {
+        if spell.form == "bear" && self.shape(r) != "bear" {
+            Some("Take Bear Form first.")
+        } else if spell.needs == "fade" && !self.unseen(r) && !self.buffs.contains_key("lightsdown") {
+            Some("You have to be hidden for that.")
+        } else if spell.calm && self.combat > 0. {
+            Some("Not during a fight.")
+        } else {
+            None
+        }
     }
     pub fn stock(&self, spell: &Spell) -> u32 {
         let used = self.used.get(spell.id).copied().unwrap_or_default();
@@ -114,6 +167,22 @@ impl Hero {
     }
 }
 impl Game {
+    /// How much the path has gathered, on us or on whoever we are fighting.
+    pub fn gathered(&self, r: &Rules, resource: &Resource) -> f32 {
+        if resource.on.is_empty() {
+            return self.snapshot.me.charge;
+        }
+        let foe = self.view.target.as_ref().and_then(|id| self.snapshot.foes.get(id));
+        let name = |place: usize| r.marks.get(place).is_some_and(|m| m.key == resource.on);
+        let own = foe.and_then(|f| f.hexes.iter().find(|h| h.mark && name(h.kind)));
+        own.map_or(0., |h| h.n)
+    }
+    /// Whether it cannot hold any more. A fire has no such limit.
+    pub fn brimming(&self, r: &Rules) -> Option<crate::content::Tint> {
+        let resource = self.snapshot.me.path(r).resource.as_ref()?;
+        let most = resource.max as f32 * if resource.style == Gauge::Bar { 0.8 } else { 1. };
+        (resource.style != Gauge::Heat && self.gathered(r, resource) >= most).then_some(resource.tint)
+    }
     pub fn cancel_aim(&mut self) {
         self.view.aiming = None;
         self.view.reticle = None;
@@ -208,9 +277,9 @@ impl Game {
         }
         self.cancel_cast();
         let p = &self.snapshot.me;
-        if key >= SLOTS {
-            self.send(json!({"t":if key==SLOTS{"mount"}else{"hearth"}}))
-        } else if let Some(id) = p.bar.get(key).and_then(|v| v.strip_prefix("i:")) {
+        if key >= REINS {
+            self.send(json!({"t":if key==REINS{"mount"}else{"hearth"}}))
+        } else if let Some(id) = p.binding(key).strip_prefix("i:") {
             if p.count(id) == 0 {
                 return self.notify("error", "None in your bags.");
             }
@@ -218,7 +287,7 @@ impl Game {
         } else {
             self.notify(
                 "info",
-                "Drag a spell from K or an item from B to this slot.",
+                "Drag a spell from P or an item from B to this key.",
             )
         }
     }
@@ -226,23 +295,26 @@ impl Game {
     fn objection(&self, r: &Rules, spell: &Spell) -> Option<String> {
         let p = &self.snapshot.me;
         let own = p.lesson(spell);
-        let resource = &r.classes[p.c].resource.name;
+        let path = p.path(r);
         if p.level < spell.level {
             Some(format!("{} unlocks at level {}.", spell.name, spell.level))
         } else if !p.knows(spell) {
             Some(if spell.talent.is_some() {
                 format!("Choose {} in your talents first (N).", spell.name)
             } else {
-                "Learn this from your class trainer in Bellhaven. Open K to locate them.".into()
+                "Learn this from your class trainer in Bellhaven. Open P to find them.".into()
             })
         } else if p.silenced(spell) {
             Some("Hushed. Use your basic attack.".into())
+        } else if let Some(no) = p.refusal(r, spell) {
+            Some(no.into())
         } else if spell.aim == "enemy" && !self.has_enemy() {
             Some("Select a living enemy first.".into())
-        } else if p.energy < p.price(spell) {
-            Some("Not enough mana.".into())
-        } else if p.charge < p.spends(spell) || spell.all && p.charge == 0 && p.spends(spell) > 0 {
-            Some(format!("Not enough {resource}."))
+        } else if p.energy + 0.001 < p.price(r, spell) {
+            Some(format!("Not enough {}.", path.pool.name()))
+        } else if p.starved(spell) {
+            let name = path.resource.as_ref().map_or("", |v| v.name.as_str());
+            Some(format!("Not enough {name}."))
         } else if spell.below > 0.
             && spell.aim == "enemy"
             && !p.offer(spell.id).is_some_and(|o| o.4)
@@ -305,6 +377,7 @@ impl Game {
         self.time >= self.next_cast
             && p.alive()
             && self.wait(spell) <= 0.
+            && p.affords(r, spell)
             && !(p.planted(spell) && self.walking())
     }
     /// Take a talent, or change the answer of a choice.

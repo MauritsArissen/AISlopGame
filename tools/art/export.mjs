@@ -19,5 +19,13 @@ if(isMainThread){
  await compile({lane:1,claims:new Int32Array(memory),others,output:process.argv[2]})
 }else{
  const {compile}=await import('./compile.mjs')
- parentPort.postMessage(await compile({lane:workerData.lane,claims:new Int32Array(workerData.memory)}))
+ const share=await compile({lane:workerData.lane,claims:new Int32Array(workerData.memory)})
+ // Hand the models over instead of copying two gigabytes of them.
+ const owned=new Set()
+ for(const [,item] of share)if(item.chunk){
+  const {buffer,byteOffset,length}=item.chunk
+  item.chunk=byteOffset||buffer.byteLength!==length?new Uint8Array(item.chunk):new Uint8Array(buffer)
+  owned.add(item.chunk.buffer)
+ }
+ parentPort.postMessage(share,[...owned])
 }

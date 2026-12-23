@@ -1,8 +1,11 @@
-//! What the hands are doing and what they have gathered: cast bars, the five
-//! gems of the class resource and the light that runs around a ready key.
+//! What the hands are doing and what they have gathered: cast bars, the
+//! resource of a path and the light that runs around a ready key.
 use super::{hud::Hud, skin::*};
-use crate::{content::Rules, game::Game, net::replication::Casting};
-use std::f32::consts::TAU;
+use crate::{
+    content::{Gauge, Pool, Resource, Rules},
+    game::Game,
+    net::replication::Casting,
+};
 
 fn dim(c: Color, k: f32) -> Color {
     Color::from_rgb(
@@ -79,57 +82,59 @@ pub fn beckon(ui: &Ink, r: Rect, time: f32, c: Color) {
         }
     }
 }
+/// Height of the bar for whoever pays with Focus or Energy.
+const POOL: f32 = 13.;
+/// The two colours of a pool.
+pub fn pool_tones(pool: Pool) -> (Color, Color) {
+    match pool {
+        Pool::Mana => (rgb(0x2483e3), rgb(0x123682)),
+        Pool::Focus => (rgb(0xe0913f), rgb(0x74360f)),
+        Pool::Energy => (rgb(0xf0d443), rgb(0x7d5f0c)),
+    }
+}
 impl Hud {
-    pub fn power(&self, ui: &mut Ink, g: &Game) {
+    /// How far everything above the bars moves up to make room.
+    pub fn crown(&self, ui: &Ink, g: &Game) -> f32 {
+        let path = g.snapshot.me.path(ui.rules);
+        let pool = if path.pool == Pool::Mana { 0. } else { POOL + 3. };
+        self.bars(ui, g).deck() - pool
+    }
+    pub fn power(&self, ui: &mut Ink, g: &Game, deck: f32) {
         let rules = ui.rules;
         let p = &g.snapshot.me;
-        let class = &rules.classes[p.c];
-        let tone = class.resource.tint.paint();
-        let (x, y) = (ui.screen.center().x, ui.screen.bottom() - 124.);
-        let max = class.resource.max;
-        let step = 31.;
-        let width = step * max as f32 + 20.;
-        let bed = center(x, y, width, 25.);
-        ui.p().rect_filled(bed, 12.5, alpha(SHADE, 196));
-        ui.p()
-            .rect_stroke(bed, 12.5, (1., alpha(BRASS, 200)), StrokeKind::Inside);
-        let full = p.charge >= max;
-        for i in 0..max {
-            let at = pt(x + (i as f32 - (max - 1) as f32 * 0.5) * step, y);
-            if i >= p.charge {
-                ui.gem(at, 7.5, rgb(0x272d3a));
-                continue;
-            }
-            let beat = (g.time * 4.2 - i as f32 * 0.55).sin() * 0.5 + 0.5;
-            let halo = if full { 13. + 3. * beat } else { 12. };
-            for (r, a) in [(halo, 34), (halo * 0.78, 52)] {
-                ui.p().circle_filled(at, r, alpha(tone, a));
-            }
-            ui.gem(at, 9.5, tone);
-            for j in 0..4 {
-                let d = Vec2::angled(TAU * j as f32 / 4.) * (10. + 2.5 * beat);
-                ui.line(at + d * 0.8, at + d * 1.15, 1., alpha(PALE, 170));
-            }
+        let path = p.path(rules);
+        let x = ui.screen.center().x;
+        let mut top = deck;
+        if path.pool != Pool::Mana {
+            // Whoever watches this bar all the time finds it above the keys.
+            top -= POOL + 3.;
+            let r = center(x, top + POOL * 0.5 - 1., 296., POOL);
+            let (a, b) = pool_tones(path.pool);
+            let text = format!("{:.0}", p.energy.floor());
+            super::units::meter(ui, r, p.energy, p.max_mana, a, b, &text);
+            ui.border(r.expand(1.), 1., RIM);
         }
-        if ui.under(bed) {
-            let path = p.path(rules);
-            let build = path.spells.iter().filter(|s| p.knows(s) && s.gain > 0);
-            let spend = path.spells.iter().filter(|s| p.knows(s) && s.spend > 0);
-            let list = |names: Vec<&str>| names.join(", ");
-            ui.hint(
-                bed,
-                format!("{}  ·  {} of {max}", class.resource.name, p.charge),
-                format!(
-                    "Kindled by {}.\n\nSpent by {}.",
-                    list(build.map(|s| s.name.as_str()).collect()),
-                    list(spend.map(|s| s.name.as_str()).collect()),
-                ),
-                tone,
-            );
+        if let Some(resource) = &path.resource {
+            let bed = self.gauge(ui, g, resource, pt(x, top - 16.));
+            if ui.under(bed) {
+                let list = |names: Vec<&str>| names.join(", ");
+                let known = path.spells.iter().filter(|s| p.knows(s) && !s.passive);
+                let build = known.clone().filter(|s| s.gain > 0.);
+                let build = list(build.map(|s| s.name.as_str()).collect());
+                let spend = list(known.filter(|s| s.spend > 0.).map(|s| s.name.as_str()).collect());
+                let mut text = resource.note.clone();
+                if !build.is_empty() {
+                    text += &format!("\n\nFrom {build}.")
+                }
+                if !spend.is_empty() {
+                    text += &format!("\n\nFor {spend}.")
+                }
+                let title = super::book::capital(&resource.name);
+                ui.hint(bed, title, text, resource.tint.paint());
+            }
         }
         if let Some(casting) = p.casting {
-            let y = ui.screen.bottom() - 159.;
-            let r = center(x + 15., y, 296., 23.);
+            let r = center(x + 15., top - 51., 296., 23.);
             let plate = box_at(r.left() - 36., r.top() - 6., r.width() + 45., 35.);
             ui.p().rect_filled(plate, 5., alpha(SHADE, 205));
             ui.p()
@@ -140,5 +145,60 @@ impl Hud {
             }
             cast_bar(ui, r, casting, g.realm_seconds(), rules, true);
         }
+    }
+    /// What the path has gathered, in the way that path counts.
+    fn gauge(&self, ui: &Ink, g: &Game, resource: &Resource, at: Pos2) -> Rect {
+        let tone = resource.tint.paint();
+        let amount = g.gathered(ui.rules, resource);
+        let max = resource.max as f32;
+        let picture = (resource.sheet.as_str(), resource.icon);
+        if resource.style != Gauge::Pips {
+            let r = center(at.x + 13., at.y, 262., 17.);
+            let bed = Rect::from_min_max(r.min - v(33., 5.), r.max + v(7., 5.));
+            ui.p().rect_filled(bed, 5., alpha(SHADE, 196));
+            let heat = (amount / max).min(1.);
+            let text = if resource.style == Gauge::Heat {
+                // Nobody can say how full a fire is. It gets hotter.
+                format!("{amount:.0} a second")
+            } else {
+                format!("{amount:.0} / {max:.0}")
+            };
+            let hot = resource.style == Gauge::Heat && amount > 0.;
+            let flicker = if hot { (g.time * 9.).sin() * 0.05 } else { 0. };
+            let top = tone.lerp_to_gamma(WHITE, (0.45 * heat + flicker).clamp(0., 1.));
+            super::units::meter(ui, r, amount.min(max), max, top, dim(tone, 0.4), &text);
+            ui.border(r.expand(1.), 1., RIM);
+            let coin = pt(r.left() - 17., at.y);
+            let light = if amount > 0. { Color::WHITE } else { Color::from_gray(110) };
+            ui.coin(picture, coin, 13., 28, 0., light);
+            ui.p().circle_stroke(coin, 13., (1.6, if amount > 0. { tone } else { BRASS }));
+            return bed;
+        }
+        let count = amount.round() as usize;
+        let n = resource.max as usize;
+        // Ten small ones or a few large ones.
+        let k = if n > 6 { 1. } else { 1.24 };
+        let step = 26. * k + 3. * (k - 1.);
+        let bed = center(at.x, at.y, step * n as f32 + 12., 28. * k);
+        ui.p().rect_filled(bed, 14. * k, alpha(SHADE, 196));
+        ui.p()
+            .rect_stroke(bed, 14. * k, (1., alpha(BRASS, 200)), StrokeKind::Inside);
+        let full = count >= n;
+        for i in 0..n {
+            let at = pt(at.x + (i as f32 - (n - 1) as f32 * 0.5) * step, at.y);
+            if i >= count {
+                ui.coin(picture, at, 9. * k, 24, 0., Color::from_gray(66));
+                ui.p().circle_stroke(at, 9.5 * k, (1.2, rgb(0x343b49)));
+                continue;
+            }
+            let beat = (g.time * 4.2 - i as f32 * 0.55).sin() * 0.5 + 0.5;
+            let halo = if full { 14.5 + 2.5 * beat } else { 13. };
+            for (r, a) in [(halo, 40), (halo * 0.85, 66)] {
+                ui.p().circle_filled(at, r * k, alpha(tone, a));
+            }
+            ui.coin(picture, at, 10.5 * k, 28, 0., Color::WHITE);
+            ui.p().circle_stroke(at, 10.8 * k, (1.6, tone));
+        }
+        bed
     }
 }

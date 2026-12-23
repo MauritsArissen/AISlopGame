@@ -1,74 +1,161 @@
-//! Offline content is a single directory of name, byte range and expanded size.
-//! Only individual meshes and rules use deflate. PNG and Vorbis stay seekable.
+//! Every model, picture, recording and rule of the game, by name. They live in
+//! blocks of several relatives. Reading one member opens its whole block, so a
+//! few recent blocks stay open for the next one.
 use anyhow::{Context, Result, ensure};
-use flate2::read::DeflateDecoder;
-use std::{borrow::Cow, collections::HashMap, io::Read};
+use everchime_update::content::{Content, Index};
+#[cfg(not(any(debug_assertions, test)))]
+use everchime_update::content::{FILE, store};
+use std::{
+    collections::{HashMap, VecDeque},
+    ops::{Deref, Range},
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
+/// The list of blocks this program was built with. The blocks themselves lie
+/// beside the game or in the player's own folder.
+#[cfg(not(any(debug_assertions, test)))]
+const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/everchime.index"));
+
+/// Room for open blocks while the game starts, and once it runs.
+const STARTING: usize = 256 << 20;
+const RUNNING: usize = 48 << 20;
+
+struct Shelf {
+    open: VecDeque<(usize, Arc<Vec<u8>>)>,
+    size: usize,
+    room: usize,
+}
+struct Pack {
+    content: Content,
+    shelf: Mutex<Shelf>,
+}
 #[derive(Clone)]
-pub struct Assets {
-    entries: HashMap<String, [usize; 3]>,
-    bytes: &'static [u8],
+pub struct Assets(Arc<Pack>);
+
+/// One member of a block. The block stays open for as long as this exists.
+pub struct Piece {
+    block: Arc<Vec<u8>>,
+    range: Range<usize>,
+}
+impl Deref for Piece {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        &self.block[self.range.clone()]
+    }
+}
+
+/// Find the art of this version on this computer. Some of it may be missing.
+pub fn content() -> Result<Content> {
+    // Tests and previews on the build machine take both from one file.
+    #[cfg(any(debug_assertions, test))]
+    let (index, beside, store) = {
+        let path = concat!(env!("OUT_DIR"), "/everchime.data");
+        #[cfg(all(debug_assertions, not(test)))]
+        let path = std::env::var_os("EVERCHIME_PREVIEW_PAK").unwrap_or_else(|| path.into());
+        let path = PathBuf::from(path);
+        let mut file = std::fs::File::open(&path).context("Cannot open the local art")?;
+        (Index::read(&mut file)?, path, None)
+    };
+    #[cfg(not(any(debug_assertions, test)))]
+    let (index, beside, store): (_, PathBuf, _) = (
+        Index::parse(INDEX)?,
+        std::env::current_exe()?.with_file_name(FILE),
+        store(),
+    );
+    Ok(Content::locate(index, &beside, store))
 }
 impl Assets {
+    pub fn new(content: Content) -> Result<Self> {
+        ensure!(content.complete(), "Part of the game's art is missing");
+        Ok(Self(Arc::new(Pack {
+            content,
+            shelf: Mutex::new(Shelf {
+                open: VecDeque::new(),
+                size: 0,
+                room: STARTING,
+            }),
+        })))
+    }
+    /// One pack for all tests of a run.
+    #[cfg(test)]
     pub fn bundled() -> Result<Self> {
-        #[cfg(not(any(debug_assertions, test)))]
-        let pak: &'static [u8] = include_bytes!(concat!(env!("OUT_DIR"), "/everchime.pak"));
-        // Keep a single copy shared across tests. The test binary runs on
-        // the build machine, so there's no reason for rustc to embed and
-        // re-link the entire art pack a second time for it.
-        #[cfg(any(debug_assertions, test))]
-        let pak: &'static [u8] = {
-            static PREVIEW: std::sync::OnceLock<std::io::Result<Vec<u8>>> =
-                std::sync::OnceLock::new();
-            PREVIEW
-                .get_or_init(|| {
-                    let path = concat!(env!("OUT_DIR"), "/everchime.pak");
-                    #[cfg(all(debug_assertions, not(test)))]
-                    let path =
-                        std::env::var_os("EVERCHIME_PREVIEW_PAK").unwrap_or_else(|| path.into());
-                    std::fs::read(path)
-                })
-                .as_deref()
-                .map_err(|e| anyhow::anyhow!("Cannot open the local art pack: {e}"))?
-        };
-        ensure!(
-            pak.len() >= 8 && &pak[..4] == b"EC04",
-            "Unsupported asset file"
-        );
-        let len = u32::from_le_bytes(pak[4..8].try_into()?) as usize;
-        let entries = serde_json::from_slice(
-            pak.get(8..8 + len)
-                .context("Content directory is incomplete")?,
-        )?;
-        Ok(Self {
-            entries,
-            bytes: &pak[8 + len..],
-        })
+        static PACK: std::sync::OnceLock<Assets> = std::sync::OnceLock::new();
+        Ok(PACK
+            .get_or_init(|| Self::new(content().unwrap()).unwrap())
+            .clone())
     }
     pub fn names(&self) -> impl Iterator<Item = &str> {
-        self.entries.keys().map(String::as_str)
+        self.0.content.index.entries.keys().map(String::as_str)
     }
-    pub fn get(&self, name: &str) -> Result<Cow<'static, [u8]>> {
-        let &[start, len, expanded] = self
+    /// Sort names into the blocks they share, the largest block first.
+    pub fn together<'a>(&self, names: Vec<&'a str>) -> Vec<Vec<&'a str>> {
+        let index = &self.0.content.index;
+        let mut groups: HashMap<usize, Vec<&str>> = HashMap::new();
+        for name in names {
+            groups.entry(index.entries[name][0]).or_default().push(name);
+        }
+        let mut groups: Vec<_> = groups.into_iter().collect();
+        groups.sort_unstable_by_key(|&(b, _)| (std::cmp::Reverse(index.blocks[b].raw), b));
+        groups.into_iter().map(|(_, names)| names).collect()
+    }
+    fn open(&self, i: usize) -> Result<Arc<Vec<u8>>> {
+        let shelf = &self.0.shelf;
+        if let Some((_, block)) = shelf.lock().unwrap().open.iter().find(|(id, _)| *id == i) {
+            return Ok(block.clone());
+        }
+        let data = self.0.content.read(i)?;
+        let raw = self.0.content.index.blocks[i].raw;
+        let data = if raw == 0 {
+            data
+        } else {
+            zstd::bulk::decompress(&data, raw).context("A block of the game's art is damaged")?
+        };
+        ensure!(raw == 0 || data.len() == raw, "Unexpected size of a block");
+        let block = Arc::new(data);
+        let mut shelf = shelf.lock().unwrap();
+        shelf.size += block.len();
+        shelf.open.push_back((i, block.clone()));
+        shelf.trim();
+        Ok(block)
+    }
+    /// The game has started. Only a few blocks are needed from here on.
+    pub fn settle(&self) {
+        let mut shelf = self.0.shelf.lock().unwrap();
+        shelf.room = RUNNING;
+        shelf.trim();
+    }
+    pub fn get(&self, name: &str) -> Result<Piece> {
+        let &[block, start, len] = self
+            .0
+            .content
+            .index
             .entries
             .get(name)
             .with_context(|| format!("Missing asset {name}"))?;
-        let source = self
-            .bytes
-            .get(start..start + len)
-            .context("Missing data in pack")?;
-        if expanded == 0 {
-            return Ok(Cow::Borrowed(source));
-        }
-        let mut v = Vec::with_capacity(expanded);
-        DeflateDecoder::new(source)
-            .take(expanded as u64 + 1)
-            .read_to_end(&mut v)?;
-        ensure!(v.len() == expanded, "Unexpected length for {name}");
-        Ok(Cow::Owned(v))
+        Ok(Piece {
+            block: self.open(block)?,
+            range: start..start + len,
+        })
+    }
+    /// Let go of blocks that no version on this computer uses any more.
+    pub fn tidy(&self) {
+        self.0.content.tidy()
+    }
+    /// A recording that the mixer reads for as long as the game runs.
+    pub fn keep(&self, name: &str) -> Result<&'static [u8]> {
+        Ok(Box::leak(self.get(name)?.to_vec().into_boxed_slice()))
     }
     pub fn image(&self, name: &str) -> Result<image::RgbaImage> {
         Ok(image::load_from_memory(&self.get(name)?)?.into_rgba8())
+    }
+}
+impl Shelf {
+    fn trim(&mut self) {
+        while self.size > self.room && self.open.len() > 1 {
+            let (_, block) = self.open.pop_front().unwrap();
+            self.size -= block.len();
+        }
     }
 }
 
@@ -86,7 +173,7 @@ mod art_checks {
             ensure!(item.len() > 56 * 3, "Missing geometry {file}");
             Ok(())
         };
-        let mut weapons = Vec::new();
+        let mut weapons: Vec<(&str, Piece)> = Vec::new();
         for (id, it) in &rules.items {
             match it.slot.as_str() {
                 "" => (),
@@ -119,7 +206,7 @@ mod art_checks {
                     let mesh = assets.get(&format!("mesh/{class}/weapon/{model}"))?;
                     for (other, other_mesh) in &weapons {
                         assert!(
-                            &mesh != other_mesh,
+                            mesh[..] != other_mesh[..],
                             "Repeated weapon model for {id} and {other}"
                         );
                     }
@@ -152,17 +239,19 @@ mod art_checks {
     fn every_item_owns_distinct_painted_pixels() -> Result<()> {
         let assets = Assets::bundled()?;
         let rules = Rules::read(&assets)?;
-        let manifest: HashMap<String, usize> = serde_json::from_slice(&assets.get("item-art")?)?;
+        let manifest: HashMap<String, [usize; 2]> =
+            serde_json::from_slice(&assets.get("item-art")?)?;
         let mut seen: Vec<(String, Vec<u8>)> = vec![];
         let proof = std::env::var_os("EVERCHIME_ICON_PROOF");
         let mut gallery = std::collections::BTreeMap::new();
         // Compare an interior crop after averaging into a small thumbnail.
         // This also catches a pasted copy shifted a pixel by the atlas grid.
-        for (name, side) in manifest {
+        for (name, [side, rows]) in manifest {
             let image = assets.image(&format!("icons/{name}.png"))?;
             let width = image.width() as usize;
-            assert_eq!(width, image.height() as usize);
             let d = width as f32 / side as f32;
+            let tall = image.height() as f32 / rows as f32;
+            assert!((d - tall).abs() < 1., "{name} has crooked tiles");
             for (id, it) in &rules.items {
                 let extra = id == "homespun" && name == "implements";
                 if !extra
@@ -182,7 +271,7 @@ mod art_checks {
                     (it.icon..it.icon + variants).collect()
                 };
                 for n in tiles {
-                    assert!(n < side * side, "{id} is outside {name}");
+                    assert!(n < side * rows, "{id} is outside {name}");
                     let mut pixels = Vec::with_capacity(24 * 24 * 3);
                     for y in 0..24 {
                         for x in 0..24 {

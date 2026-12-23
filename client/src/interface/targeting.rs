@@ -49,7 +49,8 @@ impl Hud {
         let spell = &g.snapshot.me.path(ui.rules).spells[id];
         let own = g.snapshot.me.lesson(spell);
         let distance = at.distance(g.driver.pos);
-        let valid = distance <= own.range()
+        let reach = g.snapshot.me.reach(spell);
+        let valid = distance <= reach
             && t.bounds.contains(at)
             && !t.blocked(at, 0.12, f32::NEG_INFINITY)
             && t.sight(g.driver.pos, g.driver.lift, at);
@@ -59,7 +60,7 @@ impl Hud {
             valid,
         });
         let color = if valid { GREEN } else { RED };
-        let label = if distance > own.range() {
+        let label = if distance > reach {
             "Out of range"
         } else if !valid {
             "Blocked"

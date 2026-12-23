@@ -1,16 +1,20 @@
 # Everchime
 
-Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Five classes each have two specializations with ten spells to learn, three more hidden in their talent trees and an action bar with twelve keys. Form a party of up to five, follow 129 quests, enter a dungeon that is all your own, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
+Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Five classes follow eleven paths. Each has 23 to 30 abilities, a resource of its own and 27 talents. Form a party of up to five, follow 129 quests, enter a dungeon that is all your own, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
 
-[![The Unrung rings itself while three heroes run ahead of its beams](snapshots/0.12.0/peril-peal.png)](docs/0.12.0.md)
+[![A Briarcaller fights beside a wolf, an oak and two sprouts](snapshots/0.13.0/fight-briarcaller.png)](docs/0.13.0.md)
 
 [Watch the 16-second High Roads preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.6.0/Everchime-0.6.0.mp4) · [Watch the 35-second game preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.0/Everchime-0.5.0.mp4)
 
 ## Play
 
-- **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. This is a one-time download. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build.
+- **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. It fetches its art on the first start. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build. An update only downloads the parts that changed.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Five Schools](docs/0.11.0.md) · [The Company Below](docs/0.12.0.md) · [Screenshots](snapshots/0.12.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Five Schools](docs/0.11.0.md) · [The Company Below](docs/0.12.0.md) · [Eleven Paths](docs/0.13.0.md) · [Screenshots](snapshots/0.13.0/) · [Releasing](docs/RELEASING.md)
+
+## Eleven Paths in 0.13.0
+
+All five classes start over. Turn into [a bear](snapshots/0.13.0/fight-barkhide.png) and hold a whole pack, grow [a garden that fights for you](snapshots/0.13.0/fight-briarcaller.png), set off [everything that burns](snapshots/0.13.0/art-detonate.png) or throw a healing flask across the room. Each path has its own resource, its own talents and [more abilities than fit on one bar](snapshots/0.13.0/guide40.png), and every one of them has a painted icon. [See what changed](docs/0.13.0.md) and what it means for the hero you have.
 
 ## The Company Below in 0.12.0
 

@@ -105,6 +105,28 @@ impl Staged {
         }
         Ok(())
     }
+    /// Let the new program fetch the art it needs while this one still runs.
+    /// It alone knows its list. A failure leaves the installed game as it was.
+    pub fn prepare(&self, mut progress: impl FnMut(u64, u64)) -> Result<()> {
+        use std::io::BufRead;
+        let mut child = Command::new(&self.temp)
+            .arg("--fetch-content")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .spawn()?;
+        let mut last = String::new();
+        for line in std::io::BufReader::new(child.stdout.take().unwrap()).lines() {
+            last = line?;
+            let mut words = last.split(' ').map(str::parse::<u64>);
+            if let (Some(Ok(done)), Some(Ok(total)), None) =
+                (words.next(), words.next(), words.next())
+            {
+                progress(done, total)
+            }
+        }
+        ensure!(child.wait()?.success(), "{last}");
+        Ok(())
+    }
     pub fn install(self) -> Result<()> {
         ensure!(newer(self.version()), "Downgrades are disabled");
         // Exercise the new executable, including its embedded game data, before

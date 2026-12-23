@@ -137,7 +137,7 @@ impl Hud {
         };
         let rules = ui.rules;
         let class = &rules.classes[peer.c];
-        let path = &rules.paths[peer.c][peer.spec.min(1)];
+        let path = rules.path(peer.c, peer.spec);
         ui.title(
             r.min + v(26., 34.),
             LEFT,

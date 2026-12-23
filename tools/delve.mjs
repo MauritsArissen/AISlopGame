@@ -5,17 +5,25 @@ import {Realm} from '../server/simulation/realm.mjs'
 import {Delve,descend} from '../server/simulation/delve.mjs'
 import {touches} from '../server/simulation/hazards.mjs'
 import {add} from '../server/simulation/inventory.mjs'
-import {hero,press,rotations,mending} from './balance.mjs'
+import {hero,press,opening,rotations,mending} from './balance.mjs'
+import {buffs} from '../shared/classes.mjs'
 import {dist,lineOfSight,solid} from '../shared/world.mjs'
 import {arrival,watch,residents,halls,vault,edge,floorOf} from '../shared/world/tollgrave.mjs'
 import {passageTo} from '../server/simulation/passages.mjs'
 
 // Tank, healer and then one more fighter for every extra place.
 export const lineups={
- 3:[[[0,0],[1,1],[3,0]],[[4,1],[2,0],[1,0]],[[0,0],[3,1],[4,0]]],
- 4:[[[0,0],[1,1],[3,0],[1,0]],[[4,1],[2,0],[0,1],[2,1]]],
- 5:[[[0,0],[1,1],[3,0],[1,0],[4,0]],[[4,1],[2,0],[0,1],[2,1],[3,0]]]
+ 3:[[[0,0],[2,2],[3,0]],[[2,0],[4,1],[1,0]],[[0,0],[3,1],[4,0]]],
+ 4:[[[0,0],[2,2],[3,0],[1,1]],[[2,0],[4,1],[0,1],[2,1]]],
+ 5:[[[0,0],[2,2],[3,0],[1,0],[4,0]],[[2,0],[4,1],[0,1],[2,1],[3,1]]]
 }
+// What stays on a hero for as long as it is not taken off: banners, coatings,
+// arrowheads, gifts and the shape of a bear.
+const attire=Object.fromEntries(Object.entries(opening).map(([path,keys])=>[path,keys.flatMap(key=>{
+ const id=key==='bearform'?'bear':key
+ if(key==='kindredwolf')return [[key,({p})=>!p.helpers.some(h=>h.kind==='wolf')]]
+ return buffs[id]?[[key,({p})=>!p.buffs[id]]]:[]
+})]))
 const order=[...new Set(watch.map(s=>s.pack))]
 const schedule=['names','hymn','tallow','forge','cortege','sexton','ropes','peal','unrung']
 if(order.some(id=>!schedule.includes(id)))throw Error('A pack is missing from the walk')
@@ -73,7 +81,7 @@ export function party(level,lineup,{slips=.12,late=.45,trace,seconds=2400}={}){
  for(const p of people)descend(realm,p,d,{...arrival,x:arrival.x+Math.random()-.5})
  const bots=people.map((p,i)=>{
   const [c,s]=lineup[i],seen=new Map()
-  return {p,i,near:c===0||c===4,list:rotations[''+c+s],heals:mending[''+c+s],seq:0,strafe:i%2?1:-1,
+  return {p,i,near:c===0||c===4||c===2&&s===0,dress:attire[''+c+s],list:rotations[''+c+s],heals:mending[''+c+s],seq:0,strafe:i%2?1:-1,
    // A danger that was overlooked is noticed once it has hurt for a while.
    known(id,from){
     if(!seen.has(id))seen.set(id,Math.max(realm.time,from-1)+(Math.random()<slips?2.6:late*(.6+Math.random()*.8)))
@@ -159,10 +167,12 @@ export function party(level,lineup,{slips=.12,late=.45,trace,seconds=2400}={}){
    const wave=d.hazards.find(h=>h.kind==='ring'&&o.known(h.id,h.from)&&realm.time>=h.from&&(e=>e>-.1&&e<h.speed*.22+h.radius)(dist(p,h)-(realm.time-h.from)*h.speed))
    const angle=Math.atan2(a.x-p.x,a.z-p.z)
    realm.command(p,{t:'move',x:move[0],z:move[1],angle,seq:++o.seq,jump:!!wave&&!p.jump})
+   if(calm)press(realm,p,o.dress,{p,a:p,friend:p})
    if(held||calm)continue
    const crowd=foes.filter(b=>b.hp&&dist(b,a)<6).length
    const scene={p,a,foes:crowd,friend,low:friend.hp/friend.maxHp}
-   if(tank&&a.victim!==p.id)press(realm,p,[['clarion'],['hook'],['oathchain'],['nightbell']],scene)
+   if(tank&&a.victim!==p.id)press(realm,p,[['clarionbell'],['chainofoaths'],['growl'],['lumber']],scene)
+   if(tank&&p.c===2&&!p.buffs.bear)press(realm,p,[['bearform']],scene)
    if(o.heals)press(realm,p,o.heals,scene)
    if(o.list&&!a.immune&&lineOfSight(p,a))press(realm,p,o.list,scene)
   }

@@ -65,6 +65,8 @@ pub struct Actor {
     pub collapse: f32,
     pub fall: f32,
     pub barrier: f32,
+    /// Nobody but friends can see them.
+    pub unseen: bool,
     pub casting: Option<Casting>,
     /// Phase at which the gesture waits for a slow spell. Zero when free.
     pub brace: f32,
@@ -188,6 +190,8 @@ impl Actor {
             Some(a) => {
                 if self.motion.mounted {
                     3.05
+                } else if let Some(wight) = r.wights.get(&a.kind) {
+                    wight.1 * wight.2
                 } else if a.beast(r) {
                     (match a.kind.as_str() {
                         "doe" => 2.17,
@@ -226,6 +230,7 @@ impl Actor {
                     }) * a.size(r)
                 } else {
                     let h = match a.kind.as_str() {
+                        "" => 2.32,
                         "cantor" | "king" | "index" | "wickless" | "queen" | "redmast" => 2.681,
                         "guard" | "weaver" | "choir" | "echo" | "shade" => 2.478,
                         _ => 2.32,
@@ -302,6 +307,7 @@ impl Actors {
             collapse: 0.,
             fall: 0.,
             barrier: 0.,
+            unseen: false,
             casting: None,
             brace: 0.,
             launch: 0.,
@@ -333,6 +339,7 @@ impl Actors {
             if v.delve != copy && v.id != s.me.id {
                 continue;
             }
+            let shape = v.buffs.keys().find_map(|id| r.shapes.get(id));
             let a = self.update(
                 t,
                 &v.id,
@@ -349,8 +356,23 @@ impl Actors {
                     walking: v.walk,
                     warp: v.warp,
                 },
-                Some(v.look()),
+                Some(match shape {
+                    Some(kind) => Look {
+                        kind: kind.clone(),
+                        ..v.look()
+                    },
+                    None => v.look(),
+                }),
             );
+            // Another body walks on other legs.
+            (a.motion.pace, a.motion.span) = match shape {
+                Some(kind) => (
+                    crate::actors::pace(r.family(kind)),
+                    crate::actors::bulk(kind, r),
+                ),
+                None => (0., 0.),
+            };
+            a.unseen = v.buffs.keys().any(|id| r.buffs[id]["fade"] == true);
             a.hp = v.hp;
             a.max_hp = v.max_hp;
             a.level = v.level;
@@ -394,22 +416,34 @@ impl Actors {
                     (time - start) as f32,
                 ))
             });
-            if let Some(pet) = &v.pet {
+            for h in &v.helpers {
+                let Some((kind, name, _)) = r.callers.get(&h.1) else {
+                    continue;
+                };
+                let look = if kind.is_empty() {
+                    v.look()
+                } else {
+                    Look::creature(kind)
+                };
                 let b = self.update(
                     t,
-                    &pet.id,
-                    &format!("{}’s echo", v.name),
+                    &h.0,
+                    &format!("{}’s {name}", v.name),
                     Role::Pet,
                     Sample {
                         time,
-                        walking: pet.walk,
-                        ..Sample::at(vec2(pet.x, pet.z), pet.angle)
+                        walking: h.7 > 0,
+                        ..Sample::at(h.pos(), h.4)
                     },
-                    Some(Look::creature("spirit")),
+                    Some(look),
                 );
-                b.hp = pet.hp;
-                b.motion.pace = crate::actors::pace(12);
-                b.motion.span = 0.82;
+                b.hp = h.5;
+                b.max_hp = h.6;
+                b.level = v.level;
+                if !kind.is_empty() {
+                    b.motion.pace = crate::actors::pace(r.family(kind));
+                    b.motion.span = crate::actors::bulk(kind, r);
+                }
             }
         }
         for e in s.foes.values() {
@@ -560,8 +594,12 @@ impl Actors {
             }
             if a.role == Role::Player {
                 a.stride(previous, dt);
+                if a.motion.pace > 0. {
+                    // Four legs do not strafe. The whole body turns.
+                    a.motion.twist = 0.;
+                }
             }
-            if let Some(look) = &a.look {
+            if a.look.is_some() {
                 let v = &mut a.motion;
                 let prep = if let Some(cast) = s.foes.get(&a.id).and_then(|e| e.cast.as_ref()) {
                     0.53 + 0.47 * cast.progress(0.)
@@ -577,7 +615,7 @@ impl Actors {
                     a.pos.distance(previous),
                     dt,
                     a.moving,
-                    a.role == Role::Pet || a.role == Role::Foe && v.pace > 0.,
+                    v.pace > 0.,
                 );
                 if matches!(a.role, Role::Player | Role::Npc) {
                     let lateral = vec2(a.angle.cos(), -a.angle.sin()) * 0.17;
@@ -594,12 +632,10 @@ impl Actors {
                         v.ground[i] += (ground - v.ground[i]) * factor;
                     }
                 }
-                if v.mounted || a.role == Role::Pet || a.role == Role::Foe {
+                if v.mounted || v.pace > 0. || a.role == Role::Foe {
                     let (sn, cs) = a.angle.sin_cos();
                     let k = if v.mounted {
                         crate::actors::HORSE_SCALE
-                    } else if look.kind == "spirit" {
-                        0.82
                     } else {
                         v.span.max(0.01)
                     };

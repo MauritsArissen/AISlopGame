@@ -85,7 +85,7 @@ pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Re
 /// Windows open on the left, like a book taken from a shelf. The hero, the
 /// minimap and the bag stay in view.
 pub(super) fn side(screen: Rect, w: f32, h: f32) -> Rect {
-    let y = (screen.bottom() - 112. - h).clamp(24., 166.);
+    let y = (screen.bottom() - 151. - h).clamp(24., 166.);
     box_at(24., y, w, h)
 }
 fn frame_rects(screen: Rect, options: &Options) -> [Rect; 3] {
@@ -176,7 +176,7 @@ impl Hud {
                 place(screen, &mut g.options, i, rect.translate(dy));
             }
         }
-        let r = center(screen.center().x, screen.bottom() - 169., 817., 63.);
+        let r = center(screen.center().x, screen.bottom() - 226., 817., 63.);
         ui.panel(r);
         ui.title(
             r.left_center() + v(20., 0.),

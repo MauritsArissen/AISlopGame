@@ -1,7 +1,8 @@
-//! One-channel, versioned updates for the standalone Windows build.
+//! One-channel, versioned updates for the Windows game and the art it uses.
 //! The realm may request a version. It can never choose a host, filename,
 //! digest or executable path. The download server only relays a manifest
 //! that the release workflow signed. It cannot alter one.
+pub mod content;
 mod install;
 mod keys;
 mod remote;
@@ -20,6 +21,7 @@ use std::{
 pub const RELEASES: &str = "https://server.mauritsa.nl/releases";
 pub const PRODUCT: &str = "Everchime";
 pub const CLIENT_NAME: &str = "Everchime.exe";
+/// Every game up to 0.11.0 refuses a larger program. The art has its own files.
 const LIMIT: u64 = 384 * 1024 * 1024;
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 

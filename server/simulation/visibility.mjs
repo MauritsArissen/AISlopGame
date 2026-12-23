@@ -3,8 +3,14 @@
 // Iterating in login and spawn order preserves aggro ties and target cycling.
 import {bounds} from '../../shared/world.mjs'
 import {standing} from './threat.mjs'
+import {markIds} from '../../shared/classes.mjs'
+import {slowness,weakness} from './marks.mjs'
 
 const size=24
+const place=new Map(markIds.map((id,i)=>[id,i]))
+// An ability by its number in the arsenal, anything else by its place among
+// the marks, counted down from minus one.
+const wire=h=>[h.k>=0?h.k:-1-(place.get(h.key)??0),Math.ceil(h.left),h.shown?.(h)??h.n??1]
 const width=Math.ceil((bounds.east-bounds.west)/size)+10,rows=Math.ceil((bounds.south-bounds.north)/size)+10
 const col=x=>Math.floor((x-bounds.west)/size)+5
 const line=z=>Math.floor((z-bounds.north)/size)+5
@@ -56,7 +62,7 @@ export class Visibility{
    if(a.gone)continue
    const list=this.spectators.get(key(a.x,a.z))
    if(!list)continue
-   let data
+   let data,marks
    for(const {p,visible} of list){
     const dx=p.x-a.x,dz=p.z-a.z
     if(dx*dx+dz*dz>=sight*sight)continue
@@ -65,8 +71,9 @@ export class Visibility{
     const own=a.hexes.filter(h=>h.p===p)
     // And everybody learns only their own place on its list.
     const stand=a.threat.size?standing(stage,a,p):null
-    const state=(a.slow>0)+2*(a.weak>0)+4*!!a.immune+8*!!a.flight+16*!!a.returning
-    visible.push(own.length||state||stand!==null?[...data,own.map(h=>[h.k,Math.ceil(h.left)]),state,...(stand===null?[]:[stand])]:data)
+    const state=(slowness(a)<1)+2*(weakness(a)<1)+4*!!a.immune+8*!!a.flight+16*!!a.returning
+    marks??=[...a.marks].map(([id,m])=>[place.get(id),Math.ceil(m.left),m.n||1])
+    visible.push(own.length||state||stand!==null||marks.length?[...data,own.map(wire),state,stand,...(marks.length?[marks]:[])]:data)
    }
   }
   return out

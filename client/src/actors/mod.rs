@@ -39,6 +39,9 @@ pub fn bulk(kind: &str, rules: &Rules) -> f32 {
     if kind == "thorn" {
         return 1.77;
     }
+    if let Some(wight) = rules.wights.get(kind) {
+        return wight.1;
+    }
     match rules.skin(kind) {
         "vespers" => 1.43,
         "highking" => 1.57,
@@ -82,7 +85,6 @@ pub fn bulk(kind: &str, rules: &Rules) -> f32 {
         "wolf" => 0.91,
         "dire" => 1.13,
         "boar" => 1.06,
-        "spirit" => 0.82,
         "alpha" => 1.55,
         "guard" => 1.12,
         "cantor" => 1.38,

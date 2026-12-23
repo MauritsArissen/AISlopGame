@@ -2,7 +2,7 @@
 use crate::{
     actors::Look,
     assets::Assets,
-    content::{Item, Lesson, Rules, Spell, Tint},
+    content::{Item, Lesson, Rules, Specialization, Spell, Tint},
     render::studio::Portraits,
 };
 pub use egui::{
@@ -67,12 +67,10 @@ pub fn slot_name(slot: &str) -> &str {
 }
 pub struct Art {
     pub haven: TextureHandle,
-    pub heroics: TextureHandle,
-    pub arts: TextureHandle,
-    pub catalog: HashMap<String, (TextureHandle, usize)>,
+    /// Every sheet of icons with its columns and rows.
+    pub catalog: HashMap<String, (TextureHandle, [usize; 2])>,
     pub chimevale: TextureHandle,
     pub bellhaven: TextureHandle,
-    pub spells: TextureHandle,
 }
 /// What a tooltip says: a name, its terms, the text and a last hint.
 pub struct Tip {
@@ -110,6 +108,8 @@ impl Tint {
             Tint::Blush => 0xff6b66,
             Tint::Sky => 0x62cfff,
             Tint::Rose => 0xff6f9e,
+            Tint::Violet => 0xa77bff,
+            Tint::Lime => 0xc3e84a,
         })
     }
 }
@@ -120,39 +120,44 @@ pub fn role_tone(role: &str) -> Color {
         _ => GOLD,
     }
 }
+/// The text and heading faces, from this computer. The drawings of the
+/// interface itself come later, with the art.
+pub fn typefaces(ctx: &Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let ui = FontFamily::Proportional;
+    let heading = FontFamily::Name("Book".into());
+    for (family, name, paths) in [
+        (
+            ui.clone(),
+            "UI",
+            [
+                "C:/Windows/Fonts/segoeui.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            ],
+        ),
+        (
+            heading,
+            "Display",
+            [
+                "C:/Windows/Fonts/georgiab.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+            ],
+        ),
+    ] {
+        let mut fallback = fonts.families[&ui].clone();
+        if let Some(data) = paths.iter().find_map(|p| std::fs::read(p).ok()) {
+            fonts
+                .font_data
+                .insert(name.to_string(), egui::FontData::from_owned(data).into());
+            fallback.insert(0, name.to_string())
+        }
+        fonts.families.insert(family, fallback);
+    }
+    ctx.set_fonts(fonts);
+}
 impl Art {
     pub fn load(ctx: &Context, assets: &Assets) -> anyhow::Result<Self> {
-        let mut fonts = egui::FontDefinitions::default();
-        let ui = FontFamily::Proportional;
-        let heading = FontFamily::Name("Book".into());
-        for (family, name, paths) in [
-            (
-                ui.clone(),
-                "UI",
-                [
-                    "C:/Windows/Fonts/segoeui.ttf",
-                    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                ],
-            ),
-            (
-                heading,
-                "Display",
-                [
-                    "C:/Windows/Fonts/georgiab.ttf",
-                    "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
-                ],
-            ),
-        ] {
-            let mut fallback = fonts.families[&ui].clone();
-            if let Some(data) = paths.iter().find_map(|p| std::fs::read(p).ok()) {
-                fonts
-                    .font_data
-                    .insert(name.to_string(), egui::FontData::from_owned(data).into());
-                fallback.insert(0, name.to_string())
-            }
-            fonts.families.insert(family, fallback);
-        }
-        ctx.set_fonts(fonts);
+        typefaces(ctx);
         ctx.options_mut(|opt| {
             opt.zoom_with_keyboard = false;
             opt.max_passes = std::num::NonZeroUsize::new(1).unwrap()
@@ -172,7 +177,7 @@ impl Art {
             );
             Ok(ctx.load_texture(id, color, egui::TextureOptions::LINEAR))
         };
-        let manifest: HashMap<String, usize> = serde_json::from_slice(&assets.get("item-art")?)?;
+        let manifest: HashMap<String, [usize; 2]> = serde_json::from_slice(&assets.get("item-art")?)?;
         let mut catalog = HashMap::with_capacity(manifest.len());
         for (name, n) in manifest {
             let texture = read(&format!("icons/{name}.png"))?;
@@ -180,8 +185,6 @@ impl Art {
         }
         Ok(Self {
             catalog,
-            heroics: read("icons/heroics.png")?,
-            arts: read("icons/arts.png")?,
             bellhaven: ctx.load_texture(
                 "Bellhaven",
                 egui::ColorImage::from_rgba_unmultiplied(
@@ -196,7 +199,6 @@ impl Art {
                 egui::TextureOptions::LINEAR,
             ),
             haven: read("art/haven.png")?,
-            spells: read("icons/spells.png")?,
         })
     }
 }
@@ -467,16 +469,14 @@ impl Ink<'_> {
         let gifted = spell.talent.is_some();
         self.icon(&spell.sheet, spell.icon, r, if gifted { GOLD } else { RIM });
     }
+    pub fn sheet(&self, name: &str) -> (TextureId, usize, usize) {
+        let key = if name.is_empty() { "items" } else { name };
+        let (image, [cols, rows]) = &self.art.catalog[key];
+        (image.id(), *cols, *rows)
+    }
     pub fn icon(&self, sheet: &str, index: usize, r: Rect, c: Color) {
-        match sheet {
-            "spells" => return self.tile(self.art.spells.id(), index, 5, 4, r, c),
-            "heroics" => return self.tile(self.art.heroics.id(), index, 4, 4, r, c),
-            "arts" => return self.tile(self.art.arts.id(), index, 4, 4, r, c),
-            _ => {}
-        }
-        let key = if sheet.is_empty() { "items" } else { sheet };
-        let (image, side) = &self.art.catalog[key];
-        self.tile(image.id(), index, *side, *side, r, c)
+        let (id, cols, rows) = self.sheet(sheet);
+        self.tile(id, index, cols, rows, r, c)
     }
     pub fn item(&self, it: &Item, r: Rect) {
         self.item_for(it, r, self.class)
@@ -547,54 +547,39 @@ impl Ink<'_> {
             }
         }
     }
-    /// The whole truth about a spell, with the numbers this hero casts it at.
+    /// The whole truth about a spell. With a hero at hand it names the numbers
+    /// they cast it at and what it costs them.
     pub fn spell_tip(
         &mut self,
         rect: Rect,
         spell: &Spell,
-        resource: &str,
-        rank: usize,
-        own: Option<&Lesson>,
+        path: &Specialization,
+        own: Option<(&Lesson, f32)>,
         foot: impl Into<String>,
     ) {
         if !self.under(rect) {
             return;
         }
         let plain = spell.plain();
-        let numbers = own.unwrap_or(&plain);
-        let mut text = if own.is_some() {
-            spell.describe(own)
-        } else {
-            spell.rank(rank.max(1)).text.clone()
-        };
+        let (numbers, mana) = own.unwrap_or((&plain, 0.));
+        let mut text = spell.describe(own.map(|v| v.0));
         if spell.reflex {
             text += "\nCan be used at any moment, even while casting.";
         } else if spell.mobile > 0. && spell.cast + spell.channel > 0. {
             text += "\nCan be cast while moving.";
         }
+        let mut lead = spell.terms(numbers, path, mana);
+        if !spell.passive {
+            lead += &format!("\n{}", spell.reach(numbers));
+        }
         self.busy = true;
         self.tip = Some(Tip {
-            title: if rank > 0 {
-                spell.title(rank)
-            } else {
-                spell.name.clone()
-            },
-            lead: format!(
-                "{}\n{}",
-                spell.terms(numbers, resource),
-                spell.reach(numbers)
-            ),
+            title: spell.name.clone(),
+            lead,
             text,
             foot: foot.into(),
             color: GOLD,
         });
-    }
-    pub fn ability_tip(&mut self, rect: Rect, c: usize, spec: usize, i: usize) {
-        let rules = self.rules;
-        let spell = &rules.paths[c][spec].spells[i];
-        let resource = &rules.classes[c].resource.name;
-        let foot = format!("Learned at level {}", spell.level);
-        self.spell_tip(rect, spell, resource, 0, None, foot)
     }
     /// A talent, now and with one more point.
     pub fn note(

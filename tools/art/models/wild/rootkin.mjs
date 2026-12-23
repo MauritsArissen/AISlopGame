@@ -7,9 +7,25 @@ const looks={
  // Bark, ridge, hollow, light, leaves
  rootkin:['6d4a35','a5774c','241715','ffd35a',['4f7a35','7ea33f','b5bf4c']],
  frostbark:['6a6a78','c3ccd6','1c2436','7fe8ff',['9fc6dc','d9eef6','6f9cc4']],
- grandfather:['4e3a33','8a6a4c','190f14','8dff9a',['c4532c','e88a34','f2c04c']]
+ grandfather:['4e3a33','8a6a4c','190f14','8dff9a',['c4532c','e88a34','f2c04c']],
+ // These three get up when a Thornkeeper asks.
+ wokenoak:['6a4c30','a07a4a','20150f','ffb43a',['3f7a2e','6b9a34','b0b64a']],
+ oldman:['4c4636','857c56','15130e','ffe48f',['56773a','86a24c','c9c46c']],
+ sprig:['6d5a2e','93853f','1f1a10','ffcf4a',['5c9a35','8fbf45','cfd65a']]
 }
-const plan={
+// Mostly head. The rest is two thin whips and a pair of roots to stamp with.
+const small={
+ root:.55,chest:[.76,-.01],neck:[1.02,.01],crown:[1.2,.04],style:1,heavy:.35,
+ torso:[
+  [.1,.44,-.09,.42,.08,0],[.17,.49,-.14,.47,.13,0],[.2,.56,-.17,.55,.16,0],[.185,.63,-.155,.62,.155,mix(0,2,.35)],
+  [.17,.7,-.14,.69,.145,mix(0,2,.8)],[.18,.77,-.145,.76,.145,2],[.2,.85,-.155,.84,.155,2],[.195,.92,-.15,.91,.155,2],[.185,.99,-.15,.98,.17,mix(2,17,.4)]
+ ],
+ head:[['bark',.25,1.07,-.2,1.03,.24,mix(17,1,.5)],['bark',.325,1.2,-.26,1.15,.315,1],['bark',.35,1.36,-.27,1.32,.325,1],['bark',.3,1.52,-.23,1.5,.27,1],['bark',.18,1.64,-.13,1.62,.16,1]],
+ arm:{rows:[5,8],shoulder:[.19,.86,-.01],spread:.62,upper:.34,lower:.42,bulk:[.062,.045,.036,.038,.03],hand:{size:.12,fingers:3,claw:.07,closed:0}},
+ leg:{rows:[0,2],hip:[.11,.5,0],knee:[.135,.3,.06],ankle:[.14,.1,-.02],bulk:[.08,.062,.055,.06,.055],foot:{length:.2,wide:.09,toes:0,pad:.1,heel:.4}},
+ blend:[.09,.08,1.03]
+}
+const tall={
  root:.86,chest:[1.14,-.02],neck:[1.6,.02],crown:[1.72,.05],style:1,heavy:.8,
  torso:[
   [.13,.68,-.12,.66,.1,0],[.23,.76,-.2,.74,.18,0],[.27,.87,-.23,.86,.22,0],[.25,.99,-.21,.98,.22,mix(0,2,.35)],
@@ -21,7 +37,10 @@ const plan={
  blend:[.12,.1,1.62]
 }
 export function rootkin(kind){
- const [bark,ridge,hollow,light,leaves]=looks[kind],elder=kind==='grandfather',frost=kind==='frostbark'
+ const [bark,ridge,hollow,light,leaves]=looks[kind],elder=kind==='grandfather'||kind==='oldman',frost=kind==='frostbark',little=kind==='sprig'
+ const plan=little?small:tall
+ // The face is carved at the height and the size of the head it belongs to.
+ const mask=little?p=>[p[0]/1.6,1.88+(p[1]-1.37)/1.6]:p=>p
  const wood=(k)=>hue(bark,ridge,k)
  const cfg={...plan,levels:2,
   arm:{...plan.arm,hand:{...plan.arm.hand,skin:wood(.25),nail:wood(.05)}},leg:{...plan.leg,foot:{...plan.leg.foot,skin:bark}},
@@ -37,18 +56,20 @@ export function rootkin(kind){
    v.ridge=deep
    if((w[1]||0)+(w[17]||0)>.4&&z>.05){
     // Eyes and mouth are knots that opened.
-    const eye=fall(abs(x)-.092+.1*(y-1.88),.042)*fall(y-1.875+.3*(abs(x)-.09),.034),lip=fall(y-1.72-.05*cos(x*22)-.12*abs(x),.03)*sat((.16-abs(x))*14)
+    const [q,h]=mask([x,y])
+    const eye=fall(abs(q)-.092+.1*(h-1.88),.042)*fall(h-1.875+.3*(abs(q)-.09),.034),lip=fall(h-1.72-.05*cos(q*22)-.12*abs(q),.03)*sat((.16-abs(q))*14)
     v.pos[2]-=.075*max(eye,lip);v.light*=1-.8*max(eye,lip)
-    v.pos[2]+=.055*fall(y-1.95+.25*abs(x),.03)*sat((.2-abs(x))*9)+.07*fall(x,.034)*fall(y-1.815,.06)
+    v.pos[2]+=.055*fall(h-1.95+.25*abs(q),.03)*sat((.2-abs(q))*9)+.07*fall(q,.034)*fall(h-1.815,.06)
    }
   },
   paint(g,{x,y,z,nx,ny,nz}){
    const mossy=frost?sat(ny*2-.5):sat((ny*.7-.5*nz+.15*sin(y*9+x*13)-.12)*2.4)
    const c=hue(wood(.35+.3*sin(y*23+x*31)*cos(z*27)),bark,.3)
    if(g==='bark'&&z>.02){
-    const eye=fall(abs(x)-.092+.1*(y-1.88),.034)*fall(y-1.875+.3*(abs(x)-.09),.028)
+    const [q,h]=mask([x,y])
+    const eye=fall(abs(q)-.092+.1*(h-1.88),.034)*fall(h-1.875+.3*(abs(q)-.09),.028)
     if(eye>.55)return [light,-2,.8+.4*eye]
-    const lip=fall(y-1.72-.05*cos(x*22)-.12*abs(x),.024)*sat((.16-abs(x))*14)
+    const lip=fall(h-1.72-.05*cos(q*22)-.12*abs(q),.024)*sat((.16-abs(q))*14)
     if(lip>.45)return [hollow,leather]
    }
    return [hue(c,frost?'eef7fb':leaves[0],mossy*(frost?.85:.6)),leather]
@@ -59,6 +80,22 @@ export function rootkin(kind){
     lock(m,[[x,y,z,l*.12,l*.05],[x+u*l*.5,y+v*l*.5+l*.1,z+w*l*.5,l*.42,l*.07],[x+u*l*.95,y+v*l*.95+l*.02,z+w*l*.95,l*.3,l*.05],[x+u*l*1.35,y+v*l*1.35-l*.12,z+w*l*1.35,.002,.001]],shade(c,.88+.24*((i*7)%5)/5),[0,1,.2],hair,true)
    }
    const spray=(m,[x,y,z],r,n,seed)=>{for(let i=0;i<n;i++){const t=i*2.39996+seed,u=1-2*(i+.5)/n,q=Math.sqrt(1-u*u),d=[q*cos(t),u*.8+.25,q*sin(t)];leaf(m,[x+d[0]*r*.55,y+d[1]*r*.5,z+d[2]*r*.55],d,r*.62,i+seed)}}
+   if(little){
+    a.attach(1,m=>{
+     // Two leaves for ears, one shoot in between and a frown to go with them.
+     for(const s of sides)lock(m,[[s*.2,1.5,.02,.035,.02],[s*.4,1.66,.0,.15,.03],[s*.62,1.74,-.04,.17,.03],[s*.84,1.66,-.08,.1,.02],[s*.98,1.52,-.1,.004,.002]],leaves[s>0?1:0],[0,.35,1],hair,true)
+     m.tube([[0,1.58,.0,.045],[.02,1.74,-.01,.03],[-.02,1.86,.02,.018]],leaves[0],hair,7)
+     for(const s of sides)leaf(m,[-.02,1.84,.02],[s*.8,.45,.2],.13,2)
+     for(const s of sides)lock(m,[[s*.05,1.47,.3,.02],[s*.15,1.5,.31,.04],[s*.26,1.56,.23,.004]],wood(.7),[0,0,1],leather)
+     for(let i=0;i<9;i++){const t=i*.7-2.8;m.tube([[.3*sin(t),1.3+.05*(i%3),-.04+.2*cos(t+PI),.024],[.38*sin(t),1.35+.05*(i%3),-.04+.28*cos(t+PI),.012],[.43*sin(t),1.41+.05*(i%3),-.04+.33*cos(t+PI),.001]],'d8c07a',leather,5)}
+    })
+    a.attach(2,m=>spray(m,[0,.98,-.02],.17,12,3))
+    for(const [i,s] of sides.entries())a.attach(4+3*i,m=>m.at(armFrame(cfg,s),()=>{
+     // Thorns all the way down the whip.
+     for(let j=0;j<7;j++){const y=-.38-.055*j,t=j*2.2;m.tube([[.03*sin(t),y,.03*cos(t),.014],[.07*sin(t),y+.025,.07*cos(t),.008],[.105*sin(t),y+.05,.1*cos(t),.001]],'d8c07a',leather,5)}
+    }))
+    return
+   }
    a.attach(1,m=>{
     // A crown of real branches: each one leaves the trunk, turns and forks.
     const boughs=[[-.12,2.05,-.02,-1.05,1.1],[.13,2.05,-.03,1.0,1.18],[-.05,2.1,-.08,-.35,1.4],[.06,2.1,-.06,.5,1.36],[0,2.06,-.12,-.05,1.05]]
@@ -80,6 +117,11 @@ export function rootkin(kind){
     for(let i=0;i<5;i++){const [x,y,z]=hoop(cfg,4.2+i*.55,.01)(.9+.14*i);m.at(chain(T(x,y,z),Y(.9+.14*i)),()=>surface(m,12,5,(u,v)=>{const t=(u-.5)*PI,r=(.085-.008*i)*v;return [r*sin(t)*1.2,.012*(1-v*v)-.012*v,r*cos(t)]},(u,v)=>hue(frost?'dfeaf0':'e8c48a',frost?'8fb4d6':'b35c3a',sat((.85-v)*2)),leather));m.at(chain(T(x,y-.004,z),Y(.9+.14*i)),()=>surface(m,12,5,(u,v)=>{const t=(u-.5)*PI,r=(.085-.008*i)*v;return [r*sin(t)*1.2,-.026*(1-v*v)-.012*v,r*cos(t)]},'f3e6cc',leather,{flip:-1}))}
     if(elder){const [x,y,z]=hoop(cfg,5.6,-.01)(0);surface(m,20,6,(u,v)=>{const t=u*TAU;return [x+.1*v*sin(t),y+.13*v*cos(t),z+.02+.03*v*v]},hollow,leather,{closed:true});m.tube(steps(23,t=>[x+.1*sin(t*TAU),y+.13*cos(t*TAU),z+.035,.026+.006*sin(t*29)]),wood(.55),leather,7);m.tube([[x,y-.05,z+.03,.02],[x,y,z+.045,.05],[x,y+.05,z+.03,.02]],light,-2,9)}
    })
+   if(kind==='wokenoak')a.attach(2,m=>m.at(chain(T(.4,1.62,.02),Z(-.2)),()=>{
+    // Somebody had already moved in.
+    for(let i=0;i<5;i++)m.tube(steps(25,t=>[(.12+.012*(i%2))*sin(t*TAU+i),-.03+.022*i+.012*sin(t*19+i),(.12+.012*(i%2))*cos(t*TAU+i),.019]),i%2?'c79a55':'9a733c',leather,6)
+    for(const [x,z] of [[.04,.02],[-.035,.035],[0,-.045]])m.at(T(x,.045,z),()=>m.loft([[-.03,.02],[0,.036],[.03,.029],[.05,.004]],10,'bfe3e6',hair))
+   }))
    for(const [i,s] of sides.entries()){
     const {upper:U,lower:L}=cfg.arm
     a.attach(4+3*i,m=>m.at(armFrame(cfg,s),()=>{

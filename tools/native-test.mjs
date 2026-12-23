@@ -7,7 +7,7 @@ let link
 const fallback=process.argv.includes('--websocket')
 const mixed=process.argv.includes('--mixed')
 if(mixed&&fallback)throw Error('Choose --mixed or --websocket')
-const s=startServer({host:'127.0.0.1',port:0,database:':memory:',quic:fallback?'off':'local',fallback:fallback||mixed})
+const s=startServer({host:'127.0.0.1',port:0,database:':memory:',everyone:true,quic:fallback?'off':'local',fallback:fallback||mixed})
 try{
  const {port,udp}=await s.ready
  if(udp&&process.argv.includes('--jitter'))link=await (await import('../tests/impaired.mjs')).impaired(udp.port)

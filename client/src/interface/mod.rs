@@ -2,7 +2,7 @@ mod controller;
 mod cursor;
 mod dossier;
 mod entrance;
-mod skin;
+pub(crate) mod skin;
 mod stylist;
 mod talents;
 pub use controller::Panel;

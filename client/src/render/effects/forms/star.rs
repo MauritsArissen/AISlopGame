@@ -293,28 +293,6 @@ pub fn blink(b: &mut Brush, s: &Cast) {
     shards(b, s.foot + up, 1.25, [s.heart, s.c], t, 17);
     b.motes(s.foot, 0.9, 2.2, s.heart * k, t, 11);
 }
-/// The sky darkens before it falls.
-pub fn starfall(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.35;
-    if t >= 1. {
-        return;
-    }
-    let f = pulse(t.sqrt());
-    let sky = s.foot + Vec3::Y * 6.6;
-    let path = |u: f32| s.hand.lerp(sky, u) + arch(u);
-    b.trail(path, t * 4. - 0.6, (t * 4.).min(1.), 0.24, s.c);
-    for i in 0..15 {
-        let d = radial(i as f32 * 2.39996 + t) * s.r * 0.62 * hash(i + 3).sqrt();
-        b.haze(sky + d, 1.7, VOID.lerp(s.c * 0.16, hash(i)), i, f * 0.9);
-        b.puff(sky + d * 0.8, 0.9 * f, s.c * f * 0.4, i);
-    }
-    for i in 0..11 {
-        let d = radial(i as f32 * 2.39996) * s.r * 0.7 * hash(i + 9).sqrt();
-        let k = pulse((t * 2.2 - hash(i) * 0.8).clamp(0., 1.));
-        glint(b, sky + d - Vec3::Y * 0.2, 0.5 * k, s.heart, k);
-    }
-    b.shock(s.foot, s.r * rush(t * 2.), s.c * f * 0.6);
-}
 pub fn chorus(b: &mut Brush, s: &Cast) {
     let t = s.t / 1.2;
     if t >= 1. {
@@ -411,15 +389,6 @@ pub fn horizon(b: &mut Brush, s: &Cast) {
         );
     }
     b.dust(s.foot, s.r * (1.15 - rush(t * 1.3)) + 0.3, 0.8 * f, 5);
-}
-pub fn well(b: &mut Brush, s: &Cast) {
-    let k = fade(s.t);
-    b.shock(s.foot, s.r * rush(s.t * 1.7), s.c * k);
-    b.pillar(s.foot, 4.2, s.r * 0.22 * k, s.c * k * 0.5);
-    let at = s.foot + Vec3::Y * 0.2;
-    let r = s.r * rush(s.t * 2.4);
-    b.shell(at, r, r * 0.55, s.c, 0.3 * k, 2);
-    b.motes(s.foot, s.r * 0.8, 2.6, s.heart * k, s.t, 21);
 }
 /// One beat of a steady stream. The realm sends the next before it ends.
 pub fn beam(b: &mut Brush, s: &Cast) {

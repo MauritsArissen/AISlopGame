@@ -12,6 +12,39 @@ fn https(timeout: u64) -> Agent {
         .build();
     Agent::new_with_config(config)
 }
+/// Rehearsals fetch the art from this computer. The program itself, with the
+/// digest of every block, never comes from anywhere but the real server.
+pub(super) fn downloads_root() -> String {
+    std::env::var("EVERCHIME_LOCAL_DOWNLOADS")
+        .ok()
+        .filter(|s| s.starts_with("http://127.0.0.1:"))
+        .unwrap_or_else(|| RELEASES.to_string())
+}
+pub(super) fn downloads() -> Agent {
+    let config = Config::builder()
+        .https_only(downloads_root() == RELEASES)
+        .max_redirects(0)
+        .user_agent(concat!("Everchime/", env!("CARGO_PKG_VERSION")))
+        .timeout_global(Some(Duration::from_secs(900)))
+        .timeout_connect(Some(Duration::from_secs(8)))
+        .timeout_recv_body(Some(Duration::from_secs(600)))
+        .build();
+    Agent::new_with_config(config)
+}
+/// Part of a file. A server that answers with the whole file is refused.
+pub(super) fn stretch(agent: &Agent, url: &str, start: u64, len: u64) -> Result<impl Read + use<>> {
+    let response = agent
+        .get(url)
+        .header("Accept", "application/octet-stream")
+        .header("Range", format!("bytes={start}-{}", start + len - 1))
+        .call()
+        .context("Unable to reach the Everchime download server")?;
+    ensure!(
+        response.status().as_u16() == 206,
+        "The download server did not send the part that was asked for"
+    );
+    Ok(response.into_body().into_reader().take(len))
+}
 /// Ask for the precise version during a server transition. Its manifest is
 /// staged before the realm restarts. Without one, read the manifest of the
 /// running realm. Never resolve a user-supplied path, follow a redirect or

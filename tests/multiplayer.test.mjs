@@ -51,7 +51,7 @@ test('nearby party members share rewards exactly once, distant members do not',(
  const {add,join,tick,send,mob}=fixture()
  const p=add(),friend=add('Amber',3),far=add('Violet')
  join(p,friend);tick(2.1);join(p,far);far.x=88
- const a=mob('wolf');a.hp=33
+ const a=mob('wolf',0,11.5);a.hp=22
  for(let q of [p,friend,far])q.active.wood=[0,0]
  for(let q of [friend,p])send(q,'cast',{slot:0,target:a.id})
  assert.equal(a.hp,0)
@@ -96,7 +96,7 @@ test('delta stream reconstructs joins, departures, pets, nested gear, movement, 
   const sorted=x=>({...x,monsters:[...x.monsters].sort((a,b)=>a[0].localeCompare(b[0]))})
   assert.deepEqual(sorted(restored),sorted(copy(state)))
   for(const u of restored.users){
-   for(const secret of ['inventory','active','key','bank','coins','cd','skills','talents','reserveTalents','ranks','bar','loot','learned'])assert(!Object.hasOwn(u,secret))
+   for(const secret of ['inventory','active','key','bank','coins','cd','skills','talents','builds','wards','pool','bar','loot','learned'])assert(!Object.hasOwn(u,secret))
   }
  }
  let other
@@ -105,8 +105,8 @@ test('delta stream reconstructs joins, departures, pets, nested gear, movement, 
   if(frame===3){send(other,'specialize',{id:1});assert.equal(other.spec,1)}
   if(frame===4){send(other,'specialize',{id:0});assert.equal(other.spec,0)}
   if(frame===3){other.gear.chest='robe';p.inventory.bud=3;p.active.toll=[1];realm.depleted.set(0,2)}
-  if(frame===6)send(p,'cast',{slot:2,target:mob('wolf',0,10).id})
-  if(frame===18)send(p,'cast',{slot:6,x:0,z:13})
+  if(frame===6)send(p,'cast',{slot:4,target:mob('wolf',0,10).id})
+  if(frame===18){p.level=18;p.spec=1;p.learned=[0,16];p.refresh();send(p,'cast',{slot:16});assert.equal(p.helpers.length,1)}
   if(frame===40)realm.logout(other)
   if(frame===87){p.x=-76;p.z=-8}
   if(frame===132){p.x=0;p.z=12}

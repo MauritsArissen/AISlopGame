@@ -17,13 +17,16 @@ export function attributes(id,{slot,c,set,power:n=0}){
  return {[main]:n-minor,[other]:minor}
 }
 export const manaPool=intellect=>80+4*intellect
-export function manaRate(p){
- const extra=(p.mods?.regen||0)+(p.buffs.honey?2:0)+(p.buffs.toffee?1:0)
- return (p.combat>0?3.4:14)+extra
+// How much comes back in a second. Mana is a share of the whole pool and
+// hurries once a fight is over. Focus and Energy never wait for anybody.
+export function flow(p,pool='mana'){
+ const more=1+(p.mods?.regen||0)/100
+ if(pool!=='mana')return (pool==='focus'?6:14)*more
+ return p.maxMana*(p.combat>0?.014:.06)*more+(p.buffs.honey?2:0)+(p.buffs.toffee?1:0)
 }
 // A bow mends as well as it wounds. Classes that fight with their hands heal
 // with whichever is stronger, so nobody needs a second set of clothes.
-export function derived(strength,agility,intellect,{power=0,crit=0,mana=0}={},c){
+export function derived(strength,agility,intellect,{power=0,crit=0,mana=0,pool=0}={},c,kind='mana'){
  const more=1+power/100
  const physical=Math.round((8+strength+Math.floor(agility/2))*more)
  const mending=Math.round((10+Math.round(intellect*1.25))*more)
@@ -32,6 +35,6 @@ export function derived(strength,agility,intellect,{power=0,crit=0,mana=0}={},c)
   spellPower:Math.round((10+intellect)*more),
   healingPower:c===1||c===2||c===undefined?mending:Math.max(mending,physical),
   crit:Math.min(.6,.05+agility*.0034+intellect*.0012+crit/100),
-  maxMana:Math.round(manaPool(intellect)*(1+mana/100))
+  maxMana:kind==='mana'?Math.round(manaPool(intellect)*(1+mana/100)):100+pool
  }
 }

@@ -42,8 +42,44 @@ a release. Give the VPS administrator the commit and have them installed
 before shipping a version that depends on them. See
 [the VPS guide](../deploy/README.md). Until then every release has to satisfy
 the installed receiver. It wants each file named under `REQUIRED` in
-`deploy/receive.py`. It refuses downloads above 384 MiB, and so does every
-installed game.
+`deploy/receive.py`. The next section
+explains its limits on size.
+
+## Room to grow
+
+The game travels in two parts. `Everchime.exe` is the program with a list of
+the art it needs. The art itself is `client/Everchime.data` inside
+`Everchime-X.Y.Z.zip`, cut into some two hundred compressed blocks of related
+models, pictures or recordings. Each block is named by its SHA-256 digest.
+
+1. An installed game downloads and checks the new `Everchime.exe`.
+2. That program looks for its blocks beside the game and in
+   `%LOCALAPPDATA%\Everchime\content`. It downloads only those it misses,
+   with HTTP range requests on the ZIP of its version.
+3. When every block matches its digest, the new program replaces the old one.
+   If anything fails before that, the old game stays as it was.
+
+The signed manifest covers the program, and the program carries the digest
+of every block. The server therefore cannot slip in other art either.
+
+Games up to 0.11.0 only know the first step. They start the new program right
+after replacing the old one, and it then fetches the art in a small window of
+its own. A game somebody downloads for the first time does the same.
+
+| Limit | Applies to | Set by |
+|---|---|---|
+| 384 MiB | `Everchime.exe`, now about 20 MiB | every installed game up to 0.11.0 |
+| 384 MiB | the ZIP, now about 290 MiB | the receiver on the VPS, **until its administrator installs the current `deploy/receive.py`** |
+| 2 GiB | the ZIP | the current `deploy/receive.py` |
+
+`tools/release.mjs` prints both sizes and stops a release that is too large.
+Once the receiver is installed, raise `limit` there to 2 GiB for the ZIP.
+[The VPS guide](../deploy/README.md) has the command.
+
+To see what an update costs players, compare the block lists of two builds.
+A block changes when anything in it changes, so
+[blocks.mjs](../tools/art/blocks.mjs) keeps relatives together and picks its
+cuts by name. Adding a model does not move the others to different blocks.
 
 ## What the workflow needs
 

@@ -16,6 +16,7 @@ import {bridgePoint,stoneSpan,sunSpan,snow as snowBridge} from '../shared/world/
 import {chart} from '../shared/world/geography.mjs'
 import {localPoint} from '../shared/world/plan.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
+import {summon} from '../server/simulation/helpers.mjs'
 import {place as danger} from '../server/simulation/hazards.mjs'
 import {door as lychdoor} from '../shared/world/lychgate.mjs'
 import {below as vaulted} from '../shared/world/tollgrave.mjs'
@@ -29,12 +30,10 @@ const add=(name,settings={})=>{
  const f=fixture({population:world,mastered:!novice}),p=f.add(hero,c,style)
  Object.assign(p,{level:8,coins:843,xp:318,horse:true,...settings.heroState})
  if(!novice){
-  const {talents,ranks}=settings.heroState||{}
+  const {talents,bar}=settings.heroState||{}
   master(p,p.level,p.spec,talents)
-  if(ranks)p.ranks=ranks
-  // Talents that grant a spell take the last keys from the pouch.
-  const gifts=pathsByClass[p.c][p.spec].spells.filter(a=>a.talent!==undefined&&p.talents[a.talent])
-  p.bar=[...Array(10).keys()].map(i=>'s:'+i).concat(gifts.map(a=>'s:'+a.id),'i:potion','i:focus').slice(0,12)
+  // The pouch gets the keys that no ability wants.
+  if(!bar)for(const id of ['potion','focus','bread']){const i=p.bar.findIndex((k,i)=>!k&&i<36);if(i>=0)p.bar[i]='i:'+id}
  }
  if(!settings.heroState?.inventory)Object.assign(p.inventory,{tide:1,mail:1,visor:1,grips:1,boots:1,feast:2,hood:1,sap:1,ore:9,fish:2,shard:8,bud:1,pack:1})
  Object.assign(p.gear,gear)
@@ -64,7 +63,7 @@ const add=(name,settings={})=>{
 const kit={head:'visor',hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',bag:'pack',weapon:'star0'}
 const {briefing}=await import('../server/simulation/moderation.mjs')
 for(const [name,line] of Object.entries({commands:'/',goods:'/give Marin dawn',place:'/tp sa',sentence:'/ban Marin '}))add('staff-'+name,{line,staff:briefing,c:4})
-add('staff-word',{c:4,messages:[{t:'notice',kind:'announce',text:'The realm restarts in ten minutes for Everchime 0.12.0. Finish your fights and find an inn before the bell rings twice.'}]})
+add('staff-word',{c:4,messages:[{t:'notice',kind:'announce',text:'The realm restarts in ten minutes for Everchime 0.13.0. Finish your fights and find an inn before the bell rings twice.'}]})
 add('staff-bag',{c:4,staff:briefing,messages:[{t:'dossier',name:'Marin',account:'Marin_88',online:true,level:8,c:3,spec:0,coins:1432,capacity:20,
  inventory:{potion:6,bread:4,amber:7,silk:3,horn:2,fang:9,claw:5,bow:1,star3:1,letter:1},gear:{weapon:'bow',shirt:'homespun',pants:'trousers',feet:'shoes',ring:'quillband',charm:'pendant'},bank:{lance:1,frost:4,cake:2,scale:12}}]})
 add('postorder',{panel:'Talk',npc:'wax',c:3,world:false,heroState:{inventory:{fang:6,claw:3,potion:4}},setup:({send,tick},p)=>{send(p,'talk',{npc:'wax'});tick(.8)}})
@@ -90,44 +89,95 @@ add('directions',{panel:'Talk',world:false,npc:'proof',c:3,novice:true,setup:({s
  send(p,'talk',{npc:'proof'});tick(.2)
 }})
 add('trainer',{panel:'Talk',npc:'auden',novice:true,heroState:{level:2,coins:31}})
-for(let c=0;c<5;c++)for(let spec=0;spec<2;spec++){
- const path=pathsByClass[c][spec]
- const study={c,spec,style:c%2,world:false,heroState:{spec,level:15,ranks:[4,3,3,3,3,3,2,2,1,1],talents:starter(path,12)}}
+for(const path of pathsByClass.flat()){
+ const {c,spec}=path
+ const study={c,spec,style:c%2,world:false,heroState:{spec,level:15,talents:starter(path,12)}}
  add('path'+c+spec,{...study,panel:'Book',page:1})
  add('guide'+c+spec,{...study,panel:'Book'})
+ add('school'+c+spec,{...study,panel:'Book',page:2})
  add('choice'+c+spec,{...study,creation:c})
  add('tree'+c+spec,{...study,panel:'Book',page:1,heroState:{spec,level:18}})
  add('fork'+c+spec,{...study,panel:'Book',page:1,fork:path.tree.find(n=>n.kind==='choice'&&n.side===1).id,cursor:[60,60]})
 }
-add('ranks',{c:3,spec:1,panel:'Talk',npc:npcs.find(n=>n.trainer===3).id,world:false,heroState:{spec:1,level:13,ranks:[3,3,2,2,1,1,1,1,1,1]}})
+// The trainer sells what is new, and starts somebody over whose class is gone.
+for(let c=0;c<5;c++){
+ const npc=npcs.find(n=>n.trainer===c).id,taught={c,panel:'Talk',npc,world:false,novice:true}
+ add('lessons'+c,{...taught,heroState:{level:9,coins:160}})
+ add('crossing'+c,{...taught,c:(c+2)%5,heroState:{level:14,crossroads:true}})
+}
+// Whatever an ability wants before it can be used.
+const ready=(realm,p,spell,foe)=>{
+ p.charge=p.maxCharge;p.energy=p.maxMana;p.crit=-9
+ if(spell?.form==='bear')grant(realm,p,'bear')
+ if(spell?.needs==='fade')grant(realm,p,'fade')
+ const on=pathsByClass[p.c][p.spec].resource?.on
+ if(on&&foe)foe.hexes.push({p,key:on,left:18,next:9,mult:on==='burn'?.5:0,n:5})
+ if(spell?.key==='queenssting')foe.marks.set('feverish',{n:1,left:9,taken:6})
+ p.refresh()
+}
+// Every path in the middle of a fight, with its bars, its gauge and its marks.
+const busy={dawnguard:'aegis zeal',highnoon:'zenith',riftbreaker:'opensky pocketrift',cinderheart:'hearthskin ablaze',barkhide:'bear thickfur elderbark',briarcaller:'',wildheart:'ripe',hornet:'tempo hornetseason',deadeye:'hawkeye followthrough',redhand:'redmist',apothecary:'tonic shakewell'}
+for(const path of pathsByClass.flat()){
+ const {c,spec}=path,id=path.name.toLowerCase().replace(/\W/g,'')
+ add('fight-'+id,{c,style:c%2,world:false,point:[0,-28],age:.4,distance:6.4,pitch:.26,yaw:.2,gear:{weapon:'star'+c,chest:'mail'},heroState:{level:18,spec},setup:({realm,mob,add,join,place,tick,send},p)=>{
+  const foe=Object.assign(mob('guard',1.1,-33),{hp:64000,maxHp:1e5,cd:1e3,next:1e3,angle:0}),ally=add('Marin',c===2?0:2,1,2*(c!==2))
+  place(ally,{x:-2,z:-31.5});ally.level=18;ally.refresh();ally.angle=2.8;join(p,ally);ally.hp=ally.maxHp*.6
+  ready(realm,p,null,foe)
+  for(const name of (busy[id]||'').split(' ').filter(Boolean))grant(realm,p,name,name==='bear'?undefined:9)
+  p.charge=Math.ceil(p.maxCharge*.6);p.energy=p.maxMana*.7
+  if(id==='briarcaller')for(const [kind,n] of [['wolf',1],['sprout',3],['oak',1]])for(let i=0;i<n;i++)summon(realm,p,kind,{at:{x:p.x-1+i,z:p.z-2.6},time:kind==='wolf'?0:19,hp:90,bite:.1,quarry:foe})
+  p.hp=p.maxHp*.74
+  const main=path.spells.find(s=>'s:'+s.id===p.bar[id==='barkhide'?36:0])
+  return {target:foe,cast:()=>{send(p,'cast',{slot:main.id,target:foe.id,x:foe.x,z:foe.z})}}
+ }})
+}
+// The other bodies: two shapes, everybody who answers a call, and the hidden.
+for(const [view,yaw] of [['front',.45],['side',1.57],['back',2.9]]){
+ const wild={c:2,world:false,point:[0,-28],hidden:true,pitch:.14,yaw,distance:5.4,age:.3,heroState:{level:18,spec:0,angle:0}}
+ for(const shape of ['bear','stag'])for(const [move,run] of [['',0],['-run',1]])add('shape-'+shape+move+'-'+view,{...wild,...(run?{run,phase:1.1}:{}),setup:({realm},p)=>{grant(realm,p,shape);p.refresh()}})
+ for(const kind of ['wolf','hunter','kin','sprout','oak','elder'])add('helper-'+kind+'-'+view,{...wild,distance:kind==='elder'?9:5.4,heroState:{...wild.heroState,spec:1},setup:({realm},p)=>{
+  const h=summon(realm,p,kind,{hp:90,bite:.1});Object.assign(h,view==='side'?{x:p.x,z:p.z-(kind==='elder'?3:2),angle:0}:{x:p.x+(kind==='elder'?2.6:1.7),z:p.z-.3,angle:0})
+ }})
+}
+add('helpers',{c:2,world:false,point:[0,-28],pitch:.2,yaw:.3,distance:8,age:.3,heroState:{level:18,spec:1},setup:({realm,mob},p)=>{
+ const foe=Object.assign(mob('guard',.6,-35),{hp:64000,maxHp:1e5,cd:1e3,next:1e3,angle:0})
+ for(const [kind,x,z] of [['wolf',-1.6,-31],['sprout',1.8,-29.6],['sprout',2.8,-30.4],['sprout',-2.7,-29.4],['oak',2.2,-32.6],['elder',-3.6,-33.6]])Object.assign(summon(realm,p,kind,{time:kind==='wolf'?0:19,hp:90,bite:.1,quarry:foe}),{x,z,angle:Math.PI})
+ return {target:foe}
+}})
+add('copies',{c:1,world:false,point:[0,-28],pitch:.2,yaw:.3,distance:6,age:.3,heroState:{level:18,spec:0},setup:({realm},p)=>{for(const x of [-2,2])Object.assign(summon(realm,p,'copy',{time:12,hp:90,bite:.1}),{x,z:-29.4,angle:0})}})
+add('faded',{c:4,world:false,point:[0,-28],pitch:.2,yaw:.6,distance:5,age:.3,heroState:{level:18,spec:0},setup:({realm},p)=>{grant(realm,p,'fade')}})
 // Every ability of the game, seen by the hero who casts it. The realm resolves
 // it for real and the client draws the packets it receives.
 const arts=new Map()
 for(const path of pathsByClass.flat())for(const spell of path.spells)if(!arts.has(spell.key))arts.set(spell.key,{path,spell})
 for(const [key,{path,spell}] of arts){
- const {c,spec}=path,near=spell.range&&spell.range<6,friendly=spell.aim==='ally'
+ if(spell.passive)continue
+ const {c,spec}=path,near=spell.range&&spell.range<6,friendly=spell.aim==='ally'||spell.aim==='fallen'
  const slow=spell.cast||spell.channel
  // The frames of the move itself, seen from the side.
  const frames=Array.from({length:8},(_,i)=>['-move'+i,.06+i*.088,true])
- for(const [suffix,age,ready] of [['',.5,true],['-early',.27,true],['-late',.8,true],...frames,...(slow?[['-begin',.3,false]]:[])]){
+ for(const [suffix,age,done] of [['',.5,true],['-early',.27,true],['-late',.8,true],...frames,...(slow?[['-begin',.3,false]]:[])]){
   const side=suffix.startsWith('-move')
   add('art-'+key+suffix,{c,style:c%2,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:side?4.6:near?5.3:6.6,pitch:side?.16:.3,yaw:side?1.12:.27,
-   heroState:{level:18,spec},setup:({add,mob,join,place,send,tick},p)=>{
+   heroState:{level:18,spec},setup:({realm,add,mob,join,place,send,tick},p)=>{
     const talents=[...p.talents];if(spell.talent!==undefined)talents[spell.talent]=1
-    p.talents=talents;p.refresh();p.charge=5;p.crit=-9
+    p.talents=talents
     const sturdy=(kind,x,z)=>Object.assign(mob(kind,x,z),{hp:1e5,maxHp:1e5,cd:1e3,next:1e3,angle:0})
     const foe=near?sturdy('guard',.75,-30.1):sturdy('guard',1.3,-34.4)
     if(!near){sturdy('wolf',3.7,-33.4);sturdy('boar',-1.4,-35.3)}
     if(spell.below)foe.hp=foe.maxHp*spell.below/140
+    ready(realm,p,spell,foe)
     const ally=add('Marin',2,1);place(ally,{x:-1.7,z:-32.4});ally.level=18;ally.refresh();ally.angle=.3;join(p,ally)
-    if(friendly)ally.hp=ally.maxHp*.4
+    if(friendly)ally.hp=spell.aim==='fallen'?0:ally.maxHp*.25
+    if(key==='bottomsup')grant(realm,ally,'tonic',9,{stacks:2})
+    if(key==='redharvest')for(const x of [-1.5,1.4])Object.assign(summon(realm,p,'sprout',{time:19,hp:90,bite:.1,quarry:foe}),{x,z:-30.2,angle:Math.PI})
     const target=friendly?ally:foe
     const at=friendly?ally:near?foe:{x:.6,z:-33.6}
     const cast=()=>{
      send(p,'cast',{slot:spell.id,target:spell.aim==='self'?undefined:target.id,x:at.x,z:at.z})
      if(!p.casting&&!p.gcd&&!spell.reflex)throw Error('The realm refused '+key)
     }
-    if(!slow||!ready)return {target,cast}
+    if(!slow||!done)return {target,cast}
     // Show the release of a slow spell rather than its first moment.
     cast();tick(spell.channel?spell.channel*.5:spell.cast-.05)
     return {target,cast:()=>tick(.1)}
@@ -522,7 +572,7 @@ add('battle',{c:2,style:1,gear:{weapon:'star2',pants:'breeches',hands:'grips'},w
    send(ally,'cast',{slot:1,target:t.id})
    send(ally2,'cast',{slot:0,target:t.id})
    send(p,'cast',{slot:0,target:t.id})
-   grant(realm,p,'bark',6)
+   grant(realm,p,'elderbark',6)
   }}
  }
 })

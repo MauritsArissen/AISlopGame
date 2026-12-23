@@ -273,7 +273,7 @@ pub fn vines(b: &mut Brush, s: &Cast) {
     let path = |u: f32| s.feet.lerp(s.foot, u) + Vec3::Y * 1.3 + over * pulse(u);
     let head = (s.t * 6.).min(1.);
     if k > 0. {
-        cord(b, path, head, 0.1, s.c, k);
+        cord(b, path, head, 0.06, s.c, k);
     }
     let t = s.t - 0.15;
     if t > 0. {
@@ -382,4 +382,168 @@ pub fn howl(b: &mut Brush, s: &Cast) {
         b.petal(p, lean, (0.26, 0.08), [GREEN, FRESH][i % 2], k, 0.8);
     }
     b.kick(s.feet, 1.3, t / 0.85, 9);
+}
+
+/// Wasps. They leave the hand in a stream and stay around their victim, or
+/// look for the neighbours if there is ground to cover.
+pub fn swarm(b: &mut Brush, s: &Cast) {
+    let up = Vec3::Y;
+    for i in 0..17 {
+        // Nobody flies in line.
+        let lag = 0.16 * hash(i + 3);
+        let u = ((s.t - lag) / s.spell.flight.max(0.2)).clamp(0., 1.);
+        if s.t < lag {
+            continue;
+        }
+        let bow = b.right * (hash(i) - 0.5) * 2.4 + b.up * (0.2 + hash(i + 8)) * 0.9;
+        if u < 1. {
+            b.insect(s.at(u) + bow * pulse(u) - up, i, 0.16, 1.);
+            continue;
+        }
+        let t = s.after() - lag;
+        let k = fade((t - 0.75) * 2.4);
+        let out = if s.r > 0. && i % 4 != 0 {
+            let d = radial(i as f32 * 2.39996) * s.r * hash(i + 5).sqrt() * rush(t * 1.7);
+            b.t.point((s.foot + d).xz()) - s.foot
+        } else {
+            Vec3::ZERO
+        };
+        b.insect(s.foot + out + up * 0.15, i, 0.62, k);
+    }
+    let t = s.after();
+    if t > 0. {
+        b.flare(s.body, 1.1 * fade(t * 4.), s.c * 0.6);
+        b.scatter(s.body, 0.8, [s.c, s.heart], t / 0.6, 7);
+    }
+}
+/// Old roots break the paving open, look around and go back to sleep.
+pub fn roots(b: &mut Brush, s: &Cast) {
+    let t = s.t / 1.5;
+    if t >= 1. {
+        return;
+    }
+    let up = rush(t * 3.6) * fade((t - 0.6) * 2.5);
+    let wide = 0.8 + 0.22 * s.r.min(6.);
+    for i in 0..9 {
+        let a = i as f32 * TAU / 9. + hash(i) * 0.5;
+        let size = (0.7 + 0.6 * hash(i + 4)) * up;
+        let (d, side) = (radial(a), radial(a + TAU / 4.) * (hash(i + 2) - 0.5));
+        let foot = b.t.point((s.foot + d * wide * 0.5).xz());
+        let path = |u: f32| {
+            foot + d * wide * u * (1.2 - 0.5 * u) * size
+                + side * pulse(u) * size
+                + Vec3::Y * (size * 1.5 * (u * 2.5).sin() - 0.1)
+        };
+        for j in 0..7 {
+            let (u, v) = (j as f32 / 7., (j + 1) as f32 / 7.);
+            let thick = |u: f32| 0.13 * (1.08 - u) * up;
+            let shade = 0.75 + 0.4 * hash(i * 7 + j);
+            b.strip(path(u), path(v), thick(u), thick(v), WOOD * shade, false);
+        }
+        let tip = path(1.);
+        for turn in [-0.7, 0.9] {
+            let lean = d * turn + Vec3::Y * 0.6;
+            b.petal(tip, lean, (0.32 * up, 0.1 * up), GREEN.lerp(FRESH, hash(i)), up, 0.8);
+        }
+    }
+    b.kick(s.foot, wide, s.t / 0.9, 13);
+    b.shock(s.foot, wide * 2.4 * rush(t * 2.), s.c * fade(t * 1.4) * 0.55);
+    b.scatter(s.foot + Vec3::Y * 0.5, 1.7, [GREEN, FRESH], t, 23);
+    b.motes(s.foot, wide, 2.1, s.heart * fade(t) * 0.6, s.t, 9);
+}
+/// A flower the size of a cartwheel opens under somebody and shuts.
+pub fn maw(b: &mut Brush, s: &Cast) {
+    let t = s.t / 0.95;
+    if t >= 1. {
+        return;
+    }
+    let open = rush(s.t * 14.);
+    let shut = rush((s.t - 0.13) * 9.);
+    let k = fade((t - 0.62) * 2.7);
+    for i in 0..9 {
+        let a = i as f32 * TAU / 9. + 0.17;
+        let d = radial(a);
+        let root = s.foot + d * (0.24 + 0.62 * open) + Vec3::Y * 0.12;
+        let way = (d * 0.95 + Vec3::Y * 0.42).lerp(Vec3::Y - d * 0.62, shut);
+        let size = 1.65 * open * k;
+        let red = s.c.lerp(PINK, 0.35 * hash(i)) * (0.62 + 0.3 * hash(i + 3));
+        b.petal(root, way, (size, 0.33 * open), red, 1., 1.);
+        b.petal(root + d * 0.03, way, (size * 0.72, 0.13), red * 0.5, 1., 1.);
+        // Teeth along the edge.
+        let tip = root + way.normalize_or(Vec3::Y) * size * 0.93;
+        b.petal(tip, way - d * 0.9, (0.24 * k, 0.045), FOAM, 1., 1.);
+    }
+    let t = s.t - 0.2;
+    if t > 0. {
+        b.flare(s.body, 1.7 * fade(t * 4.), s.heart);
+        b.drops(s.body, Vec3::Y, 1.2, t / 0.6, 13);
+        b.scatter(s.body, 1.7, [s.c, ROSE], t / 0.7, 19);
+        b.kick(s.foot, 0.9, t / 0.6, 5);
+    }
+}
+/// Flowers come from all sides, bow, and open together.
+pub fn bouquet(b: &mut Brush, s: &Cast) {
+    let t = s.t / 1.4;
+    if t >= 1. {
+        return;
+    }
+    let near = rush(s.t * 3.2);
+    let k = fade((t - 0.66) * 3.);
+    for i in 0..14 {
+        let ring = (i % 2) as f32;
+        let turn = i as f32 * TAU / 14. + (1. - near) * 2.4;
+        let r = 0.62 + 0.45 * ring + 3.4 * (1. - near);
+        let p = b.t.point((s.foot + radial(turn) * r).xz());
+        let c = [s.c, ROSE, SUN.lerp(FOAM, 0.4), FOAM][i % 4];
+        let rise = Vec3::Y * 0.9 * pulse(near);
+        b.blossom(p + rise, 0.5 + 0.2 * hash(i), near * k, c, i as f32);
+    }
+    let t = s.t - 0.32;
+    if t > 0. {
+        b.scatter(s.body, 2.1, [s.c, FRESH], t / 1.05, 31);
+        b.pillar(s.foot, 3., 0.7 * fade(t * 1.3), s.c * fade(t * 1.3) * 0.7);
+        b.flare(s.body, 1.6 * fade(t * 3.), s.heart);
+        b.shock(s.foot, 2.6 * rush(t * 2.), s.c * fade(t * 1.2) * 0.6);
+    }
+}
+
+/// Green medicine. It smells of rain and climbs around whoever needs it.
+pub fn balm(b: &mut Brush, s: &Cast) {
+    let far = s.hand.distance(s.body) > 1.6;
+    let trip = if far { 0.18 } else { 0. };
+    if s.t < trip + 0.25 && far {
+        let path = |u: f32| s.at(u) + Vec3::Y * 0.8 * pulse(u);
+        let u = (s.t / trip).min(1.);
+        b.trail(path, u - 0.6, u, 0.1, s.c * fade((s.t - trip) * 4.));
+        for i in 0..4 {
+            let p = path((u - 0.09 * i as f32).max(0.));
+            let lean = radial(s.t * 9. + i as f32 * 1.6);
+            b.petal(p, lean, (0.2, 0.07), GREEN.lerp(FRESH, hash(i)), 1. - u, 0.8);
+        }
+    }
+    let t = (s.t - trip) / 1.15;
+    if !(0.0..1.).contains(&t) {
+        return;
+    }
+    let f = pulse(t.sqrt());
+    for i in 0..21 {
+        // Three strands of leaves wind upwards.
+        let u = (t * 1.5 - 0.05 * (i / 3) as f32).clamp(0., 1.);
+        let turn = (i % 3) as f32 * TAU / 3. + u * 5.2;
+        let k = pulse(u);
+        let p = s.foot + radial(turn) * (0.78 - 0.3 * u) + Vec3::Y * (0.1 + 1.95 * u);
+        let lean = radial(turn + 1.7) + Vec3::Y * 0.9;
+        let tint = if i % 4 == 0 {
+            s.c.lerp(FOAM, 0.3)
+        } else {
+            GREEN.lerp(FRESH, hash(i))
+        };
+        b.petal(p, lean, (0.27 * k, 0.085), tint, k, 0.9);
+    }
+    for i in 0..5 {
+        let d = radial(i as f32 * 2.39996 + t) * 0.5;
+        b.puff(s.foot + d + Vec3::Y * (0.3 + 1.1 * t), 0.75, s.c * f * 0.2, i);
+    }
+    b.flare(s.body, 0.95 * f, s.c * f * 0.4);
+    b.motes(s.foot, 0.75, 2.1, s.heart * f, t, 13);
 }

@@ -29,7 +29,7 @@ PUBLIC = "https://server.mauritsa.nl/releases"
 PART = r"(?:0|[1-9][0-9]{0,7})"
 VERSION = rf"{PART}\.{PART}\.{PART}"
 COMMAND = re.compile(rf"publish ({VERSION}) ([0-9a-f]{{64}})")
-UPLOAD = re.compile(rf"upload ({VERSION}) (Everchime\.exe|Everchime-{VERSION}\.zip) ([0-9a-f]{{64}}) ([1-9][0-9]{{0,8}})")
+UPLOAD = re.compile(rf"upload ({VERSION}) (Everchime\.exe|Everchime-{VERSION}\.zip) ([0-9a-f]{{64}}) ([1-9][0-9]{{0,9}})")
 MANIFEST = re.compile(rf"manifest ({VERSION}) ([0-9a-f]{{64}})")
 SOURCE = re.compile(r"(server|shared)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.mjs")
 GATES = {"bin/everchime-gate-x64": 62, "bin/everchime-gate-arm64": 183}
@@ -38,7 +38,7 @@ REQUIRED = {"VERSION", "server/index.mjs", "server/transport/gateway.mjs",
             "server/simulation/movement.mjs", "server/simulation/arts.mjs", *GATES}
 MAX_INPUT = 16 * 1024 * 1024
 MAX_OUTPUT = 48 * 1024 * 1024
-MAX_DOWNLOAD = 384 * 1024 * 1024
+MAX_DOWNLOAD = 2 * 1024 * 1024 * 1024
 MAX_MANIFEST = 64 * 1024
 CLIENT = "Everchime.exe"
 KEEP = 5

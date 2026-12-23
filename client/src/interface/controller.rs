@@ -1,7 +1,12 @@
 use super::{hud::Hud, skin::*};
 use crate::{
     content::Rules,
-    game::{Game, actions::SLOTS, actors::Role, movement::Controls},
+    game::{
+        Game,
+        actions::{HEARTH, REINS, SLOTS},
+        actors::Role,
+        movement::Controls,
+    },
 };
 use egui::{Event, Key, PointerButton};
 use serde_json::json;
@@ -65,7 +70,7 @@ pub const PANELS: [(Panel, Key, &str); 8] = [
     (Panel::Map, Key::M, "M"),
     (Panel::Menu, Key::Escape, "Esc"),
 ];
-const ACTIONS: [Key; SLOTS + 2] = [
+const ACTIONS: [Key; SLOTS] = [
     Key::Num1,
     Key::Num2,
     Key::Num3,
@@ -78,8 +83,6 @@ const ACTIONS: [Key; SLOTS + 2] = [
     Key::Num0,
     Key::Minus,
     Key::Equals,
-    Key::R,
-    Key::H,
 ];
 impl Hud {
     pub fn toggle(&mut self, g: &mut Game, p: Panel) {
@@ -124,6 +127,7 @@ impl Hud {
         self.page = 0;
         self.offset = 0;
         self.info.clear();
+        self.before.clone_from(&g.snapshot.me.learned);
         if resume {
             (self.info, self.item, self.offset) = self.last_craft.clone();
         }
@@ -406,7 +410,20 @@ impl Hud {
                     if let Some((panel, _, _)) = PANELS.iter().find(|(_, key, _)| *key == k) {
                         self.toggle(g, *panel)
                     }
-                    if let Some(slot) = ACTIONS.iter().position(|key| *key == k) {
+                    let slot = match k {
+                        Key::R => Some(REINS),
+                        Key::H => Some(HEARTH),
+                        _ => ACTIONS.iter().position(|key| *key == k).and_then(|key| {
+                            // Shift reaches for the row above.
+                            let shift = ui.ui.input(|i| i.modifiers.shift);
+                            match (shift, g.options.second_bar) {
+                                (true, true) => Some(SLOTS + key),
+                                (true, false) => None,
+                                _ => Some(g.snapshot.me.slot(r, key)),
+                            }
+                        }),
+                    };
+                    if let Some(slot) = slot {
                         g.hotkey(r, slot);
                         if g.view.aiming.is_some() && self.covers() {
                             self.open(g, Panel::None)
@@ -465,14 +482,19 @@ impl Hud {
             2.8 * (key(Key::Q) + key(Key::ArrowLeft) - key(Key::E) - key(Key::ArrowRight))
                 .clamp(-1., 1.)
         };
-        g.controls.repeat = ACTIONS[..SLOTS]
+        let shift = ui.ui.input(|i| i.modifiers.shift);
+        g.controls.repeat = ACTIONS
             .iter()
             .position(|k| held(*k))
-            .and_then(|key| g.snapshot.me.bound_spell(r, key))
+            .and_then(|key| {
+                let row = if shift { SLOTS } else { 0 };
+                let slot = g.snapshot.me.slot(r, row + key);
+                g.snapshot.me.bound_spell(r, slot)
+            })
             .filter(|&id| {
                 // Holding a key must never undo or misplace a spell.
                 let spell = &g.snapshot.me.path(r).spells[id];
-                spell.aim != "ground" && spell.key != "borrowed"
+                spell.aim != "ground" && spell.key != "afterimage"
             });
     }
     pub fn orbit(&mut self, g: &mut Game, x: f32, y: f32) {
@@ -539,7 +561,7 @@ impl Hud {
                 self.interact(g, g.view.target.clone())
             } else if right && a.role == Role::Foe && a.active() {
                 g.view.auto = true;
-                g.spell(ui.rules, 0, false);
+                g.spell(ui.rules, g.snapshot.me.basic(ui.rules), false);
             } else if right && a.role.interactable() {
                 self.interact(g, g.view.target.clone())
             } else if right && a.role == Role::Player && a.id != g.snapshot.me.id {

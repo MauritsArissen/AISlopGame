@@ -371,7 +371,7 @@ impl Game {
                         "info",
                         "W S to run and back up   ·   A D to strafe   ·   Hold the right mouse button to steer   ·   F to interact",
                     );
-                    if self.snapshot.me.learned.len() == 2
+                    if self.snapshot.me.level == 1
                         && let Some(n) = r
                             .npcs
                             .iter()
@@ -379,7 +379,7 @@ impl Game {
                     {
                         self.log(
                             "quest",
-                            &format!("P to find {} for two free lessons.", n.name),
+                            &format!("P opens your spellbook. {} in Bellhaven teaches the rest.", n.name),
                         );
                     }
                     if !self.snapshot.me.gear.contains_key("weapon") {
@@ -467,7 +467,8 @@ impl Game {
                     let ability = r
                         .ability(n(&m["k"]) as usize)
                         .filter(|_| matches!(kind, "cast" | "begin"));
-                    if matches!(kind, "cast" | "begin" | "hurt" | "slam") {
+                    if matches!(kind, "cast" | "begin" | "hurt" | "slam") || m["helper"].is_string()
+                    {
                         let delta = from - a.pos;
                         let aimed = ability.is_some() && delta.length_squared() > 0.001;
                         match ability {
@@ -615,7 +616,7 @@ impl Game {
         if let Some(slot) = self
             .controls
             .repeat
-            .or(self.view.auto.then_some(0))
+            .or(self.view.auto.then(|| self.snapshot.me.basic(r)))
             .filter(|_| self.view.aiming.is_none() && self.queued.is_none())
         {
             if self.may_repeat(r, slot) {

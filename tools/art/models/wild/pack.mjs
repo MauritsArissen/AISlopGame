@@ -96,6 +96,7 @@ const pelts={
  dune:['d59248','693326','ffdfae','42cdda','483335'],
  dusk:['63407c','2e1938','cf9ddd','8ffcdf','282345'],
  thorn:['6b3b84','281745','cb8cf3','ffcd55','301841'],
+ huntwolf:['5c7d3c','26391f','dce6a8','e8ff5a','22301b'],
  spirit:['40a99f','163e50','b6f9d8','85fff0','204057'],
  boar:['934a2b','401a25','f4b574','ffad28','3a1c27'],
  alpha:['753e4d','351931','df8536','ff821b','291422'],
@@ -522,6 +523,12 @@ function regalia(a,cfg,p){
   })
  }
  if(key==='tollhound')tolling(a)
+ // The hunt wears what the wood gave it: a ruff of leaves and a horn mask.
+ if(key==='huntwolf'){
+  const leaf=(m,x,y,z,s,i)=>lock(m,[[x*.6,y-.02,z+.04,.02],[x*.95,y+.05,z-.03,.05],[x*1.25,y+.06,z-.14,.036],[x*1.4,y+.0,z-.24,.002]],['4a7430','7da23c','c6b545'][i%3],[s*.5,1,0],hair)
+  a.attach(17,m=>{for(const s of [-1,1])for(let r=0;r<3;r++)for(let i=0;i<4;i++)leaf(m,s*(.07+i*.07),1.2-i*.085-r*.012,.46-r*.12,s,i+r)})
+  a.attach(0,m=>{for(let i=0;i<8;i++)leaf(m,(i%2?1:-1)*.07,1.17-i*.01,.22-i*.09,i%2?1:-1,i)})
+ }
  if(salt||iron||royal)scutes(a,cfg,p)
  if(key==='alpha')mask(a,core)
  if(key==='thorn'||key==='rime'||key==='orchard'||key==='spirit'){

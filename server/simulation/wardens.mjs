@@ -125,6 +125,8 @@ const drag=(r,a)=>chant(a,'Come closer',1.9,()=>{
  for(const q of heroes(r,a)){
   const d=dist(a,q)
   r.fx('snap',a,q)
+  // Some stand like a wall behind their shield.
+  if(q.gifts.unmoved&&q.buffs.aegis)continue
   if(d>3.6){move(q,(a.x-q.x)*(1-3.6/d),(a.z-q.z)*(1-3.6/d));q.casting=null;teleport(q)}
  }
  r.say('Run!')
@@ -147,7 +149,7 @@ function longPeal(r,a){
  const d=a.duel,c=middle(a)
  r.hazards=r.hazards.filter(h=>h.by!==a)
  Object.assign(d,{pealing:r.time+peal.length,queue:[],done:null,held:true});a.cast=null
- Object.assign(a,{immune:true,hexes:[],stun:0,root:0})
+ Object.assign(a,{immune:true,hexes:[],stun:0,root:0});a.marks.clear()
  r.say('The bell rings itself. Nothing can harm it now. Run!')
  for(const q of heroes(r,a))grant(r,q,'quickstep',peal.length)
  const at=(s,run)=>later(a,s,run)

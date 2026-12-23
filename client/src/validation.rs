@@ -8,12 +8,12 @@ use crate::{
     },
 };
 use crate::{
-    content::Rules,
+    content::{Rules, Spell},
     game::{Game, Mode},
     net::Endpoint,
     terrain::Terrain,
 };
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::json;
 use std::time::{Duration, Instant};
 #[path = "gallery.rs"]
@@ -367,11 +367,31 @@ impl<'a> Fixture<'a> {
 
     fn loadout(&mut self) -> Result<()> {
         for hero in [&self.a.snapshot.me, &self.b.snapshot.me] {
+            // A new hero knows the first lesson of every path of the class,
+            // and has the ones of the chosen path on the bar.
+            let paths = &self.rules.paths[hero.c];
+            let first = |s: &&Spell| s.level <= 1 && s.talent.is_none();
+            let mut known: Vec<_> = paths
+                .iter()
+                .flat_map(|path| path.spells.iter().filter(first).map(|s| s.id))
+                .collect();
+            known.sort_unstable();
+            known.dedup();
+            let own = paths[hero.spec].spells.iter().filter(first);
+            let ready = own.filter(|s| !s.passive && !s.hidden).all(|s| {
+                let key = format!("s:{}", s.id);
+                hero.bar.contains(&key)
+            });
             ensure!(
-                hero.learned == [0, 1]
-                    && hero.bar[..2] == ["s:0", "s:1"]
-                    && hero.bar[2..].iter().all(String::is_empty),
-                "Unexpected starter spells"
+                hero.learned == known
+                    && ready
+                    && hero.bar.iter().all(|key| {
+                        let id = key.strip_prefix("s:").and_then(|id| id.parse().ok());
+                        key.is_empty() || id.is_some_and(|id| known.contains(&id))
+                    }),
+                "Unexpected starter spells: {:?} on {:?}",
+                hero.learned,
+                hero.bar
             );
             ensure!(
                 hero.gear.len() == 3
@@ -385,6 +405,13 @@ impl<'a> Fixture<'a> {
                 "Missing starter weapon"
             );
         }
+        // The first lesson that costs anything comes at the second level.
+        for (game, name) in [(&mut self.a, "Aelwyn"), (&mut self.b, "Liora")] {
+            game.send(json!({"t":"staff","text":format!("/level {name} 2")}));
+        }
+        self.wait("Second level", |a, b| {
+            a.snapshot.me.level == 2 && b.snapshot.me.level == 2
+        })?;
         self.b.send(json!({"t":"bind","slot":5,"action":"i:bread"}));
         self.b
             .send(json!({"t":"bind","slot":6,"action":"i:starter1"}));
@@ -409,18 +436,27 @@ impl<'a> Fixture<'a> {
             self.terrain.room(self.b.driver.pos) != 0,
             "Sable's class was outside"
         );
-        self.b.send(json!({"t":"learn","npc":"sable","id":2}));
-        self.wait("Learn Comet Lance", |_, b| {
-            b.snapshot.me.learned.contains(&2)
+        // A new lesson takes its own seat on the bar, and can be moved.
+        let step = self.lesson(1, "blinkstep")?;
+        let key = format!("s:{step}");
+        self.b.send(json!({"t":"learn","npc":"sable","id":step}));
+        self.wait("Learn Blinkstep", |_, b| {
+            b.snapshot.me.learned.contains(&step) && b.snapshot.me.bar.contains(&key)
         })?;
-        self.b.send(json!({"t":"bind","slot":3,"action":"s:2"}));
-        self.wait("Bind Comet Lance", |_, b| b.snapshot.me.bar[3] == "s:2")?;
+        self.b.send(json!({"t":"bind","slot":3,"action":key}));
+        self.wait("Bind Blinkstep", |_, b| b.snapshot.me.bar[3] == key)?;
         ensure!(
-            self.b.snapshot.me.bound_spell(self.rules, 3) == Some(2),
+            self.b.snapshot.me.bound_spell(self.rules, 3) == Some(step),
             "The bar lost its spell"
         );
         println!("Starting clothes, item binding, equipped weapon and class training passed.");
         Ok(())
+    }
+    /// The number of an ability on the path that a hero of this class starts.
+    fn lesson(&self, c: usize, key: &str) -> Result<usize> {
+        let spells = &self.rules.paths[c][0].spells;
+        let found = spells.iter().find(|s| s.key == key);
+        Ok(found.with_context(|| format!("No ability {key}"))?.id)
     }
     fn quest(&mut self, rig: &mut Option<CameraRig>) -> Result<()> {
         self.walk_to(
@@ -458,10 +494,12 @@ impl<'a> Fixture<'a> {
             self.terrain.room(self.a.driver.pos) != 0,
             "Auden's class was outside"
         );
-        self.a.send(json!({"t":"learn","npc":"auden","id":2}));
-        self.a.send(json!({"t":"bind","slot":2,"action":"s:2"}));
-        self.wait("Train and bind Oathchain", |a, _| {
-            a.snapshot.me.bar[2] == "s:2"
+        let chain = self.lesson(0, "chainofoaths")?;
+        let key = format!("s:{chain}");
+        self.a.send(json!({"t":"learn","npc":"auden","id":chain}));
+        self.a.send(json!({"t":"bind","slot":2,"action":key}));
+        self.wait("Train and bind Chain of Oaths", |a, _| {
+            a.snapshot.me.bar[2] == key
         })?;
         self.walk_to("Leave Sunwatch Hall", [Some(ida), None])?;
         self.a.send(json!({"t":"talk","npc":"ida"}));
@@ -505,7 +543,7 @@ impl<'a> Fixture<'a> {
         )?;
         self.a.tab(false, self.rules);
         self.b.select(self.a.view.target.clone());
-        self.approach_target("Approach the wolf for Oathchain", 12.)?;
+        self.approach_target("Approach the wolf for Chain of Oaths", 12.)?;
         // A slow spell shows the same bar to the caster and to the party.
         self.b.hotkey(self.rules, 0);
         self.wait("Shared cast bar", |a, b| {
@@ -551,11 +589,12 @@ impl<'a> Fixture<'a> {
                 && b.snapshot.party.is_empty()
                 && b.snapshot.me.kills >= 1
         })?;
+        let step = self.lesson(1, "blinkstep")?;
         ensure!(
             self.b.snapshot.me.bar[5] == "i:bread"
                 && self.b.snapshot.me.bar[6] == "i:starter1"
-                && self.b.snapshot.me.bar[3] == "s:2"
-                && self.b.snapshot.me.learned.contains(&2)
+                && self.b.snapshot.me.bar[3] == format!("s:{step}")
+                && self.b.snapshot.me.learned.contains(&step)
                 && self.b.snapshot.me.gear["weapon"] == "starter1",
             "Missing loadout after reconnect"
         );

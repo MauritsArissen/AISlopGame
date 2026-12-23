@@ -433,7 +433,10 @@ impl World {
             }
             let yaw = ry(crate::actors::combat::facing(a.angle, a.motion));
             let size = look.size(rules);
-            let fade = if a.id == g.snapshot.me.id {
+            let fade = if a.unseen {
+                // Whoever hides is only half there.
+                Some(0.52)
+            } else if a.id == g.snapshot.me.id {
                 None
             } else {
                 foreground(
@@ -529,10 +532,8 @@ impl World {
                 super::effects::wake(b, &cam, t, rules, a, look, root);
             }
             if a.id == g.snapshot.me.id && !stowed && look.gear.contains_key("weapon") {
-                let resource = &rules.classes[g.snapshot.me.c].resource;
-                if g.snapshot.me.charge >= resource.max {
-                    let tint = resource.tint.light();
-                    super::effects::brim(b, &cam, t, look, tint, root * pose[20]);
+                if let Some(tint) = g.brimming(rules).filter(|_| look.kind.is_empty()) {
+                    super::effects::brim(b, &cam, t, look, tint.light(), root * pose[20]);
                 }
             }
             let support = if a.lift > 0. {

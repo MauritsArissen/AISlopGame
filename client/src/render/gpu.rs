@@ -220,6 +220,10 @@ impl Target {
             height: h,
         }
     }
+    #[cfg(test)]
+    pub fn texture(&self) -> &Texture {
+        &self.color
+    }
     pub fn size(&self) -> [u32; 2] {
         [self.width, self.height]
     }

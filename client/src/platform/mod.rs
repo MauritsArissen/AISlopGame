@@ -1,4 +1,5 @@
 mod input;
+pub mod loader;
 mod look;
 
 use crate::{
@@ -27,6 +28,41 @@ use winit::{
     window::{Fullscreen, Window, WindowId},
 };
 
+type Canvas = (
+    Arc<Window>,
+    wgpu::Surface<'static>,
+    wgpu::SurfaceConfiguration,
+    Gpu,
+);
+fn open_window(
+    loop_: &ActiveEventLoop,
+    attributes: winit::window::WindowAttributes,
+) -> Result<Canvas> {
+    let window = Arc::new(loop_.create_window(attributes)?);
+    let instance = Gpu::instance();
+    let surface = instance.create_surface(window.clone())?;
+    let gpu = Gpu::new(&instance, Some(&surface))?;
+    let size = window.inner_size();
+    let mut config = surface
+        .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
+        .context("This graphics device cannot present game frames")?;
+    let caps = surface.get_capabilities(&gpu.adapter);
+    config.format = caps
+        .formats
+        .into_iter()
+        .find(|f| {
+            matches!(
+                f,
+                wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
+            )
+        })
+        .context("This graphics device needs an 8-bit RGB output")?;
+    config.present_mode = wgpu::PresentMode::AutoVsync;
+    config.desired_maximum_frame_latency = 2;
+    surface.configure(&gpu.d, &config);
+    Ok((window, surface, config, gpu))
+}
+
 struct Viewport {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -44,28 +80,7 @@ impl Viewport {
             .with_inner_size(LogicalSize::new(1360., 765.))
             .with_min_inner_size(LogicalSize::new(928., 566.))
             .with_visible(false);
-        let window = Arc::new(loop_.create_window(attributes)?);
-        let instance = Gpu::instance();
-        let surface = instance.create_surface(window.clone())?;
-        let gpu = Gpu::new(&instance, Some(&surface))?;
-        let size = window.inner_size();
-        let mut config = surface
-            .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
-            .context("This graphics device cannot present game frames")?;
-        let caps = surface.get_capabilities(&gpu.adapter);
-        config.format = caps
-            .formats
-            .into_iter()
-            .find(|f| {
-                matches!(
-                    f,
-                    wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
-                )
-            })
-            .context("This graphics device needs an 8-bit RGB output")?;
-        config.present_mode = wgpu::PresentMode::AutoVsync;
-        config.desired_maximum_frame_latency = 2;
-        surface.configure(&gpu.d, &config);
+        let (window, surface, config, gpu) = open_window(loop_, attributes)?;
         let display = Display::new(&gpu, &app.assets, config.format, &app.rules, &app.terrain)?;
         if !app.hidden {
             window.set_visible(true)
@@ -191,15 +206,16 @@ impl App {
             && v.paint(g, &self.rules, &self.terrain, dt)?
         {
             self.frames += 1;
-            if self.frames == 1
-                && !self.hidden
-                && !g.link.endpoint.local()
-                && let Some(hash) = std::env::args()
-                    .skip_while(|a| a != "--updated-from")
-                    .nth(1)
-            {
+            if self.frames == 1 && !self.hidden && !g.link.endpoint.local() {
+                let assets = self.assets.clone();
                 std::thread::spawn(move || {
-                    let _ = everchime_update::cleanup(&hash);
+                    if let Some(hash) = std::env::args()
+                        .skip_while(|a| a != "--updated-from")
+                        .nth(1)
+                    {
+                        let _ = everchime_update::cleanup(&hash);
+                    }
+                    assets.tidy();
                 });
             }
         }

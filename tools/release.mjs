@@ -1,9 +1,10 @@
-import {cpSync,existsSync,mkdirSync,readFileSync,writeFileSync,readdirSync,renameSync,mkdtempSync,statSync} from 'node:fs'
+import {cpSync,existsSync,mkdirSync,readFileSync,writeFileSync,readdirSync,renameSync,mkdtempSync,rmdirSync,statSync} from 'node:fs'
 import {join,dirname,relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {validate} from './check-version.mjs'
+import {zip} from './package/zip.mjs'
 import assert from 'node:assert/strict'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -36,6 +37,9 @@ const copy=(from,to=from)=>{
  cpSync(join(root,from),dest)
 }
 copy('target/release/Everchime.exe','client/Everchime.exe')
+// The art beside the game. It leads the ZIP, where installed games find it.
+const art='client/Everchime.data'
+copy('target/release/Everchime.data',art)
 const gate=join(root,'target','release','everchime-gate.exe')
 assert.equal(execFileSync(gate,['--version'],{windowsHide:true,encoding:'utf8'}).trim(),VERSION,'QUIC gateway version mismatch')
 copy('target/release/everchime-gate.exe','bin/everchime-gate.exe')
@@ -74,12 +78,15 @@ for(const path of readdirSync(bundle,{recursive:true,withFileTypes:true})){
  manifest[name]=hash(file)
 }
 writeFileSync(join(bundle,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
-execute('tar.exe',['-a','-cf',archive,VERSION],work)
-// Installed games and the receiver on the VPS both refuse anything larger.
+const names=[...Object.keys(manifest).filter(n=>n!==art).sort(),'manifest.json']
+zip(join(work,archive),[art,...names].map(n=>[VERSION+'/'+n,join(bundle,n)]))
+// Games up to 0.11.0 refuse a larger program. The receiver on the VPS refuses
+// a larger ZIP until its administrator installs the current one, which takes
+// two gigabytes. See docs/RELEASING.md.
 for(const path of [join(bundle,'client',filename),join(work,archive)]){
  const size=statSync(path).size,limit=384*1024*1024
  console.log(path.split(/[\\/]/).at(-1),(size/1024/1024).toFixed(1)+' of 384 MiB')
- if(size>limit)throw Error('Too large to deliver as an update')
+ if(size>limit)throw Error('Too large to deliver. See "Room to grow" in docs/RELEASING.md')
 }
 const sums=[manifest['client/Everchime.exe']+'  '+filename]
 for(const name of [archive,serverArchive]){
@@ -89,7 +96,6 @@ for(const name of [archive,serverArchive]){
 }
 writeFileSync(join(work,'SHA256SUMS-'+VERSION+'.txt'),sums.join('\n')+'\n')
 for(const name of readdirSync(work))renameSync(join(work,name),join(releases,name))
-import {rmdirSync} from 'node:fs'
 rmdirSync(work)
 console.log('Packaged',Object.keys(manifest).length,'files in',target)
 console.log(sums.join('\n'))

@@ -65,7 +65,7 @@ Use `journalctl -t everchime-receive` to read them.
 
 ```text
 upload X.Y.Z Everchime.exe SHA256 SIZE         a player download, streamed to disk
-upload X.Y.Z Everchime-X.Y.Z.zip SHA256 SIZE   the optional local-play ZIP
+upload X.Y.Z Everchime-X.Y.Z.zip SHA256 SIZE   the art, and everything for local play
 manifest X.Y.Z SHA256                          the signed description of those files
 publish X.Y.Z SHA256                           the gzipped server archive
 ```
@@ -111,7 +111,8 @@ or previous version, or anything stored in the last 24 hours.
 | `/releases/manifest.json` | Signed manifest of the version the realm runs. The game's updater reads this |
 | `/releases/versions.json` | Latest version, publication time and history, for people and pages |
 | `/releases/vX.Y.Z/manifest.json` | Signed manifest of one version. A game told to update by the realm reads this |
-| `/releases/vX.Y.Z/Everchime.exe` | The game for that version |
+| `/releases/vX.Y.Z/Everchime.exe` | The program of that version |
+| `/releases/vX.Y.Z/Everchime-X.Y.Z.zip` | The complete game. Players' games fetch the art they miss from it in parts, so this location has to answer range requests with status 206 |
 | `/download` | The latest game as a browser download |
 | `/health` | The running realm and its version |
 
@@ -130,6 +131,17 @@ used by Actions. For a different port use `[your-host]:2222`.
 ```sh
 awk '{print "your-host", $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+## Larger downloads
+
+The receiver refuses a player download above `MAX_DOWNLOAD`. Receivers
+installed before 0.13.0 stop at 384 MiB. The current one takes 2 GiB. Install
+it once, as root, from a checkout of the released commit. Nothing has to be
+restarted.
+
+```sh
+install -o root -g root -m 755 deploy/receive.py /opt/Everchime/bin/receive.py
 ```
 
 ## QUIC and certificates

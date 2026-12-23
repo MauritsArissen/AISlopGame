@@ -88,6 +88,10 @@ pub(super) fn chord(name: &str) -> Option<&'static [Voice]> {
             V("foley/sip", 0.7, 0., 1.1),
             V("effects/impactGlass_light_000", 0.6, 0.18, 1.),
         ],
+        "coin" => &[
+            V("effects/handleCoins", 0.9, 0., 1.25),
+            V("foley/ring", 0.4, 0.3, 1.7),
+        ],
         "crows" => &[
             V("magic/feather", 0.86, 0., 0.78),
             V("foley/wraith", 0.32, 0.05, 1.5),

@@ -69,7 +69,7 @@ test('all twelve tool chains can be made, used in the field or at a station and 
   send(p,'barding',{id});assert.equal(p.barding,id)
  }
  send(p,'mount')
- assert(!p.horse&&!p.mounted&&!p.pet)
+ assert(!p.horse&&!p.mounted&&!p.helpers.length)
  realm.logout(p)
  const restored=realm.login(JSON.parse(serialize(p)),()=>{})
  for(const field of ['companion','barding','tools','deliveries','workMarks'])assert.deepEqual(restored[field],p[field])
@@ -133,7 +133,7 @@ test('observers receive cosmetic deltas and never see crafting progress, unlocks
   place(p,npc);p.inventory[product]=1;send(p,'deliver',{id:product,npc})
  }
  const first=packet().users.find(u=>u.id===p.id)
- assert(!first.workMarks&&!first.deliveries&&!first.tools&&!first.pet)
+ assert(!first.workMarks&&!first.deliveries&&!first.tools&&!first.helpers.length)
  const mask=(1<<actorFields.indexOf('companion'))|(1<<actorFields.indexOf('barding'))
  send(p,'companion',{id:'pebble'});send(p,'barding',{id:'palfrey'})
  assert.deepEqual(packet().users,[[p.id,mask,'pebble','palfrey']])

@@ -8,7 +8,7 @@ use crate::{
     game::Effect,
     net::replication::{n, s},
 };
-use glam::{Vec3, vec2, vec3};
+use glam::{Vec3, Vec3Swizzles, vec2, vec3};
 use std::f32::consts::{PI, TAU};
 
 impl Brush<'_> {
@@ -289,6 +289,152 @@ impl Brush<'_> {
                 let pale = vec3(0.7, 0.8, 0.9) * k * 0.4;
                 self.puff(body + Vec3::Y * t, 0.8, pale, 3);
                 self.motes(foot, 0.45, 2., SILVER * k * 0.8, t, 8);
+            }
+            "summon" if t < 1. => {
+                let k = fade(t);
+                match s(&m["kind"]) {
+                    "wolf" | "kin" => {
+                        // They were moonlight a moment ago.
+                        self.pillar(foot, 3.6, 0.8 * k, SILVER.lerp(SKY, 0.5) * k);
+                        self.motes(foot, 1., 2.2, SILVER * k, t, 15);
+                        self.shock(foot, 2.4 * rush(t * 1.8), SKY * k * 0.6);
+                    }
+                    "hunter" => {
+                        self.scatter(foot + Vec3::Y * 0.7, 1.8, [LEAF * 0.6, SUN * 0.7], t, 21);
+                        self.kick(foot, 0.9, t, 7);
+                    }
+                    "copy" => {
+                        // Sheets of paper that fold themselves into a person.
+                        for i in 0..21 {
+                            let u = rush(t * 1.6);
+                            let d = radial(i as f32 * 2.39996 + t * 5.) * 1.7 * (1. - u);
+                            let at = foot + d + Vec3::Y * (0.2 + 1.7 * hash(i));
+                            let lean = radial(t * 9. + i as f32) + Vec3::Y * hash(i + 4);
+                            self.petal(at, lean, (0.3, 0.12), FOAM * 0.85, k, 1.);
+                        }
+                        self.flare(body, 1.1 * pulse(t), MOON * 0.7);
+                    }
+                    kind => {
+                        // Roots let go of the ground. The older, the louder.
+                        let size = match kind {
+                            "sprout" => 0.75,
+                            "elder" => 3.4,
+                            _ => 1.7,
+                        };
+                        self.crack(foot, size * 1.2 * rush(t * 5.), LEAF, k * 0.6, 6);
+                        self.kick(foot, size, t, 13);
+                        let leaves = [LEAF * 0.55, vec3(0.62, 0.7, 0.2)];
+                        self.scatter(foot + Vec3::Y * size, size * 1.3, leaves, t, 27);
+                        for i in 0..9 {
+                            let d = radial(i as f32 * TAU / 9.) * size * 0.7;
+                            let root = foot + d;
+                            let tip = root + d * 0.35 + Vec3::Y * size * 0.7 * pulse(t);
+                            self.strip(root, tip, 0.08 * size.sqrt(), 0.01, vec3(0.24, 0.17, 0.09), false);
+                        }
+                    }
+                }
+            }
+            "dismiss" if t < 0.9 => {
+                let k = fade(t / 0.9);
+                let (light, leaves) = match s(&m["kind"]) {
+                    "copy" => (MOON, [FOAM * 0.85, SILVER * 0.7]),
+                    "wolf" | "kin" => (SKY, [SKY * 0.6, SILVER * 0.6]),
+                    _ => (LEAF, [LEAF * 0.5, vec3(0.55, 0.4, 0.16)]),
+                };
+                self.scatter(body, 1.1, leaves, t / 0.9, 19);
+                self.motes(foot, 0.7, 2., light * k * 0.8, t, 9);
+            }
+            "whip" if t < 0.45 => {
+                // A sprout’s thorny arm, much longer than it looks.
+                let from = feet + Vec3::Y * 0.8;
+                let reach = pulse((t / 0.45).powf(0.6));
+                let side = self.right * 0.3;
+                let lash = |u: f32| {
+                    let snake = side * (u * 7. + t * 20.).sin() * u;
+                    from.lerp(body, u * reach) + Vec3::Y * 0.7 * pulse(u) + snake
+                };
+                let cord: [Vec3; 11] = std::array::from_fn(|i| lash(i as f32 / 10.));
+                for (i, pair) in cord.windows(2).enumerate() {
+                    let w = 0.06 * (1.1 - i as f32 / 10.);
+                    self.strip(pair[0], pair[1], w, w * 0.9, vec3(0.2, 0.33, 0.12), false);
+                    self.gem(pair[1], self.up, 0.12, 0.025, vec3(0.6, 0.5, 0.32));
+                }
+                if t > 0.12 {
+                    let way = (self.right * 0.8 - self.up * 0.4).normalize();
+                    self.cut(body, way, 0.6, 0.06, LEAF.lerp(FOAM, 0.4), (t - 0.12) / 0.3);
+                }
+            }
+            "stomp" if t < 0.8 => {
+                let size = if s(&m["helper"]) == "elder" { 6. } else { 3.4 };
+                let k = fade(t / 0.8);
+                self.crack(feet, size * 0.9 * rush(t * 6.), LEAF * 0.7, k * 0.6, 12);
+                self.kick(feet, size * 0.55, t / 0.8, 15);
+                self.shock(feet, size * rush(t * 2.4), LEAF * k * 0.5);
+                for i in 0..11 {
+                    let d = radial(i as f32 * TAU / 11.) * size * 0.8 * rush(t * 3.);
+                    let p = self.t.point((feet + d).xz());
+                    let tip = p + Vec3::Y * 0.75 * pulse(t / 0.8) + d * 0.06;
+                    self.strip(p, tip, 0.09, 0.008, vec3(0.24, 0.17, 0.09), false);
+                }
+            }
+            "thread" if t < 0.5 => {
+                let u = (t * 4.5).min(1.);
+                let from = feet + Vec3::Y * 1.4;
+                let bow = self.up * 0.3;
+                let path = |u: f32| from.lerp(body, u) + bow * pulse(u);
+                self.trail(path, u - 0.6, u, 0.08 * fade(t * 2.), MOON);
+                forms::glint(self, path(u), 0.4, FOAM, fade(t * 2.));
+                self.sparks(body, MOON, 0.6, (t - 0.2) * 3.3, 7);
+            }
+            "over" if t < 0.6 => {
+                // Three points were full and one more came in.
+                self.motes(foot, 0.5, 1.7, SUN * pulse(t / 0.6), t, 6);
+            }
+            "broken" if t < 0.7 => {
+                // The word they were saying comes apart in the air.
+                let k = fade(t / 0.7);
+                let at = body + Vec3::Y * 0.75;
+                self.flare(at, 1.1 * fade(t * 5.), FOAM);
+                for i in 0..13 {
+                    let d = (radial(i as f32 * 2.39996) + Vec3::Y * (hash(i) - 0.3)).normalize();
+                    let p = at + d * 1.1 * rush(t * 2.4) - Vec3::Y * t * t * 1.6;
+                    let lean = d + radial(t * 11. + i as f32);
+                    self.plume(p, lean, (0.26 * k, 0.06), SKY.lerp(FOAM, hash(i + 3)), k, 1.);
+                }
+            }
+            "rewind" if t < 0.9 => {
+                // The way back, walked in one step.
+                let k = fade(t / 0.9);
+                let from = feet + Vec3::Y * 1.1;
+                let path = |u: f32| from.lerp(body, u);
+                let head = rush(t * 3.);
+                self.trail(path, head - 0.8, head, 0.3 * k, MOON * k);
+                for i in 0..6 {
+                    let at = path(i as f32 / 5.);
+                    self.shell(at, 0.45, 0.95, MOON, 0.6 * k * hash(i + 2), i);
+                }
+                let turn = [-t * 21., -t * 5.];
+                let plane = (Vec3::X * 1.3, Vec3::Z * 1.3);
+                forms::dial(self, foot + Vec3::Y * 0.12, plane, [MOON, FOAM], k, turn);
+            }
+            "blink" if t < 0.6 => {
+                let k = fade(t / 0.6);
+                self.shell(body, 1.2 * rush(t * 5.), 1.4 * rush(t * 5.), SKY, k, 3);
+                self.sparks(body, SKY.lerp(FOAM, 0.4), 1.2, t * 1.7, 13);
+            }
+            "rage" if t < 1.1 => {
+                let k = fade(t / 1.1);
+                for i in 0..3 {
+                    let u = t * 1.7 - 0.22 * i as f32;
+                    if (0.0..1.).contains(&u) {
+                        self.shock(foot, 3.6 * rush(u), BLUSH * fade(u) * 0.7);
+                    }
+                }
+                for i in 0..11 {
+                    let d = radial(i as f32 * 2.39996) * 0.7;
+                    let p = foot + d + Vec3::Y * (0.3 + 2.1 * rush(t) * hash(i + 3));
+                    self.puff(p, 0.5 * k, BLUSH.lerp(SUN, 0.25) * k, i);
+                }
             }
             "fang" if t < 0.4 => {
                 let k = fade(t / 0.4);

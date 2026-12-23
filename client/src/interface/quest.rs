@@ -81,8 +81,10 @@ impl Hud {
             self.open(g, Panel::None);
             return;
         };
-        if n.trainer == Some(g.snapshot.me.c) {
-            return self.lessons(ui, g, n);
+        match n.trainer {
+            Some(class) if class == g.snapshot.me.c => return self.lessons(ui, g, n),
+            Some(class) if g.snapshot.me.crossroads => return self.calling(ui, g, n, class),
+            _ => {}
         }
         // A long story with a long list of errands gets a longer page.
         let high = ui.rules.quests.get(&self.info).map_or(0., |q| {

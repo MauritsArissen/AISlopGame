@@ -7,6 +7,7 @@ import {dirname} from 'node:path'
 import {createHash,randomBytes} from 'node:crypto'
 import {CLASSES} from '../../shared/classes.mjs'
 import {stats} from '../../shared/content.mjs'
+import {pathsByClass} from '../../shared/spellbook.mjs'
 import {newCharacter,serialize} from '../simulation/character.mjs'
 import {modernize} from '../simulation/heritage.mjs'
 const hash=s=>createHash('sha256').update(s).digest('hex')
@@ -28,7 +29,7 @@ export class HeroStore{
  roster(username){
   return this.list.all(username).map(row=>{
    const {name,c,style,level,gear,spec,appearance:look}=modernize(JSON.parse(row.state))
-   return {name,c,style,level,gear,spec:spec===1?1:0,appearance:readAppearance(look)||appearance(c,style)}
+   return {name,c,style,level,gear,spec:spec||0,appearance:readAppearance(look)||appearance(c,style)}
   })
  }
  // A hero nobody is playing, as last saved.
@@ -60,9 +61,10 @@ export class HeroStore{
   }
   if(!m.create)return {error:'No hero found with that name.'}
   if(!Number.isInteger(m.c)||m.c<0||m.c>=CLASSES.length||![0,1].includes(m.style))return {error:'Select a class and appearance.'}
-  const token=randomBytes(24).toString('base64url'),saved=newCharacter(m.name,m.c,m.style)
-  if(m.spec!==undefined&&m.spec!==0&&m.spec!==1)return {error:'Choose a valid specialization.'}
-  if(m.spec===1){saved.spec=1;saved.hp=stats(saved).maxHp}
+  const spec=m.spec??0
+  if(!Number.isInteger(spec)||!pathsByClass[m.c][spec])return {error:'Choose a valid specialization.'}
+  const token=randomBytes(24).toString('base64url'),saved=newCharacter(m.name,m.c,m.style,spec)
+  saved.hp=stats(saved).maxHp
   if(m.appearance!=null){
    const look=readAppearance(m.appearance)
    if(!look)return {error:'Select a valid appearance.'}

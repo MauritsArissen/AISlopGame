@@ -59,6 +59,15 @@ impl Updates {
             let result = everchime_update::download(p, |a, b| {
                 let _ = tx.send(Notice::Progress(a, b));
             });
+            // The new program then fetches the art it adds or changes.
+            let result = result.and_then(|staged| {
+                staged.prepare(|a, b| {
+                    if b > 0 {
+                        let _ = tx.send(Notice::Progress(a, b));
+                    }
+                })?;
+                Ok(staged)
+            });
             let _ = tx.send(match result {
                 Ok(staged) => Notice::Ready(staged),
                 Err(e) => Notice::Failed(e.to_string()),

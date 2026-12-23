@@ -1,4 +1,5 @@
 mod ambience;
+mod boons;
 mod brush;
 mod casts;
 mod fields;
@@ -110,7 +111,7 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, rules: &Rules) {
     let p = &g.snapshot.me;
     if let Some(reticle) = g.view.reticle {
         let spell = g.view.aiming.and_then(|id| p.path(rules).spells.get(id));
-        let tint = spell.and_then(|s| rules.ability(s.k)).map(|a| a.tint);
+        let tint = spell.and_then(|s| rules.ability(s.k as usize)).map(|a| a.tint);
         let (color, heart) = if !reticle.valid {
             (vec3(1., 0.086, 0.043), vec3(1., 0.42, 0.3))
         } else {
@@ -205,12 +206,31 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, rules: &Rules) {
             }
         }
         // Our own lingering spells keep circling their victim until they end.
-        for (i, &(k, left)) in a.hexes.iter().enumerate() {
-            let Some(spell) = rules.ability(k) else {
+        let wounds = a.hexes.iter().filter(|w| !w.mark).take(3);
+        for (i, wound) in wounds.enumerate() {
+            let Some(spell) = rules.ability(wound.kind) else {
                 continue;
             };
-            let left = left - g.elapsed;
-            let c = spell.tint.light() * (left * 2.).clamp(0., 1.);
+            let left = wound.left - g.elapsed;
+            let k = (left * 2.).clamp(0., 1.);
+            let c = spell.tint.light() * k;
+            match spell.form.as_str() {
+                "moth" => {
+                    let turn = time * 2.6;
+                    let lift = Vec3::Y * (1.5 + 0.3 * (turn * 1.7).sin());
+                    let at = pos + radial(turn) * 0.95 + lift;
+                    let heart = spell.tint.heart();
+                    forms::flutter(&mut brush, at, 0.36 * k, c, heart, time);
+                    continue;
+                }
+                "kites" => {
+                    for i in 0..7 {
+                        brush.insect(pos, i, 0.95, k);
+                    }
+                    continue;
+                }
+                _ => {}
+            }
             let at = pos + Vec3::Y * (0.62 + 0.5 * i as f32);
             let spin = time * 2.4 + i as f32 * 2.;
             brush.slash(at, Vec3::X * 0.78, Vec3::Z * 0.78, 0.16, c * 0.8, spin, 2.7);
@@ -263,71 +283,22 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, rules: &Rules) {
             let at = base + Vec3::Y * 1.05;
             brush.shell(at, 0.94, 1.22, SILVER.lerp(SUN, 0.3), k * 0.62, 3);
         }
-        if !own {
+        let buffs = if own {
+            Some(&p.buffs)
+        } else {
+            g.snapshot.users.get(&a.id).map(|v| &v.buffs)
+        };
+        // Nobody else gets to see what a hidden body is up to.
+        let Some(buffs) = buffs.filter(|_| a.active() && (own || !a.unseen)) else {
             continue;
-        }
-        let has = |id: &str| p.buffs.contains_key(id);
-        if has("phoenix") || has("zenith") {
-            let at = base + Vec3::Y * 1.46 + brush.forward * 0.28;
-            brush.wing(at, 1.15, SUN * 0.8, (time * 4.8).cos() * 0.6);
-            let heart = vec3(1., 0.88, 0.56);
-            brush.embers(base, 0.6, 2.2, SUN, heart, (time * 0.7).fract(), 11);
-        }
-        if has("feather") || has("ghost") || has("tempest") {
-            for i in 0..4 {
-                let r = 0.62 + 0.08 * i as f32;
-                let at = base + Vec3::Y * (0.2 + 0.48 * i as f32);
-                let spin = time * (6. - i as f32) + i as f32 * 2.1;
-                let c = SKY.lerp(FOAM, 0.4) * 0.5;
-                brush.slash(at, Vec3::X * r, Vec3::Z * r, 0.12, c, spin, 2.2);
-            }
-        }
-        if has("tempest") {
-            for i in 0..2 {
-                let beat = (time * 7. + i as f32 * 0.5) as usize;
-                let d = radial(hash(beat + i) * TAU) * 0.6;
-                let (a, z) = (base + d + Vec3::Y * 1.9, base + d * 1.3);
-                let live = fade((time * 7. + i as f32 * 0.5).fract() * 1.6);
-                brush.bolt(a, z, 0.4, SKY, live * 0.8, beat);
-            }
-        }
-        if has("midnight") || has("longnight") {
-            for i in 0..7 {
-                let u = (time * 0.55 + hash(i)).fract();
-                let a = i as f32 * 2.39996 + time * 1.7;
-                let at = base + radial(a) * (0.75 - 0.2 * u) + Vec3::Y * 2. * u;
-                brush.puff(at, 0.42, MOON * 0.55 * pulse(u), i);
-            }
-            brush.motes(base, 0.75, 2.2, vec3(0.81, 0.76, 1.) * 0.8, time * 0.6, 9);
-        }
-        if has("skeleton") || has("masterstroke") || has("wall") || has("cloak") {
-            // Shadow clings to the boots of whoever is up to something.
-            for i in 0..9 {
-                let u = (time * 0.6 + hash(i)).fract();
-                let at = base + radial(i as f32 * 2.39996 + time * 0.9) * 0.5;
-                let ink = vec3(0.1, 0.06, 0.16);
-                brush.haze(
-                    at + Vec3::Y * (0.1 + 0.75 * u),
-                    0.42,
-                    ink,
-                    i,
-                    0.75 * pulse(u),
-                );
-            }
-        }
-        if has("seed") || has("evergreen") || has("howl") || has("hunt") {
-            for i in 0..5 {
-                let k = i as f32 * TAU * 0.2 + time;
-                let center = base + radial(k) * 0.84 + Vec3::Y * (0.89 + k.sin() * 0.28);
-                let c = if i % 2 == 0 {
-                    vec3(0.92, 0.42, 0.56)
-                } else {
-                    vec3(0.36, 0.62, 0.18)
-                };
-                let lean = radial(k + 1.6) + Vec3::Y * (k * 2.).sin() * 0.5;
-                brush.petal(center, lean, (0.22, 0.075), c, 0.95, 0.8)
-            }
-        }
+        };
+        let who = boons::Bearer {
+            base,
+            tall: a.height(rules),
+            own,
+            angle: a.angle,
+        };
+        brush.boons(&who, buffs);
     }
     for field in &g.snapshot.fields {
         if brush.light.v.len() + brush.solid.v.len() > 74_000 {

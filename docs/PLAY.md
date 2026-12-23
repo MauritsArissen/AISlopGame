@@ -1,6 +1,6 @@
-# Everchime v0.12.0
+# Everchime v0.13.0
 
-A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
+A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. `Everchime.exe` is small. On its first start it downloads the art and music, about 250 MB, and later updates only fetch what changed. The ZIP already contains everything.
 
 ## Combat attributes
 
@@ -10,7 +10,7 @@ Strength adds one physical damage per point. Two Agility add one physical damage
 
 ## Choose a realm
 
-**Play online with friends** by saving [Everchime.exe](https://mmorpg.mauritsa.nl/) to a writable personal folder and opening it. The game connects to `server.mauritsa.nl` over QUIC on UDP 8788. If UDP is blocked, it can use secure WebSockets on port 443. Look for **QUIC** or **WSS** on the login screen and below the minimap. You can also use `client/Everchime.exe` from the ZIP. If your friends are playing online, launch the EXE directly so you all enter the same realm.
+**Play online with friends** by saving [Everchime.exe](https://mmorpg.mauritsa.nl/) to a writable personal folder and opening it. A small window shows how far the first download is, and you can stop and continue it at any time. The art is kept in `%LOCALAPPDATA%\Everchime\content`, where parts that no version has used for two weeks are removed. The game connects to `server.mauritsa.nl` over QUIC on UDP 8788. If UDP is blocked, it can use secure WebSockets on port 443. Look for **QUIC** or **WSS** on the login screen and below the minimap. You can also use `client/Everchime.exe` from the ZIP. If your friends are playing online, launch the EXE directly so you all enter the same realm.
 
 **Play on this PC** by fully extracting the ZIP and double-clicking **Play Everchime.bat**. It starts the native game and a separate loopback realm with the included Node runtime. No installation is needed. Press Enter in the console or close the game to stop both. Closing the console also stops both processes. For a second client on the same PC, open a terminal in this folder and run `.\client\Everchime.exe --local PORT` with the port shown by the launcher. Create a different account for each player.
 
@@ -20,10 +20,10 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 
 1. Choose **Create an account**. Use 3–24 letters, numbers or underscores starting with a letter, and a unique password of 10–128 characters. Keep it safe. The game has no password reset or email recovery.
 2. Select your class and appearance. Pick a preset and adjust it with 24 hairstyles, 11 facial hair choices, 12 face details and separate colour palettes. Drag the preview to see the back. Pick a hero name of 3–16 letters or digits starting with a letter. Press **Enter world**. Each account holds up to eight heroes.
-3. Your tunic, trousers and shoes give no stats. Press **B** to open your bag and right-click the Initiate’s weapon to equip it. Your portrait, preview and in-world model use the gear you wear. Open **P** and click **Locate trainer** on a spell you haven't learned. Talk to your trainer with **F** to learn two more spells for free.
+3. Your tunic, trousers and shoes give no stats. Press **B** to open your bag and right-click the Initiate’s weapon to equip it. Your portrait, preview and in-world model use the gear you wear. Your first abilities are already on your bar. Open **P** and click one you haven't learned to mark your trainer on the map. From level 2 on they teach you more. Talk to them with **F**.
 4. Keeper Orrin is on your left as you enter Bell Square. Press **F**, accept his quest and walk beneath the great bell to Hunt Captain Ida at the Wolf Gate. Finish the conversation and accept her wolf hunt. Hold **1** after selecting a wolf with **Tab**. Move around trunks and buildings if they block your spell. Approach a sparkling body and right-click or press **F** to collect loot.
 5. Equip the gloves from your first quest reward with **B**. Find Nesta under the market awning for provisions, bags and vault access. Visit Tor inside Copperhand & Sons on Copper Row for equipment or smithing. You can try on gear without buying it. Hover an item to see it on your character, then select and equip it. Drag the model to rotate it.
-6. Press **O** to invite another player. Up to five heroes can travel together. Nearby party members share kill credit. Everyone collects their own loot. Move clear of red boss telegraphs. Return to your trainer at levels 2, 3, 4, 5, 7 and 8 for a new spell.
+6. Press **O** to invite another player. Up to five heroes can travel together. Nearby party members share kill credit. Everyone collects their own loot. Move clear of red boss telegraphs. Return to your trainer after every level for something new.
 
 **Lost in Bellhaven?** Press **M** and pick a name from the directory. You can also stop a [resident on an errand](0.9.1.md) with **F** or a right-click. Under **Ask for directions**, choose **My class trainer** to mark your teacher, or ask about a place on their route. Right-click on the map to clear the pin. The great bell sounds every in-game hour.
 
@@ -48,6 +48,7 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 | Left-click, F1 through F5 | Select a target, yourself or a party member |
 | Right-click an enemy, T | Start or toggle repeated basic attacks |
 | 1 through 9, 0, minus, equals | Your action bar. Hold a direct attack to repeat it. |
+| Shift and the same keys | The second bar above it |
 | Ground spell shortcut | Aim, then left-click to place it. Right-click or Escape cancels. |
 | R, H | Ride or dismount, recall to your chosen inn or Bellhaven |
 | C, B, L or J | Character, bag, quests |
@@ -60,31 +61,33 @@ The batch launcher runs a private world. Starting it on two PCs creates two inde
 
 **Taking a photo** works with the interface visible or hidden. F12 saves the 3D view as a PNG in the `Pictures/Everchime` folder under your home directory. It leaves out names, chat and the HUD. Choose High or Ultra in the graphics menu for the full window resolution. You can still move, jump, zoom and orbit with the HUD hidden. Press Escape to bring it back. The world keeps running.
 
-## Learn your spells
+## Learn your abilities
 
-Each class gathers a resource with its quick spells and spends it on the strong ones. The five diamonds above your action bar show how much you have. It drifts away when the fight is over.
+Each path has a resource of its own. Your quick abilities build it and the strong ones use it. The gauge above your action bar shows how much you have.
 
-| Class | Trainer | Resource | Paths |
-| --- | --- | --- | --- |
-| Sunwarden | Sir Auden | Radiance | **Dawnguard** protects the party. **High Noon** burns its foes. |
-| Riftweaver | Sable Starling | Starlight | **Stargazer** brings down the sky. **Timekeeper** turns wounds back. |
-| Thornkeeper | Rowan Softstep | Bloom | **Wildheart** heals with a garden. **Briar Fang** hunts with a wolf. |
-| Stormstrider | Linnet Gale | Gale | **Stormchaser** shoots on the run. **Kitekeeper** heals with kites. |
-| Shadehand | Pip Softlock | Keys | **Locksmith** strikes from behind. **Nightwatch** parries for the group. |
+| Class | Trainer | Paths |
+| --- | --- | --- |
+| Sunwarden | Sir Auden | **Dawnguard** protects the party with Holy Power. **High Noon** strikes with it. |
+| Weaver | Sable Starling | **Riftbreaker** cracks a foe open. **Cinderheart** feeds a fire that keeps burning. |
+| Thornkeeper | Rowan Softstep | **Barkhide** is a bear and a tank. **Briarcaller** fights with a growing garden. **Wildheart** heals with lilies. |
+| Fletcher | Linnet Gale | **Hornet** shoots fast and leaves stings. **Deadeye** lands one enormous shot. |
+| Shadehand | Pip Softlock | **Redhand** hides, bleeds and finishes. **Apothecary** heals with flasks and elixirs. |
 
-Open **P** for your spellbook. You start with two spells and learn eight more from your trainer. Two lessons are free at level 1. Later lessons open at levels 2, 3, 4, 5, 7 and 8 and cost three copper per level. Every spell has three paid upgrades. The first ones open at level 4. An upgrade works on all your shortcuts at once.
+Open **P** for your spellbook. You know the first abilities of every path of your class. Your trainer sells the rest, a few with every level, for four copper per level. **Learn all** buys everything you can afford. An ability finds its own place on your bar and grows stronger with your level. The [class pages](classes/README.md) list them all.
 
 A **cast bar** fills while you prepare a slow spell. Moving or a hard blow breaks it unless the spell says otherwise. A channelled spell works for as long as you hold still. A glowing key means that the moment has made this spell cheaper, faster or free.
 
-## Set up your bar
+## Set up your bars
 
-Drag spells from **P**, or food and gear from your bag, onto the twelve keys. Drag one key onto another to swap them. Right-click a key to clear it. A stack you have finished keeps its place for the next refill. Each hero saves a separate layout. **R** and **H** always stay available for your mount and Hearthstone.
+You learn more than fits on one bar. The second bar above it uses **Shift** with the same keys, and a third one stands at the right edge of the screen as soon as you put something on it.
+
+Drag abilities from **P**, or food and gear from your bag, onto any key. Drag one key onto another to swap them. Right-click a key to clear it. A stack you have finished keeps its place for the next refill. Each path remembers its own bars, and the lower row changes when you turn into a bear or fade from sight. **R** and **H** always stay available for your mount and Hearthstone. Under **Escape** you can hide the extra bars or lock your keys.
 
 ## Pick your talents
 
-Press **N**. The left tree belongs to your class and the right one to your path. From level 2 you earn one point per level, first for your path, then for your class, and so on. Left-click to spend a point and right-click to take it back for free. A row opens once you have spent enough points above it, and a line shows which talent leads to the next. A square talent asks you to choose one of two. Each tree also teaches new spells. They appear in your spellbook when you take the talent.
+Press **N**. The left tree belongs to your class and the right one to your path. From level 2 you earn one point per level, first for your path, then for your class, and so on. Left-click to spend a point and right-click to take it back for free. A row opens once you have spent enough points above it. An eight-sided talent asks you to choose one of two, and a square one adds a new ability to your spellbook.
 
-**Suggested build** spends your points for you. Click the other path at the top to switch outside combat. Each path remembers its own talents. They share your gear, shortcuts, ranks and recovery times.
+**Suggested build** spends your points for you. Click another path at the top to switch outside combat. Each path remembers its own talents and keys. They share your gear, lessons and recovery times.
 
 ## Choose a target
 

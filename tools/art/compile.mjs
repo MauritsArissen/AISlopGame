@@ -5,10 +5,11 @@ import * as tollgrave from '../../shared/world/tollgrave.mjs'
 import {door,yard} from '../../shared/world/lychgate.mjs'
 import {vaultPieces,smallBell} from './world/vault.mjs'
 import {distant} from './render/distance.mjs'
-import {readFileSync,writeFileSync,readdirSync,mkdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,readdirSync,mkdirSync,openSync,writeSync,closeSync} from 'node:fs'
 import {join,resolve,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {deflateRawSync} from 'node:zlib'
+import {availableParallelism} from 'node:os'
+import {pack,bind} from './blocks.mjs'
 import {checkArtwork} from './icons.mjs'
 import {necklace,signet} from './models/people/jewelry.mjs'
 import {luggage,arrows,carrier,fits} from './models/people/luggage.mjs'
@@ -18,6 +19,7 @@ import {costume,equipment} from './models/hero.mjs'
 import {wildlife} from './models/wild/index.mjs'
 import {breeds,flock} from '../../shared/world/livestock.mjs'
 import {neutral} from '../../shared/world/tempers.mjs'
+import {wights,shapes,callers} from '../../shared/guises.mjs'
 import {companion} from './models/company.mjs'
 import {horseBind} from './models/destrier.mjs'
 import {charger,pasture} from './models/stable.mjs'
@@ -58,7 +60,7 @@ import {details,crossing} from './world/props.mjs'
 import * as world from '../../shared/world.mjs'
 import * as rules from '../../shared/classes.mjs'
 import * as content from '../../shared/content.mjs'
-import {pathsByClass,arsenal,allowance} from '../../shared/spellbook.mjs'
+import {pathsByClass,arsenal,allowance,barSlots,rowSlots} from '../../shared/spellbook.mjs'
 import {bonuses} from '../../shared/catalog/vestments.mjs'
 import {guilds,barding} from '../../shared/catalog/guilds.mjs'
 import {actorFields} from '../../shared/protocol.mjs'
@@ -84,29 +86,25 @@ function list(id,group,make){
  listed.add(id);order.push(id)
  if(mine(group))built.set(id,make())
 }
-const packed=data=>({chunk:deflateRawSync(data,{level:6}),length:data.length})
-function put(id,make,{zip=false,group=id}={}){
- list(id,group,()=>{
-  const data=make()
-  return zip?packed(data):{chunk:data,length:0}
- })
+function put(id,make,{group=id}={}){
+ list(id,group,()=>({chunk:make()}))
 }
 const json=make=>()=>Buffer.from(JSON.stringify(make()))
 function mesh(name,make,group=name){
  list('mesh/'+name,group,()=>{
   const m=make()
   if(!m.idx.length||m.v.length%14||!m.v.every(Number.isFinite))throw Error('Bad mesh '+name)
-  return {...packed(geometry(m.v,m.idx)),triangles:m.idx.length/3,lamps:m.lamps}
+  return {chunk:geometry(m.v,m.idx),triangles:m.idx.length/3,lamps:m.lamps}
  })
 }
 const has=name=>listed.has('mesh/'+name)
 // The longest jobs come first. Nobody should wait for them at the end.
 let grid
-put('terrain',()=>grid=landGrid(),{zip:true,group:'land'})
-put('trails',trails,{zip:true})
-put('art/chart',()=>cartography(grid),{zip:true,group:'land'})
-put('art/bellhaven',localSurvey,{zip:true})
-put('item-art',json(()=>checkArtwork(content.items,rules.buffs,[...arsenal,...pathsByClass.flat(2).flatMap(p=>[p,...p.tree.flatMap(n=>n.options||[n])])])))
+put('terrain',()=>grid=landGrid(),{group:'land'})
+put('trails',trails)
+put('art/chart',()=>cartography(grid),{group:'land'})
+put('art/bellhaven',localSurvey)
+put('item-art',json(()=>checkArtwork(content.items,{...rules.buffs,...rules.marks},[...arsenal,...pathsByClass.flat(2).flatMap(p=>[p,...p.resource?[p.resource]:[],...p.spells,...p.tree.flatMap(n=>n.options||[n])])])))
 wardrobe(mesh)
 const rigs={}
 for(let i=0;i<8;i++){
@@ -158,14 +156,14 @@ function rigAnimal(id,family){
  let body
  const sculpt=()=>body??=wildlife(id,family)
  mesh(id,()=>sculpt().mesh,id)
- put('bind/'+id,json(()=>sculpt().bind),{zip:true,group:id})
+ put('bind/'+id,json(()=>sculpt().bind),{group:id})
  list('pivots/'+id,id,()=>({value:sculpt().joints}))
  animals.push(id)
  const o=guilds.find(o=>o.species===id)
  if(o)mesh('friend/'+o.friend,()=>companion([12,13,18].includes(family)?wildlife(id,family,true).mesh:sculpt().mesh,id),id)
 }
 for(const [id,[,family]] of Object.entries(world.beasts))if(!orders[id])rigAnimal(id,family)
-rigAnimal('spirit',12)
+for(const [id,[family]] of Object.entries(wights))rigAnimal(id,family)
 // Livestock shares the skeletons of the wild. A herd is seen from far off
 // more than from close by, so every kind also has a lighter skin.
 for(const [id,{family}] of Object.entries(breeds)){
@@ -175,14 +173,14 @@ for(const [id,{family}] of Object.entries(breeds)){
 mesh('horse',()=>charger())
 for(const coat of new Set(world.paddock.map(p=>p.coat)))mesh('pasture/'+coat,()=>pasture(coat))
 for(const {id} of barding)mesh('horse/'+id,()=>charger(id))
-put('bind/horse',json(()=>horseBind()),{zip:true})
+put('bind/horse',json(()=>horseBind()))
 for(const type of Object.keys(orders)){
  const a={c:4,type}
  rigs[type]=identity(a)
  mesh(type,()=>costume(a))
 }
 for(const [id,rig] of Object.entries(rigs)){
- put('bind/'+id,json(()=>bodyBind({...rig,foe:!!rig.type})),{zip:true})
+ put('bind/'+id,json(()=>bodyBind({...rig,foe:!!rig.type})))
 }
 for(const type of Object.keys(world.beasts))if(!has(type))throw Error('Missing enemy '+type)
 for(let i=0;i<4;i++)for(let lod=0;lod<2;lod++){
@@ -352,10 +350,10 @@ const anvils=[
  ...world.rooms.flatMap(r=>r.furnishings.filter(p=>p.name==='anvil').map(p=>[p.x,p.z]))
 ]
 const data={
- fauna:breeds,flock,
+ fauna:breeds,flock,wights,shapes,callers,
  paddock:world.paddock.map(({x,z,q,size,coat})=>({x,z,yaw:q*Math.PI/2,size,mesh:'pasture/'+coat})),
  districts,lights,roofs:world.roofs,bell:[bellX,bellZ],anvils,
- version:VERSION,styles,paths:pathsByClass,arsenal,allowance:Array.from({length:levelCap+1},(_,l)=>l?allowance(l):[0,0]),classes:CLASSES,
+ version:VERSION,styles,paths:pathsByClass,arsenal,marks:rules.markIds.map(key=>({key,...rules.marks[key]})),bars:[rowSlots,barSlots],allowance:Array.from({length:levelCap+1},(_,l)=>l?allowance(l):[0,0]),classes:CLASSES,
  cap:levelCap,xp:Array.from({length:levelCap+1},(_,l)=>xpFor(l)),
  slots,colors,qualities,actor_fields:actorFields,items,trades,guilds,barding,bonuses,recipes,quests,quest_drops:content.questDrops,searches:content.searches,guaranteed_drops:content.guaranteedDrops,chance_drops:content.chanceDrops,
  platforms:world.platforms.map(({t,x,z,w,d,stairs})=>{
@@ -378,26 +376,28 @@ const data={
  camps,couriers:world.couriers.map(({stops,...n})=>({...n,stops:stops.filter(([, ,wait])=>wait>=7).map(([x,z])=>[x,z])})),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}
 }
-put('rules',json(()=>data),{zip:true})
+put('rules',json(()=>data))
 const assets=join(root,'client/assets')
 for(const f of readdirSync(assets,{recursive:true}).sort()){
  if(!/\.(ogg|png)$/i.test(f)||/chimevale\.png|faces\.png/.test(f))continue
  put(f.replaceAll('\\','/'),()=>readFileSync(join(assets,f)))
 }
-const index={},chunks=[]
-let size=0,triangles=0
+const entries=[]
+let triangles=0
 for(const id of order){
- const {chunk,length,triangles:count=0}=built.get(id)
+ const {chunk,triangles:count=0}=built.get(id)
  if(!chunk)continue
- index[id]=[size,chunk.length,length]
- chunks.push(chunk);size+=chunk.length;triangles+=count
+ entries.push([id,chunk]);triangles+=count
 }
-const directory=Buffer.from(JSON.stringify(index))
-const header=Buffer.alloc(8)
-header.write('EC04')
-header.writeUInt32LE(directory.length,4)
-output=resolve(output||join(root,'target','everchime.pak'))
+const {index,parts}=bind(await pack(entries,{level:Number(process.env.EVERCHIME_ART_LEVEL)||3,
+ threads:Math.min(8,availableParallelism()-1)}))
+output=resolve(output||join(root,'target','everchime.data'))
 mkdirSync(dirname(output),{recursive:true})
-writeFileSync(output,Buffer.concat([header,directory,...chunks]))
-console.log('Compiled',chunks.length,'assets,',triangles,'mesh triangles,',(size/1048576).toFixed(2),'MiB')
+// The program carries the list alone. The file has the list and the blocks.
+writeFileSync(output.replace(/(\.\w+)?$/,'.index'),index)
+const file=openSync(output,'w')
+let size=0
+for(const part of [index,...parts])size+=writeSync(file,part)
+closeSync(file)
+console.log('Compiled',entries.length,'assets in',parts.length,'blocks,',triangles,'mesh triangles,',(size/1048576).toFixed(2),'MiB')
 }

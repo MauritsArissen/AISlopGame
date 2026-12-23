@@ -19,7 +19,7 @@ import {frontier} from './frontier.mjs'
 import {vaultItems,vaultStories,relics,questDrops as vaultDrops} from './catalog/tollgrave.mjs'
 import {inscriptions,inVault,exit as wayOut} from './world/tollgrave.mjs'
 import {vaultBeasts} from './world/mourners.mjs'
-import {CLASSES} from './classes.mjs'
+import {CLASSES,buffs} from './classes.mjs'
 import {pathFor,muster} from './spellbook.mjs'
 import {npcs,landmarks,nodes,spawns,dist,beasts,bosses} from './world.mjs'
 // Camp hints and personal loot use the same guaranteed drops. Random
@@ -276,7 +276,7 @@ export function destinations(p,q,monsters,resources){
 }
 export function stats(p){
  const cl=CLASSES[p.c],l=p.level-1,bonus=setBonus(p.gear)
- const {role}=pathFor(p),mods=p.mods||muster(p).mods
+ const {role,pool,resource}=pathFor(p),mods=p.mods||muster(p).mods
  let hp=cl.maxHp+l*18+bonus.hp,armor=cl.armor+l+bonus.armor,capacity=16
  if(role==='Tank'){hp+=40+3*l;armor+=9+l}
  else if(p.c===0){hp-=20;armor-=4}
@@ -292,6 +292,11 @@ export function stats(p){
   const buff=sustenance[effect]
   if(buff){hp+=buff.hp||0;training+=buff.power||0;armor+=buff.armor||0}
  }
- return {maxHp:Math.round(hp*(1+mods.hp/100)),armor:Math.round(armor*(1+mods.armor/100)),capacity,
-  ...derived(strength+training,agility,intellect+training,mods,p.c)}
+ // A bear carries more than a hero on two legs.
+ let vital=1
+ for(const id in p.buffs)vital*=1+(buffs[id]?.vital||0)*(p.force?.[id]?.stacks||1)
+ if(p.buffs?.bear)vital*=1+(p.gifts?.heavybones?.p||0)/100
+ return {maxHp:Math.round(hp*(1+mods.hp/100)*vital),armor:Math.round(armor*(1+mods.armor/100)),capacity,
+  maxCharge:resource&&!resource.on?resource.max+mods.charge:0,
+  ...derived(strength+training,agility,intellect+training,mods,p.c,pool)}
 }

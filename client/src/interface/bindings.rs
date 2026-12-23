@@ -1,11 +1,22 @@
+//! Where the keys are and how they get there. Three rows of twelve belong to
+//! the player, and a fourth takes the place of the first in another shape.
 use super::{hud::Hud, skin::*};
-use crate::game::{Game, actions::SLOTS};
+use crate::{
+    content::Rules,
+    game::{
+        Game,
+        actions::{HEARTH, REINS, SLOTS},
+    },
+    options::Side,
+};
 use serde_json::json;
 
-/// The labels of the bar, with the reins and the hearthstone at the end.
-pub const KEYS: [&str; SLOTS + 2] = [
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "R", "H",
-];
+pub const KEYS: [&str; SLOTS] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
+const SIDE: f32 = 40.;
+const STEP: f32 = 43.;
+/// Rows of the bar beside the screen.
+const TALL: usize = 6;
+
 pub struct Drag {
     binding: String,
     from: Option<usize>,
@@ -30,17 +41,95 @@ impl Drag {
         }
     }
 }
-
-pub fn bar_rect(ui: &Ink) -> Rect {
-    center(ui.screen.center().x, ui.screen.bottom() - 76., 763., 65.)
+/// The key that presses this place, and whether Shift goes with it.
+pub fn caption(slot: usize) -> Option<(&'static str, bool)> {
+    match slot {
+        REINS => Some(("R", false)),
+        HEARTH => Some(("H", false)),
+        _ => match slot / SLOTS {
+            0 | 3 => Some((KEYS[slot % SLOTS], false)),
+            1 => Some((KEYS[slot % SLOTS], true)),
+            _ => None,
+        },
+    }
 }
-pub fn key_rect(ui: &Ink, i: usize) -> Rect {
-    let bar = bar_rect(ui);
-    let x = bar.left() + 11. + i as f32 * 52.5 + if i >= SLOTS { 11. } else { 0. };
-    box_at(x, bar.top() + 8.5, 48., 48.)
+
+/// The bars as they stand on the screen right now.
+#[derive(Clone, Copy)]
+pub struct Bars {
+    pub main: Rect,
+    pub side: Option<Rect>,
+    second: bool,
+    shifted: bool,
+}
+impl Bars {
+    fn of(screen: Rect, g: &Game, rules: &Rules, carrying: bool) -> Self {
+        let p = &g.snapshot.me;
+        let second = g.options.second_bar;
+        let third = match g.options.third_bar {
+            Side::Always => true,
+            Side::Never => false,
+            // Carrying something shows where it could go.
+            Side::Used => carrying || (2 * SLOTS..3 * SLOTS).any(|i| !p.binding(i).is_empty()),
+        };
+        // Two rows hold the reins above the hearthstone, one row holds them
+        // next to each other.
+        let size = if second { v(586., 100.) } else { v(629., 57.) };
+        let main = Rect::from_center_size(
+            pt(screen.center().x, screen.bottom() - 43.5 - size.y * 0.5),
+            size,
+        );
+        let side = third.then(|| {
+            let size = v(2. * STEP + 14., TALL as f32 * STEP + 14.);
+            Rect::from_min_size(screen.right_bottom() - v(26., 84.) - size, size)
+        });
+        Self {
+            main,
+            side,
+            second,
+            shifted: p.shifted(rules),
+        }
+    }
+    /// The screen height above which everything else is stacked.
+    pub fn deck(&self) -> f32 {
+        self.main.top()
+    }
+    pub fn slots(&self) -> impl Iterator<Item = usize> + use<> {
+        let main = if self.shifted { 3 * SLOTS } else { 0 };
+        let second = if self.second { SLOTS } else { 0 };
+        let third = if self.side.is_some() { SLOTS } else { 0 };
+        (main..main + SLOTS)
+            .chain(SLOTS..SLOTS + second)
+            .chain(2 * SLOTS..2 * SLOTS + third)
+    }
+    pub fn key(&self, slot: usize) -> Rect {
+        let low = self.main.bottom() - 8.5 - SIDE;
+        let left = self.main.left() + 11.;
+        let at = match slot {
+            REINS if self.second => pt(left + 524., low - STEP),
+            REINS => pt(left + 524., low),
+            HEARTH if self.second => pt(left + 524., low),
+            HEARTH => pt(left + 524. + STEP, low),
+            _ => {
+                let i = slot % SLOTS;
+                match slot / SLOTS {
+                    1 => pt(left + i as f32 * STEP, low - STEP),
+                    2 => {
+                        let corner = self.side.map_or(self.main.min, |r| r.min) + v(8.5, 8.5);
+                        corner + v((i % 2) as f32, (i / 2) as f32) * STEP
+                    }
+                    _ => pt(left + i as f32 * STEP, low),
+                }
+            }
+        };
+        Rect::from_min_size(at, Vec2::splat(SIDE))
+    }
 }
 
 impl Hud {
+    pub(super) fn bars(&self, ui: &Ink, g: &Game) -> Bars {
+        Bars::of(ui.screen, g, ui.rules, self.drag_binding.is_some())
+    }
     pub fn drop_binding(&mut self, ui: &mut Ink, g: &mut Game) {
         let Some(drag) = &self.drag_binding else {
             return;
@@ -59,10 +148,11 @@ impl Hud {
             return;
         }
         ui.ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        let hovered = (0..SLOTS).find(|i| ui.under(key_rect(ui, *i).expand(3.)));
-        for i in 0..SLOTS {
+        let bars = Bars::of(ui.screen, g, ui.rules, true);
+        let hovered = bars.slots().find(|i| ui.under(bars.key(*i).expand(1.5)));
+        for i in bars.slots() {
             let active = hovered == Some(i);
-            let r = key_rect(ui, i).expand(2.);
+            let r = bars.key(i).expand(1.);
             ui.border(
                 r,
                 if active { 3. } else { 1.6 },
@@ -91,7 +181,7 @@ impl Hud {
             return;
         }
         if let Some(mouse) = ui.pointer {
-            let rect = center(mouse.x + 17., mouse.y - 18., 47., 47.);
+            let rect = center(mouse.x + 17., mouse.y - 18., 41., 41.);
             ui.p()
                 .rect_filled(rect.expand(4.), 5., Color::from_black_alpha(185));
             if let Some(item) = drag

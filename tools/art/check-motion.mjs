@@ -8,6 +8,7 @@ import {sculptBody,bodyBind} from './models/people/body.mjs'
 import {sculptHorse,horseBind} from './models/destrier.mjs'
 import {wildlife} from './models/wild/index.mjs'
 import {beasts} from '../../shared/world.mjs'
+import {wights} from '../../shared/guises.mjs'
 
 const run=(cmd,args,env={})=>{
  const result=spawnSync(cmd,args,{windowsHide:true,stdio:'inherit',env:{...process.env,...env,EVERCHIME_TEST_SILENT:'1'}})
@@ -21,11 +22,11 @@ function model(id){
   const i=n<8?n:[3,7,2,6,0,4][n-8],a=outfit({c:i%4,style:i>>2})
   return {sculpture:sculptBody(a),bind:bodyBind(a)}
  }
- return wildlife(id,id==='spirit'?12:beasts[id]?.[1])
+ return wildlife(id,wights[id]?.[0]??beasts[id]?.[1])
 }
 const requested=process.argv.slice(2).filter(s=>s!=='--strict')
 const players=['hero','armed','work'].flatMap(group=>Array.from({length:group==='armed'?14:8},(_,i)=>group+i))
-const ids=requested.length?requested:[...players,'horse','crab','hermit','fiddler','moth','couture','lanternfly','gander','wolf','boar','ram','stag','fisher','vixen','plume','lapis','vine','vespers','rootsong','hourglass','chough','whisk','widow','lanternhart','emberasp','bronzeax']
+const ids=requested.length?requested:[...players,'horse','crab','hermit','fiddler','moth','couture','lanternfly','gander','wolf','boar','ram','stag','fisher','vixen','plume','lapis','vine','vespers','rootsong','hourglass','chough','whisk','widow','lanternhart','emberasp','bronzeax',...Object.keys(wights)]
 mkdirSync('tmp',{recursive:true})
 const work=mkdtempSync(resolve('tmp/rig-check-'))
 try{

@@ -107,7 +107,7 @@ test('it takes a clear lead to turn a creature around: a tenth up close, three t
 })
 
 test('guardians hold attention, a taunt takes it at once and healing is noticed by all of them',()=>{
- const f=meadow([0,0],[1,0],[2,0]),[wall,mage,healer]=f.heroes
+ const f=meadow([0,0],[1,0],[2,2]),[wall,mage,healer]=f.heroes
  const foes=[f.mob('ogre',1.5,0),f.mob('ogre',-1.5,0)]
  f.place(mage,at(0,15));f.place(healer,at(0,14))
  for(const a of foes){a.root=1e3;wound(f,wall,a,100)}
@@ -120,24 +120,29 @@ test('guardians hold attention, a taunt takes it at once and healing is noticed 
  wall.hp-=2000
  const done=heal(f.realm,healer,wall,400,{quiet:true})
  for(const a of foes)assert(Math.abs(a.threat.get(healer.id)-done/4)<1e-6)
- // Ghostwing and the Violet Cloak shake half of it off, unless it is your job.
- for(const [c,spec,key,share] of [[3,0,'ghostwing',.5],[4,0,'cloak',.5],[4,1,'cloak',1]]){
+ // A trick shakes off half of it, all of it, or hands it to a friend.
+ for(const [c,spec,key,share] of [[1,0,'threeofyou',.5],[3,0,'playdead',undefined],[4,0,'vanish',undefined]]){
   const g=meadow([c,spec,18]),[p]=g.heroes,a=g.mob('ogre',3,0)
-  wound(g,p,a,300);const before=a.threat.get(p.id)
+  a.root=1e3;wound(g,p,a,300);const before=a.threat.get(p.id)
   g.send(p,'cast',{slot:p.kit.find(s=>s.key===key).id,target:p.id})
-  assert.equal(a.threat.get(p.id),before*share,key)
+  assert.equal(a.threat.get(p.id),share&&before*share,key)
  }
+ const g=meadow([4,0,18],[0,0,18,1]),[rogue,shield]=g.heroes,a=g.mob('ogre',2,0)
+ g.join(rogue,shield);wound(g,shield,a,1)
+ g.send(rogue,'cast',{slot:rogue.kit.find(s=>s.key==='framejob').id,target:shield.id})
+ wound(g,rogue,a,500);assert(!a.threat.get(rogue.id)&&a.threat.get(shield.id)>1000)
 })
 
 test('a wolf holds attention for a lone hero and leaves it to the guardian in a party',()=>{
  const f=meadow([2,1,8]),[p]=f.heroes,a=f.mob('ogre',12,0)
- f.send(p,'cast',{slot:p.kit.find(s=>s.key==='wolf').id,target:p.id})
- assert(p.pet);p.pet.hp=1e5
- wound(f,p,a,10);p.pet.target=a.id;f.tick(6)
- assert.equal(a.victim,p.pet.id);assert.equal(p.hp,p.maxHp);assert(p.pet.hp<1e5)
- p.pet.hp=0;f.tick(.2);assert.equal(a.victim,p.id,'it forgot the hero behind the wolf')
- const g=meadow([2,1,8],[0,0,8]),[q,wall]=g.heroes,b=g.mob('ogre',2,0),w={id:'w'+q.id}
- g.join(q,wall);wound(g,q,b,10,{by:w});assert.equal(b.threat.get(w.id),10)
+ const call=(f,p)=>{f.send(p,'cast',{slot:p.kit.find(s=>s.key==='kindredwolf').id});return p.helpers[0]}
+ const wolf=call(f,p)
+ assert(wolf);wolf.hp=1e5
+ wound(f,p,a,10);wolf.target=a.id;f.tick(6)
+ assert.equal(a.victim,wolf.id);assert.equal(p.hp,p.maxHp);assert(wolf.hp<1e5)
+ wolf.hp=0;f.tick(.2);assert.equal(a.victim,p.id,'it forgot the hero behind the wolf')
+ const g=meadow([2,1,8],[0,0,8]),[q,wall]=g.heroes,b=g.mob('ogre',2,0)
+ g.join(q,wall);const w=call(g,q);wound(g,q,b,10,{by:w});assert.equal(b.threat.get(w.id),10)
 })
 
 test('a coward runs to a friend, and a taunt or a snare keeps it where it is',()=>{

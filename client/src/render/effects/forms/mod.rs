@@ -1,5 +1,6 @@
 //! One drawing per way of casting. An ability names its form in the shared
 //! rules, so a new spell can borrow a form with another light.
+mod ember;
 mod shade;
 mod star;
 mod sun;
@@ -8,6 +9,7 @@ mod wind;
 use super::brush::*;
 use crate::content::Ability;
 use glam::Vec3;
+pub(super) use ember::flutter;
 pub(super) use shade::{glint, strike};
 pub(super) use star::dial;
 pub(super) use wind::hawk;
@@ -87,8 +89,14 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "bind" => sun::bind,
         "disc" => sun::disc,
         "standard" => sun::standard,
+        "rampart" => sun::rampart,
         "javelin" => sun::javelin,
         "kiln" => sun::kiln,
+        "fireball" => ember::fireball,
+        "flash" => ember::flash,
+        "blast" => ember::blast,
+        "fan" => ember::fan,
+        "moth" => ember::moth,
         "bolt" => star::bolt,
         "sigil" => star::sigil,
         "unwind" => star::unwind,
@@ -96,11 +104,9 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "thread" => star::thread,
         "clock" => star::clock,
         "blink" => star::blink,
-        "starfall" => star::starfall,
         "chorus" => star::chorus,
         "ripple" => star::ripple,
         "horizon" => star::horizon,
-        "well" => star::well,
         "beam" => star::beam,
         "meteor" => star::meteor,
         "lash" => thorn::lash,
@@ -110,13 +116,19 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "harvest" => thorn::harvest,
         "briarbed" => thorn::briarbed,
         "vines" => thorn::vines,
+        "swarm" => thorn::swarm,
+        "roots" => thorn::roots,
+        "maw" => thorn::maw,
+        "bouquet" => thorn::bouquet,
+        "balm" => thorn::balm,
+        "wrap" => shade::wrap,
         "grove" => thorn::grove,
         "petals" => thorn::petals,
         "claws" => thorn::claws,
         "howl" => thorn::howl,
         "arrow" => wind::arrow,
         "pierce" => wind::pierce,
-        "kite" => wind::kite,
+        "crane" => wind::crane,
         "fork" => wind::fork,
         "gale" => wind::gale,
         "wing" => wind::wing,
@@ -126,10 +138,9 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "evade" => wind::evade,
         "arrowrain" => wind::arrowrain,
         "whirl" => wind::whirl,
-        "tempest" => wind::tempest,
-        "kites" => wind::kites,
         "gust" => wind::gust,
         "mine" => wind::mine,
+        "nest" => wind::nest,
         "slash" => shade::slash,
         "backstab" => shade::backstab,
         "cross" => shade::cross,
@@ -137,12 +148,10 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "sever" => shade::sever,
         "guard" => shade::guard,
         "flurry" => shade::flurry,
-        "hook" => shade::hook,
-        "crows" => shade::crows,
         "vanish" => shade::vanish,
-        "wall" => shade::wall,
         "edge" => shade::edge,
-        "caltrops" => shade::caltrops,
+        "bar" => shade::bar,
+        "coin" => shade::coin,
         "clang" => shade::clang,
         "smoke" => shade::smoke,
         "vial" => shade::vial,

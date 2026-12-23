@@ -60,9 +60,19 @@ export function move(o,dx,dz,feet){
 // Talents and temporary effects set the pace. The strongest quickening wins,
 // and the realm sends the result so prediction never has to guess.
 export const pace=p=>{
- let quick=0
- for(const id in p.buffs)quick=Math.max(quick,buffs[id]?.speed||0)
- return (1+(p.mods?.speed||0)/100+quick)*(p.buffs?.chill?.75:1)*(p.swift||1)
+ let quick=0,free=false,slow=1
+ for(const id in p.buffs){
+  const kind=buffs[id],force=p.force?.[id]
+  if(!kind)continue
+  if(kind.still)return 0
+  if(kind.free)free=true
+  // Hooves need open sky.
+  if(kind.shape!=='stag'||!p.delve)quick=Math.max(quick,force?.speed??kind.speed??0)
+  slow*=1-(force?.slow??kind.slow??0)
+  if(kind.fade&&!p.gifts?.softsoles)slow*=.82
+ }
+ if(p.buffs?.chill)slow*=.75
+ return (1+(p.mods?.speed||0)/100+quick)*(free?1:slow)*(p.swift||1)
 }
 // Walking backwards is slower than running. The client predicts the same.
 export const backpedal=.643

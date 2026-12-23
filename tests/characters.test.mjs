@@ -8,6 +8,7 @@ import {fixture} from './fixture.mjs'
 import {HeroStore} from '../server/storage/heroes.mjs'
 import {attach,xp,serialize} from '../server/simulation/character.mjs'
 import {CLASSES,levelCap,qualities,xpFor} from '../shared/classes.mjs'
+import {pathFor} from '../shared/spellbook.mjs'
 import {exchange} from '../server/simulation/inventory.mjs'
 import {items} from '../shared/content.mjs'
 import {start,bridges,solid,water,height,foothold,dist,river,buildings,steep} from '../shared/world.mjs'
@@ -74,28 +75,27 @@ test('ability, item, rescue and death cooldowns count down offline',()=>{
  Object.assign(p,{tonic:12,food:4,home:80,rescue:39,dead:3,cd:[0,5,0,9,36],used:[0,1,0,2,1]})
  const saved=JSON.parse(serialize(p,10000))
  const q=attach(saved,'id',()=>{},12000)
- assert.deepEqual(q.cd,[0,3,0,7,34,...Array(8).fill(0)]);assert.deepEqual(q.used.slice(0,5),[0,1,0,2,1])
+ assert.deepEqual(q.cd,[0,3,0,7,34,...Array(p.kit.length-5).fill(0)]);assert.deepEqual(q.used.slice(0,5),[0,1,0,2,1])
  assert.deepEqual([q.tonic,q.food,q.home,q.rescue,q.dead],[10,2,78,37,1])
  const later=attach(saved,'id',()=>{},200000)
- assert.equal(later.home,0);assert.deepEqual(later.cd,Array(13).fill(0));assert(!later.used.some(Boolean))
+ assert.equal(later.home,0);assert(later.cd.length===p.kit.length&&!later.cd.some(Boolean));assert(!later.used.some(Boolean))
 })
 
 test('experience crosses levels once, talent points cannot exceed level or rank cap',()=>{
  const {add,send}=fixture(),p=add()
  assert.equal(p.hp,p.maxHp);assert.equal(p.energy,p.maxMana)
- send(p,'talent',{id:11})
+ const [a,b]=[0,1].map(side=>pathFor(p).tree.find(n=>n.side===side&&!n.y&&n.max===2).id)
+ send(p,'talent',{id:b})
  assert(!p.talents.some(Boolean))
  xp(p,xpFor(1)+xpFor(2)+25)
  assert.equal(p.level,3);assert.equal(p.xp,25)
  // One point for the class, one for the specialization.
- const armor=p.armor,hp=p.maxHp
- for(let i=0;i<4;i++){send(p,'talent',{id:0});send(p,'talent',{id:11})}
- assert.equal(p.talents[0],1);assert.equal(p.talents[11],1)
- assert(p.maxHp>hp&&p.armor===armor)
+ for(let i=0;i<4;i++){send(p,'talent',{id:a});send(p,'talent',{id:b})}
+ assert.equal(p.talents[a],1);assert.equal(p.talents[b],1)
  xp(p,10000000);xp(p,900)
  assert.equal(p.level,levelCap);assert.equal(p.xp,0)
- for(let i=0;i<10;i++)send(p,'talent',{id:0})
- assert.equal(p.talents[0],2)
+ for(let i=0;i<10;i++)send(p,'talent',{id:a})
+ assert.equal(p.talents[a],2)
  assert.deepEqual([...new Set(Object.values(items).map(i=>i.q))].sort(),qualities.map((q,i)=>i))
 })
 

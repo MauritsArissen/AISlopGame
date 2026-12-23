@@ -201,7 +201,7 @@ class Deployment(unittest.TestCase):
             self.assertTrue(receive.UPLOAD.fullmatch(good))
         for bad in [f"upload 1.2.3 everchime.exe {digest} 5", f"upload 1.2.3 ../Everchime.exe {digest} 5",
                     f"upload 1.2.3 Everchime.exe {digest} 0", f"upload 1.2.3 Everchime.exe {digest} 05",
-                    f"upload 1.2.3 Everchime.exe {digest} 1234567890", f"upload 1.2.3 Everchime.exe {digest}",
+                    f"upload 1.2.3 Everchime.exe {digest} 12345678901", f"upload 1.2.3 Everchime.exe {digest}",
                     f"upload v1.2.3 Everchime.exe {digest} 5", f"upload 1.2.3 manifest.json {digest} 5",
                     f"upload 1.2.3 Everchime.exe {digest} 5\n"]:
             self.assertFalse(receive.UPLOAD.fullmatch(bad), bad)

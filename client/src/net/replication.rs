@@ -62,9 +62,24 @@ impl Casting {
     }
 }
 /// What the moment changed about one spell: its price, whether it needs no
-/// cast time, is ready at once, finds any foe and can be cast on the move.
+/// cast time, is ready at once, finds any foe, can be cast on the move and
+/// how far it reaches.
 #[derive(Deserialize, Clone, Copy, Debug, Default)]
-pub struct Offer(pub f32, pub u32, pub bool, pub bool, pub bool, pub bool);
+pub struct Offer(
+    pub f32,
+    pub f32,
+    pub bool,
+    pub bool,
+    pub bool,
+    pub bool,
+    pub f32,
+);
+/// The talents a hero left on a path they are not walking now.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Build {
+    pub talents: Vec<u32>,
+}
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Anchor {
     pub x: f32,
@@ -157,7 +172,7 @@ pub struct Hero {
     pub anchor: Option<Anchor>,
     pub casting: Option<Casting>,
     pub offers: BTreeMap<usize, Offer>,
-    pub stacks: BTreeMap<String, u32>,
+    pub stacks: BTreeMap<String, f32>,
     pub book: Vec<Lesson>,
     pub used: Vec<u32>,
     pub pace: f32,
@@ -200,11 +215,12 @@ pub struct Hero {
     pub inventory: Bag,
     pub bank: Bag,
     pub learned: Vec<usize>,
-    pub ranks: [usize; 10],
-    pub reserve_talents: Vec<u32>,
+    pub builds: BTreeMap<String, Build>,
+    /// Their old trade is gone. They may choose another one, once.
+    pub crossroads: bool,
     pub loot: BTreeMap<String, Parcel>,
     pub talents: Vec<u32>,
-    pub bar: [String; 12],
+    pub bar: Vec<String>,
     pub skills: Bag,
     pub tools: Gear,
     pub work_marks: Bag,
@@ -216,7 +232,8 @@ pub struct Hero {
     pub gcd: f32,
     pub barrier: f32,
     pub guard: f32,
-    pub charge: u32,
+    pub charge: f32,
+    pub max_charge: f32,
     pub jump: f32,
     pub lift: f32,
     pub vy: f32,
@@ -285,7 +302,7 @@ pub struct Peer {
     pub fed: f32,
     pub casting: Option<Casting>,
     pub guard: f32,
-    pub pet: Option<Pet>,
+    pub helpers: Vec<Helper>,
     /// The copy of the vault they are in, or zero for the world above.
     pub delve: u32,
 }
@@ -303,15 +320,58 @@ impl Peer {
         }
     }
 }
+/// Somebody or something that fights at a hero's side: who and what, where,
+/// which way, health and how much it had, whether it walks and the seconds it
+/// will stay. Zero stays for good.
 #[derive(Deserialize, Clone, Debug, Default)]
-#[serde(default)]
-pub struct Pet {
-    pub id: String,
-    pub x: f32,
-    pub z: f32,
-    pub angle: f32,
-    pub hp: f32,
-    pub walk: bool,
+pub struct Helper(
+    pub String,
+    pub String,
+    pub f32,
+    pub f32,
+    pub f32,
+    pub f32,
+    pub f32,
+    pub u8,
+    pub f32,
+);
+impl Helper {
+    pub fn pos(&self) -> Vec2 {
+        vec2(self.2, self.3)
+    }
+}
+/// A lingering wound or a mark: which one, the seconds left and how many.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Wound {
+    /// Place in the arsenal, or in the list of marks.
+    pub kind: usize,
+    pub mark: bool,
+    pub left: f32,
+    pub n: f32,
+}
+impl Wound {
+    fn list(v: &Value, marks: bool) -> Vec<Self> {
+        let read = |row: &Value| {
+            let k = row[0].as_i64().unwrap_or_default();
+            Self {
+                kind: if k < 0 { -1 - k } else { k } as usize,
+                mark: marks || k < 0,
+                left: n(&row[1]),
+                n: n(&row[2]),
+            }
+        };
+        list(v).iter().map(read).collect()
+    }
+    /// Its picture, its name and what it does.
+    pub fn show<'a>(&self, rules: &'a Rules) -> Option<(&'a str, usize, &'a str, &'a str)> {
+        if self.mark {
+            let m = rules.marks.get(self.kind)?;
+            Some((&m.sheet, m.icon, &m.name, &m.note))
+        } else {
+            let a = rules.ability(self.kind)?;
+            Some((&a.sheet, a.icon, &a.name, "Yours. It keeps working until the time runs out."))
+        }
+    }
 }
 #[derive(Deserialize, Clone, Debug, Default)]
 #[serde(default)]
@@ -374,8 +434,10 @@ pub struct Foe {
     pub cast: Option<Danger>,
     pub rooted: bool,
     pub stunned: bool,
-    /// Our own lingering spells on it, with the seconds they have left.
-    pub hexes: Vec<(usize, f32)>,
+    /// Our own lingering spells on it.
+    pub hexes: Vec<Wound>,
+    /// What everybody can see on it, whoever put it there.
+    pub marks: Vec<Wound>,
     pub slowed: bool,
     pub weakened: bool,
     /// Nothing can harm it for now.
@@ -411,16 +473,14 @@ impl Foe {
             cast: serde_json::from_value(v[8].clone())?,
             rooted: v[9] == true,
             stunned: v[10] == true,
-            hexes: match v.get(11) {
-                Some(hexes) => serde_json::from_value(hexes.clone())?,
-                None => vec![],
-            },
+            hexes: Wound::list(&v[11], false),
+            marks: Wound::list(&v[14], true),
             slowed: n(&v[12]) as u32 & 1 != 0,
             weakened: n(&v[12]) as u32 & 2 != 0,
             immune: n(&v[12]) as u32 & 4 != 0,
             fleeing: n(&v[12]) as u32 & 8 != 0,
             evading: n(&v[12]) as u32 & 16 != 0,
-            threat: v.get(13).map(n),
+            threat: v[13].as_f64().map(|n| n as f32),
         })
     }
 }
@@ -434,6 +494,9 @@ pub struct Field {
     /// How long it lasts from beginning to end.
     pub span: f32,
     pub until: f32,
+    /// A strip instead of a circle: which way it runs, how long and how wide.
+    #[serde(default)]
+    pub line: Option<[f32; 4]>,
 }
 #[derive(Default)]
 pub struct Snapshot {

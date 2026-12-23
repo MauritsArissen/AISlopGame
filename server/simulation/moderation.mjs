@@ -10,6 +10,7 @@ import {normalize} from './loadout.mjs'
 import {relocate} from './movement.mjs'
 import {add,take} from './inventory.mjs'
 import {hit} from './impact.mjs'
+import {shed} from './buffs.mjs'
 import {creature} from './visibility.mjs'
 import {descend} from './delve.mjs'
 
@@ -135,7 +136,7 @@ const list={
   let t=online(realm,/^me$/i.test(name||'')?p.name:name)
   const username=t?.account??account({store},name)
   t??=store.saved(name)
-  p.send({t:'dossier',name:t.name,account:username,online:realm.players.has(t.id),level:t.level,c:t.c,spec:t.spec===1?1:0,coins:t.coins,
+  p.send({t:'dossier',name:t.name,account:username,online:realm.players.has(t.id),level:t.level,c:t.c,spec:t.spec||0,coins:t.coins,
    capacity:t.capacity||0,inventory:t.inventory,gear:t.gear,bank:t.bank||{}})
  }],
  money:['Set copper. +50 and -50 change it',['player','copper'],({realm,p},[name,n])=>{
@@ -156,7 +157,7 @@ const list={
  heal:['Restore a hero, also after death',['player?'],({realm,p},[name])=>{
   const t=hero(realm,p,name,true)
   Object.assign(t,{hp:t.maxHp,energy:t.maxMana,dead:0,gcd:0,combat:0,cd:t.cd.map(()=>0),used:t.used.map(()=>0),home:0,rescue:0,waypoint:0,tonic:0,food:0})
-  for(const id of ['bleed','silence','chill'])delete t.buffs[id]
+  shed(t,'bleed','silence','chill')
   realm.fx('heal',p,t,{n:t.maxHp})
   return t.name+' is whole again.'
  }],

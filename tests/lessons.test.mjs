@@ -3,36 +3,36 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
 import {npcs,nodes} from '../shared/world.mjs'
-import {pathsByClass,startingBar} from '../shared/spellbook.mjs'
+import {pathsByClass} from '../shared/spellbook.mjs'
 import {items,quests,destinations} from '../shared/content.mjs'
 import {attach,newCharacter,serialize} from '../server/simulation/character.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 
-test('the first two spells are free. All further learning needs the correct trainer, level and fee',()=>{
- for(const [c,[{spells}]] of pathsByClass.entries()){
+test('a young hero starts with a few spells. All further learning needs the correct trainer, level and fee',()=>{
+ for(const [c,[{spells,lessons}]] of pathsByClass.entries()){
   const {add,place,send,realm}=fixture(),p=add('Reed',c)
   const npc=npcs.find(n=>n.trainer===c).id
   const wrong=npcs.find(n=>n.trainer===(c+1)%5).id
   const learn=(id,teacher=npc)=>send(p,'learn',{npc:teacher,id})
-  assert.deepEqual(p.bar,startingBar());assert.deepEqual(p.learned,[0,1])
-  send(p,'bind',{slot:2,action:'s:6'})
-  send(p,'cast',{slot:6,x:p.x,z:p.z})
-  assert.equal(p.bar[2],'');assert(!p.gcd);assert.equal(realm.pulses.length,0)
-  place(p,{x:60,z:60});learn(6)
-  place(p,wrong);learn(6,wrong)
-  place(p,npc);p.combat=4;learn(6);p.combat=0
-  p.level=2;for(const id of [6,-1,10,11,{},'2',null,2.1])learn(id);p.level=1
-  assert.deepEqual(p.learned,[0,1])
-  learn(3);learn(2);learn(2)
-  assert.deepEqual(p.learned,[0,1,2,3]);assert.equal(p.coins,24,'the first four are free')
-  assert.deepEqual(p.bar,startingBar())
-  send(p,'bind',{slot:4,action:'s:3'})
-  p.level=9;p.coins=0;learn(9);assert(!p.learned.includes(9))
-  p.coins=500
-  for(let id=2;id<10;id++){learn(id);learn(id)}
-  assert.equal(p.coins,500-spells.slice(0,10).reduce((n,s)=>n+s.ranks[0].price,0))
+  const own=spells.slice(0,lessons).filter(s=>!s.hidden),first=own.filter(s=>s.level===1),later=own.filter(s=>s.level>1&&!p.learned.includes(s.id)).sort((a,b)=>a.level-b.level)
+  assert(first.length>=2&&first.every(s=>p.learned.includes(s.id)));const start=p.learned.slice()
+  const next=later[0],far=later.find(s=>s.level>5&&!s.passive)
+  send(p,'bind',{slot:2,action:'s:'+far.id})
+  send(p,'cast',{slot:far.id,x:p.x,z:p.z,target:p.id})
+  assert.notEqual(p.bar[2],'s:'+far.id);assert(!p.gcd);assert.equal(realm.pulses.length,0)
+  p.level=next.level;p.coins=5000
+  place(p,{x:60,z:60});learn(next.id)
+  place(p,wrong);learn(next.id,wrong)
+  place(p,npc);p.combat=4;learn(next.id);p.combat=0
+  for(const id of [far.id,-1,lessons,lessons+1,{},'2',null,2.1])learn(id)
+  assert.deepEqual(p.learned,start);assert.equal(p.coins,5000)
+  p.level=18;p.coins=0;learn(far.id);assert(!p.learned.includes(far.id))
+  p.coins=5000
+  let paid=0
+  for(const s of later){learn(s.id);learn(s.id);paid+=s.price;assert(s.passive||p.bar.includes('s:'+s.id)||!p.bar.slice(0,36).includes(''),s.name+' finds a key')}
+  assert.equal(p.coins,5000-paid);assert(paid>0)
   const saved=attach(JSON.parse(serialize(p)),'new',()=>{})
-  assert.deepEqual(saved.learned,spells.slice(0,10).map(s=>s.id));assert.equal(saved.bar[4],'s:3')
+  assert.deepEqual(saved.learned,p.learned);assert.deepEqual(saved.bar,p.bar)
  }
 })
 test('personal loot enforces distance, ownership, death generation and expiry. Quest items use no slots',()=>{

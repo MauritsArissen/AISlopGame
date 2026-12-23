@@ -18,7 +18,7 @@ test('observer cells preserve the exact view, personal wounds and spawn order on
    const expected=realm.mobs.filter(a=>dist(a,p)<58)
    assert.deepEqual(state.monsters.map(m=>m[0]),expected.map(a=>a.id))
    for(let j=0;j<expected.length;j++){
-     const own=expected[j].hexes.filter(h=>h.p===p).map(h=>[h.k,h.left])
+     const own=expected[j].hexes.filter(h=>h.p===p).map(h=>[h.k,h.left,1])
      assert.deepEqual(state.monsters[j][11],own.length?own:undefined)
     }
    compare++
@@ -29,7 +29,7 @@ test('observer cells preserve the exact view, personal wounds and spawn order on
    const at=frame?{x:bounds.west+next()*width,z:bounds.north+next()*depth}:{x:samples[i%8],z:rows[i>>3]}
    place(p,at)
    const {hexes}=edges[i%3]
-   if(!hexes.some(h=>h.p===p))hexes.push({p,key:'thorns',k:3,left:1+i%3,next:9,mult:0})
+   if(!hexes.some(h=>h.p===p))hexes.push({p,key:'nettlearrow',k:3,n:1,left:1+i%3,next:9,mult:0})
   })
   place(players[0],{x:0,z:0})
   realm.broadcast()
@@ -55,11 +55,11 @@ test('unobserved creatures sleep while corpses, cooldowns and debuffs keep ticki
  const {tick,add,mob,place}=fixture(),p=add()
  const {x,z}=field,a=mob('wolf',x,z),b=mob('boar',x,z-3)
  place(p,{x:x+415,z})
- a.stun=.85;a.hexes.push({p,key:'thorns',k:3,left:.7,next:9,mult:.1});a.slow=.4;a.weak=.4
+ a.stun=.85;a.hexes.push({p,key:'nettlearrow',k:3,n:1,left:.7,next:9,mult:.1});a.marks.set('clipped',{n:1,slow:50,left:.4})
  b.hp=0;b.recover=.5
  p.loot[b.id]={serial:7}
  tick(7)
- assert(!a.walk&&!a.hexes.length&&!(a.slow>0)&&!(a.weak>0)&&!a.stun&&!a.cd)
+ assert(!a.walk&&!a.hexes.length&&!a.marks.size&&!a.stun&&!a.cd)
  assert.equal(a.z,z)
  assert.equal(b.hp,b.maxHp)
  assert(!p.loot[b.id])

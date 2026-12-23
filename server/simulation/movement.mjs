@@ -32,7 +32,11 @@ function advance(p,dx,dz,dt,angle){
  const x=p.x,z=p.z,altitude=height(x,z)+p.lift
  const feet=raised?altitude:undefined
  const end=move(p,dx*step,dz*step,feet)
- if(p.c===3&&!p.mounted&&Math.hypot(p.x-x,p.z-z)>.002)p.stride=.24
+ if(Math.hypot(p.x-x,p.z-z)>.002){
+  p.stride=.24
+  // The dead do not walk.
+  if(p.buffs.playdead)delete p.buffs.playdead
+ }
  const projected=p.jump?altitude:end??altitude
  const clearance=projected-height(p.x,p.z)
  if(raised||clearance>Math.hypot(p.x-x,p.z-z)*maxGrade+.00001){
@@ -94,8 +98,8 @@ export function simulate(p,dt){
 }
 // Set a hero down somewhere else. Nothing they were doing comes along.
 export function relocate(p,{x,z,angle=p.angle,lift=0}){
- Object.assign(p,{x,z,angle,gather:null,casting:null,mounted:false,anchor:null,pet:null})
- delete p.buffs.borrowed
+ Object.assign(p,{x,z,angle,gather:null,casting:null,mounted:false,anchor:null,helpers:[]})
+ delete p.buffs.afterimage
  teleport(p)
  p.lift=lift
 }

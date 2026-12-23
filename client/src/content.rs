@@ -14,18 +14,61 @@ pub type Zone = (String, f32, f32, String);
 #[serde(rename_all = "camelCase")]
 pub struct Class {
     pub name: String,
-    pub role: String,
     pub weapon: String,
     pub color: String,
     pub intro: String,
-    pub resource: Resource,
 }
-/// What a class builds with its small spells and spends on its large ones.
+/// What every ability is paid with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pool {
+    Mana,
+    Focus,
+    Energy,
+}
+impl Pool {
+    pub fn name(self) -> &'static str {
+        match self {
+            Pool::Mana => "mana",
+            Pool::Focus => "Focus",
+            Pool::Energy => "Energy",
+        }
+    }
+}
+/// How a path shows what it has gathered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gauge {
+    /// One small picture for each.
+    Pips,
+    /// A bar that fills.
+    Bar,
+    /// A bar without an end. The number is what counts.
+    Heat,
+}
+/// What a path builds with its small abilities and spends on its large ones.
 #[derive(Debug, Deserialize)]
 pub struct Resource {
     pub name: String,
+    pub one: String,
+    pub sheet: String,
+    pub icon: usize,
     pub tint: Tint,
+    pub note: String,
+    pub style: Gauge,
     pub max: u32,
+    /// The mark on the enemy that counts for it. Empty when it is ours.
+    #[serde(default)]
+    pub on: String,
+}
+/// Something a hero left on an enemy for everybody to see.
+#[derive(Debug, Deserialize)]
+pub struct Mark {
+    pub key: String,
+    pub name: String,
+    pub sheet: String,
+    pub icon: usize,
+    pub note: String,
 }
 /// The light an ability is painted with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -40,6 +83,8 @@ pub enum Tint {
     Blush,
     Sky,
     Rose,
+    Violet,
+    Lime,
 }
 /// How the body performs an ability.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -267,22 +312,23 @@ pub struct Specialization {
     pub note: String,
     pub sheet: String,
     pub icon: usize,
+    pub pool: Pool,
+    pub resource: Option<Resource>,
+    /// Everything before this place in the book has a lesson. The rest comes
+    /// from talents.
+    pub lessons: usize,
+    /// How many of those every path of the class shares.
+    pub shared: usize,
     pub spells: Vec<Spell>,
     pub tree: Vec<Talent>,
-}
-#[derive(Deserialize)]
-pub struct SpellRank {
-    pub text: String,
-    pub level: u32,
-    pub price: u32,
-    pub label: String,
-    pub benefit: String,
+    /// Where the path likes to have its abilities.
+    pub bar: Vec<String>,
 }
 #[derive(Deserialize)]
 pub struct Spell {
-    pub ranks: [SpellRank; 4],
     pub id: usize,
-    pub k: usize,
+    /// Place in the arsenal. Nobody performs what is always on.
+    pub k: i32,
     pub key: String,
     pub name: String,
     pub sheet: String,
@@ -296,15 +342,27 @@ pub struct Spell {
     pub range: f32,
     pub radius: f32,
     pub charges: u32,
-    pub gain: u32,
-    pub spend: u32,
+    pub gain: f32,
+    pub spend: f32,
     pub below: f32,
     pub mobile: f32,
     pub reflex: bool,
     pub hushproof: bool,
     pub all: bool,
+    /// Always on. It has no key.
+    pub passive: bool,
+    /// Only outside a fight.
+    pub calm: bool,
+    /// Another lesson takes its place in this path.
+    #[serde(default)]
+    pub hidden: bool,
+    /// "fade" asks for a hero nobody can see.
+    pub needs: String,
+    /// "bear" only works in that shape, "any" works in every shape.
+    pub form: String,
     pub aim: String,
     pub level: u32,
+    pub price: u32,
     /// The node that grants this spell. Lessons have none.
     pub talent: Option<usize>,
 }
@@ -330,7 +388,7 @@ pub struct Lesson(
     pub f32,
     pub f32,
     pub u32,
-    pub u32,
+    pub f32,
     pub f32,
     pub Vec<String>,
 );
@@ -356,7 +414,7 @@ impl Lesson {
     pub fn charges(&self) -> u32 {
         self.6.max(1)
     }
-    pub fn spend(&self) -> u32 {
+    pub fn spend(&self) -> f32 {
         self.7
     }
 }
@@ -386,6 +444,8 @@ impl Spell {
         let label = match self.aim.as_str() {
             "ground" => "Ground",
             "ally" => "Friend",
+            "either" => "Friend or enemy",
+            "fallen" => "Fallen friend",
             "self" => "Self",
             _ => "Enemy",
         };
@@ -398,16 +458,28 @@ impl Spell {
         }
         text
     }
-    /// Cost, cast time and recovery in one line, as on the tooltip.
-    pub fn terms(&self, own: &Lesson, resource: &str) -> String {
+    /// Cost, cast time and recovery in one line, as on the tooltip. Mana is
+    /// a share of what the hero has, and stays one until somebody is asked.
+    pub fn terms(&self, own: &Lesson, path: &Specialization, most: f32) -> String {
+        if self.passive {
+            return "Always on".into();
+        }
         let mut parts = vec![];
-        if self.all {
-            parts.push(format!("Spends all {resource}"))
-        } else if own.spend() > 0 {
-            parts.push(format!("{} {resource}", own.spend()))
+        if let Some(resource) = path.resource.as_ref().filter(|_| own.spend() > 0.) {
+            parts.push(if self.all {
+                format!("Spends all {}", resource.name)
+            } else if own.spend() == 1. {
+                format!("1 {}", resource.one)
+            } else {
+                format!("{} {}", tidy(own.spend()), resource.name)
+            })
         }
         if own.cost() > 0. {
-            parts.push(format!("{} mana", tidy(own.cost())))
+            parts.push(match path.pool {
+                Pool::Mana if most > 0. => format!("{:.0} mana", own.cost() * most / 100.),
+                Pool::Mana => format!("{}% mana", tidy(own.cost())),
+                pool => format!("{} {}", tidy(own.cost()), pool.name()),
+            })
         }
         parts.push(if own.channel() > 0. {
             format!("{}s channel", tidy(own.channel()))
@@ -416,7 +488,9 @@ impl Spell {
         } else {
             "Instant".into()
         });
-        if own.cd() > 0. {
+        if own.cd() >= 90. {
+            parts.push(format!("{} min recovery", tidy(own.cd() / 60.)))
+        } else if own.cd() > 0. {
             parts.push(format!("{}s recovery", tidy(own.cd())))
         }
         if own.charges() > 1 {
@@ -424,11 +498,14 @@ impl Spell {
         }
         parts.join("  ·  ")
     }
-    pub fn rank(&self, rank: usize) -> &SpellRank {
-        &self.ranks[rank.clamp(1, 4) - 1]
-    }
-    pub fn title(&self, rank: usize) -> String {
-        format!("{}  {}", self.name, self.rank(rank).label)
+    /// When it can be pressed at all, for the last line of the tooltip.
+    pub fn demand(&self) -> Option<&'static str> {
+        match (self.form.as_str(), self.needs.as_str(), self.calm) {
+            ("bear", ..) => Some("Only as a bear."),
+            (_, "fade", _) => Some("Only while nobody can see you."),
+            (.., true) => Some("Only outside a fight."),
+            _ => None,
+        }
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
@@ -439,14 +516,13 @@ pub enum NodeKind {
     Choice,
 }
 /// One place in a talent tree. The class half is side 0, the
-/// specialization half side 1. Lines run to the nodes in `from`.
+/// specialization half side 1. A row opens once enough points lie above it.
 #[derive(Deserialize)]
 pub struct Talent {
     pub id: usize,
     pub side: usize,
     pub x: usize,
     pub y: usize,
-    pub from: Vec<usize>,
     pub gate: u32,
     pub max: u32,
     pub kind: NodeKind,
@@ -501,11 +577,11 @@ impl Specialization {
         node.gate
             .saturating_sub(above.map(|n| n.spent(ranks)).sum())
     }
-    pub fn linked(&self, ranks: &[u32], node: &Talent) -> bool {
-        node.from.is_empty() || node.from.iter().any(|&id| self.tree[id].filled(ranks))
-    }
     pub fn open(&self, ranks: &[u32], node: &Talent) -> bool {
-        self.missing(ranks, node) == 0 && self.linked(ranks, node)
+        self.missing(ranks, node) == 0
+    }
+    pub fn spell(&self, key: &str) -> Option<&Spell> {
+        self.spells.iter().find(|s| s.key == key)
     }
 }
 #[derive(Deserialize)]
@@ -660,13 +736,22 @@ pub struct Stock {
 pub struct Rules {
     pub paddock: Vec<StableHorse>,
     pub fauna: HashMap<String, Breed>,
+    /// Shapes and helpers: family, size and height before that.
+    pub wights: HashMap<String, (u32, f32, f32)>,
+    /// The body that goes with a buff.
+    pub shapes: HashMap<String, String>,
+    /// The body and the name of every kind of helper.
+    pub callers: HashMap<String, (String, String, String)>,
     pub flock: Vec<Stock>,
     pub lights: Vec<Lamp>,
     pub bell: [f32; 2],
     pub anvils: Vec<[f32; 2]>,
     pub styles: Styles,
-    pub paths: Vec<[Specialization; 2]>,
+    pub paths: Vec<Vec<Specialization>>,
     pub arsenal: Vec<Ability>,
+    pub marks: Vec<Mark>,
+    /// Keys in a row and keys in all.
+    pub bars: [usize; 2],
     /// Class and specialization points available at each level.
     pub allowance: Vec<[u32; 2]>,
     pub version: String,
@@ -729,6 +814,7 @@ impl Rules {
             .get(kind)
             .map(|a| a.1)
             .or_else(|| self.fauna.get(kind).map(|a| a.family))
+            .or_else(|| self.wights.get(kind).map(|a| a.0))
             .unwrap_or(12)
     }
     pub fn read(assets: &Assets) -> Result<Self> {
@@ -740,19 +826,22 @@ impl Rules {
         ensure!(
             data.classes.len() == 5
                 && data.paths.len() == data.classes.len()
+                && data.bars == [crate::game::actions::SLOTS, crate::game::actions::KEYS]
                 && data.paths.iter().flatten().all(|path| matches!(
                     path.role.as_str(),
                     "Healer" | "Tank" | "DPS"
-                ) && path.tree.len() == 24
-                    && path.tree.iter().enumerate().all(|(i, n)| i == n.id
-                        && (n.kind == NodeKind::Choice) == (n.options.len() == 2)
-                        && (n.kind == NodeKind::Active) == n.spell.is_some())
-                    && path.spells.len() == 13
+                ) && path.tree.iter().enumerate().all(|(i, n)| i == n.id
+                    && (n.kind == NodeKind::Choice) == (n.options.len() == 2)
+                    && (n.kind == NodeKind::Active) == n.spell.is_some())
+                    && path.bar.len() == data.bars[1]
+                    && path.lessons < path.spells.len()
                     && path.spells.iter().enumerate().all(|(i, s)| i == s.id
-                        && data.arsenal.get(s.k).is_some_and(|a| a.key == s.key)
-                        && s.ranks[0].level == s.level
-                        && s.ranks.last().unwrap().level <= data.cap
-                        && s.ranks.windows(2).all(|pair| pair[0].level < pair[1].level))),
+                        && (i < path.lessons) == s.talent.is_none()
+                        && s.level <= data.cap
+                        && match usize::try_from(s.k) {
+                            Ok(k) => data.arsenal.get(k).is_some_and(|a| a.key == s.key),
+                            _ => s.passive,
+                        })),
             "Incomplete spell or talent definitions"
         );
         ensure!(
@@ -804,6 +893,20 @@ impl Rules {
     }
     pub fn ability(&self, k: usize) -> Option<&Ability> {
         self.arsenal.get(k)
+    }
+    pub fn path(&self, class: usize, spec: usize) -> &Specialization {
+        let paths = &self.paths[class];
+        paths.get(spec).unwrap_or(&paths[0])
+    }
+    /// Which roles a class can play, the way its card names them.
+    pub fn roles(&self, class: usize) -> String {
+        let mut roles: Vec<&str> = vec![];
+        for path in &self.paths[class] {
+            if !roles.contains(&path.role.as_str()) {
+                roles.push(&path.role)
+            }
+        }
+        roles.join("   ·   ")
     }
     /// Something to walk up to and read, above the ground or below it.
     pub fn site(&self, id: &str) -> Option<&Site> {

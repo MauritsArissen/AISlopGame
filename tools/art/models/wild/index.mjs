@@ -28,7 +28,7 @@ const peoples={
  gill:gillfolk,deepgill:gillfolk,brinejaw:gillfolk,
  ogre,mireogre:ogre,frostogre:ogre,ogrelord:ogre,
  cairn:stoneborn,clinker:stoneborn,colossus:stoneborn,
- rootkin,frostbark:rootkin,grandfather:rootkin,
+ rootkin,frostbark:rootkin,grandfather:rootkin,wokenoak:rootkin,oldman:rootkin,sprig:rootkin,
  squire:restless,oarsman:restless,halfgone:restless,
  ...Object.fromEntries(vaultKinds.map(id=>[id,vaultfolk]))
 }

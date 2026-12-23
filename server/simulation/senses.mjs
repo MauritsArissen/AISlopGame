@@ -3,6 +3,9 @@
 import {dist,lineOfSight,settlements,waystones,npcs,pathDistance,solid} from '../../shared/world.mjs'
 import {spatial} from '../../shared/world/geography.mjs'
 import {approach,chase,clear,stroll} from './navigation.mjs'
+import {hidden} from './buffs.mjs'
+import {slowness} from './marks.mjs'
+import {buffs} from '../../shared/classes.mjs'
 
 const towns=spatial(settlements,t=>t.r)
 const firesides=spatial([...waystones,...npcs],9)
@@ -15,11 +18,14 @@ const sheltered=p=>guarded(p)||firesides(p.x,p.z).some(o=>dist(o,p)<9)
 // you widens that, and every level you have on it brings you closer.
 export const sight=10
 export function range(a,p){
- const base=a.sight||(a.boss?12:sight)
- return Math.min(base+6,Math.max(3.5,base+.8*(a.level-p.level)))
+ const base=a.sight||(a.boss?12:sight),open=Math.min(base+6,Math.max(3.5,base+.8*(a.level-p.level)))
+ // Hidden heroes get four fifths closer. Older creatures have better noses.
+ const trick=hidden(p)
+ if(!trick)return open
+ return buffs[trick].down?0:open*Math.min(.6,.2+.04*Math.max(0,a.level-p.level))
 }
 export function notice(r,a){
- if(a.neutral)return null
+ if(a.neutral||a.marks.has('distracted'))return null
  let best=null,close=Infinity
  for(const p of r.vision.candidates(a)||[]){
   const d=dist(a,p)
@@ -62,7 +68,7 @@ export function flee(r,a,p,dt){
  if(a.root)return
  if(f.friend&&(!f.friend.hp||f.friend.threat.size))f.friend=null
  if(f.friend&&dist(a,f.friend)<6&&call(r,a,p,8)){a.flight=null;a.cd=1;return}
- const step=4.4*(a.slow?.5:1)*dt
+ const step=4.4*slowness(a)*dt
  if(f.friend){if(!chase(a,f.friend,step,r.time))f.friend=null;return}
  const away=Math.atan2(a.x-p.x,a.z-p.z)+f.turn
  if(!chase(a,{x:a.x+3*Math.sin(away),z:a.z+3*Math.cos(away)},step,r.time)){f.turn=f.turn>0?-f.turn:.7-f.turn;a.route=null}
@@ -107,6 +113,9 @@ function posts(r,a){
 const walking=1.35
 export function idle(r,a,dt){
  if(a.root||a.boss||a.still)return
+ // Something over there fell on the floor.
+ const lure=a.marks.get('distracted')
+ if(lure){a.angle=Math.atan2(lure.x-a.x,lure.z-a.z);return}
  if(a.column)return march(r,a,dt)
  if(a.below)return
  const s=a.leisure??={wait:pause(0,5),to:null,beat:a.watchman&&Number(a.id.slice(1))%4===0?posts(r,a):null,i:0,stuck:0}

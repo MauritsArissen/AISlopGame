@@ -1,6 +1,11 @@
-use super::{hud::Hud, layout, power::cast_bar, skin::*};
+use super::{
+    hud::Hud,
+    layout,
+    power::{cast_bar, pool_tones},
+    skin::*,
+};
 use crate::{
-    content::{Act, Quest},
+    content::Quest,
     game::{
         Game,
         actors::{Actor, Role},
@@ -130,7 +135,7 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
         g.snapshot
             .users
             .get(&a.id)
-            .map(|p| &ui.rules.paths[p.c][p.spec.min(1)])
+            .map(|p| ui.rules.path(p.c, p.spec))
     };
     let reserve = if path.is_some() { 53. * scale } else { 0. };
     let name_size = 18. * ((w - 10. - reserve) / width.max(1.)).min(1.);
@@ -183,10 +188,13 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             )
         }
         if a.role == Role::Player {
+            let pool = path.map_or(crate::content::Pool::Mana, |path| path.pool);
+            let (high, low) = pool_tones(pool);
             let text = if compact {
                 String::new()
             } else {
-                format!("Mana  {:.0} / {:.0}", a.energy.floor(), a.max_mana)
+                let name = super::book::capital(pool.name());
+                format!("{name}  {:.0} / {:.0}", a.energy.floor(), a.max_mana)
             };
             let row = box_at(x, start + 20. * scale, w, 16. * scale);
             // Our own bar hangs above the keys. Friends show theirs here.
@@ -197,8 +205,8 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
                     row,
                     a.energy,
                     a.max_mana,
-                    rgb(0x2483e3),
-                    rgb(0x123682),
+                    high,
+                    low,
                     &text,
                 ),
             }
@@ -309,6 +317,35 @@ fn outlined(ui: &Ink, at: Pos2, text: &str, font: FontId, color: Color) {
     }
     ui.p().add(TextShape::new(p, g, color));
 }
+/// Whoever fights at our side, in a row under our own frame.
+fn company(ui: &mut Ink, g: &Game, at: Pos2) {
+    let Some(me) = g.snapshot.users.get(&g.snapshot.me.id) else {
+        return;
+    };
+    for (i, h) in me.helpers.iter().take(9).enumerate() {
+        let Some((_, name, call)) = ui.rules.callers.get(&h.1) else {
+            continue;
+        };
+        let Some(spell) = ui.rules.arsenal.iter().find(|a| a.key == *call) else {
+            continue;
+        };
+        let r = box_at(at.x + 37. * i as f32, at.y, 32., 32.);
+        ui.icon(&spell.sheet, spell.icon, r, RIM);
+        let life = box_at(r.left(), r.bottom() + 3., 32., 5.);
+        meter(ui, life, h.5, h.6, rgb(0x77b04a), rgb(0x44742c), "");
+        let mut note = format!("{:.0} of {:.0} health", h.5, h.6);
+        if h.8 > 0. {
+            let left = format!("{:.0}", h.8);
+            outlined(ui, r.center_bottom() - v(0., 3.), &left, serif(13.), WHITE);
+            note += &format!("\nStays for {:.0} s", h.8);
+        }
+        let mut title = name.clone();
+        if let Some(first) = title.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        ui.hint(r, &title, note, GOLD);
+    }
+}
 pub fn arrow(ui: &Ink, p: Pos2, dir: Vec2, size: f32, color: Color) {
     let d = dir.normalized() * size;
     let side = v(-d.y, d.x) * 0.63;
@@ -333,7 +370,10 @@ impl Hud {
         let mut menu = None;
         let mut show = |a: &Actor, pos: Pos2, compact: bool| {
             let res = unit(ui, g, a, pos, compact);
-            self.buffs(ui, g, a, pos, compact);
+            let rows = self.buffs(ui, g, a, pos, compact);
+            if a.id == me.id {
+                company(ui, g, pos + v(5., 88. + rows));
+            }
             if self.editing {
                 return;
             }
@@ -373,7 +413,8 @@ impl Hud {
         }
     }
 
-    fn buffs(&self, ui: &mut Ink, g: &Game, a: &Actor, pos: Pos2, compact: bool) {
+    /// Everything that works on a body. Returns the height it took.
+    fn buffs(&self, ui: &mut Ink, g: &Game, a: &Actor, pos: Pos2, compact: bool) -> f32 {
         let me = &g.snapshot.me;
         let rules = ui.rules;
         let buffs = &rules.buffs;
@@ -392,7 +433,7 @@ impl Hud {
             (false, false) => 29.,
         };
         let mut overflow = Vec::new();
-        let mut i = 0;
+        let mut i = 0_usize;
         let mut draw = |sheet: &str,
                         sprite: usize,
                         duration: f32,
@@ -444,7 +485,7 @@ impl Hud {
         };
         if let Some(foe) = g.snapshot.foes.get(&a.id) {
             if foe.hp <= 0. {
-                return;
+                return 0.;
             }
             if foe.stunned {
                 draw(
@@ -468,23 +509,16 @@ impl Hud {
                     true,
                 )
             }
-            for &(k, left) in &foe.hexes {
-                if let Some(spell) = rules.ability(k) {
-                    draw(
-                        &spell.sheet,
-                        spell.icon,
-                        left - g.elapsed,
-                        &spell.name,
-                        "Yours. It keeps working until the time runs out.",
-                        0,
-                        true,
-                    );
+            for wound in foe.hexes.iter().chain(&foe.marks) {
+                if let Some((sheet, icon, name, note)) = wound.show(rules) {
+                    let count = if wound.n > 1. { wound.n.round() as u32 } else { 0 };
+                    draw(sheet, icon, wound.left - g.elapsed, name, note, count, true);
                 }
             }
-            return;
+            return 0.;
         }
         let Some(peer) = g.snapshot.users.get(&a.id) else {
-            return;
+            return 0.;
         };
         let own = me.id == a.id;
         let (effects, barrier, guard, fed) = if own {
@@ -499,27 +533,23 @@ impl Hud {
             if info.is_null() {
                 continue;
             }
-            let stacks = me.stacks.get(id).copied().filter(|_| own);
+            let stacks = me.stacks.get(id).filter(|_| own);
+            // A stance, a coat or a shape stays until it is taken off.
+            let left = if info["hold"] == true { f32::INFINITY } else { *left };
             draw(
                 s(&info["sheet"]),
                 n(&info["icon"]) as usize,
-                *left,
+                left,
                 s(&info["name"]),
                 s(&info["note"]),
-                stacks.unwrap_or_default(),
+                stacks.map_or(0, |n| n.round() as u32),
                 info["harmful"] == true,
             );
         }
         if barrier > 0. {
-            let ward = rules.arsenal.iter();
-            let ward = ward.filter(|a| a.c == peer.c && a.act == Act::Ward);
-            let (sheet, icon) = ward
-                .map(|a| (a.sheet.as_str(), a.icon))
-                .next()
-                .unwrap_or(("spells", 1));
             draw(
-                sheet,
-                icon,
+                "spells",
+                1,
                 guard,
                 "Shield",
                 &format!("Absorbs {barrier:.0} more damage."),
@@ -554,6 +584,12 @@ impl Hud {
             );
             ui.hint(rect, "More effects", overflow.join("\n"), GOLD);
         }
+        let (cols, step) = if dense {
+            (10, size + 4.)
+        } else {
+            (8, size + 5.)
+        };
+        i.div_ceil(cols) as f32 * step
     }
     pub fn world_labels(
         &self,
@@ -616,7 +652,11 @@ impl Hud {
             ) {
                 continue;
             }
-            if hover && d < priority {
+            // Helpers stand in front of what they fight. A click goes past them.
+            if a.role == Role::Pet && !hover {
+                continue;
+            }
+            if hover && a.role != Role::Pet && d < priority {
                 hit = Some(a.id.clone());
                 priority = d
             }

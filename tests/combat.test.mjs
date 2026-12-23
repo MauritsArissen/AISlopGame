@@ -1,11 +1,11 @@
-import {fixture,field} from './fixture.mjs'
+import {fixture,field,master} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {attach,serialize} from '../server/simulation/character.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
 import {hurt} from '../server/simulation/impact.mjs'
 import {pathsByClass} from '../shared/spellbook.mjs'
-import {buffs,levelCap,xpFor} from '../shared/classes.mjs'
+import {buffs,marks,levelCap,xpFor} from '../shared/classes.mjs'
 import {cells} from '../tools/art/icons.mjs'
 import {dist} from '../shared/world.mjs'
 import {damageTrial,healingTrial} from '../tools/balance.mjs'
@@ -39,50 +39,50 @@ test('no kill credit for a bystander who only pulled aggro and respawn clears co
  assert.equal(a.hp,a.maxHp);assert.equal(a.root,0);assert.equal(a.taunt,0);assert(!a.hexes.length)
 })
 test('a pursued healer draws attention and a guardian holds it',()=>{
- const {p,enemy,cast,add,join,place,realm,send,tick}=fight(0),leaf=add('Leaf',2)
- join(p,leaf);place(leaf,{x:2,z:14});enemy.cd=enemy.next=1e3
+ const {p,enemy,cast,add,join,place,realm,send,tick}=fight(0),leaf=master(add('Leaf',2),18,2)
+ join(p,leaf);place(leaf,{x:2,z:14});place(p,{x:0,z:11.5});enemy.cd=enemy.next=1e3;enemy.root=1e3
  p.crit=leaf.crit=-9
  cast(0);const mine=enemy.threat.get(p.id)
  p.hp=20;send(leaf,'cast',{slot:leaf.kit.find(s=>s.key==='mothlight').id,target:p.id})
  assert(enemy.threat.get(leaf.id)>0&&enemy.threat.get(leaf.id)<mine)
  enemy.threat.set(leaf.id,9e5);tick(.1);assert.equal(enemy.victim,leaf.id)
- p.gcd=0;cast(p.kit.find(s=>s.key==='oathchain').id);tick(.1);assert.equal(enemy.victim,p.id)
+ p.gcd=0;cast(p.kit.find(s=>s.key==='chainofoaths').id);tick(.1);assert.equal(enemy.victim,p.id)
  assert(realm.players.size===2)
 })
-test('Ghostwing and Violet Cloak let every blow through until they fade',()=>{
- for(const [c,key,buff] of [[3,'ghostwing','ghost'],[4,'cloak','cloak']]){
+test('Ghost Feather and Violet Cloak let every blow through until they fade',()=>{
+ for(const [c,key,time] of [[3,'ghostfeather',3],[4,'violetcloak',4]]){
   const {p,enemy,cast,realm,tick,messages}=fight(c),hp=p.hp
   enemy.cd=enemy.next=1e3
-  cast(p.kit.find(s=>s.key===key).id,p);assert(p.buffs[buff])
+  cast(p.kit.find(s=>s.key===key).id,p);assert(p.buffs[key])
   hurt(realm,enemy,p);hurt(realm,enemy,p)
   assert.equal(p.hp,hp);assert.equal(messages(p).filter(m=>m.type==='evade').length,2)
-  p.combat=99;tick(5.1);assert(!p.buffs[buff]);hurt(realm,enemy,p);assert(p.hp<hp)
+  p.combat=99;tick(time+.1);assert(!p.buffs[key]);hurt(realm,enemy,p);assert(p.hp<hp)
  }
 })
 test('resources gather in a fight and drift away outside one',()=>{
- const {p,enemy,cast,tick}=fight(4);enemy.cd=enemy.next=1e3
- for(let i=0;i<7;i++){p.gcd=0;cast(0)}
+ const {p,enemy,cast,tick,place}=fight(4);enemy.cd=enemy.next=1e3;enemy.root=1e3;place(p,{x:0,z:11.5})
+ for(let i=0;i<7;i++){p.gcd=0;p.energy=100;cast(0)}
  assert.equal(p.charge,5)
  tick(5);assert.equal(p.charge,5);p.combat=0;enemy.hp=0;enemy.recover=99
- tick(4.2);assert.equal(p.charge,4);tick(16.5);assert.equal(p.charge,0)
+ tick(19);assert.equal(p.charge,5);tick(1.1);assert.equal(p.charge,4);tick(4.2);assert.equal(p.charge,0)
 })
 test('a wolf stays by its hero, follows the last quarry and ends with its owner',()=>{
- const {p,enemy,cast,tick,place,realm}=fight(2),id=p.kit.find(s=>s.key==='wolf').id
+ const {p,enemy,cast,tick,place,realm}=fight(2);master(p,18,1)
  enemy.cd=enemy.next=1e3
- cast(id,p);p.gcd=0;cast(0);tick(1)
+ cast(p.kit.find(s=>s.key==='kindredwolf').id,p);p.gcd=0;cast(0);tick(1)
  const hp=enemy.hp;tick(2);assert(enemy.hp<hp)
- place(p,{x:0,z:40});enemy.hp=0;enemy.recover=99;tick(4);assert(dist(p.pet,p)<4)
- hurt(realm,{...enemy,hp:1,damage:1e6,name:'Storm'},p);assert(!p.hp&&!p.pet)
+ place(p,{x:0,z:40});enemy.hp=0;enemy.recover=99;tick(4);assert(dist(p.helpers[0],p)<4)
+ hurt(realm,{...enemy,hp:1,damage:1e6,name:'Storm',marks:new Map()},p);assert(!p.hp&&!p.helpers.length)
 })
 test('herbal buffs survive reconnect with elapsed time, combat effects do not',()=>{
  const {p,send,tick,realm}=fight(2)
  p.inventory.sap=1;send(p,'use',{id:'sap'});assert(p.buffs.sap)
- grant(realm,p,'bark',9,{taken:.7})
+ grant(realm,p,'elderbark',9,{taken:.7})
  const state=attach(JSON.parse(serialize(p,5000)),'new',()=>{},12000)
- assert.equal(state.buffs.sap,293);assert(!state.buffs.bark)
+ assert.equal(state.buffs.sap,293);assert(!state.buffs.elderbark)
  grant(realm,p,'silence',1);send(p,'cast',{slot:2,target:p.id});assert(!p.buffs.lily)
  tick(1.1);assert.equal(p.buffs.silence,undefined)
- for(const buff of Object.values(buffs)){
+ for(const buff of [...Object.values(buffs),...Object.values(marks)]){
   const count=cells(buff.sheet??'heroics')
   assert(Number.isInteger(buff.icon)&&buff.icon>=0&&buff.icon<count,'Invalid buff icon for '+buff.name)
  }
@@ -95,19 +95,19 @@ test('old hunting grounds yield diminishing XP and progression starts slower',()
 // The numbers are allowed to move. Leaving somebody behind is not.
 test('damage dealers stay within reach of each other and guardians outlast them',()=>{
  const rows=[]
- for(const [c,pair] of pathsByClass.entries())for(const {spec,role,name} of pair){
+ for(const [c,paths] of pathsByClass.entries())for(const {spec,role,name} of paths){
   const {dps,p}=damageTrial(c,spec,{seconds:90})
   rows.push({name,role,dps,wall:p.maxHp*(1+p.armor/100)/(1-(p.mods.taken||0)/100)})
  }
  const of=role=>rows.filter(r=>r.role===role),mean=list=>list.reduce((n,r)=>n+r.dps,0)/list.length
  const base=mean(of('DPS')),text=JSON.stringify(rows.map(r=>[r.name,Math.round(r.dps)]))
- for(const r of of('DPS'))assert(Math.abs(r.dps/base-1)<.2,r.name+' '+text)
+ for(const r of of('DPS'))assert(Math.abs(r.dps/base-1)<.17,r.name+' '+text)
  for(const r of of('Tank'))assert(r.dps>base*.3&&r.dps<base*.65,r.name+' '+text)
  for(const r of of('Healer'))assert(r.dps>base*.2&&r.dps<base*.6,r.name+' '+text)
  assert(Math.min(...of('Tank').map(r=>r.wall))>Math.max(...of('DPS').map(r=>r.wall))*1.25)
 })
 test('every healer keeps a wounded party of five on its feet without running dry',()=>{
- for(const [c,spec] of [[1,1],[2,0],[3,1]])for(const level of [6,levelCap]){
+ for(const [c,spec] of [[2,2],[4,1]])for(const level of [6,levelCap]){
   const {fallen,hps,power,p}=healingTrial(c,spec,{level,seconds:60})
   assert.equal(fallen,0,pathsByClass[c][spec].name+' '+level);assert(hps>power,p.name)
  }

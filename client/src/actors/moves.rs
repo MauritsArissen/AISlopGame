@@ -836,9 +836,14 @@ pub fn get(id: usize) -> &'static Move {
         .get(id)
         .unwrap_or_else(|| &LEAPS[(id - MOVES.len()).min(1)])
 }
+/// What only an animal can do. Its own body knows how.
+pub const CLAWS: [&str; 4] = ["bite", "swipe", "maul", "hug"];
 /// The move an ability asks for. Repeated blows take turns, and a heavy head
 /// is swung where a point would be driven home.
 pub fn find(name: &str, stance: usize, turn: usize) -> usize {
+    if CLAWS.contains(&name) {
+        return 0;
+    }
     let name = match (name, stance, turn % 3) {
         ("blade", _, 0) => "cut",
         ("blade", _, 1) => "cutleft",
@@ -970,7 +975,7 @@ mod tests {
     fn every_ability_asks_for_a_move_that_exists() -> anyhow::Result<()> {
         let rules = Rules::read(&Assets::bundled()?)?;
         for spell in &rules.arsenal {
-            if spell.pose == "shoot" {
+            if spell.pose == "shoot" || CLAWS.contains(&spell.pose.as_str()) {
                 continue;
             }
             for turn in 0..3 {

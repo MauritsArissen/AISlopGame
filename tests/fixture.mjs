@@ -1,4 +1,4 @@
-import {pathsByClass,lessons,starter} from '../shared/spellbook.mjs'
+import {pathsByClass,startingBar,starter,knows} from '../shared/spellbook.mjs'
 import {Realm} from '../server/simulation/realm.mjs'
 import {newCharacter} from '../server/simulation/character.mjs'
 import {npcs,spawns,trees} from '../shared/world.mjs'
@@ -14,30 +14,36 @@ export function byTree(dx,dz=0){
 // Open country, far from towns, fires and roads. Nobody is safe here.
 export const field={x:-294,z:-36}
 
-// Teach every lesson of a specialization. Ranks and talents follow the level.
+// Teach every lesson of a path. Talents follow the level.
 export function master(p,level=18,spec=p.spec,talents){
  const path=pathsByClass[p.c][spec]
  p.level=level;p.spec=spec
- p.learned=[...Array(lessons).keys()]
- p.ranks=p.learned.map(id=>Math.max(1,path.spells[id].ranks.filter(r=>r.level<=level).length))
+ p.learned=[...Array(path.lessons).keys()]
  p.talents=talents||starter(path,level)
+ p.bar=startingBar(path,s=>knows(p,s.id))
  p.refresh();p.hp=p.maxHp;p.energy=p.maxMana
+ p.cd=p.kit.map(()=>0);p.used=p.kit.map(()=>0)
  return p
 }
-// Name talents by their letters in the kit: first the class side, then the
-// specialization. A capital letter takes the second option of a choice.
-export function talented(c,spec,...sides){
+// Talents by their short names. A name can appear twice for a second point,
+// and an option of a choice goes by its own name.
+export function talented(c,spec,names=''){
  const {tree}=pathsByClass[c][spec],ranks=tree.map(()=>0)
- for(const [side,letters] of sides.entries())for(const l of letters)ranks[tree.find(n=>n.side===side&&n.letter===l.toLowerCase()).id]+=l===l.toLowerCase()?1:2
+ for(const name of names.split(/\s+/).filter(Boolean)){
+  const node=tree.find(n=>n.key===name||n.options?.some(o=>o.key===name))
+  if(!node)throw Error('No such talent: '+name)
+  if(node.options)ranks[node.id]=1+node.options.findIndex(o=>o.key===name)
+  else ranks[node.id]++
+ }
  return ranks
 }
 export function fixture({population=false,mastered=false}={}){
  const realm=new Realm()
  if(!population)realm.mobs=[]
  const players=new Map()
- function add(name='Eira',c=0,style=0){
+ function add(name='Eira',c=0,style=0,spec=0){
   const queue=[]
-  const p=realm.login(newCharacter(name,c,style),m=>queue.push(structuredClone(m)))
+  const p=realm.login(newCharacter(name,c,style,spec),m=>queue.push(structuredClone(m)))
   if(mastered)master(p,typeof mastered==='number'?mastered:1)
   players.set(p.id,queue)
   return p

@@ -3,10 +3,11 @@ import {Stage} from './stage.mjs'
 import {knock} from './delve.mjs'
 import {input,simulate,teleport} from './movement.mjs'
 import {dist,spawns,pace} from '../../shared/world.mjs'
-import {manaRate} from '../../shared/attributes.mjs'
+import {flow} from '../../shared/attributes.mjs'
+import {pathFor} from '../../shared/spellbook.mjs'
 import {peerFields} from '../../shared/protocol.mjs'
 import {attach,saveFields} from './character.mjs'
-import {train,bind,learn,specialize} from './loadout.mjs'
+import {train,bind,learn,specialize,enroll} from './loadout.mjs'
 import {claim} from './loot.mjs'
 import {economy} from './economy.mjs'
 import {visitInn,hearth,hospitality} from './inns.mjs'
@@ -15,15 +16,17 @@ import {gather,finishGather,craft,technique} from './professions.mjs'
 import {questCommand} from './quests.mjs'
 import {startPost,startRounds,tickPost,hail,nearbyPost} from './post.mjs'
 import {party,leave,social} from './social.mjs'
-import {think,spawn,petTick} from './combat.mjs'
+import {think,spawn} from './combat.mjs'
+import {tickHelpers,publicHelper} from './helpers.mjs'
 import {cast,offers,pulses,tickCasting,tickCooldowns} from './arts.mjs'
-import {emit,build} from './impact.mjs'
+import {emit,build,bonus,tempo,tickWards} from './impact.mjs'
+import {habits} from './kits/index.mjs'
 import {waystone} from './waystones.mjs'
-import {tickBuffs} from './buffs.mjs'
+import {tickBuffs,become,surface} from './buffs.mjs'
 
 const decimals=n=>Math.round(n*100)/100
 const select=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]))
-const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','strength','agility','intellect','physical','spellPower','healingPower','crit','maxMana','armor','capacity','mounted','gcd','cd','used','book','pace','jump','lift','vy','guard','charge','barrier','tonic','food','home','combat','gather','dead','rescue','buffs','anchor','waypoint','loot']
+const privateKeys=[...saveFields,'id','seq','warp','dx','dz','maxHp','strength','agility','intellect','physical','spellPower','healingPower','crit','maxMana','maxCharge','armor','capacity','mounted','gcd','cd','used','book','pace','jump','lift','vy','guard','charge','barrier','tonic','food','home','combat','gather','dead','rescue','buffs','anchor','waypoint','loot']
 // Ability, seconds from start to finish, realm time at the start, channel.
 // Boons that hold several uses, so the hero can see how many are left.
 const stacked=p=>Object.fromEntries(Object.keys(p.buffs).filter(id=>p.force[id]?.stacks>1).map(id=>[id,p.force[id].stacks]))
@@ -40,16 +43,23 @@ function publicState(p){
  state.combat=!!p.combat
  // Heroes in another vault are somewhere else, whatever the map says.
  state.delve=p.delve?.id||0
- if(p.pet){
-  const {id,walk,x,z,angle,hp}=p.pet
-  state.pet={id,walk,x:decimals(x),z:decimals(z),angle:decimals(angle),hp}
- }
+ state.helpers=p.helpers.map(h=>publicHelper(h,decimals))
  return state
+}
+// What a hero has gathered stays lit for twenty seconds after a fight. Then
+// it goes out one by one. A temper cools a little sooner.
+function settle(p,dt){
+ const {resource}=pathFor(p)
+ if(!resource||resource.on||resource.own)return
+ if(p.combat||!p.charge){p.idle=0;return}
+ p.idle+=dt
+ if(resource.style==='bar'){if(p.idle>5)p.charge=Math.max(0,p.charge-4*dt)}
+ else if(p.idle>=20){const {idle}=p;build(p,-1);p.idle=idle-1}
 }
 function home(p){
  Object.assign(p,hearth(p),{dx:0,dz:0,hp:p.maxHp,energy:p.maxMana,mounted:false,combat:0,gather:null,restTime:0})
- p.anchor=null;p.casting=null;p.jump=0;delete p.buffs.borrowed
- if(p.pet)Object.assign(p.pet,{x:p.x+1.2,z:p.z,target:null})
+ p.anchor=null;p.casting=null;p.jump=0;delete p.buffs.afterimage
+ for(const h of p.helpers)Object.assign(h,{x:p.x+1.2,z:p.z,target:null})
  teleport(p)
 }
 export class Realm extends Stage{
@@ -88,13 +98,14 @@ export class Realm extends Stage{
    case 'mount':
     if(!p.horse)return p.fail('Buy Chestnut Reins from Nesta or help Lark in Briarwood.')
     if(p.combat)return p.fail('Leave combat first.')
-    p.gather=null;p.mounted=!p.mounted;return
+    p.gather=null;become(here,p,'');surface(here,p);p.mounted=!p.mounted;return
    case 'hearth':
     if(p.combat||p.home)return p.fail('Cannot return yet.')
     home(p);p.home=p.gear.charm==='mariner'?45:p.gear.charm==='hour'?30:90;this.fx('home',p,p);return
    case 'loot':return claim(here,p,m)
    case 'specialize':return specialize(here,p,m)
    case 'learn':return learn(p,m)
+   case 'enroll':return enroll(here,p,m)
    case 'talent':case 'untalent':case 'starter':case 'respec':return train(p,m)
    case 'cast':return cast(here,p,m)
    case 'talk':
@@ -125,24 +136,20 @@ export class Realm extends Stage{
    tickBuffs(here,p,dt)
    if(p.fed&&(p.fed=Math.max(0,p.fed-dt))===0)p.refresh()
    tickCooldowns(p,dt)
-   if(p.guard&&(p.guard=Math.max(0,p.guard-dt))===0){
-    if(p.barrier&&p.hp)emit(here,p,'lapse',{n:p.barrier})
-    p.barrier=0
-   }
+   tickWards(here,p,dt)
    if(!p.hp)continue
    p.pace=pace(p)
    simulate(p,dt)
    tickCasting(here,p,dt)
-   // Outside a fight the moment passes. A charge fades every four seconds.
-   if(p.combat||!p.charge)p.idle=0
-   else if((p.idle+=dt)>=4)build(p,-1)
-   if(p.gifts.grove&&p.combat&&p.hp<p.maxHp*.4)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*p.gifts.grove.p/100)
+   settle(p,dt)
+   for(const habit of habits(p))habit(here,p,dt)
    hospitality(p,this,dt)
-   p.energy=Math.min(p.maxMana,p.energy+dt*manaRate(p))
+   // Quick hands draw breath quickly, but nobody hurries the morning.
+   p.energy=Math.min(p.maxMana,p.energy+dt*flow(p,p.pool)*(1+bonus(p,'flow'))*(p.pool==='focus'?tempo(p):1))
    if(!p.combat)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.055)
    else if(p.buffs.verdant)p.hp=Math.min(p.maxHp,p.hp+dt*p.maxHp*.01)
    if(p.gather&&(p.gather.left-=dt)<=0)finishGather(p,this)
-   petTick(here,p,dt)
+   tickHelpers(here,p,dt)
    if(!p.delve)knock(this,p,dt)
   }
   pulses(this,dt)
@@ -163,7 +170,7 @@ export class Realm extends Stage{
  show(stage,players,users,depleted){
   const fields=stage.pulses.filter(s=>s.until&&s.center&&s.p.hp&&stage.players.has(s.p.id)).map(s=>({
    x:decimals(s.center.x),z:decimals(s.center.z),kind:s.k,owner:s.p.id,
-   radius:s.radius||0,span:s.span,until:decimals(s.until)
+   radius:s.radius||0,span:s.span,until:decimals(s.until),...(s.line?{line:s.line.map(decimals)}:{})
   }))
   for(const [p,nearby] of this.vision.collect(players,stage.mobs,decimals,stage)){
    p.send({t:'state',time:decimals(this.time),me:{...select(p,privateKeys),casting:castBar(p),offers:offers(p),stacks:stacked(p),delve:p.delve?.brief()??null,hazards:p.delve?.marksFor(p)??[]},users,party:party(p),post:nearbyPost(this,p),monsters:nearby,depleted,fields:fields.filter(a=>dist(a,p)<43)})

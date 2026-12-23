@@ -30,6 +30,8 @@ pub struct Hud {
     pub last_order: (String, usize),
     pub last_craft: (String, String, usize),
     pub npc: String,
+    /// The lessons we knew when we walked up to a trainer.
+    pub before: Vec<usize>,
     pub item: String,
     pub selected_slot: String,
     pub preview: String,
@@ -122,15 +124,16 @@ impl Hud {
             self.actions(ui, g)
         }
         let x = ui.screen.center().x;
-        let y = ui.screen.bottom();
+        // Everything in the middle stands on top of the bars.
+        let y = self.crown(ui, g);
         let mut boss = false;
         if !self.covers() {
             self.danger(ui, g, t);
             boss = self.warden(ui, g);
             if let Some(id) = g.view.aiming {
                 let spell = &g.snapshot.me.path(r).spells[id];
-                let reach = g.snapshot.me.lesson(spell).range();
-                let banner = center(x, y - 169., 529., 52.);
+                let reach = g.snapshot.me.reach(spell);
+                let banner = center(x, y - 98., 529., 52.);
                 ui.p().rect_filled(banner, 4., alpha(SHADE, 213));
                 ui.border(banner, 1., RIM);
                 ui.title(
@@ -148,7 +151,7 @@ impl Hud {
                     WHITE,
                 );
             } else if g.snapshot.me.gather.is_some() {
-                self.work_meter(ui, g, center(x, y - 179., 406., 62.));
+                self.work_meter(ui, g, center(x, y - 100., 406., 62.));
             } else if let Some(a) = self.interaction(g).filter(|_| self.panel == Panel::None) {
                 let text = if a.lootable {
                     format!("[F]   Loot {}", a.name)
@@ -157,7 +160,7 @@ impl Hud {
                 };
                 let r = center(
                     x,
-                    y - 192.,
+                    y - 92.,
                     276_f32.max(text.chars().count() as f32 * 9.5 + 32.),
                     39.,
                 );
@@ -171,7 +174,7 @@ impl Hud {
             let still = g.view.aiming.is_none() && g.snapshot.me.casting.is_none();
             if (self.auto_run || self.walking || g.view.auto) && still {
                 ui.label(
-                    pt(x, y - 150.),
+                    pt(x, y - 46.),
                     CENTER,
                     if self.auto_run && self.walking {
                         "Auto-walk [`]   ·   Run [V]"

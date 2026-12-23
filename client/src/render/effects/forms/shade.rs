@@ -182,126 +182,6 @@ pub fn flurry(b: &mut Brush, s: &Cast) {
     }
     b.kick(s.feet, 0.6, s.t / 0.6, 5);
 }
-/// A real chain with a barbed head, out and back.
-pub fn hook(b: &mut Brush, s: &Cast) {
-    let out = s.flown();
-    let back = fade((s.after() - 0.1) * 2.9);
-    let reach = if out < 1. { rush(out) } else { back };
-    if reach > 0.03 {
-        let way = s.way();
-        let up = b.up;
-        let slack = |u: f32| {
-            let wave = (u * 17. - s.t * 34.).sin() * 0.1 * fade(out) * u * (1. - u) * 4.;
-            s.at(u * reach) + up * wave - Vec3::Y * 0.24 * pulse(u) * (1. - out)
-        };
-        let count = (s.hand.distance(s.at(reach)) / 0.135).clamp(3., 96.) as usize;
-        for i in 0..count {
-            let u = |k: f32| (i as f32 + k) / count as f32;
-            let (p, q) = (slack(u(-0.12)), slack(u(1.12)));
-            let side = (q - p).cross(b.forward).normalize_or_zero() * 0.032;
-            if i % 2 == 0 {
-                for side in [side, -side] {
-                    b.strip(p + side, q + side, 0.013, 0.013, IRON, false);
-                }
-                b.strip(p - side, p + side, 0.013, 0.013, IRON * 0.8, false);
-                b.strip(q - side, q + side, 0.013, 0.013, IRON * 1.2, false);
-            } else {
-                b.strip(p, q, 0.017, 0.017, IRON * 0.7, false);
-            }
-        }
-        let tip = slack(1.);
-        let iron = IRON * 1.3;
-        b.strip(tip, tip + way * 0.2, 0.035, 0.04, iron, false);
-        for side in [-1., 1.] {
-            let bend = tip + way * 0.24 + up * side * 0.17;
-            b.strip(tip + way * 0.17, bend, 0.04, 0.032, iron, false);
-            b.petal(bend, -way * 0.8 + up * side, (0.2, 0.05), iron, 1., 1.4);
-        }
-        b.gleam(tip, tip + way * 0.3, 0.03, FOAM, 0.7);
-        if s.after() > 0.1 {
-            // Heels dragging over the ground.
-            let p = b.t.point(tip.xz());
-            b.dust(p, 0.7, 0.6 * back, 3);
-            for i in 0..6 {
-                let d = radial(i as f32 * 2.4) * 0.35 - way * 0.12 * i as f32;
-                let p = p + d + Vec3::Y * 0.15;
-                b.haze(p, 0.42, vec3(0.46, 0.39, 0.31), i, 0.5 * back);
-            }
-        }
-    }
-    strike(b, s, 1., s.after());
-}
-/// Every crow on the roofs at once, and the knives in between.
-pub fn crows(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.05;
-    if t >= 1. {
-        return;
-    }
-    let quick = fade(s.t / 0.42);
-    let c = FOAM.lerp(s.c, 0.3);
-    for (i, r) in [1.35, s.r * 0.62, s.r * 0.95].into_iter().enumerate() {
-        let at = s.feet + Vec3::Y * (1.05 - 0.22 * i as f32);
-        let r = r * (0.65 + 0.35 * rush(s.t * 6.));
-        let turn = -s.t * 19. + i as f32 * 2.1;
-        b.slash(
-            at,
-            Vec3::X * r,
-            Vec3::Z * r,
-            0.2,
-            c * quick * 0.8,
-            turn,
-            4.2,
-        );
-    }
-    b.kick(s.feet, s.r * 0.62, s.t / 0.8, 11);
-    let k = pulse(t.sqrt());
-    for i in 0..17 {
-        let turn = i as f32 * TAU / 17. * 2.;
-        let r = 0.5 + s.r * 0.95 * rush(t) * (0.5 + 0.5 * hash(i));
-        let at =
-            s.feet + radial(turn - t * 3.4) * r + Vec3::Y * (0.5 + 1.6 * hash(i + 6) + 1.5 * t * t);
-        crow(b, at, 0.5 * k.sqrt(), t * 33. + i as f32 * 1.7);
-    }
-    for i in 0..15 {
-        let u = (t * 1.25 + hash(i)).fract();
-        let d = radial(i as f32 * 2.39996 - t) * s.r * hash(i + 8).sqrt() * 0.9;
-        let p = s.feet + d + Vec3::Y * 2.1 * (1. - u);
-        let lean = radial(u * 7. + i as f32) + Vec3::Y * 0.2;
-        b.petal(
-            p,
-            lean,
-            (0.24, 0.045),
-            vec3(0.05, 0.04, 0.08),
-            pulse(u) * k,
-            0.8,
-        );
-    }
-}
-fn crow(b: &mut Brush, at: Vec3, span: f32, beat: f32) {
-    let flap = beat.sin();
-    let ink = vec3(0.045, 0.038, 0.075);
-    for side in [-1., 1.] {
-        let x = b.right * side;
-        let elbow = at + (x * 0.4 + b.up * (0.16 + 0.3 * flap)) * span;
-        b.strip(at, elbow, 0.09 * span, 0.1 * span, ink, false);
-        for i in 0..4 {
-            let f = i as f32 / 3.;
-            let way = x * (1. - 0.62 * f) + b.up * (0.5 * flap - 0.15 - 0.75 * f);
-            let long = span * (0.72 - 0.22 * f);
-            let root = elbow.lerp(at, f * 0.6);
-            b.petal(root, way, (long, 0.12 * span), ink, 1., 0.7);
-        }
-    }
-    let nose = (b.right * 0.5 + b.up * 0.2).normalize();
-    b.petal(
-        at - nose * 0.3 * span,
-        nose,
-        (0.75 * span, 0.12 * span),
-        ink * 1.3,
-        1.,
-        0.6,
-    );
-}
 /// The street sees a cloak fold, and then only smoke.
 pub fn vanish(b: &mut Brush, s: &Cast) {
     let t = s.t / 1.35;
@@ -328,23 +208,6 @@ pub fn vanish(b: &mut Brush, s: &Cast) {
     }
     b.kick(s.feet, 0.8, s.t / 0.7, 5);
 }
-/// A coat of darkness that stays on.
-pub fn wall(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.2;
-    if t >= 1. {
-        return;
-    }
-    let f = pulse(t.sqrt());
-    for i in 0..18 {
-        let u = (t * 1.1 + hash(i)).fract();
-        let a = i as f32 * 2.39996 + t * 4.5;
-        let p = s.feet + radial(a) * (0.95 - 0.35 * u) + Vec3::Y * (0.1 + 2. * u);
-        let ink = NIGHT.lerp(s.c * 0.3, 0.35);
-        b.haze(p, 0.52, ink, i, f * pulse(u) * 1.3);
-    }
-    let at = s.feet + Vec3::Y * 1.05;
-    b.shell(at, 0.98, 1.24, s.c * 0.6, f * 0.3, 3);
-}
 /// One point of light runs along the blade and rings at its tip.
 pub fn edge(b: &mut Brush, s: &Cast) {
     let c = FOAM.lerp(s.c, 0.35);
@@ -364,25 +227,51 @@ pub fn edge(b: &mut Brush, s: &Cast) {
     }
     b.embers(s.feet, 0.5, 1.9, s.c, s.heart, s.t / 1.1, 7);
 }
-pub fn caltrops(b: &mut Brush, s: &Cast) {
-    let u = s.flown();
-    let after = s.after().max(0.);
-    let k = fade((after - 0.5) * 1.3);
-    for i in 0..23 {
-        let d = radial(i as f32 * 2.39996) * s.r * (0.12 + 0.8 * hash(i + 5)).sqrt();
-        let end = b.t.point((s.foot + d).xz()) + Vec3::Y * 0.09;
-        let at = s.hand.lerp(end, u) + Vec3::Y * 1.3 * pulse(u);
-        let bounce = Vec3::Y * 0.42 * pulse(after * 3.8 - hash(i) * 0.3);
-        let turn = radial(s.t * 13. * fade(after * 2.) + i as f32) + Vec3::Y * 0.5;
-        let glass = vec3(0.5, 0.62, 0.72).lerp(s.c, 0.18);
-        b.petal(at + bounce, turn, (0.26, 0.06), glass, k, 1.1);
-        let ting = pulse((after - 0.06 - 0.3 * hash(i + 4)) * 6.);
-        if ting > 0.05 {
-            glint(b, end + Vec3::Y * 0.1, 0.34 * ting, FOAM, ting);
-        }
+/// A keg comes down on the ground and everybody hears it.
+pub fn bar(b: &mut Brush, s: &Cast) {
+    let t = s.t / 0.9;
+    if t >= 1. {
+        return;
     }
-    if after > 0. {
-        b.dust(s.foot, s.r * rush(after * 2.2), 0.45 * fade(after * 1.4), 7);
+    let fall = Vec3::Y * 2.6 * (1. - rush(t * 4.));
+    let foot = s.foot + fall;
+    let k = fade((t - 0.4) * 2.);
+    b.strip(foot, foot + Vec3::Y * 0.85, 0.34 * k, 0.34 * k, vec3(0.36, 0.21, 0.11), false);
+    let t = t - 0.22;
+    if t > 0. {
+        b.kick(s.foot, 1.2, t, 9);
+        // It slops over.
+        b.scatter(s.foot + Vec3::Y * 0.9, 1.3, [s.c, s.heart], t, 17);
+        b.shock(s.foot, 2.6 * rush(t * 2.), s.c * fade(t) * 0.5);
+    }
+}
+/// A gold coin, thumbed into the air. Everything with ears looks at it.
+pub fn coin(b: &mut Brush, s: &Cast) {
+    let t = s.t / 1.25;
+    if t >= 1. {
+        return;
+    }
+    let u = (t * 2.2).min(1.);
+    let path = |u: f32| s.hand.lerp(s.foot + Vec3::Y * 0.08, u) + Vec3::Y * 1.6 * pulse(u);
+    let bounce = Vec3::Y * 0.4 * pulse((t - 0.455) * 5.);
+    let at = path(u) + bounce;
+    let k = fade((t - 0.8) * 5.);
+    // It is a disc, so it is thin half of the time.
+    let face = (s.t * 24. * fade(t - 0.45)).cos().abs().max(0.12);
+    let (x, y) = (b.right * 0.13 * face, b.up * 0.13);
+    b.petal(at - y, b.up, (0.26 * k, 0.13 * face), s.c * 0.9, k, 1.);
+    b.slash(at, x, y, 0.3, s.heart * k, 0., TAU);
+    if face > 0.85 {
+        glint(b, at, 0.5, s.heart, k);
+    }
+    if u < 1. {
+        b.trail(path, u - 0.3, u, 0.04, s.c);
+    }
+    for i in 0..3 {
+        let v = (t - 0.45) * 2. - 0.2 * i as f32;
+        if (0.0..1.).contains(&v) {
+            b.shock(s.foot, 3.4 * rush(v), s.c * fade(v) * 0.45);
+        }
     }
 }
 /// Two blades struck together above the head. The whole street turns round.
@@ -552,4 +441,36 @@ pub fn whistle(b: &mut Brush, s: &Cast) {
             );
         }
     }
+}
+
+/// A roll of clean linen, three times around and tied off.
+pub fn wrap(b: &mut Brush, s: &Cast) {
+    let t = s.t / 1.05;
+    if t >= 1. {
+        return;
+    }
+    let linen = vec3(0.9, 0.85, 0.72);
+    let head = rush(t * 1.7);
+    let tail = rush((t - 0.45) * 2.1);
+    let path = |u: f32| {
+        let r = 0.46 + 0.5 * (1. - head) * u;
+        s.foot + radial(u * TAU * 3. + 0.6) * r + Vec3::Y * (0.55 + 1.02 * u)
+    };
+    const N: usize = 54;
+    for i in 0..N {
+        let (u, v) = (i as f32 / N as f32, (i + 1) as f32 / N as f32);
+        if v > head || u < tail {
+            continue;
+        }
+        let near = radial(u * TAU * 3. + 0.6).dot(b.forward);
+        let shade = 0.86 - 0.22 * near;
+        b.strip(path(u), path(v), 0.055, 0.055, linen * shade, false);
+        if i % 9 == 4 {
+            // A stitch of the healer's colour.
+            b.strip(path(u), path(v), 0.018, 0.018, s.c * 0.8, false);
+        }
+    }
+    let k = pulse(t.sqrt());
+    b.flare(s.body, 0.8 * k, s.c * k * 0.35);
+    b.motes(s.foot, 0.7, 1.9, s.heart * k, t, 11);
 }

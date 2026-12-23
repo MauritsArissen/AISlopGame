@@ -3,6 +3,7 @@ import {items} from '../../shared/content.mjs'
 import {add,take,exchange} from './inventory.mjs'
 import {buffs} from '../../shared/classes.mjs'
 import {grant} from './buffs.mjs'
+import {sip} from './impact.mjs'
 import {keepTool} from './guilds.mjs'
 import {hail} from './post.mjs'
 
@@ -53,7 +54,7 @@ export function economy(p,m,r){
    else p.tonic=14
    if(id==='feast'){p.fed=300;p.refresh()}
    if(item.heal)p.hp=Math.min(p.maxHp,p.hp+Math.ceil(p.maxHp*item.heal))
-   if(item.focus)p.energy=Math.min(p.maxMana,p.energy+item.focus)
+   if(item.focus)sip(p,item.focus)
    take(p,id);p.tell('Used '+item.name,'loot',item.food?'loot':'drink')
   }else if(item.mount&&!p.horse){
    take(p,id);p.horse=true;p.tell('Chestnut learned • Press R to ride.','level')

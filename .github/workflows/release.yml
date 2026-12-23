@@ -125,7 +125,7 @@ jobs:
       - name: Test world rules, every trail edge and return routes from each spawn
         env:
           EVERCHIME_WALK_ALL: '1'
-        run: node --test tests/{actions,aggro,appearance,art,catalog,characters,combat,delve,encounters,guilds,heroics,inns,interiors,lessons,moderation,movement,multiplayer,navigation,passes,post,proximity,questing,streets,terraces,transport,visibility,workshops,world}.test.mjs
+        run: node --test tests/{actions,aggro,appearance,art,catalog,characters,combat,delve,encounters,guilds,heritage,inns,interiors,kits,lessons,moderation,movement,multiplayer,navigation,passes,post,proximity,questing,streets,talents,terraces,transport,visibility,workshops,world}.test.mjs
       - name: Test installs, rollback and SQLite backups
         run: python3 tests/deploy_test.py -v
 
@@ -296,6 +296,11 @@ jobs:
           fetch /releases/versions.json | jq -e --arg v "$VERSION" '.latest == $v and .versions[0].version == $v'
           fetch "/releases/v$VERSION/Everchime.exe" 300 | sha256sum | grep -q "^$(sha256sum Everchime.exe | cut -d' ' -f1) "
           fetch /download 300 | cmp - Everchime.exe
+          # Games fetch their art in parts out of the ZIP.
+          zip="Everchime-$VERSION.zip"
+          code=$(curl --retry 4 --retry-all-errors --max-time 60 -sS -r 1000000-9999999 -o part -w '%{http_code}' "$base/releases/v$VERSION/$zip")
+          [[ "$code" == 206 ]]
+          tail -c +1000001 "$zip" | head -c 9000000 | cmp - part
       - name: Verify the public QUIC game connection from outside the VPS
         working-directory: upload
         run: |

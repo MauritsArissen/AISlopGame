@@ -191,21 +191,27 @@ impl Library {
         let mut faces: Vec<_> = files.iter().filter_map(|n| crowd::resident(n)).collect();
         faces.sort_unstable();
         files.retain(|n| crowd::resident(n).is_none());
-        // Several hands unpack at once. Each mesh still takes its own place.
+        // Several hands unpack at once, a whole block each. Every mesh still
+        // takes its own place.
         let next = AtomicUsize::new(0);
         let done = Mutex::new(Vec::with_capacity(files.len()));
+        let groups = assets.together(files);
         let work = || -> Result<()> {
-            while let Some(&file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-                let shape = decode::unpack(&assets.get(file)?)?;
-                let mesh = Mesh::upload(
-                    g,
-                    file,
-                    &shape.vertices,
-                    &shape.indices,
-                    shape.count,
-                    shape.format,
-                );
-                done.lock().unwrap().push((file, mesh));
+            while let Some(group) = groups.get(next.fetch_add(1, Ordering::Relaxed)) {
+                // Holding one member keeps the block open for the others.
+                let _block = assets.get(group[0])?;
+                for &file in group {
+                    let shape = decode::unpack(&assets.get(file)?)?;
+                    let mesh = Mesh::upload(
+                        g,
+                        file,
+                        &shape.vertices,
+                        &shape.indices,
+                        shape.count,
+                        shape.format,
+                    );
+                    done.lock().unwrap().push((file, mesh));
+                }
             }
             Ok(())
         };
@@ -221,6 +227,7 @@ impl Library {
             models.insert(&file[5..], mesh);
         }
         models.settle(faces);
+        assets.settle();
         Ok(models)
     }
     pub fn skeleton(&self, batch: &mut Batch, id: &str, pose: &crate::actors::pose::Pose) -> usize {

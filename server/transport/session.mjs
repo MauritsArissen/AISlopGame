@@ -66,7 +66,8 @@ export function sessions(realm,store,cap,closing,everyone=false){
     p.settle=5
     ws.send({t:'entered',id:p.id,name:p.name,c:p.c,style:p.style,v:VERSION,...(p.master?{staff:briefing}:{})})
     if(p.relocated)p.tell('The landscape has changed. You arrived on safe ground.','info')
-    if(p.renewed)p.tell('The schools have rewritten their books. Your lessons carry over and every talent point is yours to spend again. Press N.','level')
+    if(p.crossroads)p.tell('Your old trade is gone. Any trainer in Bellhaven will take you in, once and for free, with your level, your gear and your coins.','level')
+    else if(p.renewed)p.tell('The schools have rewritten their books. You know every lesson up to your level, and every talent point is yours to spend again. Press N.','level')
     return
    }
    if(m.t==='staff'){

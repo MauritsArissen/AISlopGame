@@ -289,13 +289,11 @@ impl Play {
     }
 }
 
-/// The middle of a key on the action bar.
+/// The middle of a key on the first two action bars.
 fn key(i: usize) -> (f32, f32) {
-    (
-        453.5 + i as f32 * 52.5 + if i >= 12 { 11. } else { 0. },
-        824.,
-    )
+    (538. + (i % 12) as f32 * 43., if i < 12 { 828. } else { 785. })
 }
+const HEARTH: (f32, f32) = (1062., 828.);
 
 #[test]
 fn first_session_through_native_interface() {
@@ -309,8 +307,8 @@ fn first_session_through_native_interface() {
     p.text("local-fixture-123");
     p.click(1177., 542.);
     p.until(|g| g.mode == Mode::Heroes);
-    p.tap("Riftweaver");
-    p.tap("Timekeeper");
+    p.tap("Weaver");
+    p.tap("Cinderheart");
     assert_eq!(p.ui.entrance.spec, 1);
     p.click(878., 769.);
     p.tap("Customize");
@@ -329,7 +327,7 @@ fn first_session_through_native_interface() {
     p.until(|g| g.mode == Mode::World);
     assert_eq!(p.game.snapshot.me.name, "Ivory");
     assert_eq!(p.game.snapshot.me.spec, 1);
-    assert_eq!(p.game.snapshot.me.path(&p.r).spells[1].aim, "ally");
+    assert_eq!(p.game.snapshot.me.path(&p.r).name, "Cinderheart");
     assert_eq!(p.game.snapshot.me.c, 1);
     assert_eq!(p.game.snapshot.me.style, 1);
     assert_eq!(p.game.snapshot.me.look().appearance, Some(design));
@@ -367,55 +365,58 @@ fn first_session_through_native_interface() {
     assert!(!p.game.view.auto);
     p.press(Key::P);
     assert_eq!(p.ui.hud.panel, Panel::Book);
-    assert_eq!(p.game.snapshot.me.learned, [0, 1]);
-    assert!(p.game.snapshot.me.bar[2..].iter().all(String::is_empty));
-    p.tap("Stitch in Time");
+    assert_eq!(p.game.snapshot.me.learned, [0, 12, 13]);
+    let bar = &p.game.snapshot.me.bar;
+    assert_eq!((bar.len(), &bar[0], &bar[1], &bar[10]), (48, &"s:12".into(), &"s:13".into(), &"s:0".into()));
+    assert_eq!(bar.iter().filter(|key| !key.is_empty()).count(), 3);
+    p.tap("Pyre");
     assert_eq!(p.game.view.pin, Some(p.r.npc("sable").unwrap().pos()));
     assert_eq!(p.ui.hud.panel, Panel::None);
     p.follow(p.r.npc("sable").unwrap().pos());
     assert_eq!(p.t.room(p.game.driver.pos), p.r.npc("sable").unwrap().room);
     p.press(Key::F);
     assert_eq!(p.ui.hud.npc, "sable");
-    // The first two lessons are free, the others wait for level five.
-    let left = |g: &Game| 10 - g.snapshot.me.learned.len();
-    for n in [7, 6] {
-        p.tap("Learn");
-        p.until(|g| left(g) == n);
-    }
-    p.grant(json!({"name":"Ivory","level":5,"coins":100}));
-    p.until(|g| g.snapshot.me.level == 5 && g.snapshot.me.coins == 100);
-    for n in [5, 4, 3, 2] {
-        p.tap("Learn");
-        p.until(|g| left(g) == n);
-    }
-    assert_eq!(p.game.snapshot.me.coins, 100 - 6 - 9 - 12 - 15);
+    // Nothing is for sale at level one. At level five seven lessons are.
+    p.grant(json!({"name":"Ivory","level":5,"coins":200}));
+    p.until(|g| g.snapshot.me.level == 5 && g.snapshot.me.coins == 200);
+    p.tap("Learn");
+    p.until(|g| g.snapshot.me.learned.len() == 4);
+    assert_eq!(p.game.snapshot.me.coins, 180);
+    p.tap("Learn all  ·  84 copper");
+    p.until(|g| g.snapshot.me.learned.len() == 10);
+    assert_eq!(p.game.snapshot.me.coins, 96);
+    // Every lesson took the key its path has in mind for it.
+    let bar = &p.game.snapshot.me.bar;
+    assert_eq!((&bar[2], &bar[5], &bar[14]), (&"s:14".into(), &"s:16".into(), &"s:4".into()));
     p.press(Key::P);
-    let from = p.spot("Temporal Well  I");
-    p.drag(from, key(3));
-    p.until(|g| g.snapshot.me.bar[3] == "s:7");
-    let from = p.spot("Stitch in Time  I");
-    p.drag(from, key(8));
-    p.until(|g| g.snapshot.me.bar[8] == "s:2");
+    let from = p.spot("Scorched Earth");
+    p.drag(from, key(7));
+    p.until(|g| g.snapshot.me.bar[7] == "s:16");
+    let from = p.spot("Pyre");
+    p.drag(from, key(20));
+    p.until(|g| g.snapshot.me.bar[20] == "s:14");
     p.press(Key::N);
     assert_eq!(p.ui.hud.page, 1);
-    p.tap("Stargazer");
+    p.tap("Riftbreaker");
     p.until(|g| g.snapshot.me.spec == 0);
-    assert_eq!(p.game.snapshot.me.path(&p.r).spells[1].aim, "enemy");
-    assert_eq!(p.game.snapshot.me.bar[8], "s:2");
-    p.tap("Timekeeper");
+    assert_eq!(p.game.snapshot.me.path(&p.r).name, "Riftbreaker");
+    assert_ne!(p.game.snapshot.me.bar[7], "s:16");
+    // Each path finds its own bars back.
+    p.tap("Cinderheart");
     p.until(|g| g.snapshot.me.spec == 1);
+    assert_eq!(p.game.snapshot.me.bar[7], "s:16");
     p.press(Key::Escape);
-    p.drag(key(8), key(5));
-    p.until(|g| g.snapshot.me.bar[5] == "s:2" && g.snapshot.me.bar[8].is_empty());
-    p.pointer(key(5).0, 820., PointerButton::Secondary);
-    p.until(|g| g.snapshot.me.bar[5].is_empty());
+    p.drag(key(7), key(9));
+    p.until(|g| g.snapshot.me.bar[9] == "s:16" && g.snapshot.me.bar[7].is_empty());
+    p.pointer(key(9).0, key(9).1, PointerButton::Secondary);
+    p.until(|g| g.snapshot.me.bar[9].is_empty());
     p.press(Key::B);
     // The bag floats in its corner. No window opens and the hero walks on.
     assert!(p.ui.hud.bag);
     assert_eq!(p.ui.hud.panel, Panel::None);
     let from = p.item("bread");
-    p.drag(from, key(5));
-    p.until(|g| g.snapshot.me.bar[5] == "i:bread");
+    p.drag(from, key(9));
+    p.until(|g| g.snapshot.me.bar[9] == "i:bread");
     assert_eq!(p.game.snapshot.me.count("bread"), 2);
     let linen = p.item("linen");
     p.click(linen.0, linen.1);
@@ -444,7 +445,7 @@ fn first_session_through_native_interface() {
     p.tap("Inn mirror");
     assert_eq!(p.ui.hud.panel, Panel::Mirror);
     p.press(Key::Escape);
-    p.pointer(key(13).0, 820., PointerButton::Secondary);
+    p.pointer(HEARTH.0, HEARTH.1, PointerButton::Secondary);
     assert_eq!(p.game.view.pin, Some(p.r.npc("min").unwrap().pos()));
     p.follow(glam::vec2(-3., 3.));
     p.press(Key::H);
@@ -452,19 +453,19 @@ fn first_session_through_native_interface() {
     p.follow(glam::vec2(0., -7.81));
     p.press(Key::F1);
     let me = p.game.view.target.clone();
-    p.press(Key::Num4);
-    assert_eq!(p.game.view.aiming, Some(7));
+    p.press(Key::Num6);
+    assert_eq!(p.game.view.aiming, Some(16));
     p.pointer(800., 450., PointerButton::Secondary);
     assert!(p.game.view.aiming.is_none());
     assert_eq!(p.game.view.target, me);
-    p.press(Key::Num4);
+    p.press(Key::Num6);
     p.press(Key::Escape);
     assert_eq!(p.game.view.target, me);
     assert!(p.game.view.aiming.is_none());
-    p.press(Key::Num4);
+    p.press(Key::Num6);
     assert!(p.game.view.reticle.is_some_and(|q| q.valid));
     p.click(800., 450.);
-    p.until(|g| g.snapshot.me.cd[7] > 0.);
+    p.until(|g| g.snapshot.me.cd[16] > 0.);
     assert_eq!(p.game.view.target, me);
     assert!(p.game.view.aiming.is_none());
     p.until(|g| g.snapshot.me.gcd <= 0.);
@@ -472,18 +473,18 @@ fn first_session_through_native_interface() {
     // action still has to be processed by the real authoritative realm.
     p.game.elapsed = 0.;
     p.game.snapshot.me.gcd = 0.28;
-    p.game.spell(&p.r, 6, false);
+    p.game.spell(&p.r, 4, false);
     assert_eq!(p.game.queued_spell(), None);
     p.game.snapshot.me.gcd = 0.14;
-    p.game.spell(&p.r, 6, false);
-    assert_eq!(p.game.queued_spell(), Some(6));
+    p.game.spell(&p.r, 4, false);
+    assert_eq!(p.game.queued_spell(), Some(4));
     p.game.select(None);
     assert_eq!(p.game.queued_spell(), None);
     p.game.select(me.clone());
-    p.game.spell(&p.r, 6, false);
-    assert_eq!(p.game.queued_spell(), Some(6));
+    p.game.spell(&p.r, 4, false);
+    assert_eq!(p.game.queued_spell(), Some(4));
     p.game.snapshot.me.gcd = 0.;
-    p.until(|g| g.snapshot.me.cd[6] > 0.);
+    p.until(|g| g.snapshot.me.cd[4] > 0.);
     assert_eq!(p.game.queued_spell(), None);
     p.press(Key::Enter);
     p.text("Hi Bellhaven");
@@ -518,14 +519,14 @@ fn first_session_through_native_interface() {
     p.press(Key::K);
     assert_eq!(p.ui.hud.panel, Panel::Trades);
     assert_eq!(p.ui.hud.item, "rosenchest");
-    p.click(143.5, 652.); // Return to the first page of Smithing.
+    p.click(143.5, 613.); // Return to the first page of Smithing.
     assert_eq!(p.ui.hud.info, "Smithing");
     assert_eq!(p.ui.hud.offset, 0);
     // The pin consumes bronze. Its ingredient points back to the first
     // smithing recipe, which in turn points to a real seam on the map.
-    p.click(392.5, 481.);
+    p.click(392.5, 442.);
     assert_eq!(p.ui.hud.item, "ingot");
-    p.click(392.5, 380.);
+    p.click(392.5, 341.);
     assert_eq!(p.ui.hud.panel, Panel::Map);
     let seam = p.game.view.pin.unwrap();
     assert!(p.r.nodes.iter().any(|n| n.kind == "ore" && n.pos() == seam));
@@ -537,18 +538,18 @@ fn first_session_through_native_interface() {
     p.tap("Guild orders   [U]");
     assert_eq!(p.ui.hud.panel, Panel::Guild);
     assert_eq!(p.ui.hud.info, "weathercock");
-    p.click(774., 700.);
+    p.click(774., 661.);
     assert_eq!(p.ui.hud.page, 1);
-    p.click(581., 324.);
+    p.click(581., 285.);
     assert_eq!(p.ui.hud.page, 0);
     assert_eq!(p.ui.hud.info, "musicbox");
-    p.click(822., 442.);
+    p.click(822., 403.);
     assert_eq!(p.ui.hud.panel, Panel::Trades);
     assert_eq!(p.ui.hud.item, "bobber");
     assert_eq!(p.ui.hud.info, "Woodworking");
     p.press(Key::U);
     assert_eq!(p.ui.hud.info, "musicbox");
-    p.click(819., 282.);
+    p.click(819., 243.);
     assert_eq!(p.ui.hud.panel, Panel::Map);
     assert_eq!(p.game.view.pin.unwrap(), p.r.npc("nettle").unwrap().pos());
     p.game.view.pin = None;
@@ -611,7 +612,7 @@ fn multiplayer_frame_actions_and_custom_layout() {
     assert!(p.ui.hud.bag);
     p.press(Key::C);
     assert_eq!(p.ui.hud.panel, Panel::Hero);
-    p.slide((240., 196.), (335., 90.), false);
+    p.slide((240., 157.), (335., 51.), false);
     assert!(p.game.options.anchors[super::layout::GEAR].is_some());
     p.press(Key::Escape);
 
@@ -640,15 +641,15 @@ fn multiplayer_frame_actions_and_custom_layout() {
             "Unexpected linked movement {a:?} from {b:?}"
         );
     }
-    p.click(738., 731.);
+    p.click(738., 674.);
     assert!(!p.game.options.link_frames);
     p.slide((221., 303.), (537., 343.), false);
     let moved = frames(&p.game);
     assert_eq!(moved[0..2], shifted[0..2]);
     assert!(moved[2].left() > shifted[2].left() + 300.);
-    p.click(923., 731.);
+    p.click(923., 674.);
     assert_eq!(frames(&p.game), original);
-    p.click(1104., 731.);
+    p.click(1104., 674.);
     assert!(!p.ui.hud.editing);
 
     p.peer = Some(Game::new(Endpoint::Local(p.port)));
@@ -769,7 +770,7 @@ fn multiplayer_frame_actions_and_custom_layout() {
         .unwrap();
     p.frame(vec![]);
     assert_eq!(p.ui.hud.offset, 0);
-    p.click(76., 324.);
+    p.click(76., 285.);
     assert!(!p.ui.hud.item.is_empty());
     p.press(Key::Escape);
     assert!(!p.ui.hud.bag);

@@ -28,18 +28,18 @@ test('a blocked cast consumes no mana, cooldown or charges, including through a 
  const {mob,place,add,send,messages}=fixture()
  const p=add('Reed',1),e=mob('wolf',...Object.values(byTree(-1)))
  place(p,byTree(2))
- send(p,'cast',{slot:1,target:e.id})
- assert.equal(p.energy,p.maxMana);assert.equal(p.gcd,0);assert.equal(p.cd[1],0)
+ send(p,'cast',{slot:13,target:e.id})
+ assert.equal(p.energy,p.maxMana);assert.equal(p.gcd,0);assert.equal(p.cd[13],0)
  assert.equal(e.hp,e.maxHp)
  assert.match(messages(p).at(-1).text,/sight/)
- place(p,byTree(1,-2));send(p,'cast',{slot:1,target:e.id})
+ place(p,byTree(1,-2));send(p,'cast',{slot:13,target:e.id})
  assert(e.hp<e.maxHp)
 })
 test('a player behind a trunk is safe from an enemy swing and an area pulse',()=>{
  const {mob,place,add,send,tick}=fixture({mastered:true})
  const p=add('Heron'),e=mob('guard',...Object.values(byTree(-.8)))
  place(p,byTree(.8))
- p.level=6;send(p,'cast',{slot:3})
+ p.level=6;p.learned.push(5);p.charge=5;send(p,'cast',{slot:5});assert(p.gcd>0)
  assert.equal(e.hp,e.maxHp)
  e.threat.set(p.id,1);e.cd=0;e.root=4
  const hp=p.hp

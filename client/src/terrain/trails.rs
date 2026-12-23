@@ -17,7 +17,7 @@ pub struct Chart {
 }
 impl Chart {
     pub fn load(a: &Assets, bounds: Bounds) -> Result<Self> {
-        let data = a.get("trails")?.into_owned();
+        let data = a.get("trails")?.to_vec();
         let side = bounds.stride();
         ensure!(data.len() == 2 * bounds.count(), "Route grid size mismatch");
         let districts = Districts::new(bounds, &data);

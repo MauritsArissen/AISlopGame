@@ -1,11 +1,14 @@
 // The art compiler and native client read the same grid definitions.
 // A sheet index is never silently interpreted as a tile on another page.
 import {readFileSync} from 'node:fs'
+import {paintings} from '../../shared/kits/pictures.mjs'
 
 export const grids={items:6,outfit:4,supplies:4,passes:4,harvest:6,heirlooms:6,workbench:6,castoffs:6,provisions:6,armory:6,vestments:6,stories:6,guilds:6,company:4,callings:6,implements:4,relics:4}
-export const effectGrids={...grids,arts:4,heroics:4,spells:5}
-// The first spell sheet has four rows of five. Every other sheet is square.
-export const cells=sheet=>sheet==='spells'?20:effectGrids[sheet]**2
+// Abilities and talents are painted in four rows of five. Every other sheet
+// is square.
+export const wide=['spells',...Object.keys(paintings)]
+export const effectGrids={...grids,arts:4,heroics:4,...Object.fromEntries(wide.map(sheet=>[sheet,5]))}
+export const cells=sheet=>wide.includes(sheet)?20:effectGrids[sheet]**2
 
 export function iconIndex(items){
  const taken=new Map([3,7,11].map(i=>['implements/'+i,'homespun']))
@@ -34,8 +37,9 @@ export function checkArtwork(items,buffs,abilities=[]){
  for(const [name,n] of Object.entries(effectGrids)){
   if(name==='spells')continue
   const png=readFileSync(new URL('../../client/assets/icons/'+name+'.png',import.meta.url))
-  const width=png.readUInt32BE(16),height=png.readUInt32BE(20)
-  if(width!==height||width/n<64)throw Error('Expected square icon sheet with at least 64px per tile on '+name)
+  const width=png.readUInt32BE(16),height=png.readUInt32BE(20),rows=wide.includes(name)?4:n
+  if(width/n!==height/rows||width/n<64)throw Error('Expected square tiles of at least 64px on '+name)
  }
- return grids
+ // Columns and rows of every sheet, for the client.
+ return Object.fromEntries(Object.keys(effectGrids).map(name=>[name,[effectGrids[name],wide.includes(name)?4:effectGrids[name]]]))
 }

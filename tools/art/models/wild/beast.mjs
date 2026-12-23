@@ -18,6 +18,7 @@ const coats={
  stag:['9b3527','48212b','ffd892','311c27','55303a'],
  roe:['5a2730','301829','dcb174','230e1d','c86639'],
  hart:['65583b','303842','e1cc7d','25202d','486443'],
+ thornstag:['8a5f38','3a3324','f0dfb2','2b2318','6f8f45'],
  memoria:['c7dcc3','6d8392','ffffd8','3e4667','568352'],
  vixen:['e56323','80261e','fff4cb','392431','a53522'],
  marten:['905237','432331','f6b854','312131','67312a'],
@@ -204,7 +205,7 @@ function face(a,cfg){
 
 function rack(a){
  if(a.kind==='doe')return
- const moss=['hart','memoria','rootsong'].includes(a.kind),lord=['highking','roe','rootsong','memoria'].includes(a.kind)
+ const moss=['hart','memoria','rootsong','thornstag'].includes(a.kind),lord=['highking','roe','rootsong','memoria'].includes(a.kind)
  const bone=lord?'ecc879':moss?'755344':'d99555'
  a.attach(1,m=>{
   for(const s of [-1,1])m.at(chain(T(.082*s,1.751,.726),Y(s*.157),S(s,lord?1.06:.86,lord?1:.875)),()=>{
@@ -219,6 +220,11 @@ function rack(a){
     band(m,[[.114,.186,.038],[.166,.149,.063],[.26,.129,.054],[.398,.302,.084]],.005,gold)
     jewel(m,.255,.111,.063,.029,moss?'45e0ab':'ef3e35',1.567)
    }
+   if(a.kind==='thornstag')for(const [k,[x,y,z]] of [[.113,.2,.04],[.19,.36,.01],[.3,.44,-.05],[.27,.6,-.1],[.05,.27,.18]].entries())m.at(chain(T(x,y,z+.02),Y(k)),()=>{
+    // Apple blossom. It opens wherever the stag has been standing.
+    for(let j=0;j<5;j++){const q=j*TAU/5+k;patch(m,[[.008*cos(q),.008*sin(q),.01],[.05*cos(q-.4),.05*sin(q-.4),.022],[.066*cos(q),.066*sin(q),.012],[.05*cos(q+.4),.05*sin(q+.4),.022]],j%2?'ffe9ee':'ffc9d6',hair,.006)}
+    stud(m,0,0,.022,.014,'f4c14a')
+   })
    if(moss)for(let k=0;k<5;k++)m.at(chain(T(.157+k*.043,.213+k*.039,-.026),Z(k*.993)),()=>{
     patch(m,[[0,0,.015],[-.033,.061,.027],[.012,.118,.038],[.046,.053,.013]],k%2?'77a247':'a8c750',hair,.011)
    })
@@ -269,7 +275,7 @@ function trophies(a,cfg){
  }
 }
 export function beast(kind){
- const cfg=['doe','stag','roe','hart','memoria','lanternhart','rootsong','boreal','highking'].includes(kind)?woodland:['fisher','brash','lutra'].includes(kind)?river:brush
+ const cfg=['doe','thornstag','stag','roe','hart','memoria','lanternhart','rootsong','boreal','highking'].includes(kind)?woodland:['fisher','brash','lutra'].includes(kind)?river:brush
  const a=new Creature(kind),b=cfg.tail.length,u=b+cfg.trunk.length+1
  const holes=[]
  for(const k of [1,8])for(const i of [1,12])holes.push([b+k,b+k+3,i,3])

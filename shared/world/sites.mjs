@@ -63,7 +63,7 @@ for(const [id,name,c,face,say] of [
  ['foam','Ora Seawick',2,106,'I taught the tide for twenty years. Reeds turned out to be better listeners.'],
  ['rusk','Rusk Kilnborn',0,107,'A kiln and a sunrise want the same thing from you. Stand close and do not flinch.']
 ]){
- npcs.push({id,name,role:['Sunwarden','Riftweaver','Thornkeeper','Stormstrider','Shadehand'][c]+' trainer',...workplace(id),face,c:[0,1,2,3,3][c],say,shop:[],station:'',trainer:c})
+ npcs.push({id,name,role:['Sunwarden','Weaver','Thornkeeper','Fletcher','Shadehand'][c]+' trainer',...workplace(id),face,c:[0,1,2,3,3][c],say,shop:[],station:'',trainer:c})
 }
 keeper('mott','Mott Halfpenny','Acting mayor',...local('penny',-5,2),34,0,
  'The council elected a goose. I stood for treasurer and lost to a button.', ['bread','focus'],'Cooking',1.8)

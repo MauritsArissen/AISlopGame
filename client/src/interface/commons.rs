@@ -1,5 +1,5 @@
 use super::{controller::Panel, hud::Hud, skin::*};
-use crate::{game::Game, net::VERSION};
+use crate::{game::Game, net::VERSION, options::Side};
 use serde_json::json;
 
 impl Hud {
@@ -74,7 +74,7 @@ impl Hud {
                     "{} {} · {} · {:.0} m",
                     peer.level,
                     ui.rules.classes[peer.c].name,
-                    ui.rules.paths[peer.c][peer.spec.min(1)].role,
+                    ui.rules.path(peer.c, peer.spec).role,
                     g.driver.pos.distance(peer.pos())
                 ),
                 15.,
@@ -150,7 +150,7 @@ impl Hud {
         .into_iter()
         .enumerate()
         {
-            let y = a.y + 156. + i as f32 * 41.;
+            let y = a.y + 148. + i as f32 * 34.;
             let val = if i < 5 {
                 &mut g.options.sound[i]
             } else {
@@ -173,10 +173,10 @@ impl Hud {
                 GOLD,
             );
         }
-        ui.title(a + v(30., 412.), LEFT, "Graphics", 19., GOLD);
+        ui.title(a + v(30., 361.), LEFT, "Graphics", 19., GOLD);
         for (i, label) in ["Low", "Balanced", "High", "Ultra"].into_iter().enumerate() {
             if ui.button(
-                box_at(a.x + 30. + 96.5 * i as f32, a.y + 436., 91.5, 37.),
+                box_at(a.x + 30. + 96.5 * i as f32, a.y + 381., 91.5, 34.),
                 label,
                 g.options.quality == i,
                 true,
@@ -185,7 +185,7 @@ impl Hud {
             }
         }
         if ui.button(
-            box_at(a.x + 30., a.y + 489., 186., 37.),
+            box_at(a.x + 30., a.y + 421., 186., 34.),
             if g.options.fullscreen {
                 "Windowed"
             } else {
@@ -197,7 +197,7 @@ impl Hud {
             g.options.fullscreen = !g.options.fullscreen
         }
         if ui.button(
-            box_at(a.x + 225., a.y + 489., 186., 37.),
+            box_at(a.x + 225., a.y + 421., 186., 34.),
             if g.options.show_fps {
                 "Hide frame rate"
             } else {
@@ -207,6 +207,40 @@ impl Hud {
             true,
         ) {
             g.options.show_fps = !g.options.show_fps
+        }
+        ui.title(a + v(30., 482.), LEFT, "Action bars", 19., GOLD);
+        let o = &mut g.options;
+        let row = |y: f32| box_at(a.x + 30., a.y + y, 186., 34.);
+        let label = if o.second_bar {
+            "Hide second bar"
+        } else {
+            "Show second bar"
+        };
+        if ui.button(row(502.), label, false, true) {
+            o.second_bar = !o.second_bar
+        }
+        let label = if o.lock_bars {
+            "Unlock buttons"
+        } else {
+            "Lock buttons"
+        };
+        let right = row(502.).translate(v(195., 0.));
+        if ui.button(right, label, false, true) {
+            o.lock_bars = !o.lock_bars
+        }
+        ui.label(a + v(30., 560.), LEFT, "Side bar", 16., WHITE);
+        for (i, (side, label)) in [
+            (Side::Used, "When used"),
+            (Side::Always, "Always"),
+            (Side::Never, "Never"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let at = box_at(a.x + 111. + i as f32 * 101., a.y + 544., 98., 32.);
+            if ui.button(at, label, o.third_bar == side, true) {
+                o.third_bar = side
+            }
         }
         let x = a.x + 464.;
         ui.title(pt(x, a.y + 104.), LEFT, "Controls", 20., GOLD);
@@ -220,7 +254,9 @@ impl Hud {
             ("F", "Interact, gather or loot"),
             ("Tab  ·  Shift Tab", "Cycle enemies"),
             ("Right-click", "Attack, invite or interact"),
-            ("1 – 9  ·  T", "Action bar · Auto-attack"),
+            ("1 – =", "First bar"),
+            ("Shift  1 – =", "Second bar"),
+            ("T", "Auto-attack"),
             ("P  ·  N", "Spellbook · Talents"),
             ("F1 – F5", "Target self or party"),
             ("R  ·  H  ·  G", "Ride · Recall · Heroic"),
@@ -234,13 +270,12 @@ impl Hud {
         .into_iter()
         .enumerate()
         {
-            let y = a.y + 143. + 24. * i as f32;
+            let y = a.y + 140. + 23. * i as f32;
             ui.label(pt(x, y), LEFT, key, 16., GOLD);
             ui.label(pt(x + 143., y), LEFT, label, 16., WHITE);
         }
-        let y = a.y + 545.;
-        ui.title(pt(a.x + 30., y + 21.), LEFT, "Interface", 18., GOLD);
-        ui.label(pt(a.x + 30., y + 59.), LEFT, "HUD size", 16., WHITE);
+        let y = a.y + 585.;
+        ui.label(pt(a.x + 30., y + 17.), LEFT, "HUD size", 16., WHITE);
         for (i, pct) in [0, 75, 85, 100].into_iter().enumerate() {
             let label = if pct == 0 {
                 "Auto".into()
@@ -248,7 +283,7 @@ impl Hud {
                 format!("{pct}%")
             };
             if ui.button(
-                box_at(a.x + 140. + i as f32 * 68., y + 43., 65., 32.),
+                box_at(a.x + 141. + i as f32 * 68., y + 1., 65., 32.),
                 &label,
                 g.options.ui_percent == pct,
                 true,
@@ -257,17 +292,17 @@ impl Hud {
             }
         }
         ui.label(
-            pt(x, y + 15.),
+            pt(x, y - 17.),
             LEFT,
             "Drag a window by its title to reposition it.",
             15.,
             PALE,
         );
-        if ui.button(box_at(x, y + 39., 163., 37.), "Edit frames", false, true) {
+        if ui.button(box_at(x, y, 163., 34.), "Edit frames", false, true) {
             return self.begin_edit(g);
         }
         if ui.button(
-            box_at(x + 171., y + 39., 182., 37.),
+            box_at(x + 171., y, 182., 34.),
             "Reset positions",
             false,
             true,
