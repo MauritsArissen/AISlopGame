@@ -3,7 +3,7 @@ import {dist,beasts,bosses,lineOfSight} from '../../shared/world.mjs'
 import {windup,resolveAttack} from './encounters.mjs'
 import {approach,chase,homeward,wander} from './navigation.mjs'
 import {hit,hurt} from './impact.mjs'
-import {tickHexes} from './casting.mjs'
+import {tickHexes} from './arts.mjs'
 import {bitten} from './kits/thornkeeper.mjs'
 
 // Long necks and long jaws bite from further off than a wolf does, so the

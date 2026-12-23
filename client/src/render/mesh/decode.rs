@@ -1,6 +1,6 @@
-//! Lossless inverse of tools/art/render/packing.mjs. Byte lanes on disk
-//! transpose back into precisely the interleaved Float32 GPU layout. The
-//! indices remain 16-bit all the way to the GPU for short local meshes.
+//! Exact inverse of tools/art/render/packing.mjs. Byte lanes on disk hold the
+//! grid steps between vertices and add up to the interleaved Float32 GPU
+//! layout. The indices remain 16-bit all the way to the GPU for short meshes.
 use anyhow::{Result, ensure};
 use wgpu::IndexFormat;
 
@@ -11,10 +11,17 @@ pub(super) struct Geometry {
     pub count: u32,
 }
 
+/// Steps per unit for every rounded attribute. All are powers of two, so the
+/// division is exact. The ids and bone weights after them keep their own bits.
+const GRAIN: [f32; 11] = [
+    16384., 16384., 16384., 512., 512., 512., 4096., 4096., 1024., 1024., 1024.,
+];
+
 fn vertices(bytes: &[u8]) -> Vec<u8> {
     const WIDTH: usize = super::STRIDE * 4;
     let count = bytes.len() / WIDTH;
     let mut dst = vec![0; bytes.len()];
+    let mut last = [0_i32; super::STRIDE];
     // Work a small group of vertices at once. The writes then stay in
     // cache even on the largest buildings.
     for (group, chunk) in dst.chunks_mut(128 * WIDTH).enumerate() {
@@ -23,6 +30,16 @@ fn vertices(bytes: &[u8]) -> Vec<u8> {
         for (byte, lane) in bytes.chunks_exact(count).enumerate() {
             for (row, value) in chunk.chunks_exact_mut(WIDTH).zip(&lane[start..start + n]) {
                 row[byte] = *value;
+            }
+        }
+        for row in chunk.chunks_exact_mut(WIDTH) {
+            for (k, (cell, at)) in row.chunks_exact_mut(4).zip(&mut last).enumerate() {
+                let step = u32::from_le_bytes([cell[0], cell[1], cell[2], cell[3]]);
+                *at = at.wrapping_add((step >> 1) as i32 ^ -((step & 1) as i32));
+                cell.copy_from_slice(&match GRAIN.get(k) {
+                    Some(grain) => (*at as f32 / grain).to_le_bytes(),
+                    None => at.to_le_bytes(),
+                });
             }
         }
     }
@@ -82,6 +99,20 @@ pub(super) fn unpack(data: &[u8]) -> Result<Geometry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Attribute `k` of vertex `row`, on the grid and on both sides of zero.
+    fn sample(row: usize, k: usize) -> [u8; 4] {
+        let n = (row * 2_654_435 + k * 977) as i32 % 9_000_000;
+        let n = if (row + k).is_multiple_of(2) { n } else { -n };
+        match GRAIN.get(k) {
+            Some(grain) => (n as f32 / grain).to_le_bytes(),
+            None => (row as u32)
+                .wrapping_mul(0x9e37_79b9)
+                .rotate_left(k as u32)
+                .to_le_bytes(),
+        }
+    }
+
     #[test]
     fn both_index_sizes_preserve_negative_deltas_and_vertex_bits() -> Result<()> {
         for count in [3_usize, 129, 65536, 65537] {
@@ -89,10 +120,28 @@ mod tests {
             let order = [0, last, 1, 1, last, 0];
             let width = if count > 65536 { 4 } else { 2 };
             let len = count * 56;
-            let mut data = (len as u32).to_le_bytes().to_vec();
-            for byte in 0..56 {
-                data.extend((0..count).map(|row| (row * 17 + byte) as u8));
+            let mut lanes = vec![0; len];
+            for k in 0..14 {
+                let mut last = 0_i32;
+                for row in 0..count {
+                    let bits = sample(row, k);
+                    let at = match GRAIN.get(k) {
+                        Some(grain) => (f32::from_le_bytes(bits) * grain) as i32,
+                        None => i32::from_le_bytes(bits),
+                    };
+                    let step = at.wrapping_sub(last);
+                    last = at;
+                    for (b, value) in ((step << 1) ^ (step >> 31))
+                        .to_le_bytes()
+                        .iter()
+                        .enumerate()
+                    {
+                        lanes[(k * 4 + b) * count + row] = *value;
+                    }
+                }
             }
+            let mut data = (len as u32).to_le_bytes().to_vec();
+            data.extend(lanes);
             for b in 0..width {
                 let mut prev = 0;
                 for v in order {
@@ -102,9 +151,9 @@ mod tests {
             }
             let g = unpack(&data)?;
             assert_eq!(g.count, 6);
-            for (i, v) in g.vertices.chunks_exact(56).enumerate() {
-                for (j, &b) in v.iter().enumerate() {
-                    assert_eq!(b, (17 * i + j) as u8)
+            for (row, v) in g.vertices.chunks_exact(56).enumerate() {
+                for (k, cell) in v.chunks_exact(4).enumerate() {
+                    assert_eq!(cell, sample(row, k), "vertex {row} attribute {k}")
                 }
             }
             for (dst, id) in g.indices.chunks_exact(width).zip(order) {

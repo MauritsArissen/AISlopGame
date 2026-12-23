@@ -1,6 +1,6 @@
 import {dist,move,solid,inside} from '../../../shared/world.mjs'
 import {teleport} from '../movement.mjs'
-import {hit,heal,stun,pull,taunt,build,focus,grant,shed,cool,ready,interrupt,curse,around,patients} from '../casting.mjs'
+import {hit,heal,stun,pull,taunt,build,focus,grant,shed,cool,ready,interrupt,curse,around,patients} from '../arts.mjs'
 import {revive} from '../buffs.mjs'
 
 const behind=(p,a)=>(p.x-a.x)*Math.sin(a.angle)+(p.z-a.z)*Math.cos(a.angle)<0

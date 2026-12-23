@@ -1,4 +1,4 @@
-import {cpSync,existsSync,mkdirSync,readFileSync,writeFileSync,readdirSync,renameSync,mkdtempSync} from 'node:fs'
+import {cpSync,existsSync,mkdirSync,readFileSync,writeFileSync,readdirSync,renameSync,mkdtempSync,statSync} from 'node:fs'
 import {join,dirname,relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
@@ -75,6 +75,12 @@ for(const path of readdirSync(bundle,{recursive:true,withFileTypes:true})){
 }
 writeFileSync(join(bundle,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
 execute('tar.exe',['-a','-cf',archive,VERSION],work)
+// Installed games and the receiver on the VPS both refuse anything larger.
+for(const path of [join(bundle,'client',filename),join(work,archive)]){
+ const size=statSync(path).size,limit=384*1024*1024
+ console.log(path.split(/[\\/]/).at(-1),(size/1024/1024).toFixed(1)+' of 384 MiB')
+ if(size>limit)throw Error('Too large to deliver as an update')
+}
 const sums=[manifest['client/Everchime.exe']+'  '+filename]
 for(const name of [archive,serverArchive]){
  const digest=hash(join(work,name))

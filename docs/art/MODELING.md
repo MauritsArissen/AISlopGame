@@ -54,7 +54,7 @@ node tools/art/check-motion.mjs hero1 armed1 work1 horse wolf boar ram
 
 The first command exercises all eight body types with free hands, weapons, riding and every profession, plus representative wildlife. The second selects rigs individually. The tool asks a Rust test to capture real joint matrices. Blender runs offline, in the background with audio disabled. It deforms the same triangulated surfaces with the four packed weights used by the game. A rest surface crossing itself always fails. Strict mode also fails on intersections between nonadjacent triangles during movement or on ground penetration over 2 mm. Look in `tmp/motion-report.json` for the clip, frame, material groups, bounding box at rest and the lowest point of each pose.
 
-These are discrete samples of the underlying body. Inspect clothing overlays, hair, tools, saddles, reins and the transitions between poses separately. After building the client, try gallery scenes such as `hand0`, `hold3`, `turn4`, `fence5`, `bench-thread1`, `study-wolf-run3` and `study-boar-brace`. A debug build can load a local EC03 pack via `EVERCHIME_PREVIEW_PAK` for offscreen art review. The release executable always uses its embedded pack.
+These are discrete samples of the underlying body. Inspect clothing overlays, hair, tools, saddles, reins and the transitions between poses separately. After building the client, try gallery scenes such as `hand0`, `hold3`, `turn4`, `fence5`, `bench-thread1`, `study-wolf-run3` and `study-boar-brace`. A debug build can load a local EC04 pack via `EVERCHIME_PREVIEW_PAK` for offscreen art review. The release executable always uses its embedded pack.
 
 ## Fitting tack and mounted poses
 

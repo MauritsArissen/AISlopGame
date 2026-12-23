@@ -40,7 +40,10 @@ version. A stored version never changes.
 Changes to `deploy/` (receiver, service, nginx, page) are not installed by
 a release. Give the VPS administrator the commit and have them installed
 before shipping a version that depends on them. See
-[the VPS guide](../deploy/README.md).
+[the VPS guide](../deploy/README.md). Until then every release has to satisfy
+the installed receiver. It wants each file named under `REQUIRED` in
+`deploy/receive.py`. It refuses downloads above 384 MiB, and so does every
+installed game.
 
 ## What the workflow needs
 

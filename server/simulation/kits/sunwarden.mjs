@@ -1,5 +1,5 @@
 import {dist} from '../../../shared/world.mjs'
-import {hit,stun,pull,taunt,shield,build,grant,shed,cool,ready,leap,interrupt,afflict,patients,heal,power} from '../casting.mjs'
+import {hit,stun,pull,taunt,shield,build,grant,shed,cool,ready,leap,interrupt,afflict,patients,heal,power} from '../arts.mjs'
 import {revive} from '../buffs.mjs'
 
 const strikes=c=>{c.hit(c.v.hit)}

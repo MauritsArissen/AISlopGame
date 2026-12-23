@@ -121,17 +121,25 @@ test('every wild animal and miniature has a continuous weighted body and a worki
  }
 })
 
-test('packed mesh lanes keep every byte and select the narrowest safe index width',async()=>{
+test('packed meshes return every settled vertex and select the narrowest safe index width',async()=>{
  const {geometry}=await import('../tools/art/render/packing.mjs')
+ const grain=[16384,16384,16384,512,512,512,4096,4096,1024,1024,1024]
  for(const count of [3,129,65536,65537]){
   const width=count<=65536?2:4,size=count*56
-  const stream=Buffer.alloc(size)
-  for(let i=0;i<stream.length;i++)stream[i]=Math.floor(i/56)*17+i%56
-  const packed=geometry(stream,[0,count-1,1,1,count-1,0])
+  const v=new Float32Array(count*14),bits=new Uint32Array(v.buffer)
+  for(let i=0;i<v.length;i++){
+   if(i%14<11)v[i]=Math.sin(i*7.1)*(i%5?3:900)
+   else bits[i]=Math.imul(i,0x9e3779b9)
+  }
+  const packed=geometry(v,[0,count-1,1,1,count-1,0])
   assert.equal(packed.readUInt32LE(0),size)
   assert.equal(packed.length,4+size+6*width)
-  for(let lane=0;lane<56;lane++)for(let row=0;row<count;row++){
-   assert.equal(packed[4+lane*count+row],stream[row*56+lane])
+  for(let k=0;k<14;k++)for(let row=0,at=0;row<count;row++){
+   let step=0
+   for(let b=0;b<4;b++)step|=packed[4+(k*4+b)*count+row]<<b*8
+   at=at+(step>>>1^-(step&1))|0
+   const want=k<11?Math.fround(Math.round(v[row*14+k]*grain[k])/grain[k]):bits[row*14+k]|0
+   if((k<11?at/grain[k]:at)!==want+0)assert.fail('Vertex '+row+' attribute '+k)
   }
   for(let byte=0;byte<width;byte++){
    const expect=[0,count-1,2-count,0,count-2,1-count].map(x=>(x>>>(byte*8))&255)
@@ -139,5 +147,6 @@ test('packed mesh lanes keep every byte and select the narrowest safe index widt
    assert.deepEqual([...packed.subarray(start,start+6)],expect)
   }
  }
- assert.throws(()=>geometry(Buffer.alloc(56*3),[2,3,1]),/Invalid triangle/)
+ assert.throws(()=>geometry(new Float32Array(14*3),[2,3,1]),/Invalid triangle/)
+ assert.throws(()=>geometry(new Float32Array(14*3).fill(1e6),[0,1,2]),/packed range/)
 })

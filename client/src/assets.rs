@@ -32,7 +32,7 @@ impl Assets {
                 .map_err(|e| anyhow::anyhow!("Cannot open the local art pack: {e}"))?
         };
         ensure!(
-            pak.len() >= 8 && &pak[..4] == b"EC03",
+            pak.len() >= 8 && &pak[..4] == b"EC04",
             "Unsupported asset file"
         );
         let len = u32::from_le_bytes(pak[4..8].try_into()?) as usize;

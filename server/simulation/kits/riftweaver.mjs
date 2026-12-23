@@ -1,6 +1,6 @@
 import {dist,move,solid} from '../../../shared/world.mjs'
 import {teleport} from '../movement.mjs'
-import {hit,heal,stun,root,pull,shield,build,focus,grant,shed,cool,ready,interrupt,curse,around,patients,wounded,power,members} from '../casting.mjs'
+import {hit,heal,stun,root,pull,shield,build,focus,grant,shed,cool,ready,interrupt,curse,around,patients,wounded,power,members} from '../arts.mjs'
 
 const brand=(a,p)=>curse(a,p,'moonbrand')
 export const acts={

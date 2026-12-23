@@ -1,6 +1,6 @@
 import {dist,move,lineOfSight} from '../../../shared/world.mjs'
 import {teleport} from '../movement.mjs'
-import {hit,heal,stun,root,build,focus,grant,shed,cool,interrupt,curse,afflict,around,patients,wounded,location} from '../casting.mjs'
+import {hit,heal,stun,root,build,focus,grant,shed,cool,interrupt,curse,afflict,around,patients,wounded,location} from '../arts.mjs'
 import {revive} from '../buffs.mjs'
 
 const thorned=(a,p)=>curse(a,p,'thorns')

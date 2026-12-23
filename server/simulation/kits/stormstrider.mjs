@@ -1,6 +1,6 @@
 import {dist,move} from '../../../shared/world.mjs'
 import {teleport} from '../movement.mjs'
-import {hit,heal,stun,root,shove,build,focus,grant,shed,cool,ready,interrupt,around,patients,wounded,shield} from '../casting.mjs'
+import {hit,heal,stun,root,shove,build,focus,grant,shed,cool,ready,interrupt,around,patients,wounded,shield} from '../arts.mjs'
 import {spendStack} from '../buffs.mjs'
 
 const shots=new Set(['skyneedle','thunderhead','forked','horizonpin','stillwind'])

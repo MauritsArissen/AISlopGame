@@ -80,7 +80,7 @@ function list(id,group,make){
  listed.add(id);order.push(id)
  if(mine(group))built.set(id,make())
 }
-const packed=data=>({chunk:deflateRawSync(data,{level:4}),length:data.length})
+const packed=data=>({chunk:deflateRawSync(data,{level:6}),length:data.length})
 function put(id,make,{zip=false,group=id}={}){
  list(id,group,()=>{
   const data=make()
@@ -88,20 +88,11 @@ function put(id,make,{zip=false,group=id}={}){
  })
 }
 const json=make=>()=>Buffer.from(JSON.stringify(make()))
-// Nobody can see a sixteenth of a millimetre. Round off the noise below it
-// and the low byte lanes deflate to almost nothing. Shared corners round
-// alike, so seams stay shut. The last three lanes hold ids and bone weights.
-const grain=[16384,16384,16384,512,512,512,4096,4096,1024,1024,1024]
-function settled(v){
- const a=Float32Array.from(v)
- for(let i=0;i<a.length;i+=14)for(let k=0;k<11;k++)a[i+k]=Math.round(a[i+k]*grain[k])/grain[k]
- return Buffer.from(a.buffer)
-}
 function mesh(name,make,group=name){
  list('mesh/'+name,group,()=>{
   const m=make()
   if(!m.idx.length||m.v.length%14||!m.v.every(Number.isFinite))throw Error('Bad mesh '+name)
-  return {...packed(geometry(settled(m.v),m.idx)),triangles:m.idx.length/3,lamps:m.lamps}
+  return {...packed(geometry(m.v,m.idx)),triangles:m.idx.length/3,lamps:m.lamps}
  })
 }
 const has=name=>listed.has('mesh/'+name)
@@ -385,7 +376,7 @@ for(const id of order){
 }
 const directory=Buffer.from(JSON.stringify(index))
 const header=Buffer.alloc(8)
-header.write('EC03')
+header.write('EC04')
 header.writeUInt32LE(directory.length,4)
 output=resolve(output||join(root,'target','everchime.pak'))
 mkdirSync(dirname(output),{recursive:true})
