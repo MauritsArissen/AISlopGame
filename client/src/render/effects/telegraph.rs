@@ -6,7 +6,7 @@ use glam::{Vec2, Vec3, vec2, vec3};
 use std::f32::consts::TAU;
 
 const DANGER: Vec3 = vec3(1., 0.086, 0.038);
-fn ground(t: &Terrain, at: Vec2, offset: f32) -> Vec3 {
+pub(super) fn ground(t: &Terrain, at: Vec2, offset: f32) -> Vec3 {
     let p = t.point(at);
     vec3(p.x, p.y.max(-0.48) + offset, p.z)
 }
@@ -78,7 +78,14 @@ impl Brush<'_> {
         }
     }
 
-    fn circle_warning(&mut self, center: Vec2, inner: f32, radius: f32, edge: Vec3, k: f32) {
+    pub(super) fn circle_warning(
+        &mut self,
+        center: Vec2,
+        inner: f32,
+        radius: f32,
+        edge: Vec3,
+        k: f32,
+    ) {
         let t = self.t;
         let origin = ground(t, center, 0.);
         let steps = ((radius - inner) / 1.31).ceil().max(1.) as usize;
@@ -130,7 +137,7 @@ impl Brush<'_> {
         }
     }
 
-    fn stripe(&mut self, start: Vec2, delta: Vec2, width: f32, c: Vec3) {
+    pub(super) fn stripe(&mut self, start: Vec2, delta: Vec2, width: f32, c: Vec3) {
         let perp = delta.normalize_or_zero().perp() * width;
         let steps = (delta.length() / 0.54).ceil().max(1.) as usize;
         let mut last = [Vec3::ZERO; 2];

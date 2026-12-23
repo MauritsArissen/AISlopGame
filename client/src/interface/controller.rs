@@ -26,11 +26,13 @@ pub enum Panel {
     Vault,
     Paths,
     Inspect,
+    Dossier,
 }
 impl Panel {
     pub fn title(self) -> &'static str {
         match self {
             Self::Inspect => "Inspect equipment",
+            Self::Dossier => "Belongings",
             Self::Hero => "Character",
             Self::Bags => "Bags",
             Self::Journal => "Quest journal",
@@ -210,6 +212,18 @@ impl Hud {
             }
             return;
         }
+        if g.dossier.is_some() != (self.panel == Panel::Dossier) {
+            // The realm's answer opens the window. Closing it drops the answer.
+            if g.dossier.is_some() && self.dossier_seen {
+                g.dossier = None;
+            } else if g.dossier.is_some() {
+                self.offset = 0;
+                self.open(g, Panel::Dossier);
+            } else {
+                self.open(g, Panel::None)
+            }
+        }
+        self.dossier_seen = g.dossier.is_some();
         if self.panel == Panel::Inspect && !g.snapshot.users.contains_key(&self.inspect) {
             self.open(g, Panel::None);
             g.notify("error", "That player is offline.");
@@ -277,6 +291,22 @@ impl Hud {
             g.controls = Controls::default();
             return;
         }
+        // Wherever the slash sits on this keyboard, it starts a command.
+        if ui.ui.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, Event::Text(text) if text == "/"))
+        }) {
+            if self.covers() {
+                self.open(g, Panel::None)
+            }
+            self.unit_menu = None;
+            self.chatting = true;
+            self.focus_chat = true;
+            self.chat = "/".into();
+            g.controls = Controls::default();
+            return;
+        }
         let held = |k| ui.ui.input(|i| i.key_down(k));
         for k in keys {
             match k {
@@ -310,7 +340,7 @@ impl Hud {
                     self.chatting = true;
                     self.focus_chat = true;
                 }
-                Key::Tab => g.tab(ui.ui.input(|i| i.modifiers.shift)),
+                Key::Tab => g.tab(ui.ui.input(|i| i.modifiers.shift), ui.rules),
                 Key::F if g.snapshot.me.gather.is_some() => g.send(json!({"t":"technique"})),
                 Key::F => {
                     if self.panel.needs_npc() || self.panel == Panel::Paths {

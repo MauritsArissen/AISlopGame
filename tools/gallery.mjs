@@ -1,9 +1,10 @@
 // Deterministic reference scenes. They are produced entirely off-line from a
 // disposable Realm and are never registered as commands on the public server.
 import {newcomers} from '../shared/world/newcomers.mjs'
+import {temper} from '../shared/world/tempers.mjs'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
-import {fixture,master} from '../tests/fixture.mjs'
+import {fixture,master,field} from '../tests/fixture.mjs'
 import {pathsByClass,starter} from '../shared/spellbook.mjs'
 import {dist,rooms,indoors,nodes,solid,lineOfSight,npcs,couriers,walkers,spawns,beasts,bosses,scenery,landmarks,outbuildings,paddock} from '../shared/world.mjs'
 import {items,recipes} from '../shared/content.mjs'
@@ -15,6 +16,9 @@ import {bridgePoint,stoneSpan,sunSpan,snow as snowBridge} from '../shared/world/
 import {chart} from '../shared/world/geography.mjs'
 import {localPoint} from '../shared/world/plan.mjs'
 import {grant} from '../server/simulation/buffs.mjs'
+import {place as danger} from '../server/simulation/hazards.mjs'
+import {door as lychdoor} from '../shared/world/lychgate.mjs'
+import {below as vaulted} from '../shared/world/tollgrave.mjs'
 
 const targets=process.argv.slice(2).filter(s=>!s.startsWith('--'))
 const scenes=[]
@@ -52,9 +56,17 @@ const add=(name,settings={})=>{
  cast()
  f.realm.broadcast()
  const last=events.find(m=>m.t==='state')
+ // A picture keeps its hour. `hour` is a time in Greenwich; `time` counts a
+ // day in twelve hundred steps from noon.
+ settings.noon=settings.hour===undefined?(settings.time??93)*72:(settings.hour+12)%24*3600
  scenes.push({name,settings,first,last,effects:events.filter(m=>m.t==='fx'),target:target?.id||settings.npc||null})
 }
 const kit={head:'visor',hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',bag:'pack',weapon:'star0'}
+const {briefing}=await import('../server/simulation/moderation.mjs')
+for(const [name,line] of Object.entries({commands:'/',goods:'/give Marin dawn',place:'/tp sa',sentence:'/ban Marin '}))add('staff-'+name,{line,staff:briefing,c:4})
+add('staff-word',{c:4,messages:[{t:'notice',kind:'announce',text:'The realm restarts in ten minutes for Everchime 0.12.0. Finish your fights and find an inn before the bell rings twice.'}]})
+add('staff-bag',{c:4,staff:briefing,messages:[{t:'dossier',name:'Marin',account:'Marin_88',online:true,level:8,c:3,spec:0,coins:1432,capacity:20,
+ inventory:{potion:6,bread:4,amber:7,silk:3,horn:2,fang:9,claw:5,bow:1,star3:1,letter:1},gear:{weapon:'bow',shirt:'homespun',pants:'trousers',feet:'shoes',ring:'quillband',charm:'pendant'},bank:{lance:1,frost:4,cake:2,scale:12}}]})
 add('postorder',{panel:'Talk',npc:'wax',c:3,world:false,heroState:{inventory:{fang:6,claw:3,potion:4}},setup:({send,tick},p)=>{send(p,'talk',{npc:'wax'});tick(.8)}})
 add('offer',{panel:'Shop',npc:'wax',c:3,world:false,sell:true,item:'fang',heroState:{inventory:{fang:6,claw:3,potion:4}}})
 for(const [i,name] of ['wax','lash','oak','snowcap','leaf','slagmail','saltmail','rosette','bogletter','sundrop','sockbag','playbill','seapost'].entries()){
@@ -95,8 +107,11 @@ for(const path of pathsByClass.flat())for(const spell of path.spells)if(!arts.ha
 for(const [key,{path,spell}] of arts){
  const {c,spec}=path,near=spell.range&&spell.range<6,friendly=spell.aim==='ally'
  const slow=spell.cast||spell.channel
- for(const [suffix,age,ready] of [['',.5,true],['-early',.27,true],['-late',.8,true],...(slow?[['-begin',.3,false]]:[])]){
-  add('art-'+key+suffix,{c,style:c%2,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:near?5.3:6.6,pitch:.3,yaw:.27,
+ // The frames of the move itself, seen from the side.
+ const frames=Array.from({length:8},(_,i)=>['-move'+i,.06+i*.088,true])
+ for(const [suffix,age,ready] of [['',.5,true],['-early',.27,true],['-late',.8,true],...frames,...(slow?[['-begin',.3,false]]:[])]){
+  const side=suffix.startsWith('-move')
+  add('art-'+key+suffix,{c,style:c%2,world:false,point:[0,-28],age,gear:{weapon:'star'+c},distance:side?4.6:near?5.3:6.6,pitch:side?.16:.3,yaw:side?1.12:.27,
    heroState:{level:18,spec},setup:({add,mob,join,place,send,tick},p)=>{
     const talents=[...p.talents];if(spell.talent!==undefined)talents[spell.talent]=1
     p.talents=talents;p.refresh();p.charge=5;p.crit=-9
@@ -119,6 +134,92 @@ for(const [key,{path,spell}] of arts){
    }})
  }
 }
+// A party of three in its own copy of Tollgrave. `at` is measured from the
+// middle of the vault, like the plan itself.
+const delve=(name,at,settings={})=>add(name,{c:0,world:false,gear:{weapon:'star0',chest:'mail'},pitch:.2,distance:7,age:.5,...settings,heroState:{level:7,spec:1,...settings.heroState},setup:(f,p)=>{
+ const {add,place,join,tick,realm}=f
+ const crew=[['Marin',2,0],['Kit',4,0]].map(([name,c,spec])=>{
+  const q=add(name,c,c%2);master(q,7,spec);q.gear.weapon='star'+c;q.refresh();q.hp=q.maxHp
+  return q
+ })
+ for(const [i,q] of [p,...crew].entries())place(q,{x:lychdoor.x+2*i,z:lychdoor.z+9})
+ for(const q of crew){p.inviteCd=0;join(p,q)}
+ tick(6)
+ for(const q of [p,...crew]){place(q,lychdoor);tick(.1)}
+ if(!p.delve)throw Error('The party stands outside')
+ const stand=(q,[u,v],angle=Math.PI)=>{place(q,vaulted(u,v));q.angle=angle}
+ stand(p,at,settings.angle);crew.forEach((q,i)=>stand(q,[at[0]+(i?1.7:-1.8),at[1]+(settings.behind??1.3)],settings.angle))
+ return settings.act?.({...f,delve:p.delve,crew,stand},p)
+}})
+const deserted=({delve})=>{for(const a of delve.mobs)Object.assign(a,{hp:0,gone:true})}
+delve('vault-porch',[0,99],{yaw:0})
+delve('vault-nave',[0,80],{yaw:.05})
+delve('vault-names',[0,75.5],{yaw:.35,pitch:.26})
+delve('vault-chandlery',[0,24],{yaw:.1,distance:9})
+delve('vault-foundry',[-31,3],{yaw:1.35,distance:9,angle:-Math.PI/2})
+delve('vault-garth',[-52,-30],{yaw:0,distance:9})
+delve('vault-gallery',[-21,-48],{yaw:-1.4,distance:8,angle:Math.PI/2})
+delve('vault-silence',[12,-71],{yaw:0,distance:10})
+// The halls by themselves: no party, no residents, nothing on the screen.
+const quiet=(name,at,yaw,rest={})=>delve('hall-'+name,at,{hidden:true,yaw,pitch:.1,distance:6,angle:yaw+Math.PI,...rest,act:({delve,crew,stand})=>{deserted({delve});crew.forEach((q,i)=>stand(q,[(i-.5)*2,at[1]>85?60:99]))}})
+quiet('porch',[-1.5,97],1.25);quiet('porch-back',[1,94],Math.PI-.3)
+quiet('nave',[1.5,79],.12,{pitch:.02});quiet('nave-wall',[-2.5,59.5],1.35);quiet('nave-moon',[-1.5,71.5],-.25,{pitch:-.12,distance:7});quiet('nave-graves',[-6.7,53.3],1.45,{distance:4.6})
+quiet('chandlery',[2,19],.25,{pitch:.0,distance:8});quiet('chandlery-wall',[-9,4],1.2,{distance:7});quiet('chandlery-up',[3,16],-.2,{pitch:-.25,distance:7})
+quiet('foundry',[-35,5],1.1,{pitch:.06,distance:8});quiet('foundry-fire',[-45,-4],.0,{distance:8});quiet('foundry-pour',[-39,-4],-.9,{distance:7})
+quiet('garth',[-50,-34],.2,{pitch:.02,distance:9});quiet('garth-up',[-52,-32],0,{pitch:-.3,distance:8});quiet('garth-wall',[-62,-44],1.4,{distance:7})
+quiet('gallery',[-20,-47],-1.5,{pitch:.0,distance:7});quiet('gallery-wall',[-8,-49],.25,{distance:7})
+quiet('silence',[12,-72],0,{pitch:.0,distance:10});quiet('silence-up',[14,-78],.1,{pitch:-.28,distance:9});quiet('silence-wall',[24,-90],-1.7,{distance:7})
+// One danger at a time, a set number of seconds after its warning began.
+const duel=(name,type,at,run,after,settings={})=>delve(name,at,{pitch:.42,distance:12,age:.1,behind:1.6,...settings,act:({delve,crew,stand,tick},p)=>{
+ const a=delve.mobs.find(m=>m.type===type)
+ for(const b of delve.mobs)if(b!==a)Object.assign(b,{hp:0,gone:true})
+ for(const q of [p,...crew])Object.assign(q,{immune:true,maxHp:900,hp:900})
+ if(settings.apart)crew.forEach((q,i)=>stand(q,[at[0]+settings.apart[i][0],at[1]+settings.apart[i][1]]))
+ delve.engaged=a;a.duel={t:0,drip:1e3,boil:1e3,clock:-1e3,dusk:0};delve.since=delve.time-9;a.threat.set(p.id,9);a.victim=p.id;a.cd=1e3
+ run({delve,a,p,crew,place:(kind,rest)=>danger(delve,a,kind,rest)})
+ return {target:a,cast:()=>tick(after)}
+}})
+const [wax,dig,ring]=[[0,16],[-52,-40],[12,-79]]
+duel('peril-pool','tallow',wax,({p,place})=>{place('blast',{x:p.x+1.2,z:p.z-2.6,radius:2.5,time:1.8,title:'Hot drip'});place('pool',{x:p.x-3.6,z:p.z-3,radius:2.5,time:28})},1.4)
+duel('peril-share','sexton',dig,({crew,place})=>place('share',{target:crew[0].id,radius:3.7,time:5.5,title:'Shared grave'}),2,{apart:[[-3.5,-3],[1.8,1]]})
+duel('peril-spread','sexton',dig,({p,crew,place})=>{for(const q of [p,...crew])place('spread',{target:q.id,radius:4.2,time:4.6,title:'Your own plot'})},2,{apart:[[-5.4,-2],[5,-1]]})
+duel('peril-mound','sexton',dig,({a,place})=>{for(let i=0;i<3;i++)place('mound',{x:-52+843+9.4*Math.sin(i*2.1),z:-44+599+9.4*Math.cos(i*2.1),radius:2.1,time:7,title:'Hold it down'})},3)
+duel('peril-toll','unrung',ring,({a,place})=>place('ring',{radius:.6,speed:7.2,time:3.9,title:'Toll'}),1.2)
+duel('peril-bells','unrung',ring,({p,crew,place})=>{for(const [x,z] of [[-3.4,-3],[3,-2.4],[0,-7]])place('blast',{x:p.x+x,z:p.z+z,radius:2.8,time:1.8,title:'Falling bell'})},1.62)
+duel('peril-discord','unrung',ring,({p,crew,place})=>place('tether',{target:p.id,other:crew[0].id,reach:15,time:7,title:'Discord'}),1,{apart:[[-5.5,-5],[4,1]]})
+duel('peril-peal','unrung',ring,({a,place})=>{a.immune=true;place('arms',{x:12+843,z:-88+599,arms:3,spin:-.44,turn:.55,radius:.95,reach:[0,21.6],time:12,title:'The Long Peal'})},.8,{distance:15,pitch:.5})
+duel('peril-swing','unrung',ring,({a,p,delve})=>{const l=Math.hypot(p.x-a.x,p.z-a.z);a.cast={x:a.x,z:a.z,left:2.3,duration:2.3,radius:12.5,force:1,fan:[(p.x-a.x)/l,(p.z-a.z)/l],title:'Clapper swing',steady:true};delve.say('A bell as tall as a house takes a step. It has waited a long time to be heard.')},1.2,{messages:[{t:'notice',kind:'warden',text:'A bell as tall as a house takes a step. It has waited a long time to be heard.'}]})
+duel('peril-roll','unrung',ring,({a,place})=>{a.immune=true;for(let i=-3;i<=3;i++){const off=i*6.6,l=Math.sqrt(Math.max(0,20.4**2-off*off));if(l>6)place('roll',{x:855-l,z:511+off,dx:1,dz:0,speed:8.6,radius:1.5,time:2*l/8.6,title:'Rolling bells'})}},1.5,{distance:14,pitch:.5})
+// Each warden alone in its own hall, from every side and in every act.
+const portraits={tallow:[0,4,1.1],sexton:[-52,-49,.9],unrung:[12,-92,1.6]}
+const angles={front:0,quarter:.7,side:1.57,back:3.14,left:-.8}
+for(const [type,[u,v,raise]] of Object.entries(portraits)){
+ const pose=(view,study,rest)=>duel(`boss-${type}-${view}`,type,[u,v],()=>{},.1,{hidden:true,yaw:0,pitch:.04,distance:6.2+raise*1.5,...rest,study:{raise,...study}})
+ for(const [view,angle] of Object.entries(angles))pose(view,{angle})
+ pose('face',{angle:.35,raise:raise*2+.35},{pitch:-.04,distance:3.4+raise*.5})
+ // Eight moments of every deed. The number is hundredths of the way to the blow.
+ const deeds={rest:1,blow:.34,back:.34,rouse:.95,sweep:2.2,toll:1.7,answer:1.7,beckon:1.9,crush:3,fling:.95,rite:1.1,thump:1.1,point:1,peal:1.6}
+ for(const [deed,lands] of Object.entries(deeds))for(const u of [0,20,40,60,80,100,110,125,150,180])pose(`${deed}-${u}`,{angle:.55,deed,lands,since:u<=100?lands*u/100:lands+(u-100)/100*1.2})
+ for(const u of [0,20,40,60,80,100])pose(`fall-${u}`,{angle:.55,deed:'rest',lands:1,since:.1,fall:u/100})
+ for(let i=0;i<8;i++)pose('walk-'+i,{angle:1.2,deed:'rest',run:1,phase:i*Math.PI/4})
+}
+// One real day over Bellhaven, by the clock in Greenwich.
+for(const hour of ['0000','0400','0524','0800','1200','1600','1836','2000'])
+ add('day-'+hour,{c:2,point:[0,30],yaw:0,hour:hour.slice(0,2)/1+hour.slice(2)/60,pitch:.04,distance:8.4,hidden:true})
+add('lychgate',{c:0,point:[lychdoor.x+1.5,lychdoor.z+9],yaw:.25,pitch:.13,distance:7.4,hidden:true})
+add('lychgate-way',{c:0,point:[lychdoor.x-1,lychdoor.z+19],yaw:.04,pitch:-.02,distance:8,hidden:true})
+add('lychgate-far',{c:0,point:[lychdoor.x+9,lychdoor.z+24],yaw:.4,pitch:.2,distance:9,hidden:true})
+add('lychgate-night',{c:0,time:520,point:[lychdoor.x+1.5,lychdoor.z+9],yaw:.25,pitch:.13,distance:7.4,hidden:true})
+add('lychgate-sabeth',{c:0,npc:'sabeth',yaw:-.42,pitch:.1,distance:3.4,heroState:{done:['lychdoor'],level:6},hidden:true})
+add('lychgate-corbin',{c:0,npc:'corbin',yaw:-.75,pitch:.1,distance:3.4,heroState:{done:['lychdoor'],level:6},hidden:true})
+add('lychgate-giant',{c:0,point:[lychdoor.x-6,lychdoor.z+7.6],yaw:.12,pitch:-.12,distance:4.6,hidden:true})
+add('lychgate-quests',{c:0,npc:'sabeth',panel:'Talk',yaw:2.7,pitch:.12,distance:6,heroState:{done:['lychdoor'],level:6},hidden:true})
+add('lychgate-journal',{c:0,panel:'Journal',info:'seventh',point:[lychdoor.x+1.5,lychdoor.z+9],yaw:.25,pitch:.13,distance:7.4,heroState:{done:['lychdoor'],level:7,active:{snuffed:[2,1],goodboys:[1],nosong:[1,0,0],seventh:[1,0,0]}},hidden:true})
+delve('vault-tomb',[6.4,72.6],{yaw:.9,pitch:.2,distance:5,hidden:true})
+delve('vault-mould',[-36.6,-7.4],{yaw:1.1,pitch:.2,distance:5,hidden:true})
+delve('vault-seventh',[.6,-75.6],{yaw:-1.0,pitch:.12,distance:5,hidden:true})
+delve('vault-map',[0,24],{panel:'Map'})
+delve('vault-empty',[0,61],{yaw:.3,act:deserted})
 add('partyroles',{c:3,world:false,point:[0,-28],distance:6.1,pitch:.16,age:.645,gear:{weapon:'star3'},heroState:{spec:1},setup:({add,place,join,send,realm},p)=>{
  const friends=[['Marin',0,0,-1.85,-32],['Liora',1,0,1.9,-31],['Kit',4,1,.2,-33]]
  const crew=friends.map(([name,c,spec,x,z])=>{
@@ -318,6 +419,12 @@ for(const [i,set] of ['vale','briar','rosen','silken','night','cinder'].entries(
  add('rider-'+set,{...base,gear,distance:5.72,yaw:2.24,heroState:{level:18,mounted:true}})
  add('dress-'+set,{...base,gear,panel:'Hero',bag:true,item:chest})
 }
+// One full stride of a creature that is after somebody, seen from the side.
+for(const [kind,[,family]] of Object.entries(beasts))if(!bosses.includes(kind)){
+ const {run}=temper(kind,family)
+ for(let j=0;j<6;j++)add('chase-'+kind+j,{world:false,hidden:true,point:[0,-28],pitch:.08,yaw:0,distance:4.6,age:.14,
+  study:{angle:1.45,run:1,pursuit:run,phase:Math.PI*j/3},setup:({mob},p)=>({target:mob(kind,p.x,p.z)})})
+}
 const patronage=(n=12)=>Object.fromEntries(guilds.slice(0,n).map(o=>[o.product,1]))
 for(const [i,b] of barding.entries()){
  const dress=['briar','silken','rosen','night'][i]
@@ -380,6 +487,26 @@ for(const [i,boss] of bosses.entries()){
   })
  }
 }
+// Two that mind their own business, two that do not, and a guardian who has
+// the attention of one of them.
+for(const [suffix,share] of [['',0],['-lost',4]]){
+ add('threat'+suffix,{c:1,level:9,point:[field.x,field.z],yaw:.24,distance:8.4,pitch:.25,setup:({add,mob,place,join,tick},p)=>{
+  const wall=add('Sorin',0);wall.level=9;wall.gear={...kit};wall.refresh();wall.maxHp=wall.hp=900
+  join(p,wall)
+  const at=(type,x,z,angle)=>{const a=mob(type,field.x+x,field.z+z);a.leisure={wait:1e9};a.level=9;a.angle=angle;return a}
+  const boar=at('wolf',-4.5,-6,1.1),stag=at('stag',5.4,-10,-1.9),rat=at('cutpurse',.4,-7.4,0),other=at('cutpurse',1.7,-6.1,-.9)
+  place(wall,{x:field.x-.3,z:field.z-5.7})
+  for(const a of [rat,other]){a.hp=a.maxHp*.7;a.run=.01;a.cd=99;a.threat.set(wall.id,100);a.threat.set(p.id,82);a.fled=true}
+  if(share)rat.threat.set(p.id,100*share)
+  tick(.1);boar.threat.clear();stag.threat.clear()
+  return {target:rat}
+ }})
+}
+// It ran too far, gave up and cannot be hurt until it is back.
+add('evade',{c:3,level:9,point:[field.x,field.z],yaw:.35,distance:9,pitch:.32,age:.35,setup:({mob,realm},p)=>{
+ const a=mob('dire',field.x+1,field.z-7);a.level=9;a.x-=4;a.anchor={x:a.x+30,z:a.z};a.trail=[];a.returning=true;a.angle=1.5
+ return {target:a,cast:()=>realm.fx('immune',p,a,{evades:true})}
+}})
 add('battle',{c:2,style:1,gear:{weapon:'star2',pants:'breeches',hands:'grips'},world:false,point:[13,-84],age:.32,distance:8.7,pitch:.29,
  setup:({realm,add,mob,send,join,place},p)=>{
   const t=mob('king',14,-91)
@@ -848,6 +975,10 @@ for(let c=0;c<5;c++)for(let style=0;style<2;style++)for(const [name,gear] of Obj
  for(let j=0;j<4;j++){
   add('hero-'+c+style+name+'-run'+j,{...moving,yaw:1.62,run:1,phase:j*Math.PI/2,heroState:{level:18,angle:0}})
   add('hero-'+c+style+name+'-walk'+j,{...moving,yaw:.6,run:1,slow:1,phase:j*Math.PI/2,heroState:{level:18,angle:0}})
+ }
+ // One full stride in eight steps, from behind, from the side and from ahead.
+ for(const [view,yaw] of [['rear',Math.PI],['flank',1.57],['front',0]])for(let j=0;j<8;j++){
+  add('hero-'+c+style+name+'-'+view+j,{...moving,yaw,pitch:.08,run:1,phase:j*Math.PI/4,heroState:{level:18,angle:0}})
  }
  for(const [way,lean,back] of [['left',1.18,0],['right',-1.18,0],['back',0,1],['ahead',.785,0]])for(let j=0;j<4;j++){
   add('hero-'+c+style+name+'-'+way+j,{...moving,yaw:Math.PI+.35,pitch:.12,run:1,slow:back*.74,back,lean,phase:j*Math.PI/2,heroState:{level:18,angle:0}})

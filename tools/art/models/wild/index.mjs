@@ -1,3 +1,4 @@
+import {vaultfolk,vaultKinds} from './vaultfolk.mjs'
 import {waterfowl} from './waterfowl.mjs'
 import {silkmoth} from './silkmoth.mjs'
 import {crustacean} from './crustacean.mjs'
@@ -28,7 +29,8 @@ const peoples={
  ogre,mireogre:ogre,frostogre:ogre,ogrelord:ogre,
  cairn:stoneborn,clinker:stoneborn,colossus:stoneborn,
  rootkin,frostbark:rootkin,grandfather:rootkin,
- squire:restless,oarsman:restless,halfgone:restless
+ squire:restless,oarsman:restless,halfgone:restless,
+ ...Object.fromEntries(vaultKinds.map(id=>[id,vaultfolk]))
 }
 const brute=(id,...rest)=>{
  if(!peoples[id])throw Error('No sculptor for '+id)

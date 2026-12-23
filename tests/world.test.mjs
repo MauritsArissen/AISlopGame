@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {fixture} from './fixture.mjs'
 import {serialize,attach} from '../server/simulation/character.mjs'
 import {roads,bridges,bridgeAt,solid,ground,height,water,zone,zones,waystones,trees,rocks,width,depth,
- spawns,bosses,landmarks,nodes,npcs,buildings,pathDistance,settlements,dist,bridgePoint} from '../shared/world.mjs'
+ spawns,bosses,landmarks,nodes,npcs,buildings,pathDistance,settlements,dist,bridgePoint,vault} from '../shared/world.mjs'
 
 test('every road has a continuous dry route including the full width of every crossing',()=>{
  const crossed=new Set()
@@ -34,7 +34,8 @@ test('new districts have inhabitants, hunt sites and dry accessible waystones',(
  for(const [key,all] of [['hunt',spawns],['resources',nodes],['landmark',landmarks]]){
   for(const p of all)cells[zone(p.x,p.z)][key]++
  }
- for(const [i,s] of cells.entries())if(i>0){
+ // Tollgrave keeps its own company behind a door. See delve.test.mjs.
+ for(const [i,s] of cells.entries())if(i>0&&i!==vault.index){
   assert(s.hunt>=8&&s.resources>=2,zones[i][0]+' '+JSON.stringify(s))
  }
  assert.equal(bosses.length,spawns.filter(a=>bosses.includes(a.type)).length)

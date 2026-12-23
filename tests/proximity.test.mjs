@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fixture} from './fixture.mjs'
+import {fixture,field} from './fixture.mjs'
 import {dist,rng,bounds,width,depth} from '../shared/world.mjs'
 import {creature} from '../server/simulation/visibility.mjs'
 
@@ -40,30 +40,30 @@ test('observer cells preserve the exact view, personal wounds and spawn order on
  for(const bad of [false,null,{},'e-1','e','e01','e+1','e1.0','e1x','e999999999','p1'])assert.equal(creature(realm,bad),undefined)
 })
 
-test('proximity aggro sees adjacent cells in login order, including after a teleport',()=>{
+test('a creature goes for whoever is closest, and for the next one after a teleport',()=>{
  const {tick,add,mob,place}=fixture(),first=add(),second=add('Sister')
- const a=mob('guard',-.1,13)
- place(first,{x:.35,z:13});place(second,{x:-.06,z:13})
+ const {x,z}=field,a=mob('guard',x-.1,z)
+ place(first,{x:x+.35,z});place(second,{x:x+3,z})
  tick(.05)
  assert.equal(a.victim,first.id)
- place(first,{x:355,z:6})
+ place(first,{x:x+355,z})
  tick(.2)
  assert.equal(a.victim,second.id)
 })
 
 test('unobserved creatures sleep while corpses, cooldowns and debuffs keep ticking',()=>{
  const {tick,add,mob,place}=fixture(),p=add()
- const a=mob('wolf',0,10),b=mob('boar',0,7)
- place(p,{x:415,z:10})
+ const {x,z}=field,a=mob('wolf',x,z),b=mob('boar',x,z-3)
+ place(p,{x:x+415,z})
  a.stun=.85;a.hexes.push({p,key:'thorns',k:3,left:.7,next:9,mult:.1});a.slow=.4;a.weak=.4
  b.hp=0;b.recover=.5
  p.loot[b.id]={serial:7}
  tick(7)
  assert(!a.walk&&!a.hexes.length&&!(a.slow>0)&&!(a.weak>0)&&!a.stun&&!a.cd)
- assert.equal(a.z,10)
+ assert.equal(a.z,z)
  assert.equal(b.hp,b.maxHp)
  assert(!p.loot[b.id])
- place(p,{x:1,z:10})
+ place(p,{x:x+1,z})
  tick(12.5)
  assert(dist(a,a.home)>.1)
 })

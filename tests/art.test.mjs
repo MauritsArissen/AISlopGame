@@ -25,10 +25,12 @@ test('every resident and courier uses an authored model and the postal uniform i
  const cast=[...npcs,...couriers,...walkers]
  assert.equal(new Set(cast.map(n=>n.id)).size,cast.length)
  assert.equal(new Set(cast.map(n=>n.name)).size,cast.length)
+ // Everybody on a round has a load, and the Lychwarden never puts down her lamp.
+ const laden=new Set([...walkers.map(n=>n.id),'sabeth'])
  for(const n of cast){
   const character=outfit({c:n.c,npc:n.face})
   assert.equal(character.id,n.face,n.name)
-  assert.equal(!!character.carry,walkers.includes(n),n.name)
+  assert.equal(!!character.carry,laden.has(n.id),n.name)
   assert.equal(character.job==='courier',couriers.includes(n),n.name)
  }
 })
@@ -107,17 +109,57 @@ test('every wild animal and miniature has a continuous weighted body and a worki
   31:[...paws,15,16],32:[...paws,15,16,21],33:[...paws,18,19],
   34:[0,1,2,3,4,5,6,7,14,17]
  }
+ // Under Tollgrave most wear a frock to the floor. Its knees are in the
+ // skin and the feet are separate, a bell has no arms and a candle no legs.
+ const torso=[0,1,2,17],arms=[3,4,5,6,7,8],frock=[...torso,...arms,9,10,12,13]
+ const company={mourner:frock,acolyte:frock,bearer:frock,votive:torso}
+ // The wardens are modelled in clay and have a test of their own.
+ const clay=['tallow','sexton','unrung']
  // The drowned and the forsworn are bare bones in armour. Bone doesn't bend.
  const bones=['squire','oarsman','halfgone']
  for(const [id,[,family]] of Object.entries({...beasts,spirit:['',12]})){
   if([14,15].includes(family)){assert(orders[id]);continue}
+  if(clay.includes(id))continue
   for(const young of (['wolf','boar','ram'].includes(id)?[false,true]:[false])){
    const {sculpture,mesh,joints,bind}=wildlife(id,family,young)
-   closed(sculpture,bind,bones.includes(id)?[0,1]:required[family],bones.includes(id))
+   closed(sculpture,bind,bones.includes(id)?[0,1]:company[id]||required[family],bones.includes(id))
    assert.equal(joints.length,bind.length)
    assert(bind.length<=30&&joints.flat().every(Number.isFinite))
    assert(mesh.idx.length>500&&mesh.v.every(Number.isFinite))
   }
+ }
+})
+
+// The wardens of Tollgrave stand several times the height of a hero and are
+// looked at from close by. Every lump of clay has to be watertight, bend with
+// its neighbours and leave no joint without anything to move.
+test('the wardens are closed sculptures on a complete skeleton',()=>{
+ for(const id of ['tallow','sexton','unrung']){
+  const {skins,mesh,joints,bind}=wildlife(id,beasts[id][1])
+  assert(bind.length<=30&&joints.length===bind.length&&joints.flat().every(Number.isFinite))
+  for(const inv of bind)assert(inv.every(Number.isFinite))
+  assert(skins.length>1,id+' has no skin')
+  const moved=new Set()
+  let blends=0,all=0
+  for(const {v,faces} of skins){
+   const seen=new Map()
+   for(const {vertices} of faces)for(let k=0;k<4;k++){
+    const [a,b]=[vertices[k],vertices[(k+1)%4]].sort((a,b)=>a-b),key=a*v.length+b
+    seen.set(key,(seen.get(key)||0)+1)
+   }
+   for(const n of seen.values())assert(n%2===0,id+' has a hole in it')
+   for(const p of v){
+    assert(Math.abs(Math.hypot(...p.normal)-1)<1e-3)
+    const [ids,w]=p.binding
+    assert(w<0);all++
+    if(w<-256)blends++
+    for(let k=0;k<4;k++){assert((ids>>k*5&31)<bind.length);if(!k)moved.add(ids&31)}
+   }
+  }
+  // Most of the bell is cast bronze and only turns.
+  assert(blends>all*.1,id+' does not bend')
+  for(const j of [0,1,2,3,4,5,6,7,8])assert(moved.has(j),id+' has an idle joint '+j)
+  assert(mesh.idx.length>90000&&mesh.idx.length<900000&&mesh.v.every(Number.isFinite))
  }
 })
 

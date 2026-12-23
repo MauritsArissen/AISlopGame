@@ -8,6 +8,9 @@ mod wind;
 use super::brush::*;
 use crate::content::Ability;
 use glam::Vec3;
+pub(super) use shade::{glint, strike};
+pub(super) use star::dial;
+pub(super) use wind::hawk;
 
 pub(super) struct Cast<'a> {
     pub spell: &'a Ability,
@@ -18,6 +21,8 @@ pub(super) struct Cast<'a> {
     pub feet: Vec3,
     pub foot: Vec3,
     pub body: Vec3,
+    /// The way a blade was going as it landed. Zero without a blade.
+    pub edge: Vec3,
     pub r: f32,
     /// Share of the class resource that went into it, up to one.
     pub spent: f32,
@@ -46,6 +51,20 @@ impl Cast<'_> {
     pub fn school(&self) -> usize {
         self.spell.c
     }
+    /// A point driven straight in, not an edge drawn across.
+    pub fn stabbed(&self) -> bool {
+        let into = (self.foot - self.feet).normalize_or_zero();
+        self.edge.dot(into) > 0.8
+    }
+    /// The cut as the camera sees it.
+    pub fn stroke(&self, b: &Brush) -> Vec3 {
+        let flat = self.edge - b.forward * self.edge.dot(b.forward);
+        if flat.length_squared() > 0.12 {
+            flat.normalize()
+        } else {
+            (b.right * 0.8 - b.up * 0.6).normalize()
+        }
+    }
 }
 pub(super) type Form = fn(&mut Brush, &Cast);
 pub(super) fn find(name: &str) -> Option<Form> {
@@ -56,6 +75,7 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "bless" => sun::bless,
         "chain" => sun::chain,
         "rush" => sun::rush_in,
+        "relay" => sun::relay,
         "needle" => sun::needle,
         "halo" => sun::halo,
         "wheel" => sun::wheel,
@@ -75,6 +95,7 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "comet" => star::comet,
         "thread" => star::thread,
         "clock" => star::clock,
+        "blink" => star::blink,
         "starfall" => star::starfall,
         "chorus" => star::chorus,
         "ripple" => star::ripple,
@@ -99,6 +120,7 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "fork" => wind::fork,
         "gale" => wind::gale,
         "wing" => wind::wing,
+        "tumble" => wind::tumble,
         "snare" => wind::snare,
         "compass" => wind::compass,
         "evade" => wind::evade,
@@ -109,13 +131,23 @@ pub(super) fn find(name: &str) -> Option<Form> {
         "gust" => wind::gust,
         "mine" => wind::mine,
         "slash" => shade::slash,
+        "backstab" => shade::backstab,
         "cross" => shade::cross,
-        "parry" => shade::parry,
+        "vein" => shade::vein,
+        "sever" => shade::sever,
+        "guard" => shade::guard,
+        "flurry" => shade::flurry,
         "hook" => shade::hook,
         "crows" => shade::crows,
-        "shroud" => shade::shroud,
+        "vanish" => shade::vanish,
+        "wall" => shade::wall,
+        "edge" => shade::edge,
         "caltrops" => shade::caltrops,
+        "clang" => shade::clang,
         "smoke" => shade::smoke,
+        "vial" => shade::vial,
+        "swig" => shade::swig,
+        "whistle" => shade::whistle,
         _ => return None,
     })
 }

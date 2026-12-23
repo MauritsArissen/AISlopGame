@@ -3,16 +3,19 @@ mod brush;
 mod casts;
 mod fields;
 mod forms;
+mod perils;
 mod telegraph;
+mod wake;
 use self::brush::*;
 use super::{camera::Camera, mesh::Batch};
 use crate::{
     content::Rules,
-    game::{Game, actors::Role},
+    game::{Game, actors::Role, regard::Regard},
     terrain::Terrain,
 };
 use glam::{Vec2, Vec3, Vec3Swizzles, Vec4, vec2, vec3};
 use std::f32::consts::TAU;
+pub(super) use wake::{brim, wake};
 
 // Match the source and flight of bolts. Ground spells light their impact
 // point and remain present in the field list for the spell's full duration.
@@ -57,6 +60,13 @@ pub(super) fn spell_light(
         start.lerp(end, (age / flight).min(1.))
     } else {
         end
+    };
+    // Steel gives off a spark, not a lamp.
+    let steel = spell.is_some_and(|s| s.c == 4 && !matches!(kind, "comet" | "storm"));
+    let color = if steel {
+        vec3(1., 0.72, 0.45) * 0.22
+    } else {
+        color
     };
     let power = smooth(0., 0.086, age) * (1. - smooth(0.17, 0.74, age));
     Some((position, color * power * 1.5, 5.1))
@@ -128,7 +138,11 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, rules: &Rules) {
             0.87
         };
         let color = match selected.role {
-            Role::Foe => vec3(1., 0.19, 0.07),
+            Role::Foe => match g.regard(selected, rules) {
+                Regard::Hostile => vec3(1., 0.19, 0.07),
+                Regard::Neutral => vec3(1., 0.72, 0.1),
+                Regard::Evading => vec3(0.5, 0.5, 0.56),
+            },
             Role::Npc => GREENISH,
             _ => SKY,
         };
@@ -139,8 +153,13 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, rules: &Rules) {
             brush.gem(pos, -Vec3::Y, 0.12, 0.061, color.lerp(SUN, 0.49));
         }
     }
+    perils::draw(&mut brush, g);
     for a in g.snapshot.foes.values() {
         let pos = t.point(a.pos);
+        if a.immune && a.hp > 0. {
+            let high = g.actors.all.get(&a.id).map_or(2.4, |a| a.height(rules));
+            brush.untouchable(pos, high, a.id.len());
+        }
         if let Some(cast) = &a.cast {
             brush.telegraph(cast, g.elapsed);
         }
@@ -213,14 +232,22 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, rules: &Rules) {
     }
     if let Some(anchor) = &p.anchor {
         let pos = t.point(vec2(anchor.x, anchor.z));
-        brush.seal(pos, 1.5, 1, MOON, -time * 0.6);
-        brush.gem(
-            pos + Vec3::Y * (1.26 + 0.15 * (time * 3.).sin()),
-            Vec3::Y,
-            0.49,
-            0.172,
-            MOON,
+        // The moment waits on the ground, ticking.
+        let heart = vec3(0.86, 0.82, 1.);
+        let plane = (Vec3::X * 0.95, Vec3::Z * 0.95);
+        let turn = [
+            time.floor() * 0.52 + rush(time.fract() * 4.) * 0.52,
+            time * 0.09,
+        ];
+        forms::dial(
+            &mut brush,
+            pos + Vec3::Y * 0.12,
+            plane,
+            [MOON, heart],
+            0.8,
+            turn,
         );
+        brush.motes(pos, 0.7, 1.9, heart * 0.8, time * 0.5, 9);
     }
     for a in g
         .actors
@@ -234,60 +261,72 @@ pub fn draw(b: &mut Batch, c: &Camera, g: &Game, t: &Terrain, rules: &Rules) {
             // A shield is a turning shell, brighter while it still holds much.
             let k = 0.4 + 0.5 * (a.barrier / a.max_hp.max(1.) * 3.).min(1.);
             let at = base + Vec3::Y * 1.05;
-            let c = SILVER.lerp(SUN, 0.3) * k;
-            for i in 0..3 {
-                let spin = time * (1.3 - i as f32 * 0.3) + i as f32 * 2.1;
-                let level = Vec3::Y * (i as f32 - 1.) * 0.55;
-                let r = 0.86 - 0.17 * (i as f32 - 1.).abs();
-                brush.slash(at + level, Vec3::X * r, Vec3::Z * r, 0.17, c, spin, 2.6);
-            }
-            let (x, y) = (brush.right * 0.94, brush.up * 1.2);
-            brush.looped(at, x, y, 0.014, c * 0.6, 0., TAU);
+            brush.shell(at, 0.94, 1.22, SILVER.lerp(SUN, 0.3), k * 0.62, 3);
         }
         if !own {
             continue;
         }
         let has = |id: &str| p.buffs.contains_key(id);
         if has("phoenix") || has("zenith") {
-            let at = base + Vec3::Y * 1.51 + brush.forward * 0.28;
-            brush.wing(at, 1.18, SUN, (time * 4.8).cos() * 0.79);
+            let at = base + Vec3::Y * 1.46 + brush.forward * 0.28;
+            brush.wing(at, 1.15, SUN * 0.8, (time * 4.8).cos() * 0.6);
+            let heart = vec3(1., 0.88, 0.56);
+            brush.embers(base, 0.6, 2.2, SUN, heart, (time * 0.7).fract(), 11);
         }
         if has("feather") || has("ghost") || has("tempest") {
-            let at = base + Vec3::Y * 1.45 + brush.forward * 0.28;
-            brush.wing(at, 0.85, SKY, (time * 6.1).cos() * 0.7);
+            for i in 0..4 {
+                let r = 0.62 + 0.08 * i as f32;
+                let at = base + Vec3::Y * (0.2 + 0.48 * i as f32);
+                let spin = time * (6. - i as f32) + i as f32 * 2.1;
+                let c = SKY.lerp(FOAM, 0.4) * 0.5;
+                brush.slash(at, Vec3::X * r, Vec3::Z * r, 0.12, c, spin, 2.2);
+            }
+        }
+        if has("tempest") {
+            for i in 0..2 {
+                let beat = (time * 7. + i as f32 * 0.5) as usize;
+                let d = radial(hash(beat + i) * TAU) * 0.6;
+                let (a, z) = (base + d + Vec3::Y * 1.9, base + d * 1.3);
+                let live = fade((time * 7. + i as f32 * 0.5).fract() * 1.6);
+                brush.bolt(a, z, 0.4, SKY, live * 0.8, beat);
+            }
         }
         if has("midnight") || has("longnight") {
-            let at = base + Vec3::Y * 2.5;
-            brush.emblem(at, 0.42, 1, MOON, -time * 0.8);
+            for i in 0..7 {
+                let u = (time * 0.55 + hash(i)).fract();
+                let a = i as f32 * 2.39996 + time * 1.7;
+                let at = base + radial(a) * (0.75 - 0.2 * u) + Vec3::Y * 2. * u;
+                brush.puff(at, 0.42, MOON * 0.55 * pulse(u), i);
+            }
+            brush.motes(base, 0.75, 2.2, vec3(0.81, 0.76, 1.) * 0.8, time * 0.6, 9);
         }
         if has("skeleton") || has("masterstroke") || has("wall") || has("cloak") {
-            brush.emblem(
-                base + Vec3::Y * 2.5,
-                0.4,
-                4,
-                PINK * 0.8,
-                (time * 2.).sin() * 0.2,
-            );
+            // Shadow clings to the boots of whoever is up to something.
+            for i in 0..9 {
+                let u = (time * 0.6 + hash(i)).fract();
+                let at = base + radial(i as f32 * 2.39996 + time * 0.9) * 0.5;
+                let ink = vec3(0.1, 0.06, 0.16);
+                brush.haze(
+                    at + Vec3::Y * (0.1 + 0.75 * u),
+                    0.42,
+                    ink,
+                    i,
+                    0.75 * pulse(u),
+                );
+            }
         }
         if has("seed") || has("evergreen") || has("howl") || has("hunt") {
             for i in 0..5 {
                 let k = i as f32 * TAU * 0.2 + time;
                 let center = base + radial(k) * 0.84 + Vec3::Y * (0.89 + k.sin() * 0.28);
-                let c = if i % 2 == 0 { PINK } else { LEAF };
-                brush.gem(center, radial(k + time), 0.103, 0.071, c)
+                let c = if i % 2 == 0 {
+                    vec3(0.92, 0.42, 0.56)
+                } else {
+                    vec3(0.36, 0.62, 0.18)
+                };
+                let lean = radial(k + 1.6) + Vec3::Y * (k * 2.).sin() * 0.5;
+                brush.petal(center, lean, (0.22, 0.075), c, 0.95, 0.8)
             }
-        }
-        // The class resource circles overhead. A full set burns brighter.
-        let resource = &rules.classes[p.c].resource;
-        let (c, heart) = (resource.tint.light(), resource.tint.heart());
-        let full = p.charge >= resource.max;
-        for i in 0..p.charge {
-            let turn = time * 1.6 + i as f32 * TAU / p.charge.max(3) as f32;
-            let bob = (time * 2.3 + i as f32 * 1.9).sin() * 0.04;
-            let center = base + Vec3::Y * (2.16 + bob) + radial(turn) * 0.47;
-            let size = if full { 0.17 } else { 0.12 };
-            brush.flare(center, size, c * if full { 0.9 } else { 0.6 });
-            brush.gem(center, Vec3::Y, 0.085, 0.043, heart);
         }
     }
     for field in &g.snapshot.fields {

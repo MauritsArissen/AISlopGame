@@ -5,6 +5,7 @@ import {climate} from './coasts.mjs'
 import {bridgeAt,nearbyBridges,deckHeight,shoreline} from './waterways.mjs'
 import {roadDistance} from './routes.mjs'
 import {foothills,relief} from './highlands.mjs'
+import {inVault,floorOf} from './tollgrave.mjs'
 
 export {dist,rng,clamp,mix,smooth,inside,bounds,width,depth,indexOf} from './geography.mjs'
 export {start,settlements,zones,regions,water,grades,landmarksGrades} from './atlas.mjs'
@@ -119,6 +120,7 @@ function elevation(x,z){
 }
 
 function rawHeight(x,z){
+ if(inVault(x,z))return floorOf(x,z)
  const bank=shoreline(x,z)
  const spans=nearbyBridges(x,z)
  let shoal=0

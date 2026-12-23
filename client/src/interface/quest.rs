@@ -84,11 +84,20 @@ impl Hud {
         if n.trainer == Some(g.snapshot.me.c) {
             return self.lessons(ui, g, n);
         }
+        // A long story with a long list of errands gets a longer page.
+        let high = ui.rules.quests.get(&self.info).map_or(0., |q| {
+            let text = if q.ready(&g.snapshot.me) {
+                &q.end
+            } else {
+                &q.story
+            };
+            473. + 26. * q.objectives.len() as f32 + ui.tall(475., text, body(18.))
+        });
         let r = super::layout::window(
             ui,
             &mut g.options,
             Panel::Talk,
-            super::layout::side(ui.screen, 536., 636.),
+            super::layout::side(ui.screen, 536., high.clamp(636., 760.)),
         );
         let a = r.min;
         ui.panel(r);
@@ -113,6 +122,7 @@ impl Hud {
                 !q.available(me),
                 q.id != "toll",
                 q.chain.as_str(),
+                q.suggested,
             )
         });
         if choices.is_empty() {

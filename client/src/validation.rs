@@ -503,7 +503,7 @@ impl<'a> Fixture<'a> {
             "Through the Wolf Gate",
             [Some(glam::vec2(4., -76.)), Some(glam::vec2(5., -76.))],
         )?;
-        self.a.tab(false);
+        self.a.tab(false, self.rules);
         self.b.select(self.a.view.target.clone());
         self.approach_target("Approach the wolf for Oathchain", 12.)?;
         // A slow spell shows the same bar to the caster and to the party.

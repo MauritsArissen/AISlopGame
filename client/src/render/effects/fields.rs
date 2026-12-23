@@ -35,7 +35,8 @@ impl Brush<'_> {
         };
         match spell.form.as_str() {
             "halo" => {
-                self.seal(at, r * 0.97, 0, c * 0.5, time * 0.11);
+                self.crack(at, r * 0.9, heart, 0.34 * k, 4);
+                self.seal(at, r * 0.97, 0, c * 0.2, time * 0.11);
                 for i in 0..13 {
                     let p = spot(i, 0.95);
                     let u = (time * 0.8 + hash(i + 40)).fract();
@@ -45,7 +46,7 @@ impl Brush<'_> {
                 self.motes(at, r * 0.9, 1.9, c, time * 0.4, 14);
             }
             "kiln" => {
-                self.seal(at, r * 0.97, 0, c * 0.34, -time * 0.16);
+                self.crack(at, r * 0.98, c, k * (0.8 + 0.2 * (time * 3.).sin()), 9);
                 for i in 0..19 {
                     let p = spot(i, 0.93);
                     let u = (time * (0.9 + hash(i) * 0.4) + hash(i + 40)).fract();
@@ -65,8 +66,12 @@ impl Brush<'_> {
             }
             "starfall" => {
                 let sky = at + Vec3::Y * 6.6;
-                self.seal(at, r * 0.97, 1, c * 0.42, time * 0.13);
-                self.emblem(sky, 1.5, 1, c * 0.7, -time * 0.2);
+                for i in 0..11 {
+                    let d = radial(i as f32 * 2.39996 + time * 0.2) * r * 0.6 * hash(i + 3).sqrt();
+                    let night = vec3(0.03, 0.015, 0.07).lerp(c * 0.16, hash(i));
+                    self.haze(sky + d, 1.6, night, i, 0.85 * k);
+                    self.puff(sky + d * 0.8, 0.7 * k, c * 0.3, i);
+                }
                 for i in 0..9 {
                     let u = (time * 1.25 + hash(i + 3)).fract();
                     let round = (time * 1.25 + hash(i + 3)) as usize;
@@ -85,13 +90,9 @@ impl Brush<'_> {
                 }
             }
             "well" => {
-                self.seal(at, r * 0.97, 1, c * 0.62, time * 0.09);
-                for (rate, reach) in [(-0.52, 0.72), (-2.6, 0.86)] {
-                    let d = radial(time * rate);
-                    let tip = self.t.point((at + d * r * reach).xz());
-                    let up = Vec3::Y * 0.13;
-                    self.strip(at + up, tip + up, 0.055, 0.016, heart * 0.9, true);
-                }
+                let plane = (Vec3::X * r * 0.9, Vec3::Z * r * 0.9);
+                let turn = [time * 2.6, time * 0.52];
+                super::forms::dial(self, at + Vec3::Y * 0.16, plane, [c, heart], 0.7 * k, turn);
                 self.motes(at, r * 0.85, 1.7, heart, -time * 0.35 + 90., 17);
             }
             "meteor" => {
@@ -99,7 +100,7 @@ impl Brush<'_> {
                 let fall = rush(1. - (left * 2.4).min(1.));
                 let source = at + vec3(3.4, 11.5, -2.1);
                 let p = source.lerp(at + Vec3::Y * 0.5, fall);
-                self.seal(at, r * 0.97, 1, c * 0.75, time * 0.5);
+                self.crack(at, r * 0.9 * (1. - 0.5 * fade(age)), c, 0.8 * k, 3);
                 self.flare(p, 1.9, c);
                 self.flare(p, 0.9, heart);
                 for i in 0..5 {
@@ -108,7 +109,6 @@ impl Brush<'_> {
                 }
             }
             "briarbed" => {
-                self.seal(at, r * 0.97, 2, c * 0.36, time * 0.07);
                 for i in 0..23 {
                     let p = spot(i, 0.95);
                     let sway = radial(i as f32 * 1.9 + time * 0.3) * 0.18;
@@ -116,14 +116,21 @@ impl Brush<'_> {
                     let bark = vec3(0.16, 0.3, 0.12);
                     self.strip(p, tip, 0.085 * k, 0.006, bark, false);
                     let mid = p.lerp(tip, 0.55);
-                    self.gem(mid, sway * 3. + Vec3::Y * 0.4, 0.13 * k, 0.03 * k, c);
+                    let leaf = vec3(0.27, 0.5, 0.16);
+                    self.petal(
+                        mid,
+                        sway * 3. + Vec3::Y * 0.4,
+                        (0.24 * k, 0.06),
+                        leaf,
+                        k,
+                        0.8,
+                    );
                     if i % 4 == 0 {
                         self.flare(tip, 0.3, c * 0.5)
                     }
                 }
             }
             "grove" => {
-                self.seal(at, r * 0.97, 2, c * 0.46, -time * 0.08);
                 for i in 0..13 {
                     let p = spot(i, 0.92);
                     let bloom = if i % 3 == 0 { PINK * k } else { heart };
@@ -132,9 +139,9 @@ impl Brush<'_> {
                 self.motes(at, r * 0.9, 1.6, heart, time * 0.42, 15);
             }
             "whirl" => {
-                self.seal(at, r * 0.97, 3, c * 0.5, time * 0.34);
-                for i in 0..5 {
-                    let level = i as f32 / 5.;
+                self.dust(at, r, 0.4 * k, 6);
+                for i in 0..8 {
+                    let level = i as f32 / 8.;
                     let reach = r * (0.5 + 0.42 * level);
                     let base = at + Vec3::Y * (0.3 + 1.5 * level);
                     let spin = time * (1.9 - level * 0.6) + i as f32 * 2.1;
@@ -144,7 +151,6 @@ impl Brush<'_> {
                 self.motes(at, r * 0.8, 2.2, heart, time * 0.6, 13);
             }
             "arrowrain" => {
-                self.seal(at, r * 0.97, 3, c * 0.42, time * 0.18);
                 for i in 0..13 {
                     let clock = time * 1.9 + hash(i + 3);
                     let end = spot(i + clock as usize * 13, 0.93);
@@ -153,7 +159,6 @@ impl Brush<'_> {
             }
             "mine" => {
                 let seed = at + Vec3::Y * (0.62 + 0.1 * (time * 3.).sin());
-                self.seal(at, r.min(3.2), 3, c * 0.4, time * 0.2);
                 for i in 0..5 {
                     let d = radial(i as f32 * TAU / 5. + time * 1.7) * 0.26;
                     self.gem(seed + d, d + Vec3::Y * 0.5, 0.24, 0.07, heart);
@@ -166,7 +171,6 @@ impl Brush<'_> {
                 }
             }
             "caltrops" => {
-                self.seal(at, r * 0.97, 4, c * 0.3, 0.4);
                 for i in 0..29 {
                     let p = spot(i, 0.95);
                     let turn = radial(i as f32 * 1.7);
@@ -247,7 +251,7 @@ impl Brush<'_> {
                 for i in 0..13 {
                     let d = radial(i as f32 * 2.39996) + Vec3::Y * (0.4 + hash(i));
                     let p = q + d * (0.4 + 3.1 * rush(t)) - Vec3::Y * t * t * 2.;
-                    self.gem(p, d, 0.26 * fade(t), 0.07 * fade(t), heart);
+                    self.plume(p, d, (0.42 * fade(t), 0.06), heart, fade(t), 1.);
                 }
             }
             "arrowrain" => {
@@ -294,7 +298,7 @@ impl Brush<'_> {
         self.strip(p, tip, 0.017, 0.011, vec3(0.2, 0.45, 0.16), false);
         for i in 0..5 {
             let petal = radial(i as f32 * TAU / 5. + turn) + Vec3::Y * 0.52;
-            self.gem(tip + petal * 0.085 * k, petal, 0.12 * k, 0.052 * k, c);
+            self.petal(tip, petal, (0.2 * k, 0.07 * k), c, k, 0.8);
         }
         self.flare(tip, 0.26 * k, c * 0.5);
     }

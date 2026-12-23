@@ -3,7 +3,7 @@ use super::{
     playback::{Playback, Sample, Track},
 };
 use crate::{
-    actors::{Look, combat, pose::Motion},
+    actors::{Look, combat, moves, pose::Motion},
     content::{Ability, Act, Rules},
     net::replication::{Casting, Snapshot},
     terrain::Terrain,
@@ -70,7 +70,12 @@ pub struct Actor {
     pub brace: f32,
     /// Seconds until the latest spell leaves the hand.
     pub launch: f32,
+    /// The light of the ability in hand, for the trail behind the blade.
+    pub tint: Option<crate::content::Tint>,
+    /// Blows so far. The next one comes from another side.
+    pub(super) swings: usize,
     relax: bool,
+    pub(super) cues: super::cues::Cues,
     stamp: u64,
 }
 impl Actor {
@@ -79,21 +84,28 @@ impl Actor {
         let stance = self.look.as_ref().map_or(0, Look::stance);
         let held = std::mem::take(&mut self.brace);
         self.motion.spell = combat::slot(spell.act, stance);
+        self.swings = self.swings.wrapping_add(1);
+        self.motion.gesture = moves::find(&spell.pose, stance, self.swings);
+        let own = (self.motion.gesture > 0).then(|| moves::get(self.motion.gesture));
+        self.tint = Some(spell.tint);
         self.relax = false;
         if begin || held == 0. {
             self.motion.cast = 1.
         }
         if begin || spell.act == Act::Channel {
-            self.brace = combat::brace(spell.act, stance)
+            self.brace = own.map_or_else(|| combat::brace(spell.act, stance), |m| m.hold)
         }
         let from = if begin { 0. } else { held };
-        self.launch = combat::launch(spell.act, stance, from);
+        self.launch = own.map_or_else(
+            || combat::launch(spell.act, stance, from),
+            |m| m.span * (m.release - from).max(0.03),
+        );
         from
     }
     fn gesture(&mut self, dt: f32) {
         let volley = self.casting.is_some_and(|c| c.3)
             && self.look.as_ref().is_some_and(|l| l.stance() == 3);
-        let step = dt / combat::DURATION * if volley { 0.51 } else { 1. };
+        let step = dt / combat::span(&self.motion) * if volley { 0.51 } else { 1. };
         let v = &mut self.motion;
         if self.relax {
             // A broken spell sinks back instead of being thrown.
@@ -196,6 +208,13 @@ impl Actor {
                         "cutpurse" | "howler" | "tatterqueen" | "ogre" | "mireogre"
                         | "frostogre" | "ogrelord" | "squire" | "oarsman" | "halfgone"
                         | "rootkin" | "frostbark" | "grandfather" => 2.27,
+                        "mourner" | "acolyte" | "verger" | "bearer" => 2.24,
+                        "digger" => 1.27,
+                        "wick" => 1.52,
+                        "votive" => 1.78,
+                        "tallow" => 2.72,
+                        "sexton" => 2.42,
+                        "unrung" => 2.8,
                         kind => match r.beasts.get(kind).map_or(12, |b| b.1) {
                             27 => 1.25,
                             28 | 29 => 1.62,
@@ -286,7 +305,10 @@ impl Actors {
             casting: None,
             brace: 0.,
             launch: 0.,
+            tint: None,
+            swings: 0,
             relax: false,
+            cues: Default::default(),
             stamp: 0,
         });
         a.stamp = self.stamp;
@@ -305,7 +327,12 @@ impl Actors {
         let time = s.seconds;
         self.playback.receive(time);
         let p = s.me.pos();
+        let copy = s.me.delve.as_ref().map_or(0, |d| d.id);
         for v in s.users.values() {
+            // Another party walks the same halls, but in a copy of its own.
+            if v.delve != copy && v.id != s.me.id {
+                continue;
+            }
             let a = self.update(
                 t,
                 &v.id,
@@ -404,6 +431,14 @@ impl Actors {
             a.hp = e.hp;
             a.lootable = e.hp <= 0. && s.me.loot.contains_key(&e.id);
             a.max_hp = info.3 as f32;
+            if let Some(d) = &s.me.delve {
+                let part = if e.kind == "votive" && d.size > 3 {
+                    2. / 3.
+                } else {
+                    1.
+                };
+                a.max_hp = (a.max_hp * d.health * part).round().max(e.hp);
+            }
             a.level = info.2;
             a.motion.fighting = !e.victim.is_empty();
             a.motion.pace = crate::actors::pace(info.1);
@@ -443,6 +478,7 @@ impl Actors {
         }
         for (sites, role) in [
             (&r.landmarks, Role::Landmark),
+            (&r.vault.inscriptions, Role::Landmark),
             (&r.waystones, Role::Waystone),
         ] {
             for n in sites {
@@ -587,6 +623,7 @@ impl Actors {
                 if let Some(friend) = &mut a.companion {
                     friend.follow(t, a.pos, a.angle, v.mounted, dt, a.lift);
                 }
+                let warden = super::cues::follow(a, s, dt);
                 a.gesture(dt);
                 a.arm(dt);
                 a.flash = (a.flash - (dt - a.impact).max(0.) * 3.2).max(0.);
@@ -594,7 +631,8 @@ impl Actors {
                 a.collapse = (a.collapse - dt).max(0.);
                 a.fall = (a.fall
                     + if !a.active() && a.collapse == 0. {
-                        dt * 1.7
+                        // Something that size takes its time.
+                        dt * if warden { 0.42 } else { 1.7 }
                     } else {
                         -dt * 3.
                     })

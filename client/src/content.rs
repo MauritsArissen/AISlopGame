@@ -2,7 +2,7 @@ use crate::assets::Assets;
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub type Gear = BTreeMap<String, String>;
 pub type Bag = BTreeMap<String, u32>;
@@ -66,6 +66,8 @@ pub struct Ability {
     pub tint: Tint,
     pub flight: f32,
     pub sound: String,
+    /// What the body does. See actors/moves.rs.
+    pub pose: String,
 }
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -206,6 +208,9 @@ pub struct Building {
     /// Radians per second about the local front axis.
     #[serde(default)]
     pub spin: f32,
+    /// The portcullis of the vault that this one draws.
+    #[serde(default)]
+    pub gate: usize,
     pub name: String,
     pub kind: String,
     pub x: f32,
@@ -708,10 +713,13 @@ pub struct Rules {
     pub spawns: Vec<Site>,
     pub camps: Vec<Site>,
     pub beasts: HashMap<String, Beast>,
+    /// Creatures that never start a fight themselves.
+    pub neutral: HashSet<String>,
     pub rigs: HashMap<String, Rig>,
     pub pivots: HashMap<String, Vec<[f32; 3]>>,
     pub skins: HashMap<String, String>,
     pub waystones: Vec<Site>,
+    pub vault: crate::terrain::vault::Plan,
     pub buffs: Value,
 }
 impl Rules {
@@ -796,6 +804,13 @@ impl Rules {
     }
     pub fn ability(&self, k: usize) -> Option<&Ability> {
         self.arsenal.get(k)
+    }
+    /// Something to walk up to and read, above the ground or below it.
+    pub fn site(&self, id: &str) -> Option<&Site> {
+        self.landmarks
+            .iter()
+            .chain(&self.vault.inscriptions)
+            .find(|n| n.id == id)
     }
     pub fn npc(&self, id: &str) -> Option<&Site> {
         self.npcs

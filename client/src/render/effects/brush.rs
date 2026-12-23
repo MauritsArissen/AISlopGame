@@ -113,35 +113,22 @@ impl<'a> Brush<'a> {
             self.solid.quad(points, c.to_array(), -21.)
         }
     }
-    pub fn ray(&mut self, a: Vec3, b: Vec3, w: f32, c: Vec3) {
-        self.strip(a, b, w * 1.3, w * 0.68, c * 0.81, true);
-        self.strip(a, b, w * 0.41, w * 0.28, c.lerp(FOAM, 0.45) * 0.63, true);
-        let s = cross(self.forward, b - a) * w * 4.;
-        self.light
-            .quad([a - s, a + s, b + s, b - s], (c * 0.29).to_array(), -23.);
-    }
     pub fn arc(&mut self, a: Vec3, b: Vec3, c: Vec3, w: f32, bend: f32, gap: f32, seed: usize) {
-        let num = (a.distance(b) * 2.1).round().clamp(7., 23.) as usize;
-        let mut last = a;
-        for i in 1..=num {
-            let t = i as f32 / num as f32;
-            let h = 4. * t * (1. - t);
-            let jitter = (self.up * (hash(i + seed) - 0.58)
-                + self.right * (hash(i * 37 + seed) - 0.46))
-                * gap;
-            let next = a.lerp(b, t) + (Vec3::Y * bend + jitter) * h;
-            self.ray(last, next, w * (1. - t * 0.25), c);
-            if gap > 0.4 && hash(i + seed * 3) > 0.71 {
-                self.strip(
-                    next,
-                    next + jitter * 1.63 + (b - a) * 0.09,
-                    w * 0.88,
-                    0.,
-                    c * 0.77,
-                    true,
-                )
-            }
-            last = next
+        // The stroke wanders inside its card, so the card is wide.
+        let k = c.max_element().min(1.);
+        if k < 0.02 {
+            return;
+        }
+        let c = c / k;
+        let over = (Vec3::Y * bend + self.up * (hash(seed) - 0.5) * gap) * 0.7;
+        let middle = a.lerp(b, 0.5) + over;
+        let wide = (gap * 0.55 + w * 5.).clamp(0.16, 1.1);
+        let strength = k * (0.55 + w * 7.).min(1.35);
+        if bend.abs() * 4. > a.distance(b) * 0.3 {
+            self.bolt(a, middle, wide * 0.7, c, strength, seed);
+            self.bolt(middle, b, wide * 0.7, c, strength, seed + 1);
+        } else {
+            self.bolt(a, b, wide, c, strength, seed);
         }
     }
     pub fn gem(&mut self, at: Vec3, dir: Vec3, length: f32, width: f32, c: Vec3) {
@@ -181,16 +168,6 @@ impl<'a> Brush<'a> {
             self.flare(pos, (0.086 + 0.221 * h) * k, tint * 0.61);
         }
     }
-    pub fn looped(&mut self, at: Vec3, u: Vec3, v: Vec3, w: f32, c: Vec3, start: f32, span: f32) {
-        let count = ((span.abs() / TAU * 49.) as usize).max(5);
-        let mut last = at + u * start.cos() + v * start.sin();
-        for j in 1..=count {
-            let theta = start + span * j as f32 / count as f32;
-            let to = at + u * theta.cos() + v * theta.sin();
-            self.strip(last, to, w, w, c, true);
-            last = to;
-        }
-    }
     pub fn ring(&mut self, p: Vec3, radius: f32, width: f32, c: Vec3, fraction: f32) {
         // The line is opaque. It fades by growing thin, never by going dark.
         let strength = c.max_element().min(1.);
@@ -217,35 +194,62 @@ impl<'a> Brush<'a> {
         }
     }
     pub fn wing(&mut self, p: Vec3, span: f32, c: Vec3, phase: f32) {
+        // Three rows of soft feathers of light on a bent arm.
+        let k = c.max_element().min(1.);
+        if k < 0.03 || span < 0.02 {
+            return;
+        }
+        let c = c / k;
         for s in [-1., 1.] {
             let right = self.right * s;
-            let shoulder = p + right * span * 0.15;
-            let elbow = shoulder + (right * 0.48 + self.up * (0.43 + 0.35 * phase)) * span;
-            self.ray(p, elbow, span * 0.036, c * 0.72);
-            for i in 0..8 {
-                let f = i as f32 / 7.;
-                let start = shoulder.lerp(elbow, 0.95 - 0.84 * f);
-                let point = elbow
-                    + (right * (0.62 - f * 0.55)
-                        + self.up * (0.24 - f * 1.12 + phase * (0.5 - f * 0.3)))
-                        * span;
-                let tint = c.lerp(FOAM, 0.5 - f * 0.43);
-                let mid = start.lerp(point, 0.47) + right * 0.114 * span;
-                self.strip(start, mid, 0.029 * span, 0.098 * span, tint, false);
-                self.strip(mid, point, 0.098 * span, 0., tint, false);
-                self.strip(mid, point, 0.021 * span, 0., tint * 0.6, true);
+            let shoulder = p + right * span * 0.1;
+            let elbow = shoulder + (right * 0.34 + self.up * (0.34 + 0.3 * phase)) * span;
+            let wrist = elbow + (right * 0.4 + self.up * (0.1 + 0.34 * phase)) * span;
+            let arm = |u: f32| {
+                if u < 0.5 {
+                    shoulder.lerp(elbow, u * 2.)
+                } else {
+                    elbow.lerp(wrist, u * 2. - 1.)
+                }
+            };
+            for (row, (count, long, wide)) in [(11, 0.98, 0.085), (9, 0.62, 0.075), (7, 0.34, 0.07)]
+                .into_iter()
+                .enumerate()
+            {
+                for i in 0..count {
+                    let u = i as f32 / (count - 1) as f32;
+                    // Straight down at the body, straight out at the wrist.
+                    let fan = u.powf(1.5);
+                    let way =
+                        right * (0.12 + 1.02 * fan) + self.up * (-1. + (1.15 + 0.32 * phase) * fan);
+                    let length = span * long * (0.5 + 0.5 * u.powf(0.7));
+                    let tint = c.lerp(FOAM, 0.12 + 0.24 * row as f32);
+                    let glow = k * (0.3 + 0.09 * row as f32);
+                    self.plume(arm(u), way, (length, span * wide), tint, glow, 0.62);
+                }
             }
+            self.gleam(shoulder, elbow, span * 0.045, c, k * 0.55);
+            self.gleam(elbow, wrist, span * 0.04, c, k * 0.55);
         }
     }
     /// A flat drawing laid over the ground, following every slope.
     fn decal(&mut self, p: Vec3, r: f32, theta: f32, c: Vec3, tex: f32) {
+        self.flat(false, p, r, theta, c, tex, Vec3::X)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn flat(&mut self, solid: bool, p: Vec3, r: f32, theta: f32, c: Vec3, tex: f32, extra: Vec3) {
         if r <= 0.01 || c.max_element() <= 0.004 {
             return;
         }
         let n = (r * 1.2).ceil().clamp(2., 9.) as u32;
         let raise = p.y - self.t.point(p.xz()).y + 0.09;
         let (sin, cos) = theta.sin_cos();
-        let first = self.light.v.len() as u32;
+        let sheet = if solid {
+            &mut *self.solid
+        } else {
+            &mut *self.light
+        };
+        let first = sheet.v.len() as u32;
         for i in 0..=n {
             for j in 0..=n {
                 let d = vec2(i as f32, j as f32) * (2. / n as f32) - Vec2::ONE;
@@ -254,13 +258,13 @@ impl<'a> Brush<'a> {
                     (d.x * cos - d.y * sin) * 0.5 + 0.5,
                     (d.x * sin + d.y * cos) * 0.5 + 0.5,
                 ];
-                self.light.vertex(at, Vec3::Y, uv, c.to_array(), tex);
+                sheet.vertex(at, extra, uv, c.to_array(), tex);
             }
         }
         for i in 0..n {
             for j in 0..n {
                 let k = first + i * (n + 1) + j;
-                self.light
+                sheet
                     .idx
                     .extend([k, k + 1, k + n + 2, k, k + n + 2, k + n + 1]);
             }
@@ -270,28 +274,11 @@ impl<'a> Brush<'a> {
     pub fn seal(&mut self, p: Vec3, r: f32, school: usize, c: Vec3, theta: f32) {
         self.decal(p, r, theta, c, -40. - school.min(4) as f32)
     }
-    /// The same seal standing in the air, turned to the camera.
-    pub fn emblem(&mut self, at: Vec3, r: f32, school: usize, c: Vec3, theta: f32) {
-        let (x, y) = (
-            self.right * theta.cos() + self.up * theta.sin(),
-            self.up * theta.cos() - self.right * theta.sin(),
-        );
-        self.light.quad(
-            [
-                at + (-x - y) * r,
-                at + (x - y) * r,
-                at + (x + y) * r,
-                at + (y - x) * r,
-            ],
-            c.to_array(),
-            -40. - school.min(4) as f32,
-        );
-    }
     /// A pressure wave with its front at this radius.
     pub fn shock(&mut self, p: Vec3, r: f32, c: Vec3) {
         self.decal(p, r * 1.05, r * 0.31, c, -45.)
     }
-    fn billow(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize, tex: f32) {
+    fn billow(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize, tex: f32, power: f32) {
         let turn = seed as f32 * 1.7;
         let x = (self.right * turn.cos() + self.up * turn.sin()) * size;
         let y = (self.up * turn.cos() - self.right * turn.sin()) * size;
@@ -308,20 +295,237 @@ impl<'a> Brush<'a> {
             .zip([[0.01, 0.], [0.99, 0.], [0.99, 1.], [0.01, 1.]])
         {
             let uv = [base + uv[0], uv[1]];
-            sheet.vertex(p, -self.forward, uv, c.to_array(), tex);
+            sheet.vertex(p, vec3(power, 0., 0.), uv, c.to_array(), tex);
         }
         sheet.idx.extend([j, j + 1, j + 2, j, j + 2, j + 3]);
     }
     /// A tongue of flame or glowing vapour.
     pub fn puff(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize) {
         if size > 0.01 && c.max_element() > 0.004 {
-            self.billow(at, size, c, seed, -46.)
+            self.billow(at, size, c, seed, -46., 1.)
         }
     }
     /// Smoke that darkens what is behind it.
     pub fn smoke(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize) {
-        if size > 0.01 {
-            self.billow(at, size, c, seed, -49.)
+        self.haze(at, size, c, seed, 1.)
+    }
+    /// Smoke that can thin out without shrinking.
+    pub fn haze(&mut self, at: Vec3, size: f32, c: Vec3, seed: usize, k: f32) {
+        if size > 0.01 && k > 0.01 {
+            self.billow(at, size, c, seed, -49., k.min(1.))
+        }
+    }
+    fn card(&mut self, solid: bool, p: [Vec3; 4], c: Vec3, tex: f32, extra: Vec3) {
+        let sheet = if solid {
+            &mut *self.solid
+        } else {
+            &mut *self.light
+        };
+        let j = sheet.v.len() as u32;
+        for (p, uv) in p.into_iter().zip([[0., 0.], [1., 0.], [1., 1.], [0., 1.]]) {
+            sheet.vertex(p, extra, uv, c.to_array(), tex);
+        }
+        sheet.idx.extend([j, j + 1, j + 2, j, j + 2, j + 3]);
+    }
+    /// A shell of force around a body.
+    pub fn shell(&mut self, at: Vec3, wide: f32, high: f32, c: Vec3, k: f32, seed: usize) {
+        if k <= 0.01 || wide <= 0.02 {
+            return;
+        }
+        let (x, y) = (self.right * wide, self.up * high);
+        let points = [at - x - y, at + x - y, at + x + y, at - x + y];
+        self.card(false, points, c, -51., vec3(k, hash(seed), 0.));
+    }
+    /// A leaf, petal, feather or splinter from `at` along `way`. Fullness
+    /// moves the widest point: below one towards the tip, above one back.
+    pub fn petal(&mut self, at: Vec3, way: Vec3, size: (f32, f32), c: Vec3, k: f32, full: f32) {
+        if k <= 0.01 || size.0 <= 0.005 {
+            return;
+        }
+        let side = cross(self.forward, way) * size.1;
+        let end = at + way.normalize_or(Vec3::Y) * size.0;
+        let points = [at - side, at + side, end + side, end - side];
+        self.card(true, points, c, -52., vec3(k.min(1.), full, 0.42));
+    }
+    /// The same shape made of light.
+    pub fn plume(&mut self, at: Vec3, way: Vec3, size: (f32, f32), c: Vec3, k: f32, full: f32) {
+        if k <= 0.01 || size.0 <= 0.005 {
+            return;
+        }
+        let side = cross(self.forward, way) * size.1;
+        let end = at + way.normalize_or(Vec3::Y) * size.0;
+        let points = [at - side, at + side, end + side, end - side];
+        self.card(false, points, c, -57., vec3(k, full, 0.));
+    }
+    /// A bright line, thickest in the middle.
+    pub fn gleam(&mut self, a: Vec3, b: Vec3, w: f32, c: Vec3, k: f32) {
+        if k <= 0.01 || a.distance_squared(b) < 1e-5 {
+            return;
+        }
+        let side = cross(self.forward, b - a) * w;
+        self.card(
+            false,
+            [a - side, a + side, b + side, b - side],
+            c,
+            -56.,
+            vec3(k, 0., 0.),
+        );
+    }
+    /// Fissures in the ground around a blow.
+    pub fn crack(&mut self, p: Vec3, r: f32, c: Vec3, k: f32, seed: usize) {
+        if k > 0.01 {
+            self.flat(false, p, r, 0., c, -53., vec3(k, hash(seed + 17), 0.))
+        }
+    }
+    /// A ring of dust with its front near this radius.
+    pub fn dust(&mut self, p: Vec3, r: f32, k: f32, seed: usize) {
+        if k > 0.01 {
+            let c = vec3(0.47, 0.4, 0.31);
+            self.flat(true, p, r, 0., c, -54., vec3(k, hash(seed + 5), 0.))
+        }
+    }
+    /// One stroke of lightning.
+    pub fn bolt(&mut self, a: Vec3, b: Vec3, w: f32, c: Vec3, k: f32, seed: usize) {
+        let length = a.distance(b);
+        if k <= 0.01 || length < 0.05 {
+            return;
+        }
+        let side = cross(self.forward, b - a) * w;
+        let extra = vec3(k, hash(seed + 91) * 8., 0.);
+        let j = self.light.v.len() as u32;
+        for (p, uv) in [
+            (a - side, [0., 0.]),
+            (a + side, [1., 0.]),
+            (b + side, [1., length]),
+            (b - side, [0., length]),
+        ] {
+            self.light.vertex(p, extra, uv, c.to_array(), -55.);
+        }
+        self.light.idx.extend([j, j + 1, j + 2, j, j + 2, j + 3]);
+    }
+    /// What an edge leaves behind in the air where it bit: a line that shoots
+    /// across, hangs for a moment and thins out. `t` runs from zero to one.
+    pub fn cut(&mut self, at: Vec3, way: Vec3, half: f32, w: f32, c: Vec3, t: f32) {
+        if !(0.0..1.).contains(&t) {
+            return;
+        }
+        let head = rush(t * 4.5);
+        let tail = rush((t - 0.3) * 1.6);
+        let (a, b) = (
+            at - way * half * (1. - 1.7 * tail),
+            at + way * half * (2. * head - 1.),
+        );
+        let k = fade((t - 0.35) * 1.55);
+        self.gleam(a, b, w * (0.35 + 0.65 * k), c, 0.4 + 0.6 * k);
+        if t < 0.35 {
+            self.flare(at, half * 0.62, c * fade(t / 0.35) * 0.8);
+        }
+    }
+    /// Steel on something hard: short hot streaks that fall and die.
+    pub fn grind(&mut self, at: Vec3, way: Vec3, r: f32, t: f32, n: usize) {
+        if !(0.0..1.).contains(&t) {
+            return;
+        }
+        let k = fade(t);
+        for i in 0..n {
+            let spread = self.right * (hash(i + 3) - 0.5)
+                + self.up * (hash(i + 13) - 0.35)
+                + self.forward * (hash(i + 29) - 0.5) * 0.6;
+            let d = way * (0.35 + 0.9 * hash(i + 41)) + spread * 1.5;
+            let fly = |t: f32| at + (d * rush(t) * 1.15 - Vec3::Y * t * t * 0.95) * r;
+            let c = vec3(1., 0.52 + 0.3 * k, 0.16 + 0.42 * k * k);
+            let life = fade(t * (1. + 0.9 * hash(i + 7)));
+            self.gleam(
+                fly((t - 0.1).max(0.)),
+                fly(t),
+                0.03 * r * (0.4 + life),
+                c,
+                life,
+            );
+        }
+    }
+    /// Dark drops thrown by a cut. Few, small and gone at once.
+    pub fn drops(&mut self, at: Vec3, way: Vec3, r: f32, t: f32, n: usize) {
+        if !(0.0..1.).contains(&t) {
+            return;
+        }
+        for i in 0..n {
+            let d = way * (0.5 + hash(i + 19))
+                + self.right * (hash(i + 2) - 0.5) * 0.9
+                + self.up * (hash(i + 23) - 0.25) * 0.9;
+            let fly = |t: f32| at + (d * rush(t) - Vec3::Y * t * t * 1.5) * r;
+            let (a, b) = (fly(t), fly(t + 0.07));
+            let size = 0.036 * (0.6 + hash(i + 31)) * fade(t * 1.1) * r.sqrt();
+            self.petal(
+                a,
+                b - a,
+                (0.05 + size * 3., size),
+                vec3(0.42, 0.02, 0.035),
+                0.9,
+                1.5,
+            );
+        }
+    }
+    /// Earth kicked up from the ground: a ring of dust, clouds and clods.
+    pub fn kick(&mut self, p: Vec3, r: f32, t: f32, n: usize) {
+        if !(0.0..1.).contains(&t) {
+            return;
+        }
+        let k = fade(t);
+        self.dust(p, r * (0.45 + 0.75 * rush(t * 1.4)), 0.75 * k, n);
+        let earth = vec3(0.46, 0.39, 0.31);
+        for i in 0..n {
+            let d = radial(i as f32 * 2.39996 + n as f32) * r * (0.35 + 0.5 * hash(i + 3));
+            let at = self.t.point((p + d * rush(t * 1.5)).xz())
+                + Vec3::Y * (0.12 + 0.35 * r * rush(t) * hash(i + 6));
+            self.haze(at, r * (0.2 + 0.32 * rush(t)), earth, i, 0.62 * k * k);
+            let fly = d * (0.4 + rush(t)) + Vec3::Y * (3.4 * t * (1.05 - t)) * r.sqrt() * hash(i);
+            self.petal(
+                p + fly,
+                radial(t * 11. + i as f32) + Vec3::Y * 0.4,
+                (0.09 * k, 0.03),
+                vec3(0.26, 0.21, 0.17),
+                k,
+                1.,
+            );
+        }
+    }
+    /// Glowing cinders carried up and away.
+    pub fn embers(&mut self, p: Vec3, r: f32, high: f32, c: Vec3, heart: Vec3, t: f32, n: usize) {
+        for i in 0..n {
+            let u = t * (0.75 + 0.6 * hash(i + 71)) - 0.18 * hash(i + 9);
+            if !(0.0..1.).contains(&u) {
+                continue;
+            }
+            let turn = i as f32 * 2.39996 + u * (1.6 + 2. * hash(i + 3));
+            let way = |u: f32| {
+                p + radial(turn) * r * (0.25 + 0.75 * hash(i + 23)) * (0.55 + 0.7 * u)
+                    + Vec3::Y * high * u * (0.4 + 0.6 * hash(i + 37))
+                    + self.right * (u * 9. + i as f32).sin() * 0.07
+            };
+            let k = pulse(u.powf(0.6));
+            let (a, b) = (way((u - 0.035).max(0.)), way(u + 0.01));
+            let c = heart.lerp(c, u);
+            self.gleam(a, b, 0.021 + 0.018 * hash(i), c, k);
+            self.flare(b, 0.065 * k, c * 0.6);
+        }
+    }
+    /// Leaves or petals scattered from one point and sinking to the ground.
+    pub fn scatter(&mut self, at: Vec3, r: f32, c: [Vec3; 2], t: f32, n: usize) {
+        if !(0.0..1.).contains(&t) {
+            return;
+        }
+        let k = fade(t * t);
+        for i in 0..n {
+            let d = radial(i as f32 * 2.39996) * (0.45 + 0.75 * hash(i + 5))
+                + Vec3::Y * (0.25 + 0.95 * hash(i));
+            let sway = radial(t * 6. + i as f32) * 0.16 * t;
+            let p = at + (d * rush(t * 1.25) - Vec3::Y * t * t * 1.15 + sway) * r;
+            let lean = radial(t * 8. * (hash(i + 8) - 0.3) + i as f32)
+                + Vec3::Y * ((t * 9. + i as f32 * 1.7).sin() * 0.8);
+            let size = (0.15 + 0.1 * hash(i + 12)) * (0.6 + 0.4 * k);
+            let shade = 0.72 + 0.45 * hash(i + 44);
+            self.petal(p, lean, (size, size * 0.3), c[i % 2] * shade, k, 0.8);
         }
     }
     /// One continuous band through these points, each with a half width and
@@ -394,6 +598,26 @@ impl<'a> Brush<'a> {
             self.light.idx.extend([k, k + 1, k + 3, k, k + 3, k + 2]);
         }
     }
+    /// The air a blade has just passed through: base and tip of the edge from
+    /// the oldest moment to the newest, each with its strength.
+    pub fn wake(&mut self, path: &[(Vec3, Vec3, f32)], c: Vec3) {
+        if path.len() < 2 {
+            return;
+        }
+        let first = self.light.v.len() as u32;
+        let last = (path.len() - 1) as f32;
+        for (i, &(base, tip, k)) in path.iter().enumerate() {
+            let along = i as f32 / last;
+            for (x, p) in [(0., base), (1., tip)] {
+                self.light
+                    .vertex(p, -self.forward, [x, along], (c * k).to_array(), -50.);
+            }
+        }
+        for i in 0..path.len() as u32 - 1 {
+            let k = first + i * 2;
+            self.light.idx.extend([k, k + 1, k + 3, k, k + 3, k + 2]);
+        }
+    }
     /// Lights rising in a loose column.
     pub fn motes(&mut self, p: Vec3, r: f32, height: f32, c: Vec3, t: f32, n: usize) {
         for i in 0..n {
@@ -411,15 +635,27 @@ impl<'a> Brush<'a> {
             return;
         }
         let k = fade(t * 2.4);
-        self.flare(at, r * (0.9 + t), heart * k * k);
-        self.flare(at, r * 1.9, c * k * 0.5);
-        for i in 0..6 {
+        self.flare(at, r * (0.7 + 0.8 * t), heart * k * k);
+        self.flare(at, r * 1.5, c * k * 0.4);
+        for i in 0..5 {
             let d = radial(i as f32 * 1.05 + 0.4) * 0.8 + Vec3::Y * (hash(i + 61) * 1.3 - 0.15);
             let at = at + d * r * 0.62 * rush(t * 1.7);
             let heat = c.lerp(heart, fade(t * 3.)) * fade(t * 1.6);
-            self.puff(at, r * (0.36 + 0.55 * rush(t)), heat, i + 3);
+            self.puff(at, r * (0.3 + 0.42 * rush(t)), heat, i + 3);
         }
-        self.shock(ground, r * 1.7 * rush(t * 1.25), c * fade(t * 1.25));
-        self.sparks(at, c, r * 1.15, t * 1.3, 15);
+        self.dust(ground, r * (0.6 + 1.1 * rush(t)), 0.4 * fade(t), 3);
+        for i in 0..11 {
+            let d = (radial(i as f32 * 2.39996) + Vec3::Y * (hash(i + 33) * 1.8 - 0.5)).normalize();
+            let fly =
+                |t: f32| at + (d * rush(t) * (0.6 + 0.7 * hash(i)) - Vec3::Y * t * t * 0.7) * r;
+            let life = fade(t * (1.1 + 0.7 * hash(i + 4)));
+            self.gleam(
+                fly((t - 0.12).max(0.)),
+                fly(t),
+                0.032 * r.sqrt(),
+                c.lerp(heart, life),
+                life,
+            );
+        }
     }
 }

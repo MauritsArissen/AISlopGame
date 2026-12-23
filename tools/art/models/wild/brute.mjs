@@ -19,7 +19,7 @@ export const gripFrame=(cfg,s)=>{
  const {size,reach=.92}=cfg.arm.hand
  return chain(armFrame(cfg,s),T(-s*size*.36,-armLength(cfg)-size*reach,size*.04))
 }
-function arm(a,cfg,rows,i){
+export function arm(a,cfg,rows,i){
  const s=i*2-1,{rows:[r0,r1],upper:U,lower:L,hand,bulk,cols=[2,4],cuff=99}=cfg.arm
  const col=s>0?cols[0]:16-cols[0]-cols[1],width=cols[1],mid=Math.floor((r0+r1)/2)
  let prev=socket(a.c,rows,r0,r1,col,width,rows[mid][s>0?col:(col+width)%16],-1)

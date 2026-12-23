@@ -9,16 +9,19 @@ import {setBonus,wear,fieldOutfits} from '../shared/catalog/vestments.mjs'
 import {armory,fieldArm} from '../shared/catalog/armory.mjs'
 import {buffs,levelCap} from '../shared/classes.mjs'
 import {fixture} from './fixture.mjs'
+import {residents} from '../shared/world/tollgrave.mjs'
+import {relics} from '../shared/catalog/tollgrave.mjs'
 
 test('all items can be acquired through the deployed world, every ingredient has a recipe',()=>{
  const all=Object.values(quests)
  const sources=new Set(['trousers','homespun','shoes','starter0','starter1','starter2','starter3','starter4','amber'])
  for(const source of [...npcs,...couriers])for(const id of source.shop??[])sources.add(id)
  for(const m of spawns)for(const id of [...guaranteedDrops[m.type],...chanceDrops[m.type]])sources.add(id)
+ for(const {type} of residents)for(const id of [...relics[type],'gravemoney'])sources.add(id)
  for(const n of nodes)sources.add(n.kind)
  for(const q of all){
   for(let c=0;c<CLASSES.length;c++)sources.add(gift(q,c))
-  for(const [type,id] of q.objectives)if(type==='collect'&&spawns.some(a=>a.type===questDrops[id])||type==='search'&&landmarks.some(n=>n.id===searches[id].site))sources.add(id)
+  for(const [type,id] of q.objectives)if(type==='collect'&&[...spawns,...residents].some(a=>a.type===questDrops[id])||type==='search'&&landmarks.some(n=>n.id===searches[id].site))sources.add(id)
  }
  let changed=true
  while(changed){

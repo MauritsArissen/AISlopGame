@@ -54,14 +54,27 @@ export const lairWorks={
  winepress:{w:5,d:5,height:5.4,parts:[...round(1,1.7,{low:true}),post(-1.6,0,.44,4),post(1.6,0,.44,4),[1.9,1.7,.95,.95,1.1,true]]},
  fold:{w:9,d:8,height:2,parts:[[0,-3.6,8.4,.3,1.2,true],...[-1,1].map(s=>[s*4.1,0,.3,7.4,1.2,true]),[-2.5,3.6,3.5,.3,1.2,true],[2.5,3.6,3.5,.3,1.2,true],[1.9,-2.4,2,.7,.7,true]]},
  lostwagon:{w:4,d:6,height:2.6,parts:[[0,-.5,1.9,3.6,1.6,true]]},
- wayshrine:{w:2.6,d:2.6,height:4.2,parts:[[0,-.2,1.3,1.1,3.4]]}
+ wayshrine:{w:2.6,d:2.6,height:4.2,parts:[[0,-.2,1.3,1.1,3.4]]},
+ // The door to Tollgrave, and what stands in its yard. You walk in under the
+ // bowed heads of two founders.
+ lychgate:{w:19,d:22,height:13.6,parts:[[0,-7.7,15.4,8.2,9],...[-1,1].map(s=>[s*3.05,-2.6,2.3,2.2,6.4]),[-3.5,3.1,1.3,.7,1.5,true]]},
+ colossus:{w:4.6,d:4.6,height:7.6,parts:round(1.6,6.6,{v:-.2})},
+ faceless:{w:4.6,d:4.6,height:7.6,parts:round(1.6,6.6,{v:-.2})},
+ firstbell:{w:5.2,d:5.2,height:3.6,parts:round(1.75,2.9)},
+ deadoak:{w:11,d:11,height:9.4,parts:round(.8,8)},
+ lychlamp:{w:1.5,d:1.5,height:3.9,parts:[[0,0,.75,.75,3.4,true]]},
+ lycharch:{w:8.4,d:1.6,height:5.4,parts:[...[-1,1].map(s=>[s*3.3,0,1,1,4.2]),...[-1,1].map(s=>[s*4,0,.5,.7,2.2,true])]},
+ railing:{w:5.4,d:.9,height:1.9,parts:[[0,0,5.1,.3,1.6,true]]},
+ headstones:{w:5,d:3.4,height:1.7,parts:[[-1.7,-.6],[-.1,-.8],[1.6,-.5]].map(([u,v])=>[u,v,.95,.36,1.3,true])},
+ crosses:{w:4.4,d:3.4,height:2.3,parts:[[-1.2,-.6],[1.1,-.8]].map(([u,v])=>[u,v,.9,.36,1.7,true])},
+ hearse:{w:2.6,d:4.8,height:2.6,parts:[[0,-.3,1.7,3.2,1.9,true]]}
 }
 // The settlement whose carpenter, quarry or bad example each place followed.
 export const lairManner={
  candlemine:'cross',oldyard:'rose',farmstead:'penny',burntmill:'cross',bellwether:'frost',brambleden:'marsh',tattercamp:'kiln',
  spoolgrove:'veil',gillcove:'crown',galleon:'crown',saltlight:'tide',grinpool:'chord',ogrehall:'kettle',aqueduct:'rose',vineyard:'rose',
  dolmen:'chord',hollowoak:'arbor',lumbercamp:'wren',regentshrine:'arbor',pyramid:'silk',buriedtitan:'lion',bonefield:'brass',
- ashenroost:'brass',frozenspire:'sleet',frostgate:'firn'
+ ashenroost:'brass',frozenspire:'sleet',frostgate:'firn',lychgate:'chord'
 }
 // Laid out as seen from the road: right, towards the road, turn.
 const plots={
@@ -89,7 +102,11 @@ const plots={
  bonefield:[3.25,['ribs',0,-1]],
  ashenroost:[3.75,['ashnest',0,-1]],
  frozenspire:[2.5,['icespire',0,-2.4]],
- frostgate:[2.5,['icegate',0,-1]]
+ frostgate:[2.5,['icegate',0,-1]],
+ lychgate:[0,['lychgate',0,0],['colossus',-6.4,-1.2,.12],['faceless',6.4,-1.2,3.88],['firstbell',11.4,3.7,3.7],
+  ['deadoak',-12.2,3.4,.4],['deadoak',12.6,11.6,1.4],['lychlamp',-3.3,8.2,.1],['lychlamp',2.9,8,3.9],['lychlamp',-4.3,14.2,.2],['lychlamp',2.1,14.4,3.8],
+  ['lycharch',-1.75,18.4,3.88],['railing',-9.2,17.4,3.96],['railing',5.9,18.7,3.82],['headstones',-7.6,6.6,.1],['headstones',-8.8,12.6,.2],
+  ['crosses',7,11.6,3.8],['headstones',6.7,13.9,3.9],['crosses',-13.2,8.2,.2],['hearse',7,5.3,3.2]]
 }
 export const lairs=Object.entries(plots).flatMap(([spot,[q,...rows]])=>rows.map(([kind,u,v,turn=0])=>{
  const [x,z]=local(spot),p=localPoint({x,z,q},u,v)
@@ -128,4 +145,4 @@ export const haunts=Object.entries(residents).flatMap(([spot,rows])=>{
  const [x,z]=local(spot)
  return rows.map(([type,u,v])=>{const p=localPoint({x,z,q:lairFacing[spot]},u,v);return [type,p.x,p.z]})
 })
-export const homesteads=Object.keys(plots).filter(spot=>!residents[spot]).map(spot=>{const [x,z]=local(spot);return {id:spot,x,z}})
+export const homesteads=Object.keys(plots).filter(spot=>!residents[spot]&&spot!=='lychgate').map(spot=>{const [x,z]=local(spot);return {id:spot,x,z}})

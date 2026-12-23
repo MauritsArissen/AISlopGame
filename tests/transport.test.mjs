@@ -35,7 +35,11 @@ async function setup(t,cap=4){
 test('versions checked before authentication, no unauthenticated hero entry',async t=>{
  const {open,realm}=await setup(t)
  const old=open()
- assert.equal((await old.get('hello')).v,VERSION)
+ const greeting=await old.get('hello'),clock=Date.now()/1000%86400
+ assert.equal(greeting.v,VERSION)
+ // The sky of the realm keeps Greenwich time.
+ const apart=Math.abs(greeting.utc-clock)
+ assert(Math.min(apart,86400-apart)<5,`The realm says ${greeting.utc}, Greenwich ${clock}`)
  const closed=once(old.ws,'close')
  old.enter({v:'0.0.0'})
  const error=await old.get('rejected')

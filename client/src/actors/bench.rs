@@ -70,10 +70,15 @@ impl Activity {
     }
     pub fn bench_tool(self, pose: &Pose, i: usize) -> Mat4 {
         let grip = pose[5 + 3 * i].transform_point3(crate::actors::pose::palm_center(i));
-        let frame = Mat4 {
-            w_axis: grip.extend(1.),
-            ..pose[1]
-        };
+        // A tool turns with the chest but never stretches with it.
+        let size = pose[0].y_axis.length();
+        let along = |axis: glam::Vec4| axis.normalize_or_zero() * size;
+        let frame = Mat4::from_cols(
+            along(pose[1].x_axis),
+            along(pose[1].y_axis),
+            along(pose[1].z_axis),
+            grip.extend(1.),
+        );
         frame * self.bench_rotation(i)
     }
     pub(super) fn bench_rotation(self, i: usize) -> Mat4 {

@@ -353,6 +353,13 @@ impl Ink<'_> {
     pub fn title(&self, p: Pos2, a: Align2, s: impl AsRef<str>, size: f32, c: Color) -> Rect {
         self.print(p, a, s, serif(size), c)
     }
+    /// How far down a wrapped text would reach.
+    pub fn tall(&self, width: f32, text: &str, font: FontId) -> f32 {
+        self.p()
+            .layout(text.to_owned(), font, WHITE, width)
+            .size()
+            .y
+    }
     pub fn wrap(&self, p: Pos2, width: f32, text: impl AsRef<str>, font: FontId, c: Color) -> f32 {
         let g = self.p().layout(text.as_ref().to_string(), font, c, width);
         let h = g.size().y;

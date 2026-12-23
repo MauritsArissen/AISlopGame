@@ -1,5 +1,6 @@
 import {dist} from '../../shared/world.mjs'
 import {members} from './impact.mjs'
+import {term} from '../storage/staff.mjs'
 
 export function party(p){
  return p.group?members(p).map(v=>v.id):[]
@@ -41,6 +42,7 @@ export function social(realm,p,m){
     if(typeof m.text!=='string'||p.chatCd>0)return
     const text=Array.from(m.text.toWellFormed().trim().replace(/[\x00-\x1f]/g,' ')).slice(0,200).join('')
     if(!text)return
+    if(p.muted>Date.now())return p.fail('You are muted '+term(p.muted)+'.')
     const ch=m.ch
     if(!['party','local','world','whisper'].includes(ch))return p.fail('Choose a chat channel.')
     if(ch==='party'&&!p.group)return p.fail('You are not in a party.')
@@ -48,8 +50,8 @@ export function social(realm,p,m){
     if(ch==='whisper'&&to===p)return p.fail('Choose another player to whisper.')
     p.chatCd=.65
     for(let f of realm.players.values()){
-     if(ch==='party'&&p.group!==f.group||ch==='local'&&dist(p,f)>38||ch==='whisper'&&f!==p&&f!==to)continue
-     const packet={t:'chat',ch,name:p.name,id:p.id,text}
+     if(ch==='party'&&p.group!==f.group||ch==='local'&&(dist(p,f)>38||p.delve!==f.delve)||ch==='whisper'&&f!==p&&f!==to)continue
+     const packet={t:'chat',ch,name:p.name,id:p.id,text,...(p.master?{master:true}:{})}
      if(ch==='whisper'){packet.to=to.id;packet.toName=to.name}
      f.send(packet)
     }

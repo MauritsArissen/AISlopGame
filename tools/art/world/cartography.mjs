@@ -2,6 +2,7 @@
 // collision heightfield. All marks use world space even on the close radar.
 import {facing} from '../../../shared/world/plan.mjs'
 import {platforms,buildings,monuments,siege,outbuildings,roomAt,bridges,trees,rocks,coastDistance,indexOf,bounds,width as across,depth,roads,smooth,settlements,rng,water} from '../../../shared/world.mjs'
+import {inVault} from '../../../shared/world/tollgrave.mjs'
 const {abs,min,max,hypot,floor,ceil,round,sin,cos,sqrt}=Math
 export const width=4000
 const scale=width/across,rows=depth*scale
@@ -9,7 +10,7 @@ const east=x=>(x-bounds.west)*scale,south=z=>(z-bounds.north)*scale
 const ink=hex=>[hex>>16,(hex>>8)&255,hex&255]
 const shade=(c,f)=>[c[0]*f,c[1]*f,c[2]*f]
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
-const colors=[0xbba35d,0x849a51,0xa69850,0x9cac59,0x8c9a67,0x9caf61,0xafac5a,0x8a9b50,0xc0d7d9,0xa1b6c0,0xabb76c,0x8fb163,0x508061,0xb4a34c,0x93a954,0x427856,0xe7bd62,0xbedadf].map(ink)
+const colors=[0xbba35d,0x849a51,0xa69850,0x9cac59,0x8c9a67,0x9caf61,0xafac5a,0x8a9b50,0xc0d7d9,0xa1b6c0,0xabb76c,0x8fb163,0x508061,0xb4a34c,0x93a954,0x427856,0xe7bd62,0xbedadf,0x5b5d70,0x77788a].map(ink)
 const path=ink(0xe8c789),rim=ink(0x926238),brine=ink(0x214962),surf=ink(0x87c9b9)
 const rock=ink(0x8b7257),umber=ink(0x503320),parchment=ink(0xdeb675)
 const noise=(x,y)=>{
@@ -27,6 +28,8 @@ export function cartography(grid){
  const stride=across+1
  const height=new Float32Array(stride*(depth+1))
  for(let i=0;i<height.length;i++)height[i]=grid.readInt16LE(i*6)/128
+ // Nobody has charted Tollgrave. The map shows the sea it was hidden under.
+ for(let z=0;z<=depth;z++)for(let x=0;x<=across;x++)if(inVault(x+bounds.west,z+bounds.north))height[x+z*stride]=water-9
  const sample=(x,y)=>{
   const a=floor(x),b=floor(y),u=x-a,v=y-b,k=a+b*stride
   return (height[k]*(1-u)+height[k+1]*u)*(1-v)+(height[k+stride]*(1-u)+height[k+1+stride]*u)*v

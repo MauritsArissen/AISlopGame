@@ -58,6 +58,7 @@ fn animated(v: Vertex, index: u32) -> Fragment {
     var pos=(object*vec4f(local,1.)).xyz;
     out.district=v.bones;
     out.rest=v.pos;
+    if(inst.info.x>0.){out.district=vec2f(inst.tint.w,v.bones.x);}
     let wind=select(v.bones.y,0.,v.color.w == -3.);
     if(wind!=0. && inst.info.x==0.){
         // The whole crown leans with a gust, each spray of leaves trembles.
@@ -92,6 +93,13 @@ fn animated(v: Vertex, index: u32) -> Fragment {
         out.col=v.color.rgb*tone;
     }else{
         out.col=v.color.rgb*inst.tint.rgb;
+    }
+    if(inst.info.x>0. && (v.color.w == -25. || v.color.w == -26.)){
+        // Flames a creature carries go out when it does, one after another.
+        // The last bit of their blue tells them apart.
+        let last=.1+.62*fract(v.color.b*83.);
+        if(inst.tint.w<last){out.clip=vec4f(2.,2.,2.,1.);}
+        out.col*=min(inst.tint.w,1.3);
     }
     out.flash=inst.info.y;
     out.cutaway=inst.info.z;

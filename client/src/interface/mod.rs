@@ -1,5 +1,6 @@
 mod controller;
 mod cursor;
+mod dossier;
 mod entrance;
 mod skin;
 mod stylist;
@@ -18,6 +19,7 @@ mod layout;
 mod map;
 mod power;
 mod professions;
+mod prompt;
 mod quest;
 mod satchel;
 mod targeting;

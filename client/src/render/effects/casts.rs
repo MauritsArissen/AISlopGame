@@ -12,58 +12,6 @@ use glam::{Vec3, vec2, vec3};
 use std::f32::consts::{PI, TAU};
 
 impl Brush<'_> {
-    pub(super) fn lily(&mut self, at: Vec3, t: f32, color: Vec3) {
-        let k = pulse((t * 1.1).sqrt());
-        for i in 0..10 {
-            let angle = i as f32 * TAU / 10. + t;
-            let d = radial(angle);
-            let pos = at + Vec3::Y * (0.39 + t * 0.26);
-            let rise = Vec3::Y * (0.34 + (i % 2) as f32 * 0.31);
-            let middle = pos + (d * 0.44 + rise * 0.22) * k;
-            let end = pos + (d * 0.69 + rise) * k;
-            let c = if i % 2 == 0 {
-                color
-            } else {
-                color.lerp(FOAM, 0.44)
-            };
-            self.strip(pos, middle, 0.015 * k, 0.14 * k, c, false);
-            self.strip(middle, end, 0.14 * k, 0.006 * k, c, false);
-            self.flare(end, 0.2 * k, c * 0.44);
-        }
-        self.flare(at + Vec3::Y * 0.65, k * 1.22, color * 0.76);
-    }
-    pub(super) fn vines(&mut self, origin: Vec3, r: f32, t: f32) {
-        let k = pulse(t);
-        for i in 0..8 {
-            let angle = i as f32 * TAU / 8.;
-            let root = origin + radial(angle) * r * (0.37 + hash(13 + i) * 0.51);
-            let mut last = root;
-            for j in 1..=13 {
-                let f = j as f32 / 13.;
-                let axis = angle + f * PI * 1.5;
-                let end = root + (radial(axis) * 0.47 + Vec3::Y * f * (1.15 + hash(59 + i))) * k;
-                self.strip(
-                    last,
-                    end,
-                    (1.05 - f) * 0.082 * k,
-                    (1.02 - f) * 0.082 * k,
-                    vec3(0.15, 0.372, 0.11),
-                    false,
-                );
-                self.strip(last, end, 0.014 * k, 0.007 * k, LEAF * 0.61, true);
-                if j % 3 == 0 {
-                    self.gem(
-                        end,
-                        radial(axis) + Vec3::Y * 0.43,
-                        0.18 * k,
-                        0.054 * k,
-                        LEAF.lerp(SUN, 0.24),
-                    )
-                }
-                last = end
-            }
-        }
-    }
     pub(super) fn storm(&mut self, b: Vec3, t: f32) {
         if t > 0.43 {
             return;
@@ -82,48 +30,53 @@ impl Brush<'_> {
         self.flare(b, 1.3 * k, SKY * k);
         self.sparks(b, SILVER, 1.48, t * 2., 16)
     }
-    /// Light gathers in the hand. A slow spell also opens a seal underfoot.
+    /// Light gathers in the hand. Steel gathers nothing: a blade is swung.
     fn charge(&mut self, spell: &Ability, at: Vec3, feet: Vec3, u: f32, slow: bool) {
         let (c, heart) = (spell.tint.light(), spell.tint.heart());
         let draw = spell.act == Act::Shot;
-        let radius = if draw { 0.15 } else { 0.34 } * if slow { 1.35 } else { 1. };
+        if !slow && (draw || matches!(spell.c, 0 | 4)) {
+            return;
+        }
+        let radius = if draw { 0.17 } else { 0.32 } * if slow { 1.35 } else { 1. };
         let heat = u * u;
-        self.flare(at, radius * (0.45 + 1.3 * heat), c * heat);
-        self.flare(at, radius * 0.55 * u, heart * heat);
-        for i in 0..3 {
-            let angle = i as f32 * TAU / 3. + if slow { self.time * 5. } else { 2.97 * u };
-            let r = radius * (1. - 0.6 * u);
-            let d = self.right * angle.cos() + self.up * angle.sin();
-            let k = pulse(u.max(0.12)).max(if slow { 0.6 } else { 0. });
-            self.gem(at + r * d, d, 0.06 * k, 0.02 * k, heart);
-            if !draw {
-                let (x, y) = (self.right * r, self.up * r);
-                self.slash(at, x * 1.3, y * 1.3, 0.45, c * u, angle, 1.7);
-            }
+        self.flare(at, radius * (0.6 + 1.5 * heat), c * (0.25 + 0.75 * heat));
+        self.flare(at, radius * 0.6 * u, heart * heat);
+        let n = if slow { 16 } else { 8 };
+        for i in 0..n {
+            // Sparks drawn in from all sides, quicker as the spell ripens.
+            let clock = if slow {
+                self.time * (1.1 + 0.9 * u)
+            } else {
+                1.6 * u
+            };
+            let v = (clock + hash(i + 5)).fract();
+            let d = radial(i as f32 * 2.39996 + v * 1.6) + self.up * (hash(i) - 0.45) * 1.5;
+            let far = |v: f32| at + d * radius * 3.4 * (1. - v).powf(1.4);
+            let k = pulse(v) * (0.35 + 0.65 * u);
+            self.gleam(far((v - 0.13).max(0.)), far(v), 0.028, c.lerp(heart, v), k);
         }
         if !slow {
             return;
         }
-        let open = rush(u * 5.);
-        let k = 0.45 + 0.55 * u;
-        self.seal(feet, 1.55 * open, spell.c, c * k, self.time * 0.8);
-        self.motes(feet, 1.15, 1.9, heart * k, self.time * 0.9, 9);
-        if spell.key == "solarlance" || draw {
-            return;
-        }
-        self.emblem(at, radius * 1.25 * open, spell.c, c * k, -self.time * 1.6);
-        for i in 0..8 {
-            let v = (self.time * 1.35 + hash(i + 5)).fract();
-            let d = radial(i as f32 * 2.39996) + self.up * (hash(i) - 0.4) * 1.4;
-            let from = at + d * 1.1 * (1. - v);
-            self.strip(
-                from,
-                from + d * 0.17 * (1. - v),
-                0.004,
-                0.02 * v,
-                c * v,
-                true,
-            );
+        match spell.c {
+            0 => self.embers(feet, 0.8, 2., c, heart, (self.time * 0.9).fract(), 12),
+            2 => {
+                for i in 0..12 {
+                    let v = (self.time * 0.7 + hash(i)).fract();
+                    let a = i as f32 * 2.39996 + self.time * 2.6;
+                    let p = feet + radial(a) * (1.05 - 0.4 * v) + Vec3::Y * 1.9 * v;
+                    let leaf = vec3(0.3, 0.56, 0.16);
+                    self.petal(
+                        p,
+                        radial(a + 1.5) + Vec3::Y * 0.4,
+                        (0.22, 0.07),
+                        leaf,
+                        pulse(v),
+                        0.8,
+                    );
+                }
+            }
+            _ => self.motes(feet, 1., 2., heart * (0.45 + 0.55 * u), self.time * 0.9, 11),
         }
     }
     /// A boon shines in the light of the spell that grants it.
@@ -150,6 +103,14 @@ impl Brush<'_> {
             }
             return;
         }
+        // A blow lands on the near side of a body, not somewhere inside it.
+        let harms = spell.is_some_and(|s| matches!(s.act, Act::Strike | Act::Finish | Act::Shot));
+        let body = if harms && hand.distance(body) > 1.1 || kind == "echo" {
+            let from = feet + Vec3::Y * 1.3;
+            body + (from - body).normalize_or_zero() * 0.42 - self.forward * 0.16
+        } else {
+            body
+        };
         let c = spell.map_or(SKY, |s| s.tint.light());
         let heart = spell.map_or(FOAM, |s| s.tint.heart());
         let k = fade(t);
@@ -160,6 +121,7 @@ impl Brush<'_> {
             feet,
             foot,
             body,
+            edge: fx.edge,
             r: n(&m["radius"]),
             spent: (n(&m["spent"]) / 5.).min(1.),
             c,
@@ -182,27 +144,51 @@ impl Brush<'_> {
                 let light = MOON.lerp(PINK, 0.3);
                 let r = n(&m["radius"]).max(3.);
                 self.burst(foot + Vec3::Y * 0.7, foot, r * 0.62, light, SILVER, t);
-                self.pillar(foot, 7., 1.1 * fade(t * 1.4), light * fade(t * 1.3));
-                self.seal(foot, r * rush(t * 2.6), 1, SILVER * fade(t * 1.2), t);
-                for i in 0..9 {
+                self.pillar(foot, 7., 0.8 * fade(t * 1.8), light * fade(t * 1.5));
+                self.crack(
+                    foot,
+                    r * 1.05 * rush(t * 6.),
+                    light,
+                    fade((t - 0.15) / 0.85),
+                    11,
+                );
+                self.kick(foot, r * 0.62, t, 15);
+                self.shock(foot, r * 1.15 * rush(t * 2.2), light * fade(t * 1.5) * 0.7);
+                for i in 0..17 {
                     let d = radial(i as f32 * 2.39996) + Vec3::Y * (0.5 + hash(i));
                     let p = foot + d * r * 0.55 * rush(t) - Vec3::Y * t * t * 2.2;
-                    self.gem(p, d, 0.3 * k, 0.14 * k, SILVER);
-                    self.puff(p, 0.5 * k, light * k, i);
+                    self.plume(
+                        p,
+                        d + radial(t * 6. + i as f32) * t,
+                        (0.42, 0.075),
+                        SILVER,
+                        k,
+                        1.,
+                    );
+                    if i % 2 == 0 {
+                        self.puff(p, 0.5 * k, light * k, i);
+                    }
                 }
             }
             "evade" if t < 0.9 => {
-                let k = pulse(t / 0.9);
-                let at = foot + Vec3::Y * (1.2 + t * 0.6);
-                self.wing(at, 1.05 * k, SILVER, t * 2. - 1.);
-                self.shock(foot, 1.7 * rush(t * 1.5), SILVER * k * 0.7);
+                // They leaned out of the way. The air shows where.
+                let k = pulse((t / 0.9).sqrt());
+                for i in 0..6 {
+                    let at = foot + Vec3::Y * (0.4 + 0.26 * i as f32);
+                    let off = self.right * (0.2 + 0.7 * rush(t * 2.));
+                    self.gleam(at - off * 0.4, at + off, 0.045, SILVER, k * 0.6);
+                }
+                self.dust(foot, 1.2 * rush(t * 1.8), 0.5 * k, 2);
             }
             "echo" if t < 0.7 => {
                 let late = (t - 0.14).max(0.);
-                let (x, y) = (self.right * 1.05 - self.up * 0.42, self.up * 0.72);
-                let k = fade(late * 1.8) * (late * 20.).min(1.);
-                self.slash(body, x, y, 0.46, heart * k, 0.6, 3.6 * rush(late * 5.));
-                self.sparks(body, c, 1.1, late * 1.6, 9);
+                if t > 0.14 {
+                    let way = (self.up * 0.5 - self.right).normalize();
+                    let steel = FOAM.lerp(c, 0.35);
+                    self.cut(body, way, 0.95, 0.09, steel, late / 0.32);
+                    self.grind(body, way, 0.8, late / 0.4, 8);
+                    self.drops(body, way, 0.7, late / 0.45, 5);
+                }
             }
             "dive" if t < 0.75 => {
                 let k = fade(t * 1.35);
@@ -211,9 +197,23 @@ impl Brush<'_> {
                 let u = (t * 4.).min(1.);
                 let friend = fx.friendly;
                 let light = if friend { SKY.lerp(LEAF, 0.35) } else { SKY };
-                self.trail(path, u - 0.6, u, 0.24 * k, light * k);
-                self.wing(path(u) + Vec3::Y * 0.2, 0.95 * k, light, (t * 21.).sin());
-                self.burst(body, foot, 0.85, light, FOAM, (t - 0.22) * 1.9);
+                self.trail(path, u - 0.6, u, 0.2 * k, light * k);
+                let way = body - start;
+                forms::hawk(
+                    self,
+                    path(u),
+                    way,
+                    0.7 * k,
+                    light,
+                    (t * 21.).sin() * 0.5 - 0.4,
+                );
+                let t = t - 0.22;
+                if t > 0. && !friend {
+                    let way = (self.right * 0.5 - self.up).normalize();
+                    self.cut(body, way, 0.75, 0.08, FOAM.lerp(light, 0.4), t / 0.35);
+                    self.grind(body, way, 0.8, t / 0.4, 8);
+                }
+                self.burst(body, foot, 0.6, light, FOAM, t * 1.9);
             }
             "arc" if t < 0.6 => {
                 let soft = spell.is_some_and(|s| matches!(s.act, Act::Raise | Act::Ward));
@@ -241,45 +241,77 @@ impl Brush<'_> {
                 self.flare(body, 0.9 * pulse(u), LEAF * 0.35);
             }
             "aura" if t < 0.7 => {
-                let k = pulse(t / 0.7);
+                // A talent answers: warm sparks climb the body, nothing more.
                 let c = self.boon(rules, s(&m["buff"]));
-                self.shock(foot, 1.35 * rush(t * 1.5), c * k * 0.6);
-                self.motes(foot, 0.75, 2., c * k, t, 9);
+                self.embers(foot, 0.46, 2., c, c.lerp(FOAM, 0.6), t / 0.7, 13);
+                self.flare(body, 0.7, c * pulse(t / 0.7) * 0.25);
             }
             "bloom" if t < 1. => {
-                for i in 0..22 {
+                for i in 0..34 {
                     let drop = Vec3::Y * (hash(i + 4) + 2.4 - t * 3.);
                     let at = body + radial(i as f32 * 2.4) * hash(i) * 6. + drop;
                     let c = if i % 3 == 0 { heart } else { c };
-                    self.gem(at, radial(t * 6. + i as f32), 0.13 * k, 0.06 * k, c);
+                    let lean = radial(t * 6. + i as f32) + Vec3::Y * (t * 8. + i as f32).sin();
+                    self.petal(at, lean, (0.22, 0.075), c * 0.9, k, 0.8);
                 }
                 self.motes(foot, 3.2, 2.2, c * k, t, 12);
             }
             "home" if t < 1.4 => {
                 let k = fade(t * 0.71);
-                self.seal(foot, 1.7 * rush(t * 2.), 3, SKY * k, t);
-                self.pillar(foot, 4., 0.6 * k, SKY * k * 0.7);
+                for i in 0..7 {
+                    let r = 0.6 + 0.08 * i as f32;
+                    let at = foot + Vec3::Y * (0.15 + 0.3 * i as f32 + t * 0.6);
+                    let spin = t * 9. + i as f32 * 1.7;
+                    self.slash(at, Vec3::X * r, Vec3::Z * r, 0.16, SKY * k * 0.8, spin, 2.7);
+                }
+                self.dust(foot, 1.7 * rush(t), 0.5 * k, 3);
+                self.motes(foot, 0.7, 2.4, FOAM * k, t, 13);
             }
             "level" if t < 1.6 => {
                 let k = fade(t / 1.6);
-                self.pillar(foot, 7.5, 1.15 * k, SUN * k);
-                self.seal(foot, 3. * rush(t * 1.8), 0, SUN * k, t * 0.8);
-                self.shock(foot, 5. * rush(t), SUN * k);
-                self.motes(foot, 1.5, 3.4, FOAM.lerp(SUN, 0.5) * k, t, 23);
+                let heart = vec3(1., 0.88, 0.56);
+                self.pillar(foot, 7.5, 1.05 * k, SUN * k);
+                self.pillar(foot, 7.5, 0.3 * k, heart * k);
+                self.shock(foot, 4.4 * rush(t), SUN * k);
+                self.kick(foot, 1.5, t / 0.9, 9);
+                for i in 0..2 {
+                    let turn = i as f32 * PI + t * 3.;
+                    let coil = |u: f32| {
+                        foot + radial(turn + u * 7.) * (1.05 - 0.5 * u) + Vec3::Y * 3.6 * u
+                    };
+                    let head = rush(t);
+                    self.trail(coil, (head - 0.6).max(0.), head, 0.11, SUN * k);
+                }
+                self.embers(foot, 1.5, 4., SUN, heart, t / 1.6, 40);
             }
             "death" if t < 1. => {
-                self.sparks(body, SUN, 1.07, t, 14);
+                self.kick(foot, 0.9, t, 7);
                 let pale = vec3(0.7, 0.8, 0.9) * k * 0.4;
                 self.puff(body + Vec3::Y * t, 0.8, pale, 3);
+                self.motes(foot, 0.45, 2., SILVER * k * 0.8, t, 8);
             }
             "fang" if t < 0.4 => {
                 let k = fade(t / 0.4);
-                for side in [-1., 1.] {
-                    let y = self.up * side;
-                    let (x, y) = (self.right * 0.62, y * 0.45 * (0.4 + t * 1.6));
-                    self.slash(body, x, y, 0.4, LEAF.lerp(FOAM, 0.3) * k, 0.3, 2.5);
+                // Two rows of teeth close on one bite.
+                let shut = rush(t * 9.);
+                for i in 0..10 {
+                    let row = if i % 2 == 0 { 1. } else { -1. };
+                    let x = (i as f32 / 2.).floor() / 4. * 2. - 1.;
+                    let gap = row * (0.62 - 0.42 * shut - 0.14 * x * x);
+                    let at = body + self.right * x * 0.42 + self.up * gap;
+                    let size = (0.26 - 0.06 * x.abs(), 0.05);
+                    self.plume(
+                        at,
+                        -self.up * row,
+                        size,
+                        FOAM.lerp(LEAF, 0.25),
+                        k * 1.2,
+                        1.7,
+                    );
                 }
-                self.sparks(body, LEAF, 0.8, t * 2.5, 6)
+                if t > 0.08 {
+                    self.drops(body, -self.up * 0.3, 0.7, (t - 0.08) / 0.32, 6);
+                }
             }
             "slam" if t < 0.62 => {
                 let radius = n(&m["radius"]);
@@ -302,6 +334,10 @@ impl Brush<'_> {
                 } else {
                     let inner = n(&m["inner"]);
                     let wave = inner + (radius - inner) * (t * 1.6).sqrt();
+                    if inner == 0. {
+                        self.crack(foot, radius * rush(t * 5.), BLUSH, k * 0.8, 2);
+                    }
+                    self.kick(foot, wave.max(0.6) * 0.8, t * 1.61, 13);
                     if inner > 0. {
                         for i in 0..22 {
                             let d = radial(i as f32 * TAU / 22.);
@@ -319,15 +355,18 @@ impl Brush<'_> {
             "hurt" | "hit" if t < 0.41 => {
                 let crit = m["crit"] == true;
                 let c = if crit { SUN } else { BLUSH };
-                self.sparks(
-                    body,
-                    c,
-                    if crit { 1.2 } else { 0.75 },
-                    t * 2.43,
-                    if crit { 13 } else { 6 },
-                );
+                // The cast already drew its own impact. This only marks weight.
                 if crit {
-                    self.flare(body, 1.3 * fade(t * 3.), SUN);
+                    let k = fade(t / 0.2);
+                    for i in 0..8 {
+                        let a = i as f32 * TAU / 8. + 0.3;
+                        let d = self.right * a.cos() + self.up * a.sin();
+                        let r = 0.35 + 0.75 * rush(t * 7.);
+                        self.gleam(body + d * r * 0.55, body + d * r * 1.35, 0.06, c, k);
+                    }
+                    self.flare(body, 1.15 * k, SUN * k);
+                } else if kind == "hurt" {
+                    self.grind(body, self.up * 0.3, 0.6, t / 0.35, 6);
                 }
             }
             _ => {}

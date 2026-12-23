@@ -2,6 +2,7 @@
 // gets pulled or dies can be discovered at its current position immediately.
 // Iterating in login and spawn order preserves aggro ties and target cycling.
 import {bounds} from '../../shared/world.mjs'
+import {standing} from './threat.mjs'
 
 const size=24
 const width=Math.ceil((bounds.east-bounds.west)/size)+10,rows=Math.ceil((bounds.south-bounds.north)/size)+10
@@ -29,7 +30,7 @@ export class Visibility{
   const wake=i=>{this.active[i]=1}
   for(const p of players.values()){
    visit(p,awake,wake)
-   if(p.hp)visit(p,7,i=>{
+   if(p.hp)visit(p,18,i=>{
     const candidates=this.targets.get(i)
     if(candidates)candidates.push(p)
     else this.targets.set(i,[p])
@@ -39,7 +40,7 @@ export class Visibility{
  awake(a){return this.active[key(a.x,a.z)]===1}
  candidates(a){return this.targets.get(key(a.x,a.z))}
 
- collect(players,mobs,round){
+ collect(players,mobs,round,stage={players}){
   const out=new Map()
   this.spectators.clear()
   for(const p of players.values()){
@@ -52,6 +53,7 @@ export class Visibility{
    })
   }
   for(const a of mobs){
+   if(a.gone)continue
    const list=this.spectators.get(key(a.x,a.z))
    if(!list)continue
    let data
@@ -61,7 +63,10 @@ export class Visibility{
     data??=[a.id,a.type,round(a.x),round(a.z),round(a.angle),a.hp,+a.walk,a.victim,a.cast,a.root>0,a.stun>0]
     // Only its author sees how long a wound will last.
     const own=a.hexes.filter(h=>h.p===p)
-    visible.push(own.length||a.slow||a.weak?[...data,own.map(h=>[h.k,Math.ceil(h.left)]),(a.slow>0)+2*(a.weak>0)]:data)
+    // And everybody learns only their own place on its list.
+    const stand=a.threat.size?standing(stage,a,p):null
+    const state=(a.slow>0)+2*(a.weak>0)+4*!!a.immune+8*!!a.flight+16*!!a.returning
+    visible.push(own.length||state||stand!==null?[...data,own.map(h=>[h.k,Math.ceil(h.left)]),state,...(stand===null?[]:[stand])]:data)
    }
   }
   return out
@@ -72,7 +77,7 @@ export class Visibility{
 // order stays stable for the whole realm, including through respawns.
 export function creature(r,id){
  if(typeof id!=='string'||id[0]!=='e')return
- const index=Number(id.slice(1))
+ const index=Number(id.slice(1))-(r.base||0)
  if(Number.isInteger(index)&&index>=0&&index<r.mobs.length){
   const a=r.mobs[index]
   if(a.id===id)return a

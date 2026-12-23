@@ -86,8 +86,10 @@ fn sampled(uv:vec2f,layer:i32)->vec3f{
     let macro_=field(c.root.xz*.0061);
     let q=c.root.xz;
     let tone=meadow_tone(sampled(q*.19,0),sampled(q*.127,3),sampled(q*.22,1),q,patches,c.biome);
+    let ash=ashen(c.biome);
     var paint_=tone*(.9+.21*macro_.x+(macro_.z-.5)*vec3f(.13,.02,-.10));
-    paint_*=mix(vec3f(.93,.98,1.08),vec3f(1.12,1.04,.83),r.x*.7+c.soil.w*.5);
+    paint_*=mix(vec3f(.93,.98,1.08),vec3f(1.12,1.04,.83),(r.x*.7+c.soil.w*.5)*(1.-.8*ash));
+    paint_=cinder(paint_,ash*.9);
     paint_*=.86+.28*r.w;
     // Silver backs flash where a gust presses the meadow down.
     let silver=smoothstep(.34,.95,breeze)*t;

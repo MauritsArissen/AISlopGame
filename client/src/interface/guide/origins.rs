@@ -249,6 +249,31 @@ pub(super) fn sources(r: &Rules, s: &Snapshot, origin: Vec2, id: &str) -> Vec<Li
             ));
         }
     }
+    // The wardens and their company live below, so the way there is the door.
+    let mut below: Vec<&str> = vec![];
+    for n in r.vault.wardens.iter().chain(&r.vault.packs) {
+        let kind = n.kind.as_str();
+        let label = if r.guaranteed_drops[kind].iter().any(|k| k == id) {
+            "Always carried"
+        } else if r.chance_drops[kind].iter().any(|k| k == id) {
+            "Chance to drop"
+        } else {
+            continue;
+        };
+        if below.contains(&kind) {
+            continue;
+        }
+        below.push(kind);
+        let beast = &r.beasts[kind];
+        list.push(Link::new(
+            &beast.0,
+            format!("{label}  ·  Level {}  ·  {}", beast.2, r.vault.name),
+            Pin(r.vault.door),
+        ));
+        if below.len() == 3 {
+            break;
+        }
+    }
     if let Some(kind) = r.quest_drops.get(id)
         && let Some(n) = nearest(r.camps.iter().filter(|n| n.species == *kind), origin)
     {
@@ -259,7 +284,7 @@ pub(super) fn sources(r: &Rules, s: &Snapshot, origin: Vec2, id: &str) -> Vec<Li
         ));
     }
     if let Some(search) = r.searches.get(id)
-        && let Some(n) = r.landmarks.iter().find(|n| n.id == search.site)
+        && let Some(n) = r.site(&search.site)
     {
         let note = search.requires.as_ref().map_or_else(
             || "Requires the active quest".into(),

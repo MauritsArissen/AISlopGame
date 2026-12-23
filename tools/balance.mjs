@@ -59,7 +59,7 @@ export function hero(realm,name,c,spec,level=18,at={x:0,z:9},talents){
  Object.assign(p,at)
  return p
 }
-function press(realm,p,list,scene){
+export function press(realm,p,list,scene){
  const free=!p.casting&&!p.gcd
  for(const [key,when=always] of list){
   const s=p.kit.find(s=>s.key===key)

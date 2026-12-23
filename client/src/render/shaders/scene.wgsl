@@ -37,9 +37,10 @@ fn land(f:Fragment,n:vec3f)->Ground{
     let turned=paint(vec2f(pos.x*.061+pos.z*.043,pos.z*.061-pos.x*.043),0).rgb;
     let meadow=mix(near,turned,smoothstep(.35,.68,patches.x)*.62);
     let moss=paint(pos.xz*.127,3).rgb;
-    let dirt=mix(paint(pos.xz*.22,1).rgb,paint(pos.zx*.083,1).rgb,.34);
-    let pave=paint(pos.xz*.28,2).rgb;
     let biome=vec4f(f.uv,f.district);
+    let ash=ashen(biome);
+    let dirt=cinder(mix(paint(pos.xz*.22,1).rgb,paint(pos.zx*.083,1).rgb,.34),ash);
+    let pave=cinder(paint(pos.xz*.28,2).rgb,ash);
     var grass=meadow_tone(meadow,moss,dirt,pos.xz,patches,biome);
 
     var r_grass=vec4f(0.,0.,.5,1.);var r_dirt=r_grass;var r_pave=r_grass;
@@ -195,6 +196,18 @@ fn emboss(n:vec3f,pos:vec3f,h:f32,hx:f32,hy:f32,tall:f32)->vec3f{
     return normalize(n*max(abs(area),1e-9)-slope);
 }
 
+// Wax, old bronze and grave goods. Their pigment may be brighter than one:
+// the surplus is the light within, in the hue of the paint. It pales as it
+// gets hotter and beats like a slow heart.
+fn within(f:Fragment)->vec3f{
+    let top=max(f.col.r,max(f.col.g,f.col.b));
+    let e=max(top-1.,0.);
+    let t=scene.params.x;
+    let slow=field(vec2f(f.rest.x*.21+f.rest.z*.13,f.rest.y*.19-t*.043)).x;
+    let beat=.74+.6*smoothstep(.3,.7,slow)+.08*sin(t*5.1+f.rest.y*3.);
+    let hue=pow(f.col/max(top,.001),vec3f(2.3-min(e*.85,1.1)));
+    return hue*e*sqrt(e)*2.1*beat*f.district.x;
+}
 fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
     let layer=f.kind;
     let uv=f.uv;
@@ -292,6 +305,38 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
         m.albedo=mix(m.albedo,luma(m.albedo)*vec3f(1.1,.99,.93),.2);
     }
     if(layer == -17){m.rough=.9;}
+    let kept=layer<=-18 && layer>=-20;
+    if(kept){
+        m.albedo=linear(f.col/max(1.,max(f.col.r,max(f.col.g,f.col.b))));
+        let a=dapple(rest*2.9+.17);
+        if(layer == -18){
+            // Wax set in runs. Its skin is smooth, with a bloom on top.
+            let h=dapple(rest*vec3f(5.1,1.3,5.1)+.3).w;
+            if(relief_ && close>0.){n=emboss(n,f.pos,h,dapple((rest+ex)*vec3f(5.1,1.3,5.1)+.3).w,dapple((rest+ey)*vec3f(5.1,1.3,5.1)+.3).w,.006*close);}
+            m.albedo*=mix(vec3f(.93,.87,.8),vec3f(1.05,1.05,1.04),smoothstep(.34,.66,a.w));
+            m.rough=.46+.2*smoothstep(.4,.7,a.y);
+        }else if(layer == -19){
+            let h=beaten(rest*.8);
+            if(relief_ && far>0.){n=emboss(n,f.pos,h,beaten((rest+ex)*.8),beaten((rest+ey)*.8),.0052*far);}
+            // Where the paint is green the metal has gone.
+            let green=clamp((m.albedo.g-m.albedo.r*1.04)*9.,0.,1.);
+            let soot=1.-smoothstep(.28,.58,dapple(rest*2.3+.62).w+(h-.5)*.5);
+            m.albedo*=mix(vec3f(1.08),vec3f(.52,.48,.5),soot*.55);
+            m.metal=mix(.96,.12,green);
+            m.rough=clamp(mix(.36,.8,green)+soot*.2,.2,.9);
+            m.hollow=1.-.25*soot;
+        }else{
+            let b=dapple(rest*7.3+.4);
+            let h=a.z*.7+b.w*.3;
+            if(relief_ && far>0.){
+                let q=dapple((rest+ex)*2.9+.17).z*.7+dapple((rest+ex)*7.3+.4).w*.3;
+                let r=dapple((rest+ey)*2.9+.17).z*.7+dapple((rest+ey)*7.3+.4).w*.3;
+                n=emboss(n,f.pos,h,q,r,.008*far);
+            }
+            m.albedo*=mix(vec3f(.72,.7,.74),vec3f(1.16,1.13,1.08),smoothstep(.3,.68,h));
+            m.rough=.88;
+        }
+    }
     m.n=n;
 
     let nl=dot(n,l);
@@ -299,7 +344,7 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
     let room=inside(f.pos);
     let clear=mix(.0,1.,shade)*cloud_shade(f.pos)*(1.-room*.82);
     var c:vec4f;
-    if(layer == -12){
+    if(layer == -12 || layer == -19){
         c=illuminate(m,f.pos,shade);
     }else{
         // Broad painted planes of light with one soft terminator. Blood under
@@ -325,12 +370,18 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
             soft+=(m.albedo*.9+vec3f(.012))*fill*crown*.65;
         }else if(layer == -17){
             soft+=m.albedo*s.fill.rgb*smoothstep(.3,.95,n.y)*.45;
+        }else if(layer == -18){
+            // Light sinks into wax and comes out warmer on the other side.
+            let warm_=m.albedo*vec3f(1.04,.82,.50);
+            soft+=warm_*(lamplight(f.pos,-n,v,1.).diffuse*.34+fill*.3);
+            soft+=(m.albedo+vec3f(.03))*fill*pow(1.-nv,3.)*.9;
+            direct+=s.key.rgb*clear*.09*glossy(n,v,l,m.rough);
         }else{
             soft+=(m.albedo+vec3f(.02))*fill*pow(1.-nv,3.5)*.9;
             direct+=s.key.rgb*clear*.05*glossy(n,v,l,m.rough);
         }
         let lamps=lamplight(f.pos,n,v,.62);
-        let near=m.albedo*lamps.diffuse+lamps.shine*.035;
+        let near=m.albedo*lamps.diffuse+lamps.shine*select(.035,.07,layer == -18);
         let all=direct+soft+near;
         c=vec4f(all,clamp(luma(soft)/max(luma(all),.0001),0.,1.));
     }
@@ -345,6 +396,10 @@ fn figure(f:Fragment,n0:vec3f,shade:f32)->vec4f{
         let against=.35+.65*clamp(-dot(v,l),0.,1.);
         let lit=s.key.rgb*clear*smoothstep(-.35,.5,nl)*.75*against+heavens(vec3f(n.x,max(n.y,.05),n.z))*.32*(1.-room*.75);
         c=vec4f(c.rgb+lit*edge*(m.albedo*.65+.05)*smoothstep(-.5,.25,n.y),c.a);
+    }
+    if(kept){
+        let own=within(f);
+        c=vec4f(c.rgb+own,c.a/(1.+luma(own)*4.));
     }
     return c;
 }
@@ -406,9 +461,22 @@ fn surface(f:Fragment,facing:vec3f)->vec4f{
         c=mix(c,linear(vec3f(.21,.152,.162))*level,bar);
         return vec4f(atmosphere(c,pos),.1);
     }
+    if(layer == -28){
+        // Metal that still runs. A dark skin forms, tears and closes again.
+        let bend=field(uv*vec2f(.23,.09)+vec2f(.2,-t*.013)).xy-.5;
+        let skin=field(uv*vec2f(.31,.12)+bend*.22+vec2f(0.,-t*.021)).x;
+        let fine_=field(uv*vec2f(.83,.37)+bend*.3-vec2f(0.,t*.034)).x;
+        let open=smoothstep(.40,.66,skin*.68+fine_*.32+.10*abs(uv.x));
+        let own=linear(f.col);
+        let hot=mix(own*vec3f(.34,.16,.12),mix(own*2.2,vec3f(1.,.60,.20)*3.0,open*open),open);
+        return vec4f(atmosphere(hot*(.93+.07*sin(t*2.3+uv.y*1.7)),pos),0.);
+    }
     if(layer == -25 || layer == -26){
         let flicker=sin(11.82*t+6.37*pos.x+pos.z*7.9);
-        let heart=mix(vec3f(1.,.66,.2)*7.5,linear(f.col)*vec3f(5.2,3.3,2.2),smoothstep(.03,.81,uv.y));
+        // Fire is yellow at the wick. What burns for the dead is blue all through.
+        let own=linear(f.col);
+        let wick=select(vec3f(1.,.66,.2)*7.5,own*vec3f(6.,4.6,4.2),f.col.b>f.col.r*2.);
+        let heart=mix(wick,own*vec3f(5.2,3.3,2.2),smoothstep(.03,.81,uv.y));
         return vec4f(atmosphere(heart*(1.+.13*flicker),pos),0.);
     }
     if(layer == -2){
@@ -475,6 +543,17 @@ fn surface(f:Fragment,facing:vec3f)->vec4f{
                 m.n=tangent(facing,pos,uv,r.xy*depth);
                 m.hollow=r.w;
                 m.rough=clamp(m.rough+(.5-r.z)*.24,.18,1.);
+                if(layer==4 && facing.y>.8 && buried()){
+                    // Water stands in the joints and the worn hollows of the
+                    // slabs, and every lamp finds itself in it.
+                    let lie=field(pos.xz*.041).x*.58+field(pos.zx*.113+.3).x*.42;
+                    let pool=smoothstep(.50,.60,lie+(.5-r.z)*.30)*scene.sky.fill.w;
+                    let film=smoothstep(.36,.62,lie)*scene.sky.fill.w;
+                    m.albedo*=1.-.34*film-.22*pool;
+                    m.n=normalize(mix(m.n,facing,.88*pool));
+                    m.rough=mix(mix(m.rough,.50,film*.8),.25,pool);
+                    m.hollow=mix(m.hollow,1.,pool*.7);
+                }
             }
         }
     }
@@ -607,6 +686,20 @@ fn wisp(uv:vec2f)->f32{
     return pow(max(0.,1.-r),1.25)*smoothstep(.3,.68,body)*(1.-smoothstep(.8,1.,length(p)));
 }
 
+// Lightning finds its own way inside a straight card and never twice alike.
+fn lightning(uv:vec2f,seed:f32)->f32{
+    let beat=floor(scene.params.x*24.+seed*7.);
+    let row=vec2f(fract(seed*.379+beat*.217),fract(beat*.113));
+    let y=uv.y*.11;
+    let free=min(1.,uv.y*2.2);
+    let bend=(field(row+vec2f(y*.31,0.)).x-.5)*1.15+(field(row.yx+vec2f(y*1.7,.4)).x-.5)*.5+(field(row+vec2f(y*6.,.7)).x-.5)*.16;
+    let x=(uv.x*2.-1.)-bend*free;
+    let core=exp(-sq(x*30.))*1.5+exp(-abs(x)*8.5)*.36;
+    // One thinner arm leaves the main channel and dies out.
+    let fork=(uv.x*2.-1.)-bend*free-(field(row.yx+vec2f(y*2.3,.8)).x-.42)*1.6*smoothstep(.3,1.4,uv.y);
+    return (core+.5*exp(-sq(fork*42.)))*(1.-smoothstep(.8,1.,abs(uv.x*2.-1.)));
+}
+
 // Decals, telegraphs and motes. They draw after the water, over the scene.
 @fragment fn veil_fs(f:Fragment)->@location(0) vec4f{
     let uv=f.uv;
@@ -636,8 +729,8 @@ fn wisp(uv:vec2f)->f32{
         let r=length(p);
         let streak=field(vec2f(atan2(p.y,p.x)*.4775,r*.21)).x;
         let tail=smoothstep(.5,.95,r);
-        let front=tail*tail*tail*(1.-smoothstep(.95,1.,r));
-        let rim=.6*exp(-sq((r-.945)*31.));
+        let front=.8*pow(tail,7.)*(1.-smoothstep(.95,1.,r));
+        let rim=.42*exp(-sq((r-.945)*44.))*(.5+streak);
         return vec4f(own*show*1.7,front*(.16+.8*smoothstep(.36,.7,streak))+rim);
     }
     if(layer == -46){return vec4f(own*show*2.3,wisp(uv)*1.5);}
@@ -649,15 +742,98 @@ fn wisp(uv:vec2f)->f32{
         let glint=exp(-sq((uv.x-.87)*17.));
         return vec4f(own*show*2.2,along*(edge*edge*(.25+1.2*smoothstep(.34,.66,streak))+glint));
     }
+    if(layer == -50){
+        // Steel through the air. A hard bright line where the tip went and
+        // thin torn streaks behind it.
+        let streak=field(vec2f(uv.x*1.35,uv.y*.16+.2)).x;
+        let age=uv.y*uv.y;
+        let tip=exp(-sq((uv.x-.955)*mix(8.,26.,uv.y)));
+        let body=pow(uv.x,1.9)*(.3+1.1*smoothstep(.36,.62,streak));
+        return vec4f(own*show*2.4,age*(1.-smoothstep(.985,1.,uv.y)*.5)*(body+2.1*tip));
+    }
+    if(layer == -51){
+        // A shell of force, brightest where the eye skims along it.
+        let p=uv*2.-1.;
+        let r=length(p);
+        if(r>1.){return vec4f(0.);}
+        let t=scene.params.x;
+        let z=sqrt(1.-r*r);
+        let rim=pow(1.-z,3.4);
+        let a=atan2(p.y,p.x);
+        let flow=field(vec2f(a*.1592+f.normal.y,z*.42-t*.13)).x;
+        let vein=smoothstep(.47,.63,flow);
+        let shine=exp(-sq(length(p-vec2f(-.36,.47))*4.6))*.55;
+        let skin=(rim*(.45+1.15*vein)+.07*vein+.012+shine*(.25+.6*vein))*smoothstep(-1.,-.45,p.y);
+        return vec4f(own*show*1.75,f.normal.x*skin*(1.-smoothstep(.965,1.,r)));
+    }
+    if(layer == -52 || layer == -57){
+        // A leaf, petal, feather or splinter with a rib along its middle.
+        let y=clamp(uv.y,0.,1.);
+        let x=abs(uv.x*2.-1.)/max(pow(sin(3.1416*pow(y,f.normal.y)),.75),.02);
+        let rib=exp(-sq((uv.x*2.-1.)*13.));
+        let shade=mix(.66,1.18,y)*(1.-.26*min(x,1.))+.3*rib;
+        let c=own*mix(level,show,f.normal.z)*shade*1.15;
+        let a=f.normal.x*(1.-smoothstep(.8,1.,x));
+        if(layer == -57){return vec4f(own*show*shade*1.5,a);}
+        return vec4f(atmosphere(c,f.pos),a);
+    }
+    if(layer == -53){
+        // Ground that has been struck. The fissures glow and cool down.
+        let p=uv*2.-1.;
+        let r=length(p);
+        let px=max(fwidth(p.x)+fwidth(p.y),.003);
+        let a=atan2(p.y,p.x)+f.normal.y*6.28;
+        var ink=0.;
+        for(var i=0;i<2;i++){
+            let n=select(9.,17.,i==1);
+            let ray=spoke(a+f32(i)*.21,n,r);
+            let k=fract(ray.y*.4131+f.normal.y*3.7);
+            let end=select(.52+.46*k,.34+.4*k,i==1);
+            let wob=(field(vec2f(r*.74+k,k*3.1)).x-.5)*.34*r;
+            let w=select(.042,.022,i==1)*max(0.,1.-r/end);
+            let d=abs(ray.x-wob);
+            ink+=(1.-smoothstep(w*.4,w+px,d))*step(r,end)*1.3+.34*exp(-d*24.)*max(0.,1.-r/end);
+        }
+        ink+=.5*exp(-r*r*15.);
+        return vec4f(own*show*2.,min(1.4,ink)*f.normal.x);
+    }
+    if(layer == -54){
+        // Dust pushed outwards over the ground.
+        let p=uv*2.-1.;
+        let r=length(p);
+        let a=atan2(p.y,p.x);
+        let torn=field(vec2f(a*.4775+f.normal.y,r*.24)).x;
+        let fine=field(p*.31+f.normal.y).x;
+        let body=smoothstep(.22,.8,r)*(1.-smoothstep(.72,1.,r+.22*(torn-.5)));
+        let c=own*mix(level,show,.25)*(.8+.4*fine);
+        return vec4f(atmosphere(c,f.pos),f.normal.x*body*smoothstep(.3,.66,torn*.6+fine*.4));
+    }
+    if(layer == -55){return vec4f(mix(own,vec3f(1.),.35)*show*2.4,f.normal.x*lightning(uv,f.normal.y));}
+    if(layer == -56){
+        // A gleam: white hot along the middle, coloured where it ends.
+        let y=abs(uv.y*2.-1.);
+        let d=abs(uv.x*2.-1.)/max(1.-y*y,.02);
+        let core=1.-smoothstep(.1,.34,d);
+        let halo=sq(max(0.,1.-d));
+        return vec4f(mix(own*1.7,vec3f(2.1),core*.85)*show,f.normal.x*max(core,halo*.6));
+    }
     if(layer == -48){
         // A shaft of power with light boiling along it.
         let x=1.-abs(uv.x*2.-1.);
         let boil=field(vec2f(uv.x*.17+.31,uv.y*.23-scene.params.x*.61)).x;
         return vec4f(own*show*2.1,x*x*(.35+1.1*smoothstep(.32,.7,boil))+.8*pow(x,9.));
     }
+    if(layer == -58){
+        // Moonlight through a crack: no core, only slow streaks of dust.
+        let x=1.-abs(uv.x*2.-1.);
+        let t=scene.params.x;
+        let streak=field(vec2f(uv.x*.21+f.col.b*3.+t*.006,uv.y*.016-t*.004)).x;
+        let drift=field(vec2f(uv.x*.09-t*.011,uv.y*.055+t*.013)).y;
+        return vec4f(own*show*2.1,smoothstep(0.,1.,x)*x*(.30+.95*smoothstep(.3,.72,streak))*(.55+.75*drift));
+    }
     if(layer == -49){
         let c=own*mix(level,show,.2);
-        return vec4f(atmosphere(c,f.pos),min(.86,wisp(uv)*2.1));
+        return vec4f(atmosphere(c,f.pos),min(.86,wisp(uv)*2.1)*f.normal.x);
     }
     if(layer == -6 || layer == -7 || layer == -8){
         let r=length(uv*2.-vec2f(1.));

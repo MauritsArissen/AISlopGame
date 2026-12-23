@@ -17,7 +17,7 @@ export const districts=[
  area('The Whale Lamp','northBeacon',90,11),area('The Westwind Archive','fort',136,13),
  area('Cradle of Hail','cradle',85,16),area('The Sweetwater','orchard',111,4),
  area('The Rattle','goose',76,3),area('High Water','gullpoint',63,5),
- area('The Unfinished Symphony','choir',109,6),area('The First Kiln','kilnGate',60,4),
+ area('The Lych Gate','lychgate',24,6),area('The Unfinished Symphony','choir',109,6),area('The First Kiln','kilnGate',60,4),
  wild('Northwind Viaduct',1075,319,138,10),wild('The Lionway',1341,366,98,14),
  wild('The Hounds’ Teeth',1571,676,122,6),wild('Sunset Vale',1440,672,123,4),
  wild('Woodgate',1121,780,110,7),wild('Monarch’s Spine',414,888,100,12),

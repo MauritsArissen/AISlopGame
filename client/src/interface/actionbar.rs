@@ -405,11 +405,13 @@ impl Hud {
                 "world" => Color::WHITE,
                 "party" => AQUA,
                 "whisper" => rgb(0xe9a7ff),
-                "quest" | "level" => GOLD,
+                "quest" | "level" | "announce" => GOLD,
                 "loot" => GREEN,
+                "warden" | "emote" => rgb(0xffb08a),
                 _ => PALE,
             };
-            let prefix = format!("[{}] ", entry.label());
+            let badge = if entry.master { "[GM] " } else { "" };
+            let prefix = format!("[{}] {badge}", entry.label());
             let line = if let Some(contact) = &entry.contact {
                 format!("{prefix}{contact}   {}", entry.text)
             } else {
@@ -460,6 +462,12 @@ impl Hud {
         ) {
             self.channel = (self.channel + 1) % 3
         }
+        if self.chatting
+            && let Some(line) = self.prompting(ui, g)
+        {
+            self.chat = line;
+            self.focus_chat = true;
+        }
         let r = box_at(117., bottom - 39., 290., 32.);
         ui.flat(r, alpha(SHADE, 212));
         ui.border(r, 1., if self.chatting { GOLD } else { BRASS });
@@ -472,6 +480,7 @@ impl Hud {
                 .frame(false)
                 .vertical_align(egui::Align::Center)
                 .hint_text("Press Enter to chat")
+                .lock_focus(true)
                 .char_limit(200),
         );
         if self.focus_chat {

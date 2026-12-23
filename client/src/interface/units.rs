@@ -4,6 +4,7 @@ use crate::{
     game::{
         Game,
         actors::{Actor, Role},
+        regard::{Match, Regard, compare},
     },
     net::replication::{n, s},
     render::camera::Camera,
@@ -11,6 +12,52 @@ use crate::{
 use egui::epaint::TextShape;
 use glam::Vec3;
 
+/// Red attacks on sight, yellow only when provoked, grey cannot be hurt.
+pub fn regard_tone(regard: Regard) -> Color {
+    match regard {
+        Regard::Hostile => rgb(0xff6249),
+        Regard::Neutral => rgb(0xffd84a),
+        Regard::Evading => rgb(0xb4b2ba),
+    }
+}
+fn bars(regard: Regard) -> (Color, Color) {
+    match regard {
+        Regard::Hostile => (rgb(0xd0563e), rgb(0x621221)),
+        Regard::Neutral => (rgb(0xd9ab2e), rgb(0x6b4708)),
+        Regard::Evading => (rgb(0x85838e), rgb(0x37353d)),
+    }
+}
+fn level_tone(own: u32, level: u32) -> Color {
+    match compare(own, level) {
+        Match::Trivial => rgb(0xa5a3a8),
+        Match::Easy => rgb(0x74d95e),
+        Match::Even => rgb(0xffe05a),
+        Match::Hard => rgb(0xff9a44),
+        Match::Deadly => rgb(0xff5a48),
+    }
+}
+/// What a hero should make of their place on a creature's list. A guardian
+/// wants to be at the top of it and everybody else wants to stay below.
+fn threat_note(threat: f32, guardian: bool) -> (String, Color) {
+    let calm = rgb(0xb7c4cf);
+    let warn = rgb(0xffb52e);
+    let alarm = rgb(0xff5a48);
+    let good = rgb(0x7fdc7a);
+    if threat < 100. {
+        let tone = match (guardian, threat) {
+            (true, _) => alarm,
+            (false, 80.0..) => warn,
+            _ => calm,
+        };
+        return (format!("{threat:.0}% threat"), tone);
+    }
+    let tone = match (guardian, threat) {
+        (true, 115.0..) => good,
+        (true, _) => warn,
+        _ => alarm,
+    };
+    ("100% threat".into(), tone)
+}
 pub fn meter(ui: &Ink, r: Rect, amount: f32, max: f32, top: Color, bot: Color, text: &str) {
     ui.flat(r.expand(1.), SHADE);
     ui.flat(r, rgb(0x16141c));
@@ -55,7 +102,7 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
     ui.border(frame, 1.3, if res.hovered() { GOLD } else { BRASS });
     ui.border(frame.shrink(2.), 0.8, alpha(RIM, 140));
     let (hp1, hp2) = if a.role == Role::Foe {
-        (rgb(0xd0563e), rgb(0x621221))
+        bars(g.regard(a, ui.rules))
     } else {
         (rgb(0x48a241), rgb(0x124b2c))
     };
@@ -67,6 +114,8 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             .as_ref()
             .map(|l| hex(&ui.rules.classes[l.class].color))
             .unwrap_or(GOLD)
+    } else if a.role == Role::Foe {
+        regard_tone(g.regard(a, ui.rules))
     } else {
         GOLD
     };
@@ -164,7 +213,13 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
                 &cast.title,
             );
         } else if let Some(state) = g.snapshot.foes.get(&a.id) {
-            let mut line = vec![];
+            let mut line: Vec<String> = vec![];
+            if state.evading {
+                line.push("Returning, cannot be harmed".into())
+            }
+            if state.fleeing {
+                line.push("Running for help".into())
+            }
             if state.rooted {
                 line.push("Rooted".into())
             }
@@ -178,10 +233,12 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
                 line.push("Weakened".into())
             }
             if line.is_empty() {
-                if let Some(target) = g.snapshot.users.get(&state.victim) {
-                    line.push(format!("Targeting {}", target.name))
+                if let Some(name) = g.quarry(state) {
+                    line.push(format!("Targeting {name}"))
                 } else if a.lootable {
                     line.push("Right-click to loot".into())
+                } else if a.hp > 0. && g.regard(a, ui.rules) == Regard::Neutral {
+                    line.push("Neutral".into())
                 }
             }
             ui.label(pt(x + 6., start + 29.), LEFT, line.join("  ·  "), 13., GOLD);
@@ -192,7 +249,9 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             look,
             portrait,
             38. * scale,
-            if a.id == g.snapshot.me.id && g.snapshot.me.combat > 0. {
+            if a.id == g.snapshot.me.id && g.snapshot.me.combat > 0.
+                || a.role == Role::Player && g.hunted(&a.id)
+            {
                 RED
             } else {
                 GOLD
@@ -203,7 +262,25 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
         let center = portrait + v(26., 30.) * scale;
         ui.p()
             .circle(center, 13. * scale, rgb(0x231e14), (1.4, RIM));
-        ui.title(center, CENTER, a.level.to_string(), 14. * scale, PALE);
+        let tone = if a.role == Role::Foe {
+            level_tone(g.snapshot.me.level, a.level)
+        } else {
+            PALE
+        };
+        ui.title(center, CENTER, a.level.to_string(), 14. * scale, tone);
+    }
+    // Everybody sees their own place on the list of whatever they fight.
+    let foe = g.snapshot.foes.get(&a.id).filter(|foe| foe.hp > 0.);
+    if let Some(threat) = foe.and_then(|foe| foe.threat).filter(|_| g.shares_threat()) {
+        let (note, tone) = threat_note(threat, g.snapshot.me.path(ui.rules).role == "Tank");
+        let tab = box_at(frame.right() - 101., frame.top() - 20., 95., 18.);
+        ui.p().rect_filled(tab.expand(1.), 4., SHADE);
+        let mut fill = tab;
+        fill.set_width(tab.width() * (threat / 100.).clamp(0.04, 1.));
+        ui.p().rect_filled(fill, 4., alpha(tone, 66));
+        ui.p()
+            .rect_stroke(tab, 4., (1., alpha(tone, 190)), StrokeKind::Inside);
+        ui.label(tab.center(), CENTER, note, 13., tone);
     }
     if res.hovered() {
         ui.hint(
@@ -543,6 +620,11 @@ impl Hud {
                 hit = Some(a.id.clone());
                 priority = d
             }
+            // A warden has a bar of its own at the top of the screen.
+            let engaged = p.delve.as_ref().map(|d| d.engaged.as_str());
+            if a.role == Role::Foe && a.look.as_ref().map(|l| l.kind.as_str()) == engaged {
+                continue;
+            }
             if a.lootable {
                 if hover || selected {
                     outlined(
@@ -558,7 +640,7 @@ impl Hud {
             let friend = a.role == Role::Player && g.snapshot.party.contains(&a.id);
             let col = match a.role {
                 Role::Npc => GREEN,
-                Role::Foe => RED,
+                Role::Foe => regard_tone(g.regard(a, ui.rules)),
                 Role::Player if friend => AQUA,
                 Role::Player | Role::Pet => WHITE,
                 _ => GOLD,
@@ -588,17 +670,24 @@ impl Hud {
             }
             let mut label = top - v(0., if npc.is_some() { 32. } else { 16. });
             let cast = g.snapshot.foes.get(&a.id).and_then(|v| v.cast.as_ref());
-            let name = if a.role == Role::Foe {
-                format!("{}  ·  {}", a.level, a.name)
-            } else {
-                a.name.clone()
-            };
+            let foe = g.snapshot.foes.get(&a.id);
+            let name = a.name.clone();
             let font = body(if active { 18. } else { 17. });
+            // The level stands in front of the name in a colour of its own.
+            let rank = (a.role == Role::Foe).then(|| {
+                let text = a.level.to_string();
+                let size = ui.p().layout_no_wrap(text.clone(), font.clone(), col);
+                (text, size.size().x)
+            });
             let mut width = ui
                 .p()
                 .layout_no_wrap(name.clone(), font.clone(), col)
                 .size()
                 .x;
+            let text = width;
+            if let Some((_, w)) = &rank {
+                width += w + 7.
+            }
             if let Some(npc) = npc {
                 width = width.max(
                     ui.p()
@@ -680,7 +769,15 @@ impl Hud {
                 let rect = center(label.x, label.y - 29., 165., 18.);
                 cast_bar(ui, rect, casting, g.realm_seconds(), ui.rules, false);
             }
-            outlined(ui, label, &name, font, if active { GOLD } else { col });
+            if let Some((level, w)) = rank {
+                let left = label.x - (w + 7. + text) * 0.5;
+                let tone = level_tone(p.level, a.level);
+                let (first, second) = (left + w * 0.5, left + w + 7. + text * 0.5);
+                outlined(ui, pt(first, label.y), &level, font.clone(), tone);
+                outlined(ui, pt(second, label.y), &name, font, col);
+            } else {
+                outlined(ui, label, &name, font, if active { GOLD } else { col });
+            }
             if let Some(npc) = npc {
                 outlined(ui, label + v(0., 18.), &npc.role, body(14.), GREEN);
                 if let Some(mark) = mark {
@@ -694,15 +791,22 @@ impl Hud {
                 }
             } else if a.role == Role::Foe || a.role == Role::Player && a.hp < a.max_hp {
                 let rect = center(label.x, label.y + 14., 85., 5.);
-                meter(
-                    ui,
-                    rect,
-                    a.hp,
-                    a.max_hp,
-                    col,
-                    if friend { rgb(0x076994) } else { rgb(0x99231a) },
-                    "",
-                );
+                let (top, low) = match a.role {
+                    Role::Foe => bars(g.regard(a, ui.rules)),
+                    _ if friend => (col, rgb(0x076994)),
+                    _ => (col, rgb(0x99231a)),
+                };
+                meter(ui, rect, a.hp, a.max_hp, top, low, "");
+                if a.role == Role::Foe && selected {
+                    ui.border(rect.expand(2.), 1.3, GOLD)
+                }
+                // Next to the bar: how close we are to being its target.
+                if let Some(threat) = foe.and_then(|f| f.threat).filter(|_| g.shares_threat()) {
+                    let guardian = p.path(ui.rules).role == "Tank";
+                    let (_, tone) = threat_note(threat, guardian);
+                    let at = pt(rect.right() + 9., rect.center().y);
+                    ui.p().circle(at, 4.2, tone, (1.2, SHADE));
+                }
             }
         }
         for (id, text, _) in &g.bubbles {
@@ -726,7 +830,7 @@ impl Hud {
         for fx in &g.effects {
             let k = s(&fx.data["type"]);
             let age = fx.age - fx.delay;
-            if !(0. ..=1.17).contains(&age) || !matches!(k, "hit" | "hurt" | "heal") {
+            if !(0. ..=1.17).contains(&age) || !matches!(k, "hit" | "hurt" | "heal" | "immune") {
                 continue;
             }
             let target = s(&fx.data["b"]);
@@ -748,6 +852,13 @@ impl Hud {
                 };
                 let dx = if k == "hurt" { -1. } else { 1. };
                 let size = if fx.data["crit"] == true { 36. } else { 24. };
+                if k == "immune" {
+                    let evades = fx.data["evades"] == true;
+                    let word = if evades { "Evade" } else { "Immune" };
+                    let pos = pt + v(66. + 22. * age, -age * 61.);
+                    outlined(ui, pos, word, serif(21.), rgb(0xd8d6de));
+                    continue;
+                }
                 let pos = pt + v(dx * (29. + 41. * age), -age * 93.);
                 outlined(
                     ui,

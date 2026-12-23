@@ -3,7 +3,10 @@
 use super::{
     camera::Camera,
     gpu::Gpu,
-    landscape::{TILE, ground::Pigment},
+    landscape::{
+        TILE,
+        ground::{Pigment, YARD},
+    },
     visibility::{Bounds, Frustum},
 };
 use crate::{content::Rules, terrain::Terrain};
@@ -116,7 +119,11 @@ fn plant(t: &Terrain, r: &Rules, tile: IVec2, out: &mut Vec<Clump>) {
                 };
                 let worn = blend(corners.map(|c| c.dirt as f32 / 255.));
                 // The edge of a trail frays into single tufts.
-                let room = 1. - worn * 2.3 - crag * 1.2 - (grade.length() - 0.6).max(0.) * 1.6;
+                let room = 1.
+                    - worn * 2.3
+                    - crag * 1.2
+                    - (grade.length() - 0.6).max(0.) * 1.6
+                    - if zone == YARD { 0.46 } else { 0. };
                 if chance > room {
                     continue;
                 }
@@ -135,6 +142,7 @@ fn plant(t: &Terrain, r: &Rules, tile: IVec2, out: &mut Vec<Clump>) {
                     6 | 13 => 1.3,
                     7 | 12 | 15 => 1.18,
                     0 | 14 => 0.8,
+                    YARD => 0.66,
                     _ => 1.,
                 };
                 let height = (0.1 + swell * swell * 0.95 + stature * 0.2)

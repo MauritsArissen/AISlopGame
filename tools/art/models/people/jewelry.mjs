@@ -11,7 +11,8 @@ const rings={
  braid:['74bd6b','247a59'],glacier:[silver,'77e8ff'],
  hornband:['b46b33','f3cd95'],guardband:[silver,'bd3237'],sprout:['aa5c28','7fc835'],
  twins:[silver,cream],seer:[gold,'ad50c5'],eves:[jet,'d4c4e7'],knuckle:['f0cf9f',jet],
- aureole:[gold,'ffdc8a'],ouroband:['86a51b','c8c739']
+ aureole:[gold,'ffdc8a'],ouroband:['86a51b','c8c739'],
+ seventhlink:['8f979c','ffb24a'],humstone:['7d6a4a','8fd8ff'],undertowring:['3f8fb0','8ff0ff']
 }
 export function signet(id){
  const m=new Mesh()
@@ -41,6 +42,17 @@ export function signet(id){
    }else if(id==='ouroband'){
     stud(m,0,.006,.013,.016,cut)
     for(const s of [-1,1])stud(m,s*.012,.011,.023,.003,jet)
+   }else if(id==='seventhlink'){
+    // One link of a bell chain, still joined to half of the next.
+    for(const [z,y,r] of [[.012,.012,.02],[.03,-.012,.017]])band(m,Array.from({length:13},(_,i)=>{const a=i*TAU/12;return z<.02?[r*.72*Math.sin(a),y+r*Math.cos(a),z]:[.004,y+r*Math.cos(a),z+r*.6*Math.sin(a)]}),.0065,z<.02?trim:gold)
+   }else if(id==='humstone'){
+    m.loft([[.004,.022],[.014,.025],[.026,.017],[.031,.004]],7,'6f7f96',stone,{smooth:false})
+    band(m,Array.from({length:11},(_,i)=>{const k=i/10,a=k*TAU*1.4;return [Math.sin(a)*(.018-.012*k),Math.cos(a)*(.018-.012*k),.024+.008*k]}),.0035,cut,-2)
+   }else if(id==='undertowring'){
+    // It bites its own tail, as it did in the well.
+    band(m,Array.from({length:12},(_,i)=>{const a=.5+i*.47;return [.022*Math.sin(a),.022*Math.cos(a),.013+.004*Math.sin(a*2)]}),.009,trim)
+    patch(m,[[.004,.02,.02],[-.012,.032,.018],[-.02,.018,.02],[-.01,.01,.022]],'a8e6ee',metal,.007)
+    patch(m,[[.012,.012,.02],[.032,.026,.016],[.028,.004,.018]],cut,metal,.006);stud(m,-.008,.02,.026,.004,jet)
    }else if(id==='eves'){
     stud(m,0,0,.01,.021,cut)
     stud(m,.007,.005,.021,.017,jet)
@@ -145,6 +157,43 @@ function heirloom(m,id) {
     band(m,[[0,0,.024],[0,l-.019,.024]],.004,'ffe1cd',stone)
    })
    stud(m,0,-.046,.033,.026,cream)
+   return
+  }
+  // From the company below ------------------------------------------------
+  case 'founderanvil':{
+   patch(m,[[-.075,.045,0],[-.035,.052,0],[.055,.052,0],[.062,.02,0],[.026,.012,0],[.018,-.022,0],[.042,-.05,0],[-.036,-.05,0],[-.014,-.022,0],[-.02,.014,0],[-.045,.022,0]],'6d7480',metal,.026)
+   band(m,[[-.07,.047,.027],[-.03,.05,.027],[.055,.05,.027]],.005,'cbd3da');band(m,[[-.012,.02,.028],[.0,-.01,.028],[-.006,-.04,.028]],.0045,'ff8a35',-2);stud(m,.036,.034,.028,.008,gold)
+   return
+  }
+  case 'obituary':{
+   patch(m,[[-.066,-.046,0],[.066,-.046,0],[.066,.046,0],[-.066,.046,0]],'ead9b4',stone,.012)
+   band(m,[[-.064,.044,.014],[0,-.006,.018],[.064,.044,.014]],.004,'b08a58',stone);band(m,[[-.066,-.046,.012],[.066,-.046,.012],[.066,.046,.012],[-.066,.046,.012],[-.066,-.046,.012]],.0035,jet)
+   stud(m,0,-.004,.022,.021,'b8322a');stud(m,0,-.004,.036,.009,'e0584a')
+   return
+  }
+  case 'foundersbull':{
+   patch(m,[[0,-.076,0],[-.026,-.06,0],[-.034,-.018,0],[-.05,.012,0],[-.03,.044,0],[.03,.044,0],[.05,.012,0],[.034,-.018,0],[.026,-.06,0]],'c98a3c',metal,.03)
+   for(const s of [-1,1]){m.tube([[s*.03,.036,.015,.015],[s*.066,.046,.016,.012],[s*.084,.078,.014,.008],[s*.074,.096,.012,.002]],cream,stone,7);stud(m,s*.022,.008,.034,.006,'ff8a35');stud(m,s*.01,-.056,.034,.005,jet)}
+   band(m,Array.from({length:9},(_,i)=>{const a=.3+i*.68;return [.017*Math.sin(a),-.072+.017*Math.cos(a),.036]}),.0045,gold)
+   return
+  }
+  case 'toothpick':{
+   m.at(Z(.62),()=>{m.tube([[0,-.09,.006,.007],[0,.02,.01,.0075],[0,.074,.008,.009]],'8a5a34',stone,8);m.tube([[-.074,.036,.006,.001],[-.05,.056,.008,.009],[0,.068,.01,.015],[.05,.056,.008,.009],[.074,.036,.006,.001]],silver,metal,8);m.loop(0,.058,.01,.013,.004,gold,metal,10)})
+   return
+  }
+  case 'bellanchor':{
+   m.tube([[0,.06,.008,.008],[0,-.03,.01,.0105],[0,-.07,.008,.012]],'7e8896',metal,8);m.loop(0,.074,.008,.016,.005,gold,metal,14);m.tube([[-.036,.036,.008,.006],[.036,.036,.008,.006]],'7e8896',metal,7)
+   m.tube([[-.07,-.02,.006,.002],[-.056,-.046,.008,.009],[0,-.076,.01,.012],[.056,-.046,.008,.009],[.07,-.02,.006,.002]],'7e8896',metal,8);for(const s of [-1,1])patch(m,[[s*.074,-.008,.012],[s*.044,-.03,.014],[s*.066,-.044,.012]],'a8b4c0',metal,.008);stud(m,0,-.02,.022,.009,'8fd8ff')
+   return
+  }
+  case 'drownedstar':{
+   patch(m,arc(12,k=>{const a=k*TAU*11/12,r=Math.round(k*11)%2?.034:.084;return [r*Math.sin(a),r*Math.cos(a),.004]}),'d9e6ee',metal,.02)
+   for(let i=0;i<6;i++)m.at(Z(i*TAU/6),()=>band(m,[[0,.012,.027],[0,.072,.024]],.003,'6fc8ff',-2));jewel(m,0,0,.03,.017,'9fdcff',1.5,gold)
+   return
+  }
+  case 'choircrown':{
+   m.loft([[-.044,.052],[-.034,.058],[-.012,.055],[-.008,.05]],16,gold,metal,{cap:false})
+   for(let i=0;i<7;i++)m.at(Y(i*TAU/7),()=>{m.tube([[0,-.012,.053,.009],[0,.026,.058,.007],[0,.056,.063,.002]],gold,metal,7);stud(m,0,-.026,.057,.008,i%2?'8fd8ff':'b8322a')});m.loft([[-.02,.045],[.014,.03],[.02,.004]],12,'5a2c55',stone)
    return
   }
   default:throw Error('Missing charm model '+id)

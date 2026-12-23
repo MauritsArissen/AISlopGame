@@ -1,4 +1,4 @@
-# Everchime v0.11.0
+# Everchime v0.12.0
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. All models, music and game assets are in the executable.
 
@@ -90,15 +90,48 @@ Press **N**. The left tree belongs to your class and the right one to your path.
 
 Select an enemy by clicking it or pressing **Tab**. Direct attacks stop when that target dies. You can tap your next spell in the last 240 ms of recovery. Its icon gets a blue border until the realm is ready. Changing targets or pressing Escape cancels a queued cast. To hit a group, place your circle on visible ground in range. The realm checks walls and obstacles for every affected creature. A red circle means you need a clearer angle or a closer position.
 
+## Picking a fight
+
+The colour of a name tells you what to expect. **Yellow** creatures are neutral and only fight back. **Red** ones attack when you come close: about ten metres for a foe of your own level, further for a stronger one and only a few steps for one you have outgrown. A **grey** name is on its way home and cannot be hurt until it gets there. **Tab** picks red names first.
+
+Members of one clan help each other. A creature calls out about a second after the fight begins, and everybody of its clan within roughly nine to thirteen metres comes along. Lure one away from its friends with a spell from far off. In a dungeon the whole pack always comes.
+
+Creatures keep a list of who hurts them, called **threat**. In a party, or with a wolf at your side, your own share is shown above your target. Reach 110% of what its present target has, or 130% from a distance, and it comes for you. The number is already adjusted for that, so 100% is the moment it turns. Guardians earn three times as much and can taunt. Healing earns half a point for every point healed. Let your guardian land a few blows first.
+
+If you want to get away, run. A chase ends about 34 m from where it began, unless you keep fighting. Towns are safe: nothing attacks you there or next to a waystone, and the watch turns back whatever follows you in.
+
 ## Reading a boss attack
 
 A boss alternates a signature move with a familiar attack. The countdown above your bar appears when you are in danger. Move sideways out of a lane. A ring leaves its center safe. Several circles can target different people at once. The marks stay where they appeared, so move away from them before impact. When **Jump now** appears, a well-timed jump can also clear that attack. Interrupting a wind-up stops it for the whole party.
 
+## Enter Tollgrave
+
+The [lych gate](../snapshots/0.12.0/lychgate.png) stands in the cliff below the Broken Choir. Fenn's quest **A Door Nobody Dug** leads there from level 5. Ask **Sabeth Crane** and **Corbin Tull** at the gate for work before you go in. Their errands all fit into one run. Form a party of three to five heroes and walk into the light one after another. Your party has its own copy of the dungeon, and its creatures get tougher with four or five heroes.
+
+Creatures wait in packs. Attack one and all of them come, and they follow you anywhere below. Bring somebody who can take a beating and somebody who can heal. When a warden wakes, the gate behind you closes after a moment, so step inside with the others. The bar above your keys names each danger and what to do about it:
+
+| On the floor | What to do |
+| --- | --- |
+| Red circle or lane | Move out before it lands |
+| Glowing wax | Stay off it until it cools |
+| Green circle | Stand in it together, to share the blow |
+| Red circle around each hero | Spread out, so your circles touch nobody |
+| Amber mound | One hero stands on each |
+| Blue wave | Jump as it reaches you |
+| Line between two heroes | Run apart until it snaps |
+| Turning beams | Keep walking ahead of them |
+
+If you fall, you can wake by the door while the others fight on. When nobody is left standing, the warden heals and the gate opens again. Walk back through the arch where you came in to leave. Press **M** for the plan.
+
 ## Party, chat and HUD
 
-Right-click a player frame to invite, whisper or inspect equipment. Click a name in chat to address that player. **/r** replies to the last player who whispered you. **/invite Name** and **/leave** work anywhere in the realm. Hover the icons under a frame to see active effects. Party buffs appear under each member.
+Right-click a player frame to invite, whisper or inspect equipment. Click a name in chat to address that player. **/r** replies to the last player who whispered you. **/invite Name** and **/leave** work anywhere in the realm. Press **/** to open the chat box with a command already begun. Hover the icons under a frame to see active effects. Party buffs appear under each member.
 
 Drag windows by the title bar. Your bag, character, quests, trades and friends can stay open while you walk. The map, spellbook and item guide fill the screen. Right-click a unit frame and choose **Move frames**, or choose **Edit frames** in the Escape menu. Moving any highlighted frame moves the whole group. Choose **Unlink frames** to place player, target and party separately. The party list stays together. Choose **Lock frames** when done. The menu also has **Reset positions** and **HUD size** for high-resolution and ultrawide displays.
+
+## Tell the time
+
+The sky follows Greenwich Mean Time. It is high noon at 12:00 GMT and dark from about eight in the evening until four in the morning. The small clock under your minimap shows the hour, and the bell in Bellhaven strikes it.
 
 ## Find a place to stay
 

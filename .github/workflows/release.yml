@@ -125,7 +125,7 @@ jobs:
       - name: Test world rules, every trail edge and return routes from each spawn
         env:
           EVERCHIME_WALK_ALL: '1'
-        run: node --test tests/{actions,appearance,art,catalog,characters,combat,encounters,guilds,heroics,inns,interiors,lessons,movement,multiplayer,navigation,passes,post,proximity,questing,streets,terraces,transport,visibility,workshops,world}.test.mjs
+        run: node --test tests/{actions,aggro,appearance,art,catalog,characters,combat,delve,encounters,guilds,heroics,inns,interiors,lessons,moderation,movement,multiplayer,navigation,passes,post,proximity,questing,streets,terraces,transport,visibility,workshops,world}.test.mjs
       - name: Test installs, rollback and SQLite backups
         run: python3 tests/deploy_test.py -v
 

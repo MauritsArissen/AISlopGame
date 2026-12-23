@@ -8,6 +8,8 @@ pub struct Line {
     pub text: String,
     pub contact: Option<String>,
     pub outgoing: bool,
+    /// A game master wrote it. Only the realm can say so.
+    pub master: bool,
 }
 
 impl Line {
@@ -36,6 +38,7 @@ impl Game {
             text: text.into(),
             contact: None,
             outgoing: false,
+            master: false,
         });
     }
     pub(super) fn receive_chat(&mut self, m: &Value) {
@@ -59,6 +62,7 @@ impl Game {
             text: s(&m["text"]).to_owned(),
             contact: Some(name.into()),
             outgoing,
+            master: m["master"] == true && !outgoing,
         });
     }
     pub fn chat(&mut self, text: &str, channel: &str) {
@@ -91,7 +95,18 @@ impl Game {
                 self.send(json!({"t":"chat","ch":"whisper","id":to,"text":msg.trim()}))
             }
             cmd@("/p"|"/s"|"/world")=>self.send(json!({"t":"chat","ch":match cmd{"/p"=>"party","/s"=>"local",_=>"world"},"text":body})),
-            cmd if cmd.starts_with('/')=>self.notify("error","Commands   /w   /r   /invite   /leave   /p   /s   /world"),
+            "/help"=>{
+                let mut all=super::staff::everyday();
+                all.extend(self.staff.iter().flat_map(|s|s.commands.clone()));
+                for c in all{self.log("info",&format!("{}   ·   {}",c.usage(),c.note))}
+            }
+            cmd if cmd.starts_with('/')=>{
+                let known=|s:&super::staff::Staff|s.commands.iter().any(|c|c.name==cmd[1..]);
+                if self.staff.as_ref().is_some_and(known){
+                    return self.send(json!({"t":"staff","text":text,"target":self.view.target}))
+                }
+                self.notify("error",&format!("There is no command called {cmd}. Type / to see them."))
+            }
             _=>self.send(json!({"t":"chat","ch":channel,"text":text})),
         }
     }

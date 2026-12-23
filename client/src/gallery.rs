@@ -43,6 +43,7 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         g.message(record["first"].clone(), r, t)?;
         g.options.quality = (num("quality", 2.) as usize).min(3);
         g.time = num("pose", 1.3);
+        g.clock.hold(v["noon"].as_f64().unwrap_or(0.));
         g.view.yaw = num("yaw", 0.);
         g.view.distance = num("distance", g.view.distance);
         g.view.pitch = num("pitch", g.view.pitch);
@@ -119,9 +120,20 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
                 let mob = g.actors.all.get_mut(target).unwrap();
                 mob.motion.speed = f("run");
                 mob.motion.phase = f("phase");
+                mob.motion.haste = mob.motion.leap(f("pursuit"));
                 mob.motion.cast = f("cast");
                 mob.motion.windup = f("warning");
                 mob.angle = f("angle");
+                if let Some(deed) = crate::actors::wardens::Deed::named(s(&study["deed"])) {
+                    let act = &mut mob.motion.act;
+                    act.begin(deed, f("lands").max(0.3));
+                    act.advance(f("since"), true);
+                    act.alert = 1.;
+                    act.fall = f("fall");
+                    mob.motion.t += f("since");
+                }
+                // Look at the face of a giant instead of its knees.
+                g.driver.lift = f("raise");
             }
         }
         g.cast_origins(r, age);
@@ -187,6 +199,17 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
             for m in lines {
                 g.message(m.clone(), r, t)?;
             }
+        }
+        g.staff = serde_json::from_value(v["staff"].clone()).ok();
+        if g.dossier.is_some() {
+            rig.display.ui.hud.panel = Panel::Dossier;
+            rig.display.ui.hud.dossier_seen = true;
+        }
+        if let Some(line) = v["line"].as_str() {
+            let hud = &mut rig.display.ui.hud;
+            hud.chat = line.into();
+            hud.chatting = true;
+            hud.focus_chat = true;
         }
         rig.pointer = v["cursor"].as_array().and_then(|v| {
             Some(egui::pos2(

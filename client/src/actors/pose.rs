@@ -2,7 +2,7 @@
 //! chosen action. A two-link inverse-kinematics solve keeps the elbow
 //! pointing away from the torso through the entire motion.
 use crate::content::Rig;
-use glam::{Mat4, Vec3, vec3};
+use glam::{Mat4, Quat, Vec3, vec3};
 use std::f32::consts::PI;
 pub const JOINTS: usize = 30;
 
@@ -30,18 +30,18 @@ pub struct Build {
     pub tuck: f32,
 }
 const STRONG: Build = Build {
-    leg: 1.14,
-    thigh: vec3(0.98, 1., 1.),
-    shin: vec3(0.88, 1., 0.91),
-    boot: vec3(0.97, 1., 0.99),
-    hips: vec3(1., 1., 1.03),
-    chest: vec3(1.03, 1., 1.07),
-    arm: vec3(0.86, 1., 0.91),
-    forearm: vec3(0.89, 1., 0.9),
-    hand: 1.01,
-    head: vec3(0.69, 0.71, 0.705),
-    neck: -0.018,
-    shoulder: 0.256,
+    leg: 1.23,
+    thigh: vec3(0.93, 1., 0.96),
+    shin: vec3(0.85, 1., 0.89),
+    boot: vec3(0.95, 1., 0.99),
+    hips: vec3(0.93, 1., 0.98),
+    chest: vec3(0.94, 1.035, 1.),
+    arm: vec3(0.83, 1., 0.88),
+    forearm: vec3(0.86, 1., 0.87),
+    hand: 1.,
+    head: vec3(0.68, 0.71, 0.7),
+    neck: 0.004,
+    shoulder: 0.235,
     tuck: 0.052,
 };
 const FINE: Build = Build {
@@ -76,7 +76,7 @@ const FOE: Build = Build {
 /// The people of the towns share both bodies and carry the head closer to
 /// the shoulders, above their collars and scarves.
 const FOLK: Build = Build {
-    neck: -0.021,
+    neck: 0.001,
     ..STRONG
 };
 const FOLK_FINE: Build = Build {
@@ -180,11 +180,15 @@ pub struct Motion {
     pub hooves: [f32; 4],
     pub span: f32,
     pub pace: f32,
+    /// How much longer the leaps of an animal get in a chase.
+    pub haste: f32,
     pub windup: f32,
     pub attention: f32,
     pub gaze: f32,
     pub cast: f32,
     pub spell: usize,
+    /// The move being made, out of actors/moves.rs. Zero for none.
+    pub gesture: usize,
     pub bearing: Option<f32>,
     pub elevation: f32,
     pub jump: f32,
@@ -199,6 +203,8 @@ pub struct Motion {
     pub feed: f32,
     /// 1 when a pet sits down or a cow lies in the pasture.
     pub rest: f32,
+    /// What a warden of the vault is doing.
+    pub act: super::wardens::Act,
 }
 struct Action {
     unarmed: bool,
@@ -416,9 +422,11 @@ impl Action {
         }
         let drive = side * stride;
         if unarmed {
-            z = lerp(z, 0.148 + drive * 0.374, travel);
-            y += travel * (0.058 + 0.129 * drive + 0.076 * drive.abs());
-            x += side * travel * 0.015;
+            // Elbows stay bent and close. The hand rises in front of the
+            // chest on the way forward and passes the hip on the way back.
+            x = lerp(x, side * (0.272 * width + 0.043 - 0.055 * drive), travel);
+            y = lerp(y, -0.006 + 0.124 * drive + 0.03 * drive * drive, travel);
+            z = lerp(z, 0.156 + 0.292 * drive, travel);
         } else {
             z += drive * if lead { 0.146 } else { 0.205 } * travel;
         }
@@ -573,6 +581,8 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     let hip = leisure.weight * calm;
     let weight = (t * 0.86).sin() * (1. - calm);
     let roll = (t * 1.51).sin();
+    let act = super::moves::frame(&m);
+    let share = act.as_ref().map_or(0., |f| f.share);
     let archery = super::combat::Archery::new(m);
     let shooting = class == 3 && job.is_empty() && !unarmed && !mounted && m.work.is_none();
     let aim = if shooting {
@@ -580,10 +590,13 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     } else {
         super::combat::ease(0.01, 0.29, 0.749, 0.998, progress)
     };
+    let free = f32::from(act.is_none());
+    let aim = aim * free;
     let release = super::combat::release(class, m.spell);
     let pull = super::combat::ease(0., 0.17, 0.196, release, progress)
-        * if shooting { 1. - aim } else { 1. };
-    let thrust = super::combat::ease(0.171, release, 0.513, 0.98, progress);
+        * if shooting { 1. - aim } else { 1. }
+        * free;
+    let thrust = super::combat::ease(0.171, release, 0.513, 0.98, progress) * free;
     let ready = if fighting { 0.76 } else { 0. };
     let ride = mounted as u8 as f32;
     let travel = if mounted {
@@ -620,6 +633,11 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     // The pelvis rides out over the standing leg and drops on the other side.
     let hips = super::stride::pelvis(m, model, build, weight, bob)
         * tr(0.047 * hip, 0.002 * calm, -0.006 * calm);
+    // A blow carries the pelvis along. On the run the legs see to that.
+    let hips = act.as_ref().map_or(hips, |f| {
+        let still = 1. - 0.7 * travel;
+        hips * tr(0., -f.crouch * share * still, f.push * share * still)
+    });
     let yaw = if mounted {
         0.
     } else if !job.is_empty() {
@@ -631,7 +649,10 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     } else {
         -0.067
     };
+    // On the move the chest squares up with the way ahead.
+    let yaw = yaw * (1. - 0.85 * travel) * (1. - share);
     let turn = match class {
+        _ if act.is_some() => act.as_ref().map_or(0., |f| f.turn) * share,
         3 if shooting => 0.88 * aim - 0.084 * archery.recoil,
         0 if matches!(m.spell, 1 | 8) => -0.314 * thrust + 0.14 * pull,
         7 => 0.516 * thrust - 0.476 * pull,
@@ -641,12 +662,12 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         _ => 0.283 * thrust - 0.248 * pull,
     };
     b[0] = hips
-        * ry(-0.122 * wave - 0.083 * idle + yaw * 0.61 + turn * 0.35 + job_turn * 0.44)
+        * ry(-0.074 * wave - 0.083 * idle + yaw * 0.61 + turn * 0.35 + job_turn * 0.44)
         * ry(-0.09 * hip)
-        * rz(0.048 * wave + 0.026 * weight + 0.078 * hip)
+        * rz(0.017 * wave + 0.026 * weight * (1. - speed) + 0.078 * hip)
         * Mat4::from_scale(build.hips);
     b[1] = hips
-        * ry(0.152 * wave + 0.049 * idle + yaw + turn + 0.27 * gaze + job_turn + 0.5 * m.twist)
+        * ry(0.068 * wave + 0.049 * idle + yaw + turn + 0.27 * gaze + job_turn + 0.5 * m.twist)
         * rx(0.204 * travel * (1. - 0.68 * m.slow) * (1. - 1.35 * m.back)
             + 0.016 * breath
             + 0.044 * ready
@@ -654,12 +675,16 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             + 0.107 * air
             + 0.12 * landing
             + 0.088 * thrust
+            + act.as_ref().map_or(0., |f| f.lean) * share
             + 0.08 * look
             - 0.036 * calm)
-        * rz(-0.055 * wave - 0.025 * weight + 0.047 * pull - 0.046 * hip);
+        * rz(
+            -0.008 * wave - 0.025 * weight * (1. - speed) + 0.047 * pull - 0.046 * hip
+                + act.as_ref().map_or(0., |f| f.side) * share,
+        );
     b[2] = b[1]
         * tr(0., 0.594 + build.neck + 0.006 * breath, 0.021)
-        * ry(-0.14 * wave
+        * ry(-0.068 * wave
             + 0.075 * (t * 0.718).sin()
             + if job.is_empty() || class == 4 {
                 0.
@@ -754,11 +779,31 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             hand.p = hand.p.lerp(rest.wrist, calm);
         }
         let mut handle = ry(hand.yaw) * rz(hand.tilt) * rx(hand.pitch);
-        let bow_grip = if shooting {
+        let mut bow_grip = if shooting {
             archery.hands(i, b[1].inverse() * hips, &mut hand.p, &mut handle)
         } else {
             None
         };
+        if let Some(f) = &act {
+            // Moves are written in the space of the hips. Unwind the ribs so
+            // the point still goes where the hero looks.
+            let torso = b[1].inverse() * hips;
+            hand.p = hand.p.lerp(torso.transform_point3(f.hands[i]), share);
+            if f.blades[i] != Vec3::ZERO {
+                let along = torso.transform_vector3(f.blades[i]).normalize_or(Vec3::Y);
+                let held = Quat::from_rotation_arc(Vec3::Y, along);
+                let held = if shooting {
+                    held * Quat::from_mat4(&handle)
+                } else {
+                    held
+                };
+                handle = Mat4::from_quat(Quat::from_mat4(&handle).slerp(held, share));
+                hand.yaw *= 1. - share;
+                if shooting && i == 0 {
+                    bow_grip = Some(handle * ry(1.43) * rx(-PI * 0.5));
+                }
+            }
+        }
         let shaft = if !model.carry.is_empty() {
             i == 0
         } else if class == 4 {
@@ -901,7 +946,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
         } else if shaft {
             1.
         } else if i == 1 && !unarmed && class != 0 && job.is_empty() {
-            0.479 + 0.162 * travel - 0.387 * thrust
+            0.479 + 0.162 * travel - 0.387 * thrust.max(share)
         } else if let Some(rest) = &rest {
             rest.curl
         } else if resting {
@@ -932,6 +977,7 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
             ready,
             landing,
             caster,
+            step: act.as_ref().map_or(0., |f| f.step) * share,
             ease: {
                 let (p, heel, toes) = leisure.foot(side, model.fine);
                 (p, heel, toes, calm)
@@ -976,5 +1022,16 @@ pub fn stance(model: &Rig, class: usize, m: Motion, unarmed: bool) -> Pose {
     }
     // Every joint that hangs from the ribs is placed. Fill the chest last.
     b[1] *= Mat4::from_scale(build.chest);
+    if let Some(f) = act.filter(|f| f.spin != 0. || f.flip != 0. || f.hop > 0.) {
+        let heart = 1.12 * model.stature;
+        let whole = tr(0., f.hop * model.stature, 0.)
+            * ry(f.spin)
+            * tr(0., heart, 0.)
+            * rx(f.flip)
+            * tr(0., -heart, 0.);
+        for joint in &mut b {
+            *joint = whole * *joint;
+        }
+    }
     b
 }

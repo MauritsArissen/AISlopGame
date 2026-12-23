@@ -10,11 +10,13 @@ import {VERSION} from '../shared/classes.mjs'
 
 const originList='http://127.0.0.1:8080,http://localhost:8080,https://mmorpg.mauritsa.nl'
 export function startServer({port=Number(process.env.PORT||8787),host=process.env.HOST||'127.0.0.1',database=process.env.DATABASE||fileURLToPath(new URL('../data/everchime.sqlite',import.meta.url)),origins=process.env.ORIGINS||originList,cap=Number(process.env.MAX_PLAYERS||64),
- quic=process.env.EVERCHIME_QUIC||'off',fallback=process.env.EVERCHIME_FALLBACK!=='0',gateway}={}){
+ quic=process.env.EVERCHIME_QUIC||'off',fallback=process.env.EVERCHIME_FALLBACK!=='0',gateway,
+ // For a private game on your own computer. A public realm ignores it.
+ everyone=process.env.EVERCHIME_STAFF==='everyone'}={}){
  const store=new HeroStore(database)
  const realm=new Realm()
  let stopping=false,last=performance.now(),acc=0,ticks=0
- const peers=sessions(realm,store,cap,()=>stopping)
+ const peers=sessions(realm,store,cap,()=>stopping,everyone&&quic!=='required')
  const gate=quic==='off'?null:startGateway({mode:quic,path:gateway,onPeer:peers.connect,onFailure(err){
   console.error('Game transport unavailable.',err.message)
   stop()

@@ -105,6 +105,9 @@ pub const DETAIL: [Detail; 4] = [
     },
 ];
 
+/// A water level below everything that is ever drawn.
+const DRY: f32 = -1000.;
+
 impl Camera {
     pub fn new([w, h]: [u32; 2], eye: Vec3, aim: Vec3, fov: f32, time: f32, sky: Sky) -> Self {
         let view = Mat4::look_at_rh(eye, aim, Vec3::Y);
@@ -154,6 +157,16 @@ impl Camera {
         self.water = climate.water();
         self.levels = Vec4::new(water, d.grass_reach, d.grass, d.beam_steps as f32);
         self.shadows(d.slices, d.shadow_size as f32);
+    }
+    /// Inside the vault there is no grass, sea, sky or hour to draw.
+    pub fn underground(&mut self, d: &Detail) {
+        self.params[1] = 1.;
+        self.detail = [d.relief as u8 as f32, 0., d.soft_shadows as u8 as f32, 0.];
+        self.levels = Vec4::new(DRY, 0., 0., d.beam_steps as f32);
+        self.shadows(&d.slices[..d.slices.len().min(3)], d.shadow_size as f32);
+    }
+    pub fn buried(&self) -> bool {
+        self.levels.x == DRY
     }
     // Every slice is a sphere around its part of the view. The sphere never
     // changes size and moves in whole texels, so edges do not crawl while

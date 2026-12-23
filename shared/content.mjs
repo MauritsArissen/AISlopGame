@@ -11,9 +11,14 @@ import {passes,questDrops as passDrops} from './passes.mjs'
 import {finds,provinceDrops,searches} from './catalog/finds.mjs'
 import {reachStories} from './reach-stories.mjs'
 import {provinceStories} from './province-stories.mjs'
-export const questDrops={...passDrops,...provinceDrops}
+export const questDrops={...passDrops,...provinceDrops,...vaultDrops}
+// Everything a hero can walk up to and read, above the ground and below it.
+export const site=id=>landmarks.find(n=>n.id===id)||inscriptions.find(n=>n.id===id)
 export {searches}
 import {frontier} from './frontier.mjs'
+import {vaultItems,vaultStories,relics,questDrops as vaultDrops} from './catalog/tollgrave.mjs'
+import {inscriptions,inVault,exit as wayOut} from './world/tollgrave.mjs'
+import {vaultBeasts} from './world/mourners.mjs'
 import {CLASSES} from './classes.mjs'
 import {pathFor,muster} from './spellbook.mjs'
 import {npcs,landmarks,nodes,spawns,dist,beasts,bosses} from './world.mjs'
@@ -23,7 +28,7 @@ export const guaranteedPrize=type=>type==='king'?'core':type==='cantor'?'wing':t
  beasts[type][2]>=7&&bosses.includes(type)?'amethyst':null
 export const guaranteedDrops=Object.fromEntries(Object.entries(beasts).map(([type,stats])=>{
  const material=stats[6],bonus=guaranteedPrize(type)
- const byproducts=stats[1]===18?['fleece']:[]
+ const byproducts=stats[1]===18?['fleece']:relics[type]?['gravemoney']:[]
  return [type,[...new Set([material,...byproducts,...(bonus?[bonus]:[])])]]
 }))
 // Use the very same reward pools for the guide and the actual loot roll.
@@ -39,6 +44,7 @@ export const chanceDrops=Object.fromEntries(Object.keys(beasts).map(type=>{
  const level=beasts[type][2],boss=bosses.includes(type)
  const extras=[...pools[type].map(r=>r[1]),...(junkDrops[type]||[])]
  if(level>=3)extras.push(...fieldOutfits(level,boss),...CLASSES.map((_,c)=>fieldArm(c,level,boss)),...CLASSES.map((_,c)=>fieldArm(c,level,boss,0)))
+ extras.push(...relics[type]||[])
  return [type,[...new Set(extras.filter(id=>!guaranteedDrops[type].includes(id)))]]
 }))
 import {attributes,derived} from './attributes.mjs'
@@ -129,6 +135,7 @@ provisions(item,recipes)
 weapons(item,recipes)
 vestments(item,recipes)
 guildItems(item,recipes)
+vaultItems(item)
 export const quests={}
 // A suggestion is guidance, never a lock. Let the strongest opponent set
 // the floor and account separately for travel through dangerous districts.
@@ -138,6 +145,7 @@ const journey={
  semaphore:6,chorus:6
 }
 function quest(id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end,level=1){
+ if(Object.hasOwn(quests,id))throw Error('Two quests are called '+id)
  const suggested=Math.max(level,journey[id]||1,...objectives.map(([action,key])=>
   action==='kill'?beasts[key][2]:action==='collect'?beasts[questDrops[key]][2]:1))
  quests[id]={id,title,chain,from,to,pre,story,objectives,suggested,xp,coin,gift,end}
@@ -193,6 +201,7 @@ passes(item,recipes,quest)
 finds(item)
 provinceStories(quest)
 reachStories(quest)
+vaultStories(quest)
 // The survey is optional. Its second stop always belongs to the player
 // taking it, including when two members of a party have different classes.
 const here='A Local Difficulty'
@@ -223,12 +232,12 @@ export const ready=(p,q)=>!!p.active[q.id]&&q.objectives.every((o,i)=>p.active[q
 export const available=(p,q)=>!p.done.includes(q.id)&&!p.active[q.id]&&(!q.pre||p.done.includes(q.pre))
 export function objective([type,key]){
  switch(type){
-  case 'search':return 'Find '+items[key].name+' at '+landmarks.find(n=>n.id===searches[key].site).name
+  case 'search':return 'Find '+items[key].name+' at '+site(searches[key].site).name
   case 'collect':return 'Loot '+items[key].name+' from '+beasts[questDrops[key]][0]
   case 'kill':return 'Defeat '+beasts[key][0]
   case 'gather':return 'Gather '+items[key].name
   case 'craft':return 'Make '+items[key].name
-  case 'visit':return 'Inspect '+landmarks.find(n=>n.id===key).name
+  case 'visit':return 'Inspect '+site(key).name
   case 'teacher':return 'Visit your class trainer'
   case 'talk':return 'Speak to '+npcs.find(n=>n.id===key).name
  }
@@ -246,7 +255,7 @@ export function destinations(p,q,monsters,resources){
  for(let [i,[t,k,n]] of q.objectives.entries()){
   if(p.active[q.id][i]>=n||t==='search'&&!canSearch(p.active[q.id],q,k))continue
   const prey=t==='collect'?questDrops[k]:k
-  let choices=t==='teacher'?npcs.filter(v=>v.trainer===p.c):t==='talk'?npcs.filter(v=>v.id===k):t==='visit'?landmarks.filter(v=>v.id===k):
+  let choices=t==='teacher'?npcs.filter(v=>v.trainer===p.c):t==='talk'?npcs.filter(v=>v.id===k):t==='visit'?[site(k)]:
    t==='search'?landmarks.filter(v=>v.id===searches[k].site):
    t==='craft'?npcs.filter(v=>v.station===recipes[k][0]):t==='gather'?nodes.filter((v,j)=>v.kind===k&&!resources?.includes(j)):
    monsters?.filter(v=>v.type===prey&&(v.hp>0||t==='collect'&&p.loot?.[v.id]?.finds.includes(k)))||[]
@@ -254,7 +263,12 @@ export function destinations(p,q,monsters,resources){
    const seen=new Set(monsters?.map(v=>v.id))
    choices=spawns.filter((v,j)=>v.type===prey&&!seen.has('e'+j))
    if(!choices.length)choices=spawns.filter(v=>v.type===prey)
+   // Whoever lives in Tollgrave is found through its door.
+   if(!choices.length&&vaultBeasts[prey])choices=[site('lychdoor')]
   }
+  // One door leads down, and one arch leads out again.
+  const deep=inVault(p.x,p.z)
+  choices=choices.map(v=>inVault(v.x,v.z)===deep?v:deep?wayOut:site('lychdoor'))
   const near=choices.sort((a,b)=>dist(p,a)-dist(p,b))[0]
   if(near)goals.push(near)
  }

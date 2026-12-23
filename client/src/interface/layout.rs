@@ -77,6 +77,7 @@ pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Re
         Panel::Talk | Panel::Mirror => (11, 540.),
         Panel::Paths => (12, 626.),
         Panel::Inspect => (13, 710.),
+        Panel::Dossier => (13, 420.),
         _ => return base,
     };
     pane(ui, options, key, base, grip)

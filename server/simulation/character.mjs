@@ -1,6 +1,8 @@
 import {appearance,readAppearance} from '../../shared/appearance.mjs'
 import {supportAt,solidAtFoot} from '../../shared/world/footprints.mjs'
 import {towns} from '../../shared/world/atlas.mjs'
+import {inVault} from '../../shared/world/tollgrave.mjs'
+import {door} from '../../shared/world/lychgate.mjs'
 import {roofAt,start,height,solid,inside,deepWater,water,foothold,steep,bridge,indoors} from '../../shared/world.mjs'
 import {CLASSES,levelCap,xpFor} from '../../shared/classes.mjs'
 import {startingBar,pathFor,muster,summary,allowance} from '../../shared/spellbook.mjs'
@@ -56,12 +58,21 @@ function oldArrival(p){
  const town=at==='haven'?start:towns[at]
  Object.assign(p,{x:town.x,z:town.z,relocated:true})
 }
-// Keep valid save
-// positions, including a player standing on a barrel or a bridge. For a
-// stranded returner look for the closest patch of open, level ground first.
+const safe=(x,z)=>height(x,z)>water&&(bridge(x,z)||foothold(x,z)&&!steep(x,z))
+// The closest patch of open, level ground around a point.
+export function openGround(x,z){
+ for(let d=0;d<=32;d++)for(let i=0;i<Math.max(1,8*d);i++){
+  const yaw=i*Math.PI/(4*Math.max(1,d))
+  const u=x+Math.sin(yaw)*d,v=z+Math.cos(yaw)*d
+  if(inside(u,v)&&safe(u,v)&&!solid(u,v,.85))return {x:u,z:v}
+ }
+}
+// Keep valid save positions, including a player standing on a barrel or a
+// bridge. Anyone stranded starts on the nearest open ground.
 function arrive(p,legacy,rooftop){
+ // Nobody wakes up in a vault. The party may have left it long ago.
+ if(inVault(p.x,p.z))return void Object.assign(p,door.outside)
  const {x,z}=p
- const safe=(x,z)=>height(x,z)>water&&(bridge(x,z)||foothold(x,z)&&!steep(x,z))
  if(inside(x,z)){
   const floor=height(x,z),roof=roofAt(x,z)
   const support=supportAt(x,z,floor,roof&&roof.room===rooftop?roof.top:floor)
@@ -69,13 +80,8 @@ function arrive(p,legacy,rooftop){
    p.lift=support-floor
    return
   }
-  for(let d=1;d<=32;d++)for(let i=0;i<8*d;i++){
-   const yaw=i*Math.PI/(4*d)
-   const u=x+Math.sin(yaw)*d,v=z+Math.cos(yaw)*d
-   if(inside(u,v)&&safe(u,v)&&!solid(u,v,.85)){
-    p.x=u;p.z=v;p.relocated=true;return
-   }
-  }
+  const near=openGround(x,z)
+  if(near)return void Object.assign(p,near,{relocated:true})
  }
  Object.assign(p,start,{relocated:true})
 }

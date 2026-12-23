@@ -8,6 +8,7 @@ import {occupied} from './footprints.mjs'
 
 import {highlandBeasts,highlandHunts,reachBeasts,reachHunts,inArena} from './highroads.mjs'
 import {roamers,roamerBosses} from './roamers.mjs'
+import {vaultBeasts,wardenTypes} from './mourners.mjs'
 import {haunts,homesteads} from './lairs.mjs'
 import {local} from './atlas.mjs'
 import {chart,ink,rng,spatial,bounds,width,depth} from './geography.mjs'
@@ -59,6 +60,9 @@ export const beasts={
 // Fights last long enough to build and spend a full charge. The youngest
 // creatures gain the most, since a new hero already knows four abilities.
 for(const beast of Object.values(beasts))beast[3]=Math.round(beast[3]*(1.42+.65*Math.max(0,5-beast[2])/4))
+// The dead of Tollgrave are meant for a whole party. See mourners.mjs.
+Object.assign(beasts,vaultBeasts)
+export {wardenTypes}
 export const skins={
  tusker:'boar',honey:'wolf',warden:'guard',fenwolf:'dire',rime:'dire',echo:'shade',slag:'boar',glass:'guard',
  raider:'guard',castaway:'shade',dune:'wolf',tide:'boar',dusk:'dire',weaver:'shade',ivory:'guard',choir:'cantor',

@@ -11,6 +11,9 @@ export function byTree(dx,dz=0){
  return {x:orchard.x+dx,z:orchard.z+dz}
 }
 
+// Open country, far from towns, fires and roads. Nobody is safe here.
+export const field={x:-294,z:-36}
+
 // Teach every lesson of a specialization. Ranks and talents follow the level.
 export function master(p,level=18,spec=p.spec,talents){
  const path=pathsByClass[p.c][spec]

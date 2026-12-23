@@ -7,9 +7,9 @@ export function attributes(id,{slot,c,set,power:n=0}){
   if(c===3||c===4)return {agility:n,strength:Math.ceil(n/2)}
   return {strength:n}
  }
- const main=['robe','jade','voice','seer','moontear','pendant','sprout','eclipse','shellsong','roseheart'].includes(id)?'intellect':
-  ['wing','grips','braid','quillband','ouroband'].includes(id)?'agility':
-  ['visor','fists','sun','signet'].includes(id)?'strength':
+ const main=['robe','jade','voice','seer','moontear','pendant','sprout','eclipse','shellsong','roseheart','obituary','humstone','choircrown'].includes(id)?'intellect':
+  ['wing','grips','braid','quillband','ouroband','seventhlink','toothpick','drownedstar'].includes(id)?'agility':
+  ['visor','fists','sun','signet','founderanvil','foundersbull','bellanchor'].includes(id)?'strength':
   ({briar:'intellect',night:'intellect',silken:'agility',vale:'agility',cinder:'strength',rosen:'strength'})[set]||
   ({ring:'agility',charm:'intellect',chest:'strength',feet:'agility',shirt:'intellect'})[slot]||'strength'
  const minor=Math.floor(n*.4)

@@ -1,7 +1,7 @@
 import {land} from './movement.mjs'
 import {dist,move,lineOfSight} from '../../shared/world.mjs'
 import {buffs} from '../../shared/classes.mjs'
-import {pathFor} from '../../shared/spellbook.mjs'
+import {tank,rile} from './threat.mjs'
 import {grant,rescue,clearCombat} from './buffs.mjs'
 import {reward} from './loot.mjs'
 
@@ -13,13 +13,14 @@ export function focus(p,n){p.energy=Math.min(p.maxMana,p.energy+n)}
 export const build=(p,n)=>{p.charge=Math.min(maxCharge,Math.max(0,p.charge+n));p.idle=0}
 export const location=a=>({x:a.x,z:a.z})
 export const around=(r,o,rad)=>r.mobs.filter(a=>a.hp&&(a.x-o.x)**2+(a.z-o.z)**2<=rad*rad&&lineOfSight(o,a))
-export const stun=(a,d)=>{a.cast=null;a.stun=Math.max(a.stun,a.boss?Math.min(.6,d):d)}
-export const root=(a,d)=>{a.root=Math.max(a.root,a.boss?d*.5:d)}
-export const pull=(a,b,d)=>{const l=dist(a,b);if(!a.boss&&l>d)move(a,(b.x-a.x)*(1-d/l),(b.z-a.z)*(1-d/l))}
-export const shove=(a,b,d)=>{const l=dist(a,b)||1;if(!a.boss)move(a,(a.x-b.x)/l*d,(a.z-b.z)/l*d)}
-export const taunt=(a,p,n)=>{a.taunt=n;a.victim=p.id;a.threat.set(p.id,1+Math.max(0,...a.threat.values()))}
+// Nothing holds a creature that has given up and is on its way home.
+export const stun=(a,d)=>{if(a.immune||a.still||a.returning)return;if(a.cast?.steady){if(a.boss)return}else a.cast=null;a.stun=Math.max(a.stun,a.boss?Math.min(.6,d):d)}
+export const root=(a,d)=>{if(!a.immune&&!a.returning)a.root=Math.max(a.root,a.boss?d*.5:d)}
+export const pull=(a,b,d)=>{const l=dist(a,b);if(!a.boss&&!a.returning&&l>d)move(a,(b.x-a.x)*(1-d/l),(b.z-a.z)*(1-d/l))}
+export const shove=(a,b,d)=>{const l=dist(a,b)||1;if(!a.boss&&!a.returning)move(a,(a.x-b.x)/l*d,(a.z-b.z)/l*d)}
+export const taunt=(a,p,n)=>{if(a.returning)return;a.taunt=n;a.victim=p.id;a.threat.set(p.id,1+Math.max(0,...a.threat.values()))}
 export const caster=p=>p.c===1||p.c===2
-export const tank=p=>pathFor(p).role==='Tank'
+export {tank}
 export const power=p=>caster(p)?p.spellPower:p.physical
 // Active effects multiply. A tuned spell can carry its own strength, which
 // wins over the usual value of its buff.
@@ -49,8 +50,9 @@ const factor=(r,p,event,data)=>{
  return n
 }
 
-export function hit(r,p,a,mult,{key='',quiet=false,dot=false,edge=0,sure=false,raw=false}={}){
+export function hit(r,p,a,mult,{key='',quiet=false,dot=false,edge=0,sure=false,raw=false,by}={}){
  if(!a?.hp||!p.hp||!(mult>0))return 0
+ if(a.immune||a.returning){if(!dot&&!quiet)r.fx('immune',p,a,a.returning?{evades:true}:{});return 0}
  const weapon=p.gear.weapon
  const crit=!sure&&Math.random()<p.crit+bonus(p,'crit')+edge+(p.buffs.candy?.03:0)+(p.gear.ring==='seer'?.04:0)+(weapon==='brushbow'?.05:0)
  const resistance=1+.09*Math.max(0,a.level-p.level-2)
@@ -68,12 +70,12 @@ export function hit(r,p,a,mult,{key='',quiet=false,dot=false,edge=0,sure=false,r
   if(p.gear.charm==='eclipse')focus(p,5)
   if(weapon==='thunderrod'||weapon==='polarwand'||weapon==='royalbow')focus(p,weapon==='thunderrod'?4:weapon==='polarwand'?7:5)
  }
- a.hp=Math.max(0,a.hp-n);p.combat=6;a.contributors.add(p.id)
- a.threat.set(p.id,(a.threat.get(p.id)||0)+n*(tank(p)?2.4:1)*(p.buffs.paleoil?.75:1))
+ a.hp=Math.max(0,a.hp-n);p.combat=6;a.heat=r.time;a.contributors.add(p.id)
+ rile(a,p,n,by)
  r.fx('hit',p,a,{n,crit,...(dot?{dot}:{})})
  if(!quiet)emit(r,p,dot?'tear':'hit',{a,n,crit,key})
  if(!a.hp){
-  a.cast=null;a.walk=false;a.recover=a.boss?65:22
+  a.cast=null;a.walk=false;a.recover=a.below?3600:a.boss?65:22
   a.death=(a.death||0)+1
   if(p.gear.ring==='eves')focus(p,9)
   if(p.gear.charm==='shellsong')heal(r,p,p,p.maxHp*.03,{quiet:true})
@@ -91,8 +93,9 @@ export function hit(r,p,a,mult,{key='',quiet=false,dot=false,edge=0,sure=false,r
    }
   }
   emit(r,p,'kill',{a,key})
-  a.threat.clear();a.contributors.clear();a.victim=null;a.hexes=[];a.slow=a.weak=0
+  a.threat.clear();a.contributors.clear();a.victim=null;a.hexes=[];a.slow=a.weak=0;a.flight=null
   r.fx('death',p,a)
+  r.died?.(a)
  }
  return n
 }
@@ -110,16 +113,18 @@ export function heal(r,p,t,n,{res=false,quiet=false,key='',tick=false}={}){
  const fallen=!t.hp
  t.hp+=done;t.dead=0
  if(fallen)t.casting=null
- if(t.combat&&t!==p){
+ if(t.combat&&!(quiet&&t===p)){
   p.combat=Math.max(p.combat,t.combat)
-  // Mending a friend draws a little of the attention that was on them.
-  for(const a of around(r,t,14))if(a.threat.has(t.id))a.threat.set(p.id,(a.threat.get(p.id)||0)+done*.18)
+  // Everything that is after a friend notices who keeps them on their feet.
+  // Half a point for each point healed, shared among all of them.
+  const foes=r.mobs.filter(a=>a.threat.has(t.id))
+  for(const a of foes)rile(a,p,done*.5/foes.length)
  }
  r.fx('heal',p,t,{n:done,...(crit?{crit}:{})})
  return done
 }
 export function hurt(r,a,p,mult=1){
- if(!p?.hp)return
+ if(!p?.hp||p.immune)return
  p.gather=null;p.mounted=false;p.combat=6
  if(p.buffs.ghost||p.buffs.cloak){
   r.fx('evade',p,p,{})

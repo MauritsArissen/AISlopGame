@@ -10,6 +10,7 @@ import {outbuildings,works} from './outbuildings.mjs'
 import {roofAt} from './roofs.mjs'
 import {roomAt} from './rooms.mjs'
 import {height,bridges,bridgePoint} from './terrain.mjs'
+import {walls,fittings,thickness,spaces,below,barred} from './tollgrave.mjs'
 import {buildings,furniture,barrels,barrelShape,lamps,fences,railSpacing} from './sites.mjs'
 
 export const blocks=[]
@@ -114,6 +115,13 @@ for(const b of bridges){
  }
 }
 for(const [x,z] of lamps)block(x,z,.38,.38,4,true)
+// The vault. Its walls stand just outside the floor plan and reach the roof.
+for(const {from:[a,b],to:[c,d],normal:[n,m],space} of walls){
+ const length=Math.hypot(c-a,d-b),off=thickness/2
+ const at=below((a+c)/2+n*off,(b+d)/2+m*off)
+ rotatedBlock(at.x,at.z,Math.atan2(-(d-b),c-a)/(Math.PI/2),length+.7,thickness,spaces.find(s=>s.id===space).top)
+}
+for(const f of fittings)rotatedBlock(f.x,f.z,f.turn,f.w,f.d,f.h,f.kind!=='furnace')
 // Keep normal ground navigation separate from three-dimensional movement.
 const solidsAt=(x,z)=>grid.get(Math.floor(x/8)*1024+Math.floor(z/8))
 export function solidAtFoot(x,z,y,ignoreRoof=false){
@@ -170,6 +178,7 @@ export function lineOfSight(a,b){
  const span=Math.hypot(dx,dz)
  if(!Number.isFinite(span))return false
  if(span<.001&&Math.abs((a.lift||0)-(b.lift||0))<.001)return true
+ if((a.barred||b.barred)&&barred(a.barred||b.barred,a,b))return false
  const y0=height(a.x,a.z)+(a.lift||0)+(a.face<=13&&a.home?.type ? .85:1.34)
  const dy=height(b.x,b.z)+(b.lift||0)+(b.face<=13&&b.home?.type ? .85:1.34)-y0
  let old=-Infinity

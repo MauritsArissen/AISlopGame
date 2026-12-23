@@ -58,9 +58,10 @@ impl Game {
     pub fn goals(&self, r: &Rules, q: &Quest) -> Vec<Vec2> {
         let p = &self.snapshot.me;
         if q.ready(p) || !p.active.contains_key(&q.id) {
+            let below = r.vault.contains(self.driver.pos);
             return r
                 .npc(if q.ready(p) { &q.to } else { &q.from })
-                .map(|n| vec![n.pos()])
+                .map(|n| vec![if below { r.vault.exit } else { n.pos() }])
                 .unwrap_or_default();
         }
         let mut result = vec![];
@@ -93,16 +94,9 @@ impl Game {
                             continue;
                         }
                     }
-                    choices.extend(
-                        r.landmarks
-                            .iter()
-                            .find(|n| n.id == clue.site)
-                            .map(|n| n.pos()),
-                    )
+                    choices.extend(r.site(&clue.site).map(|n| n.pos()))
                 }
-                "visit" => {
-                    choices.extend(r.landmarks.iter().find(|n| n.id == *key).map(|n| n.pos()))
-                }
+                "visit" => choices.extend(r.site(key).map(|n| n.pos())),
                 "craft" => choices.extend(
                     r.npcs
                         .iter()
@@ -143,15 +137,25 @@ impl Game {
                                 .map(|n| n.pos()),
                         )
                     }
+                    if choices.is_empty() {
+                        let all = r.vault.wardens.iter().chain(&r.vault.packs);
+                        choices.extend(all.filter(|n| n.kind == *prey).map(|n| Vec2::new(n.x, n.z)))
+                    }
                 }
                 _ => {}
             }
             let p = self.driver.pos;
+            let below = r.vault.contains(p);
             if let Some(pt) = choices
                 .into_iter()
                 .min_by(|a, b| a.distance_squared(p).total_cmp(&b.distance_squared(p)))
             {
-                result.push(pt)
+                // One door leads down, and one arch leads out again.
+                result.push(match (below, r.vault.contains(pt)) {
+                    (false, true) => r.vault.door,
+                    (true, false) => r.vault.exit,
+                    _ => pt,
+                })
             }
         }
         result

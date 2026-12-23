@@ -74,6 +74,24 @@ Anyone with this key can deploy code that runs with the game account's
 access to player data. Protect the GitHub production environment and the main branch,
 rotate keys if compromised and keep a separate trusted off-host backup.
 
+## Game masters
+
+A game master types `/` in the chat box to teleport, give items, look into
+bags, set money and levels, and to kick, mute or ban. The role belongs to an
+account and can only be given on this server. The player registers first.
+
+```sh
+cd /opt/Everchime/releases/current
+staff() { sudo -u everchime env DATABASE=/opt/Everchime/data/everchime.sqlite /opt/Everchime/node/bin/node server/staff.mjs "$@"; }
+staff add ACCOUNT      # takes effect at the next login
+staff remove ACCOUNT   # takes effect at once
+staff list
+staff log 100          # who did what, newest last
+```
+
+Run it as `everchime`, so the database files keep their owner. The realm can
+stay online. A game master cannot kick, mute or ban another one.
+
 ## Game downloads and versions
 
 A release is delivered in the order above. Uploads land in

@@ -3,7 +3,10 @@ mod spells;
 use crate::{
     assets::Assets,
     content::{Act, Gear},
-    game::{Game, Mode},
+    game::{
+        Game, Mode,
+        clock::{DAY, HOUR, STROKE, strokes},
+    },
     net::replication::{n, s},
     terrain::Terrain,
 };
@@ -66,9 +69,11 @@ struct Movement {
 }
 fn strike_due(last: &mut Option<i64>, seconds: f64) -> bool {
     let shifted = seconds - 0.49;
-    let hour = (shifted / Game::HOUR).floor() as i64;
+    let hour = (shifted / HOUR).floor() as i64;
     let old = last.replace(hour);
-    old.is_some_and(|previous| previous + 1 == hour) && shifted.rem_euclid(Game::HOUR) < 0.48
+    // At noon the count starts again.
+    old.is_some_and(|previous| (previous + 1 - hour).rem_euclid(24) == 0)
+        && shifted.rem_euclid(HOUR) < 0.48
 }
 
 pub struct Audio {
@@ -200,9 +205,10 @@ impl Audio {
         let pos = if world { g.driver.pos } else { vec2(0., 13.) };
         let zone = t.at(pos).zone();
         let forest = matches!(zone, 1 | 6 | 11 | 14 | 15);
-        let dark = matches!(zone, 4 | 8 | 12 | 17);
-        let night =
-            ((g.snapshot.time * std::f32::consts::TAU / 1200.).cos() * -1.6 - 0.39).clamp(0., 1.);
+        let below = world && t.vault.contains(pos);
+        let dark = below || matches!(zone, 4 | 8 | 12 | 17 | 19);
+        let night = ((g.clock.noon() * std::f64::consts::TAU / DAY).cos() * -1.6 - 0.39)
+            .clamp(0., 1.) as f32;
         let mut open_water = 0u32;
         let mut nearest = 25f32;
         for x in -5..=5 {
@@ -217,7 +223,11 @@ impl Audio {
                 }
             }
         }
-        let water = (1. - nearest / 23.).clamp(0., 1.);
+        let water = if below {
+            0.
+        } else {
+            (1. - nearest / 23.).clamp(0., 1.)
+        };
         let tide = water * ((open_water as f32 - 24.) / 32.).clamp(0., 1.);
         let river = water - tide;
         let anvil = r
@@ -228,7 +238,8 @@ impl Audio {
             .min_by(|a, b| a.distance_squared(pos).total_cmp(&b.distance_squared(pos)))
             .unwrap_or(Vec2::splat(f32::INFINITY));
         let forge = (1. - anvil.distance(pos) / 14.).clamp(0., 1.);
-        let inside = world && t.interior(pos, t.sample(pos, true) + g.driver.visible_lift(t)) != 0;
+        let inside =
+            below || world && t.interior(pos, t.sample(pos, true) + g.driver.visible_lift(t)) != 0;
         let outside_gain = if inside { 0.37 } else { 1. };
         if world && me.combat > 0. {
             self.battle = self.now + 4.1
@@ -307,7 +318,7 @@ impl Audio {
         }
         // The clapper first reaches the lip about half a second into
         // each swing. Never queue a backlog after loading or losing focus.
-        let seconds = g.realm_seconds();
+        let seconds = g.clock.noon();
         if !world || !self.active {
             self.last_toll = None;
         } else if strike_due(&mut self.last_toll, seconds) {
@@ -315,14 +326,16 @@ impl Audio {
             let gain = (1. - at.distance(pos) / 93.).clamp(0., 1.).powf(1.34);
             if gain > 0.015 {
                 let (_, pan) = Self::location(g, at, false);
-                self.play(
-                    "magic/toll",
-                    2,
-                    0.419 * gain * outside_gain,
-                    pan * 0.78,
-                    0.,
-                    0.913,
-                );
+                for i in 0..strokes(seconds) {
+                    self.play(
+                        "magic/toll",
+                        2,
+                        0.419 * gain * outside_gain,
+                        pan * 0.78,
+                        (f64::from(i) * STROKE) as f32,
+                        0.913,
+                    );
+                }
             }
         }
     }
@@ -452,7 +465,7 @@ impl Audio {
                     )
                 } else if c.paving > 90 && c.dirt > 120 {
                     self.take("effects/footstep0", 0, 4, gain * 0.76, pan)
-                } else if c.crag > 130 || c.dirt > 120 {
+                } else if c.crag > 130 || c.dirt > 120 || t.vault.contains(g.driver.pos) {
                     self.take("effects/footstep_concrete_00", 0, 5, gain * 0.6, pan)
                 } else {
                     self.take(
@@ -599,16 +612,20 @@ impl Audio {
                 _ => {}
             }
             let ending = kind == "death";
-            if !(ending || kind == "hurt" && self.random() < 0.44) {
+            // Everything that goes for us says so first.
+            let warns = matches!(kind, "aggro" | "flee");
+            if !(ending || warns || kind == "hurt" && self.random() < 0.44) {
                 continue;
             }
             let Some(foe) = g.snapshot.foes.get(if ending { b } else { a }) else {
                 continue;
             };
-            if !self.gate(
-                if ending { "death" } else { "creature" },
-                if ending { 0.23 } else { 2.44 },
-            ) {
+            let (gate, rest) = match kind {
+                "death" => ("death", 0.23),
+                _ if warns => ("warning", 0.9),
+                _ => ("creature", 2.44),
+            };
+            if !self.gate(gate, rest) {
                 continue;
             }
             let family = r.beasts.get(&foe.kind).map_or(12, |a| a.1);
@@ -698,6 +715,13 @@ fn voice(skin: &str, family: u32) -> (&'static [&'static str], &'static str, f32
         ("squire" | "oarsman" | "halfgone" | "rootkin" | "frostbark" | "grandfather", _) => {
             (&["wraith"], "wraith", 0.8)
         }
+        // Whoever was buried with the bell sings rather than growls.
+        ("mourner" | "acolyte" | "votive", _) => (&["wraith"], "wraith", 1.12),
+        ("wick" | "digger", _) => (&["squeal"], "squeal", 1.7),
+        ("verger" | "bearer" | "sexton", _) => (&["boar1", "beast"], "roar", 0.74),
+        ("tallow", _) => (&["wraith", "roar"], "roar", 0.62),
+        ("unrung", _) => (&["roar"], "roar", 0.5),
+        ("tollhound", _) => (&["snarl1", "snarl2"], "beast", 0.86),
         ("tunnelrat" | "foreman", _) => (&["boar1", "squeal"], "squeal", 1.55),
         ("cutpurse" | "howler" | "tatterqueen", _) => (&["snarl1", "snarl2"], "beast", 1.18),
         ("gill" | "deepgill" | "brinejaw", _) => (&["boar2", "snarl2"], "squeal", 1.3),
@@ -716,12 +740,16 @@ mod tests {
         let mut old = None;
         for (now, ring) in [
             (0.8, false),
-            (50.45, false),
-            (50.53, true),
-            (50.55, false),
-            (101.3, false),
-            (200.6, false),
-            (250.62, true),
+            (3600.45, false),
+            (3600.53, true),
+            (3600.55, false),
+            (7201.3, false),
+            (14400.6, false),
+            (18000.62, true),
+            (86399.9, false),
+            (0.4, false),
+            (0.52, true),
+            (0.6, false),
         ] {
             assert_eq!(super::strike_due(&mut old, now), ring, "{now}");
         }

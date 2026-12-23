@@ -131,10 +131,76 @@ fn smear_ao(uv:vec2f,axis:vec2f)->vec4f{
     return vec4f(mix(vec3f(1.),mix(vec3f(ao),pow(vec3f(ao),vec3f(.86,.95,1.)),.6),share),1.);
 }
 
+// Under the ground the lamps light the air itself: a halo of dust around
+// every flame, in closed form, and a mist that creeps over the floor.
+fn cellar(f:Screen,z:f32)->vec4f{
+    let s=scene.sky;
+    let ray=view_ray(f.uv);
+    let size=length(ray);
+    let v=ray/size;
+    let far=min(z,90.)*size;
+    let eye=scene.eye.xyz;
+    let t=scene.params.x;
+    var glow=vec3f(0.);
+    for(var i=0u;i<scene.lamp_count.x;i++){
+        let lamp=scene.lamps[i];
+        if(lamp.axis.w<0.){continue;}
+        let to=lamp.position.xyz-eye;
+        let b=dot(to,v);
+        let off=max(dot(to,to)-b*b,0.);
+        // A flame shines a third as far through dust as onto stone.
+        let x=off*lamp.position.w*4.2;
+        if(x>=1.){continue;}
+        let c=sqrt(off+.16);
+        let seen=(atan((far-b)/c)+atan(b/c))/c;
+        let at=eye+v*clamp(b,0.,far);
+        let cloud=textureSampleLevel(vapour,wrap_sampler,at*.13+vec3f(t*.007,-t*.012,t*.004),0.).w;
+        glow+=lamp.color.xyz*sq(1.-x)*max(seen,0.)*smoothstep(-.4,2.6,b)*(.4+1.5*smoothstep(.3,.72,cloud));
+    }
+    glow*=s.bounce.w*.55;
+    // Only the layer over the floor is worth walking through.
+    let base=s.mist.y;
+    var near_=0.;
+    var to_=min(far,46.);
+    if(abs(v.y)>.0005){
+        let p=(base+2.1-eye.y)/v.y;
+        let q=(base-1.4-eye.y)/v.y;
+        near_=max(near_,min(p,q));
+        to_=min(to_,max(p,q));
+    }else if(eye.y>base+2.1){to_=0.;}
+    var mist=vec3f(0.);
+    if(to_>near_){
+        let steps=clamp(i32(scene.levels.w*.5),5,10);
+        let dt=(to_-near_)/f32(steps);
+        let jitter=dither(f.clip.xy);
+        let lit=min(scene.lamp_count.x,10u);
+        var clear=1.;
+        for(var i=0;i<steps;i++){
+            let p=eye+v*(near_+(f32(i)+jitter)*dt);
+            let a=textureSampleLevel(vapour,wrap_sampler,p*vec3f(.052,.11,.052)+vec3f(t*.0065,0.,t*.0041),0.).w;
+            let b=textureSampleLevel(vapour,wrap_sampler,p*vec3f(.17,.26,.17)-vec3f(t*.011,t*.006,-t*.008),0.).w;
+            let y=p.y-base;
+            let thick=smoothstep(.36,.70,a*.64+b*.36)*exp(-abs(y)*select(1.55,4.,y<0.))*s.weather.z;
+            if(thick<.002){continue;}
+            var light=s.glow.rgb;
+            for(var j=0u;j<lit;j++){
+                let lamp=scene.lamps[j];
+                let to=lamp.position.xyz-p;
+                let x=dot(to,to)*lamp.position.w;
+                if(x<1.){light+=lamp.color.xyz*sq(1.-x)/(1.+9.*x)*.055;}
+            }
+            let k=1.-exp(-thick*dt);
+            mist+=light*k*clear;
+            clear*=1.-k;
+        }
+    }
+    return vec4f(glow+mist,z);
+}
 // Sunbeams. Where the air between eye and scene is lit, it glows.
 @fragment fn shafts_fs(f:Screen)->@location(0) vec4f{
     let s=scene.sky;
     let z=reach_at(f.uv);
+    if(buried()){return cellar(f,z);}
     let count=i32(scene.params.w);
     if(count==0 || s.weather.z<=0.){return vec4f(0.,0.,0.,z);}
     let ray=view_ray(f.uv);

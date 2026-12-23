@@ -106,7 +106,8 @@ const pelts={
  surf:['28718b','1f2c51','59dfda','ffed9a','191d3b'],
  ram:['bad2da','69728e','e6f4f3','70daef','524650'],
  flue:['dba160','854832','ffe4b2','fbdf4e','5a3430'],
- copperhorn:['b45636','5f2633','ffbc54','ff9847','3b222f']
+ copperhorn:['b45636','5f2633','ffbc54','ff9847','3b222f'],
+ tollhound:['6f6070','2b2633','cdb08c','ffbb4d','2a2230']
 }
 const nursery={
  wolf:['8a8aa0','46415a','f7e6cc','82c3da','40364c'],
@@ -481,6 +482,27 @@ function mask(a,core){
  })
 }
 
+// The company's hounds wear their bells inside out: the dog is the clapper.
+function tolling(a){
+ const brass='b9803c',old='5f9b88',shell=(m,r)=>{
+  m.loft([[0,r],[r*.08,r*1.02],[r*.35,r*.82],[r*.9,r*.66],[r*1.3,r*.52],[r*1.5,r*.12]],14,brass,metal,{shade:(c,j,i)=>shade(hue(c,old,.45*sat(sin(i*2.3+j*1.7)*1.3)),.86+.05*j)})
+  m.loft([[r*.02,r*.94],[r*.6,r*.5],[r*.9,.004]],12,'2a1d1c',ink);m.tube([[0,r*.6,0,r*.06],[0,0,0,r*.07],[0,-r*.12,0,r*.2],[0,-r*.28,0,r*.05]],'4c4a56',metal,8);m.loop(0,r*1.6,0,r*.18,r*.06,brass,metal,10)
+ }
+ a.attach(17,m=>{
+  const at=(t,j)=>[sin(t)*.318,.826-.38*cos(t)+.027*j,.415+.213*cos(t)+.061*j]
+  for(const j of [0,1,-1])band(m,steps(33,t=>at(t*TAU,j)),j?.014:.07,j?brass:'4a3026',j?metal:leather)
+  for(let j=0;j<12;j++){const [x,y,z]=at(j*TAU/12+.26,0);m.at(chain(T(x,y,z),Y(j*TAU/12+.26)),()=>m.tube([[0,0,.05,.03],[0,0,.1,.022],[0,0,.17,.002]],'8b8797',metal,6))}
+  m.at(T(0,.255,.66),()=>shell(m,.13))
+ })
+ a.attach(1,m=>{
+  // A muzzle of cast bronze, with a hole worn through by the breath.
+  for(const s of sides)lock(m,[[s*.03,1.2,.79,.05,.02],[s*.085,1.11,.94,.052,.022],[s*.1,.985,1.06,.05,.02],[s*.085,.94,1.2,.035,.014]],hue(brass,old,s>0?.15:.35),[s*.8,.5,.3],metal)
+  lock(m,[[0,1.24,.76,.055,.024],[0,1.13,.93,.05,.024],[0,1.0,1.08,.045,.022],[0,.955,1.21,.03,.014]],brass,[0,1,.3],metal);for(let i=0;i<3;i++)stud(m,0,1.19-.09*i,.86+.09*i,.018,'ffe2a0')
+ })
+ a.attach(0,m=>{
+  for(let i=0;i<4;i++){const z=.3-i*.19,y=1.22-i*.03;m.at(chain(T(0,y-.02,z),X(-.12)),()=>{band(m,steps(15,t=>[.27*sin(-1.15+2.3*t),-.13+.16*cos(-1.15+2.3*t),0]),.024,'4a3026',leather);m.at(T(0,.03,0),()=>m.loft([[0,.085],[.02,.088],[.06,.07],[.12,.05],[.15,.01]],12,i%2?hue(brass,old,.4):brass,metal))})}
+ })
+}
 function regalia(a,cfg,p){
  const key=a.kind
  const [coat,mane,pale,core]=p
@@ -499,6 +521,7 @@ function regalia(a,cfg,p){
    }
   })
  }
+ if(key==='tollhound')tolling(a)
  if(salt||iron||royal)scutes(a,cfg,p)
  if(key==='alpha')mask(a,core)
  if(key==='thorn'||key==='rime'||key==='orchard'||key==='spirit'){

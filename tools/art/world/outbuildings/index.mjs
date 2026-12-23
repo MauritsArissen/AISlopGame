@@ -7,8 +7,9 @@ import {faith} from './faith.mjs'
 import {folk} from './folk.mjs'
 import {ruins} from './ruins.mjs'
 import {lairs} from './lairs.mjs'
+import {tolling} from './tolling.mjs'
 
-const shapes={...farm,...harbour,...craft,...faith,...folk,...ruins,...lairs}
+const shapes={...farm,...harbour,...craft,...faith,...folk,...ruins,...lairs,...tolling}
 export function outbuilding({kind,town,w,d}){
  const m=new Mesh()
  shapes[kind](m,local(town),{w,d})

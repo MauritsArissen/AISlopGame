@@ -14,7 +14,7 @@ use super::{
 use crate::{
     actors::{Display, Look, pose::*},
     content::Rules,
-    game::Game,
+    game::{Game, clock::HOUR},
     terrain::Terrain,
 };
 use glam::{Mat4, Vec3, Vec3Swizzles, vec3};
@@ -29,6 +29,8 @@ pub struct World {
     herd: Vec<(usize, crate::actors::Moment)>,
     arm: f32,
     last_time: f32,
+    // Seconds since the last frame, or none after a warp.
+    step: f32,
 }
 // Fade only actors between the orbit camera and its subject. Sampling the
 // sight line at the actor's chest keeps both boots and head in one silhouette.
@@ -56,6 +58,52 @@ fn foreground(eye: Vec3, forward: glam::Vec4, base: Vec3, size: f32, wide: bool)
     Some((intervene * 0.91).max(close * smooth(0.06, 0.83, margin)))
 }
 
+// Bells that fall out of the dark, and bells that roll through a row of
+// their own. Both are where the realm says they are.
+fn bells(r: &Renderer, b: &mut Batch, g: &Game, t: &Terrain) {
+    use crate::net::replication::Peril;
+    let now = g.realm_seconds();
+    let mesh = r.library.id("vault/bell");
+    for h in &g.snapshot.me.hazards {
+        let (at, y, turn) = match h.kind {
+            Peril::Blast if h.title == "Falling bell" => {
+                let floor = t.sample(h.at(), true);
+                let top = t.vault.ceiling(h.at()).unwrap_or(floor + 9.) - 2.6;
+                let fall = (1. - h.left(now) / 0.62).clamp(0., 1.);
+                let sway = (g.time * 7. + h.id as f32).sin() * 0.16 * (1. - fall);
+                let grow = smooth(0., 0.5, h.share(now) * 3.);
+                (
+                    h.at(),
+                    top + (floor - top) * fall * fall,
+                    rx(sway) * scale(grow.max(0.01)),
+                )
+            }
+            Peril::Roll if h.age(now) > -1.3 => {
+                let at = h.front(now);
+                let rise = smooth(-1.3, -0.2, h.age(now));
+                let lean = ry(h.dx.atan2(h.dz)) * rx(h.age(now).max(0.) * h.speed / 1.2);
+                let side = lean * rz(std::f32::consts::FRAC_PI_2) * tr(0., -1.05, 0.);
+                (
+                    at,
+                    t.sample(at, true) + 1.2 * rise - 2.6 * (1. - rise),
+                    side,
+                )
+            }
+            _ => continue,
+        };
+        let floor = vec3(at.x, t.sample(at, true) + 0.05, at.y);
+        let root = Mat4::from_translation(vec3(at.x, y, at.y)) * turn;
+        b.add(mesh, Instance::at(root).cutaway());
+        let near = 1. - ((y - floor.y) / 9.).clamp(0., 1.);
+        let (u, v) = (Vec3::X * 1.9, Vec3::Z * 1.9);
+        b.dynamic.quad(
+            [floor - u - v, floor + u - v, floor + u + v, floor - u + v],
+            [0.25 + 0.6 * near, 0., 0.],
+            -5.,
+        );
+    }
+}
+
 impl World {
     pub fn new(g: &Gpu, r: &mut Renderer, t: &Terrain, rules: &Rules) -> Self {
         Self {
@@ -67,11 +115,13 @@ impl World {
             herd: Vec::new(),
             arm: 0.,
             last_time: 0.,
+            step: 0.,
         }
     }
     fn camera(&mut self, target: &Target, g: &Game, r: &Rules, t: &Terrain) -> Camera {
         let dt = (g.time - self.last_time).clamp(0., 0.15);
         self.last_time = g.time;
+        self.step = dt;
         // The character and camera consume the very same predicted transform.
         let (floor, lift) = g
             .actors
@@ -116,18 +166,29 @@ impl World {
             self.arm + (dist - self.arm) * (1. - (-dt * 16.).exp())
         };
         let eye = focus + dir * self.arm;
-        let time = g.realm_seconds().rem_euclid(super::sky::DAY as f64) as f32;
+        let time = g.clock.noon() as f32;
         let (climate, indoors) = self.weather.advance(t, focus.xz(), interior != 0, dt);
         let quality = g.options.quality;
-        let sky = Sky::over(Moment {
-            time,
-            climate: &climate,
-            indoors,
-            horizon: HORIZON[quality],
-            wind: 1.,
-        });
+        let buried = t.vault.contains(g.driver.pos);
+        let sky = if buried {
+            let (air, floor) = self.weather.descend(t, g.driver.pos, dt);
+            Sky::below(HORIZON[quality], &air, floor)
+        } else {
+            Sky::over(Moment {
+                time,
+                climate: &climate,
+                indoors,
+                horizon: HORIZON[quality],
+                wind: 1.,
+            })
+        };
         let mut camera = Camera::new(target.size(), eye, focus, 0.944, g.time, sky);
-        camera.outdoors(&DETAIL[quality], darkness(time), &climate, r.water);
+        if buried {
+            camera.underground(&DETAIL[quality]);
+            return camera;
+        }
+        let night = darkness(time).max(climate.dusk());
+        camera.outdoors(&DETAIL[quality], night, &climate, r.water);
         if interior != 0 {
             let room = r.rooms[interior - 1];
             let middle = glam::vec2(room.x, room.z);
@@ -259,18 +320,23 @@ impl World {
             g.driver.pos,
             t.sample(g.driver.pos, true) + g.driver.visible_lift(t),
         );
-        self.terrain.add(
-            gpu,
-            &mut r.library,
-            t,
-            b,
-            &cam,
-            g.options.quality,
-            rules.water,
-            &g.snapshot.depleted,
-            g.realm_seconds().rem_euclid(Game::HOUR * 12.) as f32,
-            active_room,
-        );
+        let buried = cam.buried();
+        if buried {
+            self.terrain.descend(b, t.vault.shut(), self.step);
+        } else {
+            self.terrain.add(
+                gpu,
+                &mut r.library,
+                t,
+                b,
+                &cam,
+                g.options.quality,
+                rules.water,
+                &g.snapshot.depleted,
+                g.clock.noon(),
+                active_room,
+            );
+        }
         let eye = Frustum::new(cam.vp);
         // Off screen, someone still matters while their shadow is in view.
         let suns: Vec<_> = cam.slices().iter().map(|&m| Frustum::new(m)).collect();
@@ -289,7 +355,7 @@ impl World {
             }
             let pose = crate::actors::graze(
                 seconds.rem_euclid(86400.) as f32,
-                seconds.rem_euclid(Game::HOUR) as f32,
+                g.clock.noon().rem_euclid(HOUR) as f32,
                 i % 2 == 1,
             );
             let slot = r.library.skeleton(b, "horse", &pose);
@@ -310,6 +376,9 @@ impl World {
         }
         self.livestock(r, rules, t, &cam, &eye, &shaded);
         let b = &mut self.batch;
+        if buried {
+            bells(r, b, g, t);
+        }
         for a in g.actors.all.values() {
             let Some(look) = &a.look else { continue };
             let p = a.location();
@@ -378,7 +447,11 @@ impl World {
             let root = Mat4::from_translation(p) * yaw * scale(size);
             // Settle creatures onto their flanks about their centre of mass,
             // keeping both the body and its loot marker at the kill position.
-            let root = if look.beast(rules) {
+            // A warden goes down in its own way. Its pose does all of it.
+            let warden = crate::game::WARDENS.contains(&look.kind.as_str());
+            let root = if warden {
+                root
+            } else if look.beast(rules) {
                 let (pivot, rest) = match rules.skin(&look.kind) {
                     "crab" | "hermit" | "fiddler" => (0.45, 0.28),
                     "couture" | "moth" | "lanternfly" => (1.32, 0.23),
@@ -440,14 +513,28 @@ impl World {
             } else {
                 Display::Armed
             };
+            let mut body = Instance::at(root).foreground(fade);
+            if warden {
+                body.tint[3] = a.motion.act.glow(a.motion.t);
+            }
             look.add(
                 &r.library,
                 b,
-                Instance::at(root).foreground(fade),
+                body,
                 &pose,
                 if a.impact > 0. { 0. } else { a.flash },
                 display,
             );
+            if away < 34. {
+                super::effects::wake(b, &cam, t, rules, a, look, root);
+            }
+            if a.id == g.snapshot.me.id && !stowed && look.gear.contains_key("weapon") {
+                let resource = &rules.classes[g.snapshot.me.c].resource;
+                if g.snapshot.me.charge >= resource.max {
+                    let tint = resource.tint.light();
+                    super::effects::brim(b, &cam, t, look, tint, root * pose[20]);
+                }
+            }
             let support = if a.lift > 0. {
                 t.support_below(a.pos, a.y, p.y)
             } else {

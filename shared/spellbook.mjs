@@ -101,8 +101,8 @@ export const startingBar=()=>['s:0','s:1',...Array(barSlots-2).fill('')]
 // One entry per ability in the game. Its position travels in every effect
 // packet and selects the performance, light and sound on the client.
 export const arsenal=kits.flatMap((kit,c)=>Object.entries(kit.abilities).map(([key,{name,icon,show,cast=0,channel=0}])=>{
- const [act,form,tint,flight,sound]=show.split(' ')
- return {key,c,name,...picture(icon),act,form,tint,flight:Number(flight),sound,slow:cast>0||channel>0}
+ const [act,form,tint,flight,sound,pose]=show.split(' ')
+ return {key,c,name,...picture(icon),act,form,tint,flight:Number(flight),sound,pose,slow:cast>0||channel>0}
 }))
 const numbers=new Map(arsenal.map((a,k)=>[a.key,k]))
 export const kOf=key=>numbers.get(key)

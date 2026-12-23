@@ -129,20 +129,32 @@ enum ClockPart {
 }
 
 impl ClockPart {
-    // One day on the realm lasts 1200 seconds. Zero is high noon.
-    fn turn(self, seconds: f32) -> Mat4 {
-        use std::f32::consts::TAU;
-        let hour = crate::game::Game::HOUR as f32;
+    // Seconds since high noon in Greenwich. The hands show the real time and
+    // the bell counts the hour before it comes to rest.
+    fn turn(self, noon: f64) -> Mat4 {
+        use crate::game::clock::{HOUR, STROKE, strokes};
+        use std::f64::consts::TAU;
+        let hour = noon.rem_euclid(HOUR);
         match self {
-            Self::Hour => Mat4::from_rotation_z(-seconds * TAU / (12. * hour)),
-            Self::Minute => Mat4::from_rotation_z(-seconds.rem_euclid(hour) * TAU / hour),
+            Self::Hour => {
+                Mat4::from_rotation_z((-noon.rem_euclid(12. * HOUR) * TAU / (12. * HOUR)) as f32)
+            }
+            Self::Minute => Mat4::from_rotation_z((-hour * TAU / HOUR) as f32),
             Self::Bell => {
-                let t = seconds.rem_euclid(hour);
-                let strike = (1. - t * 0.095).max(0.).powi(2);
-                Mat4::from_rotation_x((t * TAU * 0.49).sin() * strike * 0.28)
+                let last = hour - f64::from(strokes(noon)) * STROKE;
+                let swing = (1. - last.max(0.) * 0.095).max(0.).powi(2);
+                Mat4::from_rotation_x(((hour * TAU / STROKE).sin() * swing * 0.28) as f32)
             }
         }
     }
+}
+
+struct Portcullis {
+    gate: usize,
+    mesh: MeshId,
+    inst: Instance,
+    /// One when it stands on the floor, zero while it hangs in its slot.
+    down: f32,
 }
 
 pub struct Landscape {
@@ -155,6 +167,9 @@ pub struct Landscape {
     grass: [MeshId; 2],
     rooms: Vec<crate::content::Room>,
     rotors: Vec<(MeshId, Mat4, f32)>,
+    /// The halls of the vault. Nobody can see them from the world above.
+    halls: Vec<(MeshId, Instance)>,
+    portcullises: Vec<Portcullis>,
     carillon: Vec<(MeshId, Mat4, ClockPart)>,
 }
 // Only materialize grass inside the current camera neighbourhood.
@@ -207,10 +222,10 @@ fn meadow(
             continue;
         }
         let flower = random()
-            > if matches!(cell.zone(), 6 | 12 | 14 | 15) {
-                0.69
-            } else {
-                0.86
+            > match cell.zone() {
+                6 | 12 | 14 | 15 => 0.69,
+                ground::YARD => 1.,
+                _ => 0.86,
             };
         let id = cover_ids[flower as usize];
         let tint = match cell.zone() {
@@ -226,6 +241,7 @@ fn meadow(
             14 => [1.13, 0.93, 0.80],
             15 => [0.48, 0.88, 1.27],
             16 => [1.33, 0.82, 0.45],
+            ground::YARD => [0.50, 0.51, 0.62],
             _ => [0.86, 0.93, 0.93],
         };
         let (sin, cos) = (random() * std::f32::consts::PI).sin_cos();
@@ -298,6 +314,7 @@ impl Landscape {
                 14 => [1.12, 0.85, 0.81],
                 15 => [0.71, 0.9, 1.04],
                 16 => [1.2, 0.92, 0.74],
+                ground::YARD => [0.63, 0.52, 0.55],
                 _ if a.pine => [0.89, 1., 1.06],
                 _ if warm => [1.32, 0.68, 0.45],
                 _ if a.variant == 0 => [1.08, 0.96, 0.79],
@@ -339,6 +356,8 @@ impl Landscape {
             });
         }
         let mut rotors = vec![];
+        let mut halls = vec![];
+        let mut portcullises = vec![];
         let mut carillon = vec![];
         for a in &r.buildings {
             let p = vec2(a.x, a.z);
@@ -351,10 +370,31 @@ impl Landscape {
                 14 => [1.17, 1.11, 1.08],
                 15 => [0.98, 1.05, 1.02],
                 16 => [1.21, 1.22, 1.23],
+                ground::YARD => [0.80, 0.84, 0.97],
                 _ => [1.; 3],
             };
             // Eaves and window boxes can extend past a house's wall collider.
             let inst = model(p, a.y, a.yaw, a.scale.unwrap_or(1.)).shade(tint);
+            match a.kind.as_str() {
+                "vault" | "vaulting" => {
+                    halls.push((id, inst));
+                    continue;
+                }
+                "relic" => {
+                    halls.push((id, inst.cutaway()));
+                    continue;
+                }
+                "portcullis" => {
+                    portcullises.push(Portcullis {
+                        gate: a.gate,
+                        mesh: id,
+                        inst,
+                        down: 0.,
+                    });
+                    continue;
+                }
+                _ => (),
+            }
             // Roof volumes already retract the camera, and the active room
             // lifts its whole upper storey. Never dissolve a walkable surface.
             let inst = if matches!(a.kind.as_str(), "upper" | "floor" | "bridge" | "quay") {
@@ -443,8 +483,30 @@ impl Landscape {
             grass: [lib.id("grass/0"), lib.id("grass/1")],
             views: HORIZON.map(view_offsets),
             rooms: r.rooms.clone(),
+            halls,
+            portcullises,
             rotors,
             carillon,
+        }
+    }
+
+    /// The vault, with the portcullises of this party's own copy. They drop
+    /// at once and take their time to be winched up again.
+    pub fn descend(&mut self, b: &mut Batch, shut: u32, dt: f32) {
+        for (mesh, inst) in &self.halls {
+            b.add(*mesh, *inst);
+        }
+        for p in &mut self.portcullises {
+            let goal = (shut >> p.gate & 1) as f32;
+            let rate = if goal > p.down { 3.6 } else { 0.42 };
+            p.down = if dt <= 0. || dt >= 0.15 {
+                goal
+            } else {
+                p.down + (goal - p.down).clamp(-rate * dt, rate * dt)
+            };
+            let mut inst = p.inst;
+            inst.world.w_axis.y += 5.2 * (1. - p.down * p.down);
+            b.add(p.mesh, inst);
         }
     }
 
@@ -459,7 +521,7 @@ impl Landscape {
         quality: usize,
         water: f32,
         depleted: &BTreeSet<usize>,
-        realm_time: f32,
+        noon: f64,
         active_room: usize,
     ) {
         let eye = c.eye.xz();
@@ -568,7 +630,7 @@ impl Landscape {
         }
         for &(mesh, mat, part) in &self.carillon {
             if mat.w_axis.xz().distance(eye) < sight + 18. {
-                b.add(mesh, Instance::at(mat * part.turn(realm_time)).cutaway());
+                b.add(mesh, Instance::at(mat * part.turn(noon)).cutaway());
             }
         }
         for &(mesh, mat, spin) in &self.rotors {

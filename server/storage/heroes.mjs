@@ -1,5 +1,6 @@
 import {appearance,readAppearance} from '../../shared/appearance.mjs'
 import {Accounts} from './accounts.mjs'
+import {Staff} from './staff.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdirSync} from 'node:fs'
 import {dirname} from 'node:path'
@@ -14,8 +15,9 @@ export class HeroStore{
  constructor(file){
   if(file!==':memory:')mkdirSync(dirname(file),{recursive:true})
   const db=this.db=new DatabaseSync(file)
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS heroes(name TEXT PRIMARY KEY COLLATE NOCASE, secret TEXT NOT NULL, state TEXT NOT NULL, updated INTEGER NOT NULL)')
+  db.exec('PRAGMA busy_timeout=4000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS heroes(name TEXT PRIMARY KEY COLLATE NOCASE, secret TEXT NOT NULL, state TEXT NOT NULL, updated INTEGER NOT NULL)')
   this.accounts=new Accounts(db)
+  this.staff=new Staff(db)
   this.owner=db.prepare('SELECT username FROM ownership WHERE name=?')
   this.claim=db.prepare('INSERT INTO ownership(name,username) VALUES(?,?)')
   this.list=db.prepare('SELECT h.state FROM heroes h INNER JOIN ownership o ON h.name=o.name WHERE o.username=? ORDER BY h.updated DESC')
@@ -29,6 +31,8 @@ export class HeroStore{
    return {name,c,style,level,gear,spec:spec===1?1:0,appearance:readAppearance(look)||appearance(c,style)}
   })
  }
+ // A hero nobody is playing, as last saved.
+ saved(name){return modernize(JSON.parse(this.get.get(name).state))}
  // Called only for a server-authenticated account. An unclaimed legacy
  // character can be imported once with its previous private return key.
  owned(username,m){

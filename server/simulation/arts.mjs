@@ -81,7 +81,7 @@ export class Use{
 // Damage over time belongs to one hero and one ability. Renewing it never
 // loses the tick already on its way.
 export function afflict(r,p,a,{key,k,time,mult,after}){
- if(!a.hp)return
+ if(!a.hp||a.returning)return
  const old=a.hexes.find(h=>h.p===p&&h.key===key)
  if(old){old.left=time;old.mult=Math.max(mult,old.mult);return old}
  const hex={p,key,k,left:time,next:1,mult,after}

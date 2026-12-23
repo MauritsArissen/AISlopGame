@@ -1,5 +1,5 @@
-import {npcs,landmarks,dist,lineOfSight,height} from '../../shared/world.mjs'
-import {quests,available,ready,gift,items,canSearch,searches} from '../../shared/content.mjs'
+import {npcs,dist,lineOfSight,height} from '../../shared/world.mjs'
+import {quests,available,ready,gift,items,canSearch,searches,site as siteOf} from '../../shared/content.mjs'
 import {aboard} from '../../shared/world/bellhaven/quay.mjs'
 import {xp} from './character.mjs'
 import {add} from './inventory.mjs'
@@ -35,7 +35,7 @@ export function questCommand(p,{t,id,npc:who}){
   return
  }
  if(t==='visit'){
-  const site=landmarks.find(v=>v.id===id)
+  const site=siteOf(id)
   if(site?.overlook&&Math.abs(height(p.x,p.z)-height(site.x,site.z))>.9)return p.fail('Take the stairs to the lookout.')
   if(!close(p,site))return p.fail('Move closer and keep the site in sight.')
   if(id==='passage'&&!aboard(p.x,p.z))return p.fail('Step over the gangplank and read the ticket beside the mast.')

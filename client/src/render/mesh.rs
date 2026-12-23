@@ -115,6 +115,8 @@ pub enum Class {
 #[derive(Clone)]
 pub struct Mesh {
     pub(super) class: Class,
+    /// The vaulting of a cellar never shades the hall below it.
+    pub(super) aloft: bool,
     pub(super) bounds: super::visibility::Bounds,
     pub vertices: Buffer,
     pub indices: Buffer,
@@ -127,6 +129,7 @@ impl Mesh {
         let leafy = v.chunks_exact(4 * STRIDE).any(|row| kind(row) >= 16.);
         Self {
             class: if leafy { Class::Foliage } else { Class::Solid },
+            aloft: name.starts_with("vaulting/"),
             bounds: super::visibility::Bounds::from_vertices(v),
             vertices: g.buffer(name, BufferUsages::VERTEX, &pack(v)),
             indices: g.buffer(name, BufferUsages::INDEX, i),
@@ -139,6 +142,7 @@ impl Mesh {
         let size = (v.len() * PACKED) as u64;
         Self {
             class: Class::Ground,
+            aloft: false,
             bounds: super::visibility::Bounds::from_vertices(bytes),
             vertices: g.data_buffer("Ground cache", BufferUsages::VERTEX, size),
             n: (indices.size() / 2) as u32,

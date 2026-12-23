@@ -1,6 +1,9 @@
 // The list of everything in the art pack. export.mjs runs it on several
 // threads at once. All of them walk the same list and build whatever they
 // claim first, so the pack never depends on how many took part.
+import * as tollgrave from '../../shared/world/tollgrave.mjs'
+import {door,yard} from '../../shared/world/lychgate.mjs'
+import {vaultPieces,smallBell} from './world/vault.mjs'
 import {distant} from './render/distance.mjs'
 import {readFileSync,writeFileSync,readdirSync,mkdirSync} from 'node:fs'
 import {join,resolve,dirname} from 'node:path'
@@ -14,6 +17,7 @@ import {bodyBind} from './models/people/body.mjs'
 import {costume,equipment} from './models/hero.mjs'
 import {wildlife} from './models/wild/index.mjs'
 import {breeds,flock} from '../../shared/world/livestock.mjs'
+import {neutral} from '../../shared/world/tempers.mjs'
 import {companion} from './models/company.mjs'
 import {horseBind} from './models/destrier.mjs'
 import {charger,pasture} from './models/stable.mjs'
@@ -284,6 +288,8 @@ function interior(room){
   instance('furnishing/'+key,'furnishing',a.x,a.z,y+.022,(q+a.turn)*Math.PI/2,()=>furnishing(a.name,town),{room:id})
  }
 }
+vaultPieces(instance)
+mesh('vault/bell',smallBell)
 for(const spec of world.buildings){
  const [kind,x,z,q,w,d,roof]=spec
  if(kind==='belfry'){
@@ -320,7 +326,8 @@ for(const share of await others)for(const [id,item] of share)built.set(id,item)
 const pivots=Object.fromEntries(animals.map(id=>[id,built.get('pivots/'+id).value]))
 const {CLASSES,VERSION,slots,colors,qualities,levelCap,xpFor}=rules
 const {items,trades,recipes,quests,objective}=content
-const {water,trees,rocks,blocks,zones,npcs,landmarks,nodes,spawns,beasts,roads}=world
+const {water,trees,rocks,blocks,npcs,landmarks,nodes,spawns,beasts,roads}=world
+const zones=[...world.zones,yard.zone]
 for(const q of Object.values(quests))q.labels=q.objectives.map(objective)
 // Map pins sit at an actual spawn, even if a ridge displaced the whole camp.
 let firstSpawn=0
@@ -355,7 +362,18 @@ const data={
   const pitch=stairs?t.rise/t.run:0
   return {x,z,w,d,y:t.base+t.rise*(stairs?.5:1),dx:pitch*t.dx,dz:pitch*t.dz}
  }),
- venues:world.rooms.map(r=>r.title||''),arrival:[world.start.x,world.start.z],bounds:world.bounds,regions:world.regions,bridges:world.bridges,grades:world.grades,water,deep_water:world.deepWater,buildings,rooms:world.rooms.map(({id,x,z,w,d,door,axis,ceiling})=>({id,x,z,w,d,door,axis,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,zones,roads,rigs,pivots,
+ venues:world.rooms.map(r=>r.title||''),arrival:[world.start.x,world.start.z],bounds:world.bounds,regions:world.regions,bridges:world.bridges,grades:[...world.grades,yard.grade],water,deep_water:world.deepWater,buildings,rooms:world.rooms.map(({id,x,z,w,d,door,axis,ceiling})=>({id,x,z,w,d,door,axis,ceiling:world.ground(x,z)+ceiling})),blocks,trees,rocks,npcs,landmarks,nodes,spawns,beasts,neutral:[...neutral],zones,roads,rigs,pivots,
+ // The plan of the vault, in metres of the world.
+ vault:(({vault,spaces,gates,openings,arrival,exit,residents,watch,inscriptions})=>({
+  x:vault.x,z:vault.z,w:vault.w,d:vault.d,zone:vault.index,name:vault.name,level:vault.level,party:vault.party,door:[door.x,door.z],
+  arrival:[arrival.x,arrival.z],exit:[exit.x,exit.z],
+  spaces:spaces.map(({id,name='',shape,h,from,to,top,spring,reach,lair=''})=>({id,name,lair,top,spring,reach,floor:[h].flat(),
+   run:from?[...from,...to].map((n,i)=>n+(i%2?vault.z:vault.x)):[],shape:shape.map(([u,v])=>[vault.x+u,vault.z+v])})),
+  gates:gates.map(({id,x,z,w,d})=>({id,x,z,w,d})),
+  openings:openings.map(({u,v,r,top,floor,foot:[a,b]})=>({from:[vault.x+u,top,vault.z+v],to:[vault.x+a,floor,vault.z+b],r})),
+  wardens:residents.map(({type,x,z})=>({type,x,z})),packs:watch.map(({type,x,z})=>({type,x,z})),
+  inscriptions:inscriptions.map(({id,name,x,z})=>({id,name,x,z}))
+ }))(tollgrave),
  walkers:world.walkers.map(({stops,pace,...n})=>n),
  camps,couriers:world.couriers.map(({stops,...n})=>({...n,stops:stops.filter(([, ,wait])=>wait>=7).map(([x,z])=>[x,z])})),
  skins:world.skins||{},waystones:world.waystones.map(s=>({...s,region:world.zone(s.x,s.z)})),buffs:rules.buffs||{}

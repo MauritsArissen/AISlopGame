@@ -9,6 +9,7 @@ use glam::{Vec2, Vec3, vec2, vec3};
 use std::collections::HashMap;
 pub mod roofs;
 pub mod trails;
+pub mod vault;
 pub const MAX_GRADE: f32 = 0.94;
 
 #[repr(C)]
@@ -62,6 +63,7 @@ pub struct Terrain {
     pub deep_water: f32,
     pub cells: Vec<Cell>,
     pub trails: trails::Chart,
+    pub vault: vault::Vault,
     bridges: Vec<Bridge>,
     platforms: Vec<Platform>,
     rooms: Vec<Room>,
@@ -103,6 +105,7 @@ impl Terrain {
             rooms: r.rooms.clone(),
             covers: roofs::Covers::new(&r.roofs),
             trails: trails::Chart::load(a, r.bounds)?,
+            vault: vault::Vault::new(r.vault.clone()),
             grid,
             cells: bytes
                 .as_chunks::<6>()
@@ -203,6 +206,7 @@ impl Terrain {
             let y = y0 + (y1 - y0) * k;
             if self.sample(p, true) > y - 0.06
                 || self.blocked(p, 0., y - 0.03)
+                || self.vault.barred(p, 0.05)
                 || self.roof_blocks(p, y, 0)
             {
                 return false;
@@ -242,6 +246,7 @@ impl Terrain {
     }
     pub fn blocks_camera(&self, p: Vec2, at_y: f32, interior: usize) -> bool {
         self.roof_blocks(p, at_y, interior)
+            || self.vault.blocks_camera(p, at_y)
             || self.bucket(p).iter().any(|o| {
                 !o.cutaway
                     && (interior == 0 || o.room != interior)
@@ -265,6 +270,10 @@ impl Terrain {
     }
     fn advance(&self, p: &mut Vec2, to: Vec2, feet: &mut f32) {
         if *p == to || self.blocked(to, 0.37, *feet + 0.015) {
+            return;
+        }
+        // Somebody caught below a falling portcullis can still step out.
+        if self.vault.barred(to, 0.37) && !self.vault.barred(*p, 0.37) {
             return;
         }
         let base = self.sample(*p, true);
@@ -330,6 +339,7 @@ impl Terrain {
             rooms: Vec::new(),
             covers: Default::default(),
             trails: Default::default(),
+            vault: Default::default(),
             cells: vec![bytemuck::Zeroable::zeroed(); 49 * 49],
             grid: HashMap::new(),
         }
@@ -497,5 +507,81 @@ mod tests {
                 assert!(p.distance(at) > b.half_width);
             }
         }
+    }
+
+    #[test]
+    fn the_vault_is_one_way_down_with_gates_and_a_stone_ceiling() {
+        let a = Assets::bundled().unwrap();
+        let r = Rules::read(&a).unwrap();
+        let t = Terrain::load(&a, &r).unwrap();
+        let v = &t.vault;
+        assert!(v.contains(v.arrival) && v.contains(v.exit) && !v.contains(v.door));
+        // From the stair, through the chandlery, the foundry and the garth,
+        // along the rope walk to the bell.
+        let route = [
+            [0., 89.],
+            [0., 81.],
+            [0., 27.],
+            [0., 16.],
+            [-8., 8.],
+            [-17., 6.],
+            [-30., 6.],
+            [-52., 6.],
+            [-52., -16.],
+            [-52., -26.],
+            [-44., -40.],
+            [-34., -48.],
+            [-24., -48.],
+            [12., -48.],
+            [12., -66.],
+            [12., -80.],
+        ]
+        .map(|p| vec2(v.x, v.z) + Vec2::from(p));
+        let walk = || {
+            let mut p = v.arrival;
+            for goal in route {
+                for _ in 0..600 {
+                    let d = goal - p;
+                    if d.length() < 0.2 {
+                        break;
+                    }
+                    t.step(&mut p, d.clamp_length_max(0.25), f32::NEG_INFINITY);
+                }
+                if p.distance(goal) > 0.3 {
+                    return Err(p);
+                }
+                // Hero, camera and vaulting, from the floor up.
+                let floor = t.sample(p, true);
+                let top = v.ceiling(p).expect("open to the sky");
+                assert!(top > floor + 3.4, "Low ceiling at {p}");
+                assert!(!v.blocks_camera(p, floor + 1.7), "No view at {p}");
+                assert!(v.blocks_camera(p, top + 0.2), "Camera in the stone");
+            }
+            Ok(p)
+        };
+        assert_eq!(
+            walk().map(|p| v.hall(p).unwrap().lair.clone()),
+            Ok("unrung".into())
+        );
+        for gate in &v.gates {
+            v.close(1 << gate.id);
+            let [a, b] = gate.ends();
+            let across = (b - a).perp().normalize() * 1.6;
+            let at = vec2(gate.x, gate.z);
+            assert!(v.barred(at, 0.), "Gate {}", gate.id);
+            assert!(!t.sight(at - across, 0., at + across));
+            assert!(walk().is_err(), "Gate {} can be walked around", gate.id);
+            v.close(0);
+            assert!(t.sight(at - across, 0., at + across));
+        }
+        for n in v.wardens.iter().chain(&v.packs) {
+            let p = vec2(n.x, n.z);
+            assert!(v.hall(p).is_some(), "{} is in the rock", n.kind);
+            let mut q = p;
+            t.step(&mut q, Vec2::X * 0.2, f32::NEG_INFINITY);
+            assert!(q != p, "{} is stuck", n.kind);
+        }
+        let wild = vec2(v.x - v.w * 0.49, v.z - v.d * 0.49);
+        assert!(v.blocks_camera(wild, t.sample(wild, true) + 1.7));
     }
 }

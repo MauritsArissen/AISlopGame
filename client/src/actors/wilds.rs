@@ -30,7 +30,12 @@ pub fn pace(family: u32) -> f32 {
     }
 }
 pub(super) fn distance(m: Motion) -> f32 {
-    m.pace.max(1.0) * (1. - 0.437 * m.slow)
+    m.pace.max(1.0) * (1. - 0.437 * m.slow) * (1. + m.haste)
+}
+/// One foot of an animal on the move. In a chase it reaches as far as ever
+/// but spends a smaller part of a longer stride on the ground.
+pub(super) fn pad(m: Motion, phase: f32, share: f32, duty: f32) -> (f32, f32) {
+    stride(phase, share * distance(m), duty / (1. + m.haste))
 }
 type Points = [Vec3; JOINTS];
 fn at(p: Vec3) -> Mat4 {
@@ -458,7 +463,7 @@ fn quadruped(b: &mut Pose, p: &Points, m: Motion, f: u32, strike: f32) {
         let fore = i < 2;
         let side = if i % 2 == 0 { -1. } else { 1. };
         let offset = [0., 0.5, 0.5, 0.][i] - if fore { 0. } else { 0.173 * m.slow };
-        let (reach, lift) = stride(gait + offset * TAU, distance(m), 0.294 + 0.192 * m.slow);
+        let (reach, lift) = pad(m, gait + offset * TAU, 1., 0.294 + 0.192 * m.slow);
         let start = link(b, p, 0, j).w_axis.truncate();
         let hock = p[j + 1] - p[j];
         let ankle = p[j + 2] - p[j + 1];
@@ -562,7 +567,7 @@ fn crustacean(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
         for n in 0..4 {
             let at = 8 + 2 * (n + 4 * i);
             let phase = wave + n as f32 * 1.553 + i as f32 * PI;
-            let (z, y) = stride(phase, 0.5 * distance(m), 0.453 + 0.077 * m.slow);
+            let (z, y) = pad(m, phase, 0.5, 0.453 + 0.077 * m.slow);
             let hip = link(b, p, 0, at).w_axis.truncate();
             let toe = claw_tip(side, n);
             let floor = m.hooves[if n < 2 { i + 2 } else { i }];
@@ -711,7 +716,7 @@ fn fowl(b: &mut Pose, p: &Points, m: Motion) {
             * ry(-side * 0.3 * open);
         let j = 2 + 3 * i;
         let start = link(b, p, 0, j).w_axis.truncate();
-        let (reach, lift) = stride(m.phase + i as f32 * PI, distance(m) * 0.72, 0.42);
+        let (reach, lift) = pad(m, m.phase + i as f32 * PI, 0.72, 0.42);
         let goal = p[j + 2] + vec3(0., m.hooves[i] + 0.11 * s * lift, s * reach);
         let [hip, knee] = limb::solve(
             p[j + 1] - p[j],
@@ -737,7 +742,7 @@ fn plant_bird(
 ) {
     let j = 4 + 2 * i;
     let foot = 23 + i;
-    let (reach, lift) = stride(m.phase + i as f32 * PI, distance(m), contact);
+    let (reach, lift) = pad(m, m.phase + i as f32 * PI, 1., contact);
     let start = link(b, p, 0, j).w_axis.truncate();
     let height = raise * (1. - 0.41 * m.slow) * m.speed * lift;
     let goal = p[foot] + vec3(0., height + m.hooves[i], m.speed * reach + advance);
@@ -812,7 +817,7 @@ fn scarab(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
         // Alternating tripods support the shell while the other feet
         // travel in a single arc, releasing the leading claws first.
         let phase = step + if [0, 3, 4].contains(&j) { 0. } else { PI };
-        let (reach, lift) = stride(phase, distance(m), 0.395 + 0.117 * m.slow);
+        let (reach, lift) = pad(m, phase, 1., 0.395 + 0.117 * m.slow);
         let start = link(b, p, 0, k).w_axis.truncate();
         let floor = (m.hooves[j % 2] * (6 - 3 * (j / 2)) as f32
             + m.hooves[j % 2 + 2] * (3 * (j / 2)) as f32)
@@ -883,7 +888,7 @@ fn spider(b: &mut Pose, p: &Points, m: Motion, strike: f32) {
         for n in 0..4 {
             let j = 2 + 2 * (n + 4 * i);
             let phase = step + if (n + i) % 2 == 0 { 0. } else { PI };
-            let (z, y) = stride(phase, 0.5 * distance(m), 0.47 + 0.07 * m.slow);
+            let (z, y) = pad(m, phase, 0.5, 0.47 + 0.07 * m.slow);
             let start = link(b, p, 0, j).w_axis.truncate();
             let floor = m.hooves[if n < 2 { i } else { i + 2 }];
             let toe = p[21 + n + 4 * i];
@@ -988,6 +993,11 @@ mod tests {
                     };
                     for motion in [
                         Motion { speed: 1., ..base },
+                        Motion {
+                            speed: 1.,
+                            haste: 0.85 * (1. - slow),
+                            ..base
+                        },
                         Motion { cast: t, ..base },
                         Motion { windup: t, ..base },
                     ] {

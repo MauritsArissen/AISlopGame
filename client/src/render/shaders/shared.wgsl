@@ -12,8 +12,8 @@ struct Lamp {
 struct Sky {
     light: vec4f, // direction to the sun or the moon that casts shadows
     key: vec4f, // its colour, and the depth of the cloud shadows
-    fill: vec4f, // light from the open sky
-    bounce: vec4f, // light returned by the ground
+    fill: vec4f, // light from the open sky, and how wet a cellar floor is
+    bounce: vec4f, // light returned by the ground, and the dust below it
     zenith: vec4f,
     horizon: vec4f, // and the strength of the northern lights
     glow: vec4f, // colour around a low sun, and how far it spreads
@@ -66,6 +66,8 @@ fn linear(c:vec3f)->vec3f{
     let x=max(c,vec3f(0.));
     return x*(x*(x*.305306011+.682171111)+.012522878);
 }
+// Deep below the ground: no sky, no sea, only lamps and what they shine on.
+fn buried()->bool{return scene.levels.x< -900.;}
 fn luma(c:vec3f)->f32{return dot(c,vec3f(.2126,.7152,.0722));}
 fn sq(x:f32)->f32{return x*x;}
 fn hash(p:vec2f)->f32{
@@ -160,6 +162,10 @@ fn inside(pos:vec3f)->f32{
 fn unevenness(p:vec2f)->f32{
     return clamp(.48+.24*sin(p.x*.4+p.y*.24)+.24*cos(p.y*.7-p.x*.15),0.,1.);
 }
+// How deep in the dead yard of the lych gate this is. Straw and veil meet
+// nowhere else.
+fn ashen(biome:vec4f)->f32{return smoothstep(.05,.8,min(max(-biome.y,0.),max(-biome.w,0.)));}
+fn cinder(c:vec3f,ash:f32)->vec3f{return mix(c,dot(c,vec3f(.35,.5,.15))*vec3f(.66,.68,.79)+c*.12,ash*.82);}
 fn meadow_tone(meadow:vec3f,moss:vec3f,dirt:vec3f,p:vec2f,patches:vec4f,biome:vec4f)->vec3f{
     let noise=unevenness(p);
     let plain=mix(meadow,moss,clamp(noise*.5+patches.z*.55-.08,0.,1.))*vec3f(.83,.96,1.10);
@@ -174,6 +180,10 @@ fn meadow_tone(meadow:vec3f,moss:vec3f,dirt:vec3f,p:vec2f,patches:vec4f,biome:ve
     let grove=mix(meadow*vec3f(.59,.83,1.14),moss*vec3f(.56,.83,1.12),noise)+vec3f(.024,.043,.049)+veil*vec3f(.116,.011,.158);
     c=mix(c,orchard,max(biome.z,0.));
     c=mix(c,grove,max(biome.y,0.));
+    // Ash is the grass of a yard where nothing has flowered for two hundred
+    // years, over soil that was turned too often.
+    let straw=dot(meadow,vec3f(.35,.5,.15));
+    c=mix(c,mix(straw*vec3f(.72,.75,.80),dirt*vec3f(.56,.55,.62),.16+.42*noise),ashen(biome)*.95);
     // Linear light deepens every hue. Rest the greens a little.
     return mix(vec3f(dot(c,vec3f(.3,.55,.15))),c,.83)*vec3f(1.05,.98,.93);
 }

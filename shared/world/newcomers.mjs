@@ -122,3 +122,8 @@ worker('vineyard','winepress',-1.5,1.2,'must','Vittoria Must','Vintner',1,
  'The best year was the one with the hailstorm. We drank the windows, too.',['rubytart','potion'],.2)
 worker('lumbercamp','logdeck',1.9,1.3,'sten','Big Sten','Forester',3,
  'I ask each tree before I start. So far they have all said nothing, and I take that as a yes.',['oaklog','board'],-.2)
+// A small camp in front of a very old door.
+worker('lychgate','lychgate',3.5,-8.7,'sabeth','Sabeth Crane','Lychwarden',1,
+ 'My family keeps the lamps at this door. Nobody ever told us what happens when one goes out.',[],-.42)
+worker('lychgate','lychgate',4.7,-2.5,'corbin','Corbin Tull','Gravedigger',0,
+ 'Two coffins for today. The third one is a spare. How tall did you say you were?',['potion','focus','feast'],-.75)

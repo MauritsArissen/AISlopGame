@@ -41,6 +41,14 @@ New creatures start from a builder that already closes the skin and paints the j
 
 The subdivision and weight authoring code lives in [cage.mjs](../../tools/art/render/cage.mjs). See [body.mjs](../../tools/art/models/people/body.mjs) and [destrier.mjs](../../tools/art/models/destrier.mjs) for full character and horse surfaces. [weights.mjs](../../tools/art/render/weights.mjs) blends painted influences through the volume at limb sockets. Keep the two sides separate below the pelvis. Taper the sampling radius before a knuckle, eye, ear tip, shoe or other detail that must move independently.
 
+## Modelling in clay
+
+Some bodies don't have the clean loops of an animal: running wax, cast bronze, a coat full of roots. Model those in [clay.mjs](../../tools/art/render/clay.mjs). Eggs, ropes, plates and turned profiles melt into one another, `carve` takes material away, and `skin` lays one closed surface of even patches over the whole lump. It returns how open and how sharp each point is, so the paint can put dirt in the hollows and wear on the edges. Give every lump the joint it follows, and a softness where two meet.
+
+[wardens/kit.mjs](../../tools/art/models/wild/wardens/kit.mjs) adds hands, straps, trickles of wax and flames. Draw a thin band or a wire as a true ring with `hoop` or `line`, because patches make its edge ragged. Tell a belt which parts it goes around, or it will also embrace an arm that hangs next to it. [crypt.mjs](../../tools/art/world/crypt.mjs) uses the same clay for the statues, bones and wax in the halls of Tollgrave.
+
+Look at `boss-tallow-front`, `-side` and `-back` in the gallery, at `boss-tallow-walk-2` for a stride, at `boss-tallow-toll-60` for the wind-up of an attack and at `boss-tallow-fall-80` for the end of him. The same goes for `sexton` and `unrung`. The `hall-*` scenes show the halls without anybody in them.
+
 ## Checking movement
 
 Run `node --test tests/art.test.mjs` to validate the topology, bone indices and continuity of the closed surfaces. Use `cargo test --locked -p everchime -- actors::` to exercise the native animation code including foot tracks, stirrups, grips and wrist angles.

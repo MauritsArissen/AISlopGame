@@ -46,6 +46,10 @@ export class Accounts{
   this.sessions.set(token,{username,until:Date.now()+12*3600_000})
   return {username,token}
  }
+ // A banned player cannot come back with the token of an open game.
+ forget(username){
+  for(const [token,s] of this.sessions)if(s.username.toLowerCase()===username.toLowerCase())this.sessions.delete(token)
+ }
  async authenticate(m,address){
   if(this.closed)return busy
   if(m.t==='resume'){

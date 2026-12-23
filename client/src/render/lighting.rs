@@ -9,7 +9,7 @@ use crate::{
     terrain::Terrain,
 };
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec3, Vec3Swizzles, Vec4, vec2, vec4};
+use glam::{Vec3, Vec3Swizzles, Vec4, vec2, vec3, vec4};
 
 const LIMIT: usize = 24;
 // Tones are painted in display space. Lamps shine in linear light.
@@ -68,13 +68,16 @@ impl Lighting {
         let focus = camera.eye.truncate() + camera.forward.truncate() * camera.forward.w;
         let night = camera.params[1];
         let active = t.interior(focus.xz(), focus.y);
+        // A dark hall is seen from end to end by its own lamps alone.
+        let sight = if camera.buried() { 46f32 } else { 26. };
         self.candidates.clear();
         let mut offer = |point: Vec3, tint: Vec3, radius: f32, room: Option<&Room>| {
             let d = focus.distance_squared(point);
-            if d > 26. * 26. {
+            if d > sight * sight {
                 return;
             }
-            let weight = 1. - smooth(14. * 14., 26. * 26., d);
+            let near = sight * 0.54;
+            let weight = 1. - smooth(near * near, sight * sight, d);
             let priority = tint.max_element() * weight * radius / (7. + d);
             if priority <= 0.0001 {
                 return;
@@ -92,9 +95,18 @@ impl Lighting {
                 },
             ));
         };
+        if camera.buried() {
+            // Eyes get used to the dark. Whoever you play stays readable, and
+            // so does the floor a step ahead.
+            let at = g.driver.pos;
+            let feet = t.sample(at, true) + g.driver.lift;
+            let back = (camera.eye.truncate().xz() - at).normalize_or_zero() * 2.8;
+            let over = vec3(at.x + back.x, feet + 3.2, at.y + back.y);
+            offer(over, vec3(0.40, 0.40, 0.45), 11., None);
+        }
         for l in &r.lights {
             let p = Vec3::from(l.pos);
-            if p.distance_squared(focus) > 26. * 26. {
+            if p.distance_squared(focus) > sight * sight {
                 continue;
             }
             let room = l.room.checked_sub(1).map(|id| &r.rooms[id]);
@@ -120,6 +132,39 @@ impl Lighting {
                 offer(pos, tone, reach, room_at(pos))
             }
         }
+        // Whatever burns or rings on the floor of the vault lights it up.
+        let now = g.realm_seconds();
+        for h in &g.snapshot.me.hazards {
+            use crate::net::replication::Peril;
+            let (tone, reach) = match h.kind {
+                Peril::Pool if h.age(now) > -0.4 => (vec3(1., 0.46, 0.12) * 0.62, h.radius * 2.4),
+                Peril::Blast => (vec3(1., 0.22, 0.08) * 0.42 * h.share(now), h.radius * 1.7),
+                Peril::Arms => (vec3(0.24, 0.55, 1.) * 0.9, 13.),
+                Peril::Ring => (vec3(0.24, 0.55, 1.) * 0.7, 9.),
+                _ => continue,
+            };
+            let at = t.point(g.middle(h)) + Vec3::Y * 0.9;
+            offer(
+                at,
+                tone * (h.left(now) * 2.).min(1.),
+                reach.clamp(3., 14.),
+                None,
+            );
+        }
+        // The wardens bring a light of their own, as bright as they burn.
+        for a in g.actors.all.values() {
+            let kind = a.look.as_ref().map_or("", |l| l.kind.as_str());
+            let (tone, high, ahead) = match kind {
+                "tallow" => (vec3(1., 0.55, 0.22) * 0.5, 2.0, 3.),
+                "sexton" => (vec3(0.90, 0.95, 0.66) * 0.72, 2.3, 2.6),
+                "unrung" => (vec3(0.42, 0.66, 1.) * 0.55, 3., 3.),
+                _ => continue,
+            };
+            let way = vec3(a.angle.sin(), 0., a.angle.cos());
+            let at = a.location() + Vec3::Y * high * (1. - 0.6 * a.fall) + way * ahead;
+            let burn = a.motion.act.glow(a.motion.t).min(2.2);
+            offer(at, tone * 0.85 * burn, 8.5, None);
+        }
         for f in &g.snapshot.fields {
             let left = f.until - g.snapshot.time - g.elapsed;
             if left <= 0. {
@@ -135,6 +180,10 @@ impl Lighting {
                 (f.radius * 1.37).clamp(2.8, 6.51),
                 room_at(position),
             )
+        }
+        // The first of them is no flame, so it lights no dust in the air.
+        if let Some((_, own)) = self.candidates.first_mut().filter(|_| camera.buried()) {
+            own.axis.w = -1.;
         }
         let max = match g.options.quality {
             0 => 6,

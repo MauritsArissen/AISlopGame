@@ -6,12 +6,22 @@ use crate::content::Rig;
 use glam::{Mat4, Vec3, vec3};
 use std::f32::consts::TAU;
 
-pub const STRIDE: f32 = 3.04;
+pub const STRIDE: f32 = 3.24;
+/// The share of a running stride each foot spends on the ground.
+const CONTACT: f32 = 0.25;
 pub const WALK_STRIDE: f32 = 1.38;
+/// Strides per second of a running animal before it starts to leap.
+const BRISK: f32 = 2.5;
 
 // Movement speed sets which gait to use. Distance, rather than a timer or
 // a held key, controls contact phase. Pushing against a wall comes to rest.
 impl Motion {
+    /// Nothing runs by paddling faster and faster. Beyond a certain rate the
+    /// feet of an animal spend less time down and its strides get longer.
+    pub fn leap(&self, velocity: f32) -> f32 {
+        let natural = self.pace.max(1.) * self.span.max(0.48);
+        (velocity / natural / BRISK - 1.).clamp(0., 0.85)
+    }
     pub fn advance(&mut self, delta: f32, dt: f32, moving: bool, animal: bool) {
         if dt <= 0. {
             return;
@@ -42,6 +52,7 @@ impl Motion {
             animal::RIDE_STRIDE + (animal::TROT_STRIDE - animal::RIDE_STRIDE) * self.slow
         } else if animal {
             if self.pace > 0. {
+                self.haste += (self.leap(velocity) * activity - self.haste) * blend;
                 super::wilds::distance(*self) * self.span.max(0.48)
             } else {
                 STRIDE * self.span.max(0.82)
@@ -64,8 +75,8 @@ pub fn pelvis(m: Motion, model: &Rig, build: &Build, weight: f32, bob: f32) -> M
     let jog = m.speed * (1. - smooth(0., 0.13, m.jump));
     let compression = (m.phase * 2. - 1.65).cos();
     let walk = -0.039 - 0.031 * (2. * m.phase - 0.25).cos();
-    let rise = ((-0.061 - 0.045 * compression) * (1. - m.slow) + walk * m.slow) * jog;
-    let lean = 0.029 * (m.phase + 0.4).cos() * (1. - m.slow) - 0.042 * m.phase.sin() * m.slow;
+    let rise = ((-0.03 - 0.02 * compression) * (1. - m.slow) + walk * m.slow) * jog;
+    let lean = 0.007 * (m.phase + 0.4).cos() * (1. - m.slow) - 0.022 * m.phase.sin() * m.slow;
     let sway = (-0.017 * weight) * (1. - jog) + lean * jog;
     // The sculpted leg measures 0.853 m from hip to ankle.
     let height = 1.022 + 0.853 * (build.leg - 1.);
@@ -76,8 +87,8 @@ fn track(phase: f32) -> Vec3 {
     let k = (phase / TAU).rem_euclid(1.);
     let start = 0.36;
     // Components are ankle fore/aft, clearance and foot rotation.
-    if k < 0.266 {
-        let toe = smooth(0.15, 0.266, k);
+    if k < CONTACT {
+        let toe = smooth(0.14, CONTACT, k);
         let heel = 1. - smooth(0., 0.09, k);
         return vec3(
             start - STRIDE * k,
@@ -88,8 +99,8 @@ fn track(phase: f32) -> Vec3 {
     // Cubic Hermite segments match the ground velocity on both sides.
     let knots = [
         (
-            0.266,
-            vec3(start - STRIDE * 0.266, 0.095, 0.43),
+            CONTACT,
+            vec3(start - STRIDE * CONTACT, 0.095, 0.43),
             vec3(-STRIDE, 0., 0.),
         ),
         (0.44, vec3(-0.608, 0.359, 1.09), vec3(0., 0.7, 1.38)),
@@ -152,6 +163,8 @@ pub struct Leg {
     pub ready: f32,
     pub landing: f32,
     pub caster: bool,
+    /// How far a blow sets the feet apart, the left one ahead.
+    pub step: f32,
     /// Where a resident off duty puts this foot, its pitch, its turn and
     /// how much of that applies.
     pub ease: (Vec3, f32, f32, f32),
@@ -176,7 +189,8 @@ impl Leg {
             -side * (0.086 + 0.114 * self.ready),
         );
         let (foot, heel, toes, calm) = self.ease;
-        let rest = rest.lerp(foot + Vec3::Y * (0.132 + m.ground[i] / s), calm);
+        let rest = rest.lerp(foot + Vec3::Y * (0.132 + m.ground[i] / s), calm)
+            + Vec3::Z * (side * self.step * if side * self.step > 0. { 0.62 } else { 0.5 });
         let stride = vec3(side * 0.128, 0.132 + run.y + m.ground[i] / s, run.x / s);
         let ankle = rest.lerp(stride, self.travel);
         let tucked = if i == 0 {
@@ -245,7 +259,7 @@ mod tests {
     use super::*;
     #[test]
     fn planted_track_and_loop_are_continuous() {
-        for k in [0., 0.09, 0.15, 0.266, 0.44, 0.65, 0.89, 1.] {
+        for k in [0., 0.09, 0.14, CONTACT, 0.44, 0.65, 0.89, 1.] {
             assert!(track(k * TAU - 0.0001).distance(track(k * TAU + 0.0001)) < 0.001);
         }
         assert!(((track(0.).x - track(0.2 * TAU).x) - STRIDE * 0.2).abs() < 0.00001);

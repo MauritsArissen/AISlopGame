@@ -1,4 +1,9 @@
-use super::{controller::Panel, hud::Hud, skin::*, units::arrow};
+use super::{
+    controller::Panel,
+    hud::Hud,
+    skin::*,
+    units::{arrow, regard_tone},
+};
 use crate::{
     content::{Quest, Rules},
     game::{Game, actors::Role},
@@ -8,6 +13,7 @@ use egui::epaint::Vertex;
 use std::f32::consts::TAU;
 
 mod bellhaven;
+mod tollgrave;
 
 fn local(g: &Game, center: Pos2, p: glam::Vec2, scale: f32) -> Pos2 {
     let d = p - g.driver.pos;
@@ -66,7 +72,7 @@ fn trail_dots(
 }
 impl Hud {
     pub fn update_trail(&mut self, g: &Game, r: &Rules, t: &Terrain) {
-        let goal = if g.options.show_trail {
+        let goal = if g.options.show_trail && !t.vault.contains(g.driver.pos) {
             g.view
                 .pin
                 .or_else(|| g.tracked(r).and_then(|q| g.goals(r, q).into_iter().next()))
@@ -94,14 +100,28 @@ impl Hud {
             .districts
             .iter()
             .find(|(_, x, z, r, _)| g.driver.pos.distance_squared(glam::vec2(*x, *z)) < r * r);
-        let location = bellhaven::venue(ui.rules, t.room(g.driver.pos))
+        let below = t.vault.contains(g.driver.pos);
+        let hall = t.vault.hall(g.driver.pos).filter(|_| below);
+        let location = hall
+            .map(|s| s.name.as_str())
+            .or_else(|| bellhaven::venue(ui.rules, t.room(g.driver.pos)))
             .or_else(|| bellhaven::neighborhood(g.driver.pos))
             .unwrap_or_else(|| district.map_or(z.0.as_str(), |d| d.0.as_str()));
-        ui.title(title.center(), CENTER, location, 20., GOLD);
+        ui.title(
+            title.center(),
+            CENTER,
+            location,
+            if location.len() > 20 { 17. } else { 20. },
+            GOLD,
+        );
         for (r, c) in [(9., SHADE), (7., BRASS), (5., RIM), (3., SHADE)] {
             ui.p().circle_filled(p, radius + r, c);
         }
-        radar(ui, g, p, radius);
+        if below {
+            tollgrave::radar(ui, g, p, radius);
+        } else {
+            radar(ui, g, p, radius);
+        }
         let color = if g.view.pin.is_some() { AQUA } else { GOLD };
         trail_dots(
             ui,
@@ -150,7 +170,7 @@ impl Hud {
                 }
                 Role::Player => (3.7, AQUA),
                 Role::Resource(_) => (2.5, PALE),
-                Role::Foe => (2.8, RED),
+                Role::Foe => (2.8, regard_tone(g.regard(a, ui.rules))),
                 Role::Waystone => (4.5, AQUA),
                 _ => continue,
             };
@@ -182,6 +202,17 @@ impl Hud {
         let north = p - v(0., radius + 3.);
         ui.p().circle(north, 11., SHADE, (1., GOLD));
         ui.title(north, CENTER, "N", 13., PALE);
+        let dial = center(x, 260., 62., 22.);
+        ui.p().rect_filled(dial, 9., Color::from_black_alpha(205));
+        ui.p()
+            .rect_stroke(dial, 9., (1., GOLD), egui::StrokeKind::Inside);
+        ui.label(dial.center(), CENTER, g.clock.face(), 14., PALE);
+        ui.hint(
+            dial,
+            "Greenwich Mean Time",
+            "The sun over the realm keeps the real hour. High noon is at 12:00 GMT.",
+            GOLD,
+        );
         let status = center(x, 284., 215., 23.);
         ui.p().rect_filled(status, 9., Color::from_black_alpha(150));
         ui.label(
@@ -278,6 +309,9 @@ impl Hud {
         }
     }
     pub fn map(&mut self, ui: &mut Ink, g: &mut Game) {
+        if ui.rules.vault.contains(g.driver.pos) {
+            return self.cellar(ui, g);
+        }
         let world = ui.rules.bounds;
         let ratio = world.span().x / world.span().y;
         let width = (ui.screen.width() - 94.)

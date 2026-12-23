@@ -1,4 +1,5 @@
 import {chart,arcs,width,depth,bounds,clamp,lineSegments,distance2} from './geography.mjs'
+import {vault,inVault} from './tollgrave.mjs'
 
 // Curves run clockwise. Long beaches, deep sounds and narrow headlands
 // should be legible from a whole-continent chart. Short breaks in these
@@ -88,6 +89,7 @@ export function climate(x,z){
 }
 
 export function zone(x,z){
+ if(inVault(x,z))return vault.index
  const biome=climate(x,z)
  const u=(x-bounds.west)*.4,v=(z-bounds.north)*.4
  if(biome===4)return 16

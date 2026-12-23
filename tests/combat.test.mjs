@@ -1,4 +1,4 @@
-import {fixture} from './fixture.mjs'
+import {fixture,field} from './fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {attach,serialize} from '../server/simulation/character.mjs'
@@ -17,7 +17,7 @@ function fight(c,level=18){
 }
 test('telegraphed hits can be dodged, legendary rescue only fires once, death has a timer',()=>{
  const {p,tick,enemy,send}=fight(0,6)
- enemy.next=0;enemy.cd=20;tick(.1)
+ enemy.next=0;enemy.cd=20;enemy.threat.set(p.id,1);tick(.1)
  assert(enemy.cast&&enemy.cast.left>1)
  const hp=p.hp;p.z+=8.5;tick(enemy.cast.left+.1);assert(!enemy.cast);assert.equal(p.hp,hp)
  p.gear.charm='voice';p.refresh()
@@ -29,8 +29,9 @@ test('telegraphed hits can be dodged, legendary rescue only fires once, death ha
  assert.equal(p.z,13)
 })
 test('no kill credit for a bystander who only pulled aggro and respawn clears control effects',()=>{
- const {add,mob,tick,send}=fixture()
- const bystander=add(),fighter=add('Scout',3),a=mob('guard')
+ const {add,mob,tick,send,place}=fixture()
+ const bystander=add(),fighter=add('Scout',3),a=mob('guard',field.x,field.z)
+ place(bystander,{x:field.x+3,z:field.z});place(fighter,{x:field.x+16,z:field.z})
  tick(.05);assert.equal(a.victim,bystander.id)
  a.hp=1;send(fighter,'cast',{slot:0,target:a.id})
  assert.equal(bystander.kills,0);assert.equal(fighter.kills,1)

@@ -1,4 +1,5 @@
 import {chart,point} from './geography.mjs'
+import {vault} from './tollgrave.mjs'
 
 // A town, a pass or a ruin is an anchor. NPCs, paving, battlefields and
 // individual buildings are laid out in metres around those anchors.
@@ -65,7 +66,9 @@ export const sites={
  dolmen:{x:-3331,z:-572,h:8,r:11},hollowoak:{x:-1229,z:-244,h:7.8,r:15},lumbercamp:{x:-1037,z:193,h:9.1,r:15},
  regentshrine:{x:-679,z:-749,h:3.6,r:16},pyramid:{x:237,z:-716,h:7.9,r:25},buriedtitan:{x:-44,z:-862,h:8.9,r:15},
  bonefield:{x:243,z:-1121,h:6.8,r:18},ashenroost:{x:27,z:-1619,h:6.3,r:21},frozenspire:{x:-1641,z:-1385,h:17.9,r:16},
- frostgate:{x:-3237,z:-1349,h:16.1,r:14}
+ frostgate:{x:-3237,z:-1349,h:16.1,r:14},
+ // The door to Tollgrave, at the foot of the cliff below the Broken Choir.
+ lychgate:{x:67,z:-173,h:8.6,r:11}
 }
 export const anchors={...sites,...towns}
 export function local(id,x=0,z=0){
@@ -101,9 +104,10 @@ export const districts=[
  ['Lantern Strand',...chart(1634,737),134,5],['Tidecross Coast',...chart(1387,881),165,5],
  ['Veilgrove',...chart(893,800),223,7],['The Brass Downs',...chart(266,846),236,10],
  ['Rosemarch',...chart(456,559),285,11],['Morrowwood',...chart(1089,614),252,12],
- ['Sunspun Expanse',...chart(1482,240),288,14],['The White Reach',...chart(460,141),250,11]
+ ['Sunspun Expanse',...chart(1482,240),288,14],['The White Reach',...chart(460,141),250,11],
+ [vault.name,vault.x,vault.z,0,3]
 ]
 const colours=['#e6c982','#9ddd69','#ff9947','#a9d05d','#c7abff','#79d9ff','#ebc354','#f99364',
- '#b3d6fd','#f29577','#f9d27f','#5de3cf','#a9acfa','#f7b19c','#f3a694','#53e1b4','#ffb960','#c2eeff']
+ '#b3d6fd','#f29577','#f9d27f','#5de3cf','#a9acfa','#f7b19c','#f3a694','#53e1b4','#ffb960','#c2eeff','#d9b27c']
 export const zones=districts.map(([name,x,z],i)=>[name,x,z,colours[i]])
-export const grades=['Sanctuary','3–4','4–6','1–2','5–8','1–3','3–5','6–8','8–10','8–11','5–7','5–10','7–10','10–12','11–14','6–16','14–18','11–16']
+export const grades=['Sanctuary','3–4','4–6','1–2','5–8','1–3','3–5','6–8','8–10','8–11','5–7','5–10','7–10','10–12','11–14','6–16','14–18','11–16','5–8']

@@ -5,7 +5,7 @@ import {blockedPath} from '../../shared/world/footprints.mjs'
 import {solid,walkable,inside,lineOfSight,dist} from '../../shared/world.mjs'
 
 const grid=.8, offsets=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
-function clear(a,x,z,planning=false){
+export function clear(a,x,z,planning=false){
  if(!inside(x,z)||blockedPath(a,x,z,.36))return false
  if(planning&&solid(x,z,.399))return false
  const dx=x-a.x,dz=z-a.z,n=Math.ceil(Math.hypot(dx,dz)/.20)
@@ -95,7 +95,8 @@ export function approach(a,to,step,now,reach=1.35){
 export function chase(a,to,step,now){
  const previous={x:a.x,z:a.z}
  if(!approach(a,to,step,now,(a.reach||1.9)-.15))return false
- const trail=a.trail??=[a.home]
+ // An empty trail is one that was walked back to its very end.
+ const trail=a.trail=a.trail?.length?a.trail:[a.anchor||a.home]
  const last=trail.at(-1)
  if(dist(a,last)>4.8||!clear(a,last.x,last.z))trail.push(previous)
  else if(trail.length>1){
@@ -107,7 +108,7 @@ export function chase(a,to,step,now){
 
 export function homeward(a,step,now){
  const trail=a.trail
- if(!trail?.length)return approach(a,a.home,step,now,0)
+ if(!trail?.length)return approach(a,a.anchor||a.home,step,now,0)
  const turn=trail.at(-1)
  if(!blockedPath(a,turn.x,turn.z,.36)){
   stride(a,turn,step,true)
@@ -116,11 +117,5 @@ export function homeward(a,step,now){
  return true
 }
 
-// Idle creatures wait at banks and walls. They keep an open path home.
-export function wander(a,to,step){
- const d=dist(a,to)
- if(!d)return false
- const t=Math.min(1,step/d)
- if(!clear(a.home,a.x+(to.x-a.x)*t,a.z+(to.z-a.z)*t))return false
- return stride(a,to,step)
-}
+// One step in a straight line, or none at all if something is in the way.
+export const stroll=(a,to,step)=>stride(a,to,step)

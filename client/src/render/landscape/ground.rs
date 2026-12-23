@@ -5,6 +5,8 @@ use super::{Gpu, Library, Mesh, MeshId, TILE, Terrain};
 use glam::{IVec2, Vec4, vec3};
 use std::collections::BTreeMap;
 type Vertex = [f32; 14];
+/// The dead ground around the lych gate. See shared/world/lychgate.mjs.
+pub(in crate::render) const YARD: usize = 19;
 
 #[derive(Default)]
 struct Grid {
@@ -161,6 +163,12 @@ impl Pigment {
                         6 => tone.z -= k,
                         7 | 2 => tone.w += k,
                         4 => tone.w -= k,
+                        // Nowhere else do both of these meet. The shader
+                        // reads them together as ash.
+                        YARD => {
+                            tone.y -= k;
+                            tone.w -= k;
+                        }
                         _ => {}
                     }
                     if c.zone() == 12 {

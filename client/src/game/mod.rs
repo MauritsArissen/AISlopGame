@@ -1,15 +1,21 @@
 pub mod actions;
 pub mod actors;
 pub mod chat;
+pub mod clock;
 mod company;
+mod cues;
 mod effect;
 pub mod journal;
 pub mod movement;
+pub mod perils;
 mod playback;
+pub mod regard;
+pub mod staff;
 
 use self::{
     actors::{Actor, Actors, Role},
     movement::{Controls, Driver},
+    regard::Regard,
 };
 use crate::{
     content::Rules,
@@ -19,6 +25,7 @@ use crate::{
     },
     terrain::Terrain,
 };
+pub use cues::WARDENS;
 use glam::{Vec2, vec2};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -64,6 +71,8 @@ pub struct Effect {
     pub from: Vec2,
     pub to: Vec2,
     origin: Option<glam::Vec3>,
+    /// The way a blade was going when it landed. Zero without a blade.
+    pub edge: glam::Vec3,
     pub delay: f32,
     /// Phase of the gesture when this effect began.
     held: f32,
@@ -91,6 +100,7 @@ pub struct Game {
     resuming: bool,
     next_ping: f32,
     pub time: f32,
+    pub clock: clock::Clock,
     pub elapsed: f32,
     pub snapshot: Snapshot,
     pub actors: Actors,
@@ -106,6 +116,11 @@ pub struct Game {
     pub pickups: Vec<(String, u32, f32)>,
     pub toast: Option<(String, String, f32)>,
     pub invitation: Option<(String, String, f32)>,
+    /// Only a game master has this.
+    pub staff: Option<staff::Staff>,
+    pub dossier: Option<staff::Dossier>,
+    /// Why the realm sent this hero away.
+    farewell: String,
     pub bubbles: Vec<(String, String, f32)>,
     pub effects: Vec<Effect>,
     pub sound: Vec<String>,
@@ -133,6 +148,7 @@ impl Game {
             resuming: false,
             next_ping: 0.,
             time: 0.,
+            clock: Default::default(),
             elapsed: 0.,
             snapshot: Snapshot::default(),
             actors: Actors::default(),
@@ -148,6 +164,9 @@ impl Game {
             pickups: Vec::new(),
             toast: None,
             invitation: None,
+            staff: None,
+            dossier: None,
+            farewell: String::new(),
             bubbles: vec![],
             effects: vec![],
             sound: vec![],
@@ -223,7 +242,10 @@ impl Game {
                     return Ok(());
                 }
                 self.online = true;
-                self.error.clear();
+                if let Some(utc) = m["utc"].as_f64() {
+                    self.clock.set(utc)
+                }
+                self.error = std::mem::take(&mut self.farewell);
                 self.population = n(&m["online"]) as u32;
                 if !self.token.is_empty() {
                     self.busy = true;
@@ -262,6 +284,21 @@ impl Game {
                 self.next_ping = 0.;
                 self.elapsed = 0.;
                 self.invitation = None;
+                self.dossier = None;
+                self.staff = serde_json::from_value(m["staff"].clone()).ok();
+                if self.staff.is_some() {
+                    self.log(
+                        "quest",
+                        "You are a game master here. Type / for your commands.",
+                    )
+                }
+            }
+            "dossier" => self.dossier = Some(serde_json::from_value(m)?),
+            "removed" => {
+                self.farewell = s(&m["reason"]).into();
+                self.token.clear();
+                self.last_hero.clear();
+                self.mode = Mode::Login;
             }
             "state" | "delta" => {
                 let inventory = (!self.snapshot.me.id.is_empty()
@@ -270,6 +307,8 @@ impl Game {
                 let journal = (!self.snapshot.me.id.is_empty() && m["me"]["active"].is_object())
                     .then(|| self.snapshot.me.active.clone());
                 self.snapshot.apply(&m, r)?;
+                let below = self.snapshot.me.delve.as_ref();
+                t.vault.close(below.map_or(0, |d| d.gates));
                 let mut delay = 0.;
                 if let Some(before) = journal {
                     for (id, progress) in &self.snapshot.me.active {
@@ -385,6 +424,9 @@ impl Game {
                     } else {
                         "Realm offline. Reconnecting…".into()
                     };
+                    if !self.farewell.is_empty() {
+                        self.error.clone_from(&self.farewell)
+                    }
                     self.retry = self.time + 3.5;
                 }
             }
@@ -407,7 +449,7 @@ impl Game {
                 if kind != "error" {
                     self.log(kind, text)
                 }
-                if kind != "loot" {
+                if !matches!(kind, "loot" | "emote") {
                     self.notify(kind, text)
                 }
                 self.sound.push(m["sound"].as_str().unwrap_or(kind).into());
@@ -437,7 +479,8 @@ impl Game {
                             }
                             None => {
                                 a.motion.cast = 1.;
-                                a.motion.spell = 0
+                                a.motion.spell = 0;
+                                a.motion.gesture = 0
                             }
                         }
                         a.motion.bearing = aimed.then(|| delta.x.atan2(delta.y));
@@ -469,7 +512,7 @@ impl Game {
                         b.collapse = delay;
                     }
                     if kind == "hit" || kind == "hurt" {
-                        b.flash = 0.46
+                        b.flash = 0.2
                     } else if kind == "heal" {
                         b.flash = 0.12
                     }
@@ -484,6 +527,7 @@ impl Game {
                         from,
                         to,
                         origin: None,
+                        edge: glam::Vec3::ZERO,
                         delay,
                         held,
                         friendly,
@@ -579,15 +623,18 @@ impl Game {
             }
         }
     }
-    // Continue the dial between realm updates. Keep the high precision
-    // counter through the modulus, even after weeks of server uptime.
+    // Continue the realm's own count between its updates. Casts, hazards and
+    // wandering herds run on it. The sky and the clocks follow `clock`.
     pub fn realm_seconds(&self) -> f64 {
         self.snapshot.seconds + self.elapsed.clamp(0., 0.15) as f64
     }
-
-    pub const HOUR: f64 = 50.;
     pub fn notify(&mut self, kind: &str, text: &str) {
-        self.toast = Some((kind.into(), text.into(), self.time + 2.55));
+        let stay = match kind {
+            "announce" => 9.,
+            "warden" => 4.6,
+            _ => 2.55,
+        };
+        self.toast = Some((kind.into(), text.into(), self.time + stay));
     }
     pub fn selected(&self) -> Option<&Actor> {
         self.actors.all.get(self.view.target.as_ref()?)
@@ -609,7 +656,9 @@ impl Game {
         }
         self.view.target = id;
     }
-    pub fn tab(&mut self, reverse: bool) {
+    /// The next enemy. Whatever is after us or would be comes first, and
+    /// creatures that mean no harm come last.
+    pub fn tab(&mut self, reverse: bool, rules: &Rules) {
         let p = self.driver.pos;
         let mut foes: Vec<_> = self
             .actors
@@ -617,10 +666,11 @@ impl Game {
             .values()
             .filter(|a| a.role == Role::Foe && a.hp > 0. && a.pos.distance_squared(p) < 31. * 31.)
             .collect();
+        let calm = |a: &Actor| self.regard(a, rules) != Regard::Hostile;
         foes.sort_by(|a, b| {
-            a.pos
-                .distance_squared(p)
-                .total_cmp(&b.pos.distance_squared(p))
+            let near = a.pos.distance_squared(p);
+            let far = b.pos.distance_squared(p);
+            calm(a).cmp(&calm(b)).then(near.total_cmp(&far))
         });
         if reverse {
             foes.reverse()

@@ -2,6 +2,7 @@
 // The same shape goes to every observer. Bosses alternate their signature
 // with their family's attack, giving a party a chance to change formation.
 import {dist,lineOfSight,inside} from '../../shared/world.mjs'
+import {creature} from './visibility.mjs'
 import {location,hurt} from './impact.mjs'
 import {grant} from './buffs.mjs'
 
@@ -23,10 +24,17 @@ const schools={
  gill:['Harpoon cast','bleed'],deepgill:['Cold current','chill',true],brinejaw:['Undercrown tide','chill',true],
  squire:['Rusted lunge','bleed'],oarsman:['Stroke, stroke','chill'],halfgone:['Hopping mad','bleed'],
  cairn:['Rockfall','chill'],clinker:['Hot slag','bleed'],colossus:['Kneel','chill',true],
+ mourner:['Wet sleeves','chill'],wick:['Spit and hiss','bleed'],acolyte:['Hush now','silence'],verger:['Halt!','bleed'],bearer:['Mind your backs','chill',true],
+ digger:['Overtime','bleed'],votive:['Flicker','bleed'],tallow:['Drip','bleed'],sexton:['Dig','bleed'],unrung:['Hum','silence'],
  rootkin:['Root snare','chill',true],frostbark:['Root snare','chill',true],grandfather:['Deep roots','chill',true]
 }
 // The radius of a line is its half-width. Rings leave a safe inner circle.
 const signatures={
+ mourner:['Long embrace','fan','chill',5.4,1.9],
+ tollhound:['Fetch','line','bleed',1.2,1.6,true],
+ verger:['Out of the aisle','fan','bleed',7.6,2.1],
+ bearer:['Set down the coffin','ring','chill',7.4,2.1,true],
+ acolyte:['A minute of silence','volley','silence',2.2,2.1],
  ermine:['Mitten thief','line','bleed',1.17,1.71,true],
  boreal:['Ice hoof','ring','chill',6.9,1.83,true],
  brash:['Thin ice','fan','chill',6.1,1.94],
@@ -121,6 +129,16 @@ const signatures={
 }
 const pair=p=>[p.x,p.z]
 export function windup(realm,a,target){
+ // The choir below looks after its own. A blow that stuns ends the hymn.
+ if(a.type==='acolyte'){
+  const friend=realm.mobs.filter(b=>b.hp&&b.pack===a.pack&&b.hp<b.maxHp*.8).sort((x,y)=>x.hp/x.maxHp-y.hp/y.maxHp)[0]
+  if(friend)return {...location(a),left:2.5,duration:2.5,radius:0,title:'Mending hymn',mend:friend.id}
+ }
+ // A hound runs after whoever it likes.
+ if(a.type==='tollhound'){
+  const all=[...realm.players.values()].filter(p=>p.hp&&dist(a,p)<18&&lineOfSight(a,p))
+  target=all[Math.floor(Math.random()*all.length)]||target
+ }
  const signature=signatures[a.type],d=dist(a,target)
  // A ranged target outside the bell's reach draws a regular attack first.
  if(signature&&!a.followUp&&(!['ring','fan'].includes(signature[1])||d<signature[3])){
@@ -181,9 +199,14 @@ export function exposed(c,p){
 }
 
 export function resolveAttack(r,a,c){
+ if(c.mend){
+  const b=creature(r,c.mend),n=b?.hp?Math.round(Math.min(b.maxHp-b.hp,b.maxHp*.24)):0
+  if(n>0){b.hp+=n;r.fx('heal',a,b,{n})}
+  return
+ }
  for(const p of r.players.values()){
   if(!p.hp||c.jumpable&&p.lift>.76||!exposed(c,p))continue
-  if(hurt(r,a,p,a.boss?2.45:1.55)!==false&&c.debuff&&p.hp)grant(r,p,c.debuff,c.debuff==='silence'?2.4:4)
+  if(hurt(r,a,p,c.force??(a.boss?2.45:1.55))!==false&&c.debuff&&p.hp)grant(r,p,c.debuff,c.debuff==='silence'?2.4:4)
  }
  const {radius,inner,axis,fan}=c
  r.fx('slam',a,c,{radius,inner,axis,fan})

@@ -6,6 +6,7 @@ import {fixture} from './fixture.mjs'
 import {buildings,solid,steep,height,dist,spawns,bridges,lineOfSight,walkable} from '../shared/world.mjs'
 import {blockedPath} from '../shared/world/footprints.mjs'
 import {approach,chase,homeward} from '../server/simulation/navigation.mjs'
+import {homing} from '../server/simulation/combat.mjs'
 
 test('pursuit goes around trees and buildings. Disengagement is a visible return to camp',()=>{
  const shop=rooms.find(r=>r.plot==='facet')
@@ -21,7 +22,7 @@ test('pursuit goes around trees and buildings. Disengagement is a visible return
    tick(.05)
    if(a.route)detour=true
    assert(!blockedPath(prev,a.x,a.z,.36))
-   assert(dist(prev,a)<=.183)
+   assert(dist(prev,a)<=a.run*.05+.0005)
   }
   assert(detour&&p.hp<hp)
   const before={x:a.x,z:a.z}
@@ -31,7 +32,7 @@ test('pursuit goes around trees and buildings. Disengagement is a visible return
   for(let i=0;i<165&&a.returning;i++){
    const prev={x:a.x,z:a.z}
    tick(.05)
-   assert(dist(prev,a)<=.263)
+   assert(dist(prev,a)<=homing*.05+.0005)
    assert(!blockedPath(prev,a.x,a.z,.36))
   }
   assert(!a.returning);assert(dist(a,a.home)<.14)

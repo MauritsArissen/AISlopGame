@@ -27,7 +27,7 @@ const flat=(a,b,c)=>norm(cross(sub(b,a),sub(c,a)))
 
 // An adzed timber along a path. Sections swell and wander a little, sharp
 // corners are worn pale and the ends soak up damp.
-export function hewn(m,path,w,d,c,{tex=6,worn=1.34,facing,ends=true,taper=1,seed=0}={}){
+export function hewn(m,path,w,d,c,{tex=6,worn=1.34,facing,ends=true,taper=1,seed=0,fit=false}={}){
  const pts=[],s0=path[0][0]*3.1+path[0][1]*7.7+path[0][2]*5.3+seed
  for(let i=0;i<path.length-1;i++){
   const a=path[i],b=path[i+1],l=hypot(...sub(b,a)),n=path.length>3?1:max(1,min(4,round(l/1.25)))
@@ -52,7 +52,9 @@ export function hewn(m,path,w,d,c,{tex=6,worn=1.34,facing,ends=true,taper=1,seed
   const edge=i%2===0,tone=edge?worn-.13*chance(s0,i,j):.93+.12*chance(s0,i,j+5)
   const end=q=>q===0||q===last?.76:1
   const u=edge?[plank[0]+.01,plank[0]+.035]:[plank[0],plank[1]]
-  quad(m,p,flat(...p),[[u[0],rings[j].v],[u[1],rings[j].v],[u[1],rings[j+1].v],[u[0],rings[j+1].v]],
+  // Cut stone has no grain to follow: it lies on its side in the paint.
+  const l=hypot(...sub(p[1],p[0]))*.3,at=.33+.2*chance(s0,j,i)
+  quad(m,p,flat(...p),fit?[[rings[j].v*.56,at],[rings[j].v*.56,at+l],[rings[j+1].v*.56,at+l],[rings[j+1].v*.56,at]]:[[u[0],rings[j].v],[u[1],rings[j].v],[u[1],rings[j+1].v],[u[0],rings[j+1].v]],
    [dye(c,tone*end(j)),dye(c,tone*end(j)),dye(c,tone*end(j+1)),dye(c,tone*end(j+1))],tex)
  }
  if(ends)for(const j of [0,last]){
@@ -69,12 +71,19 @@ export function brace(m,a,b,w,d,c,bow=.12,o){
 }
 
 // One dressed stone standing proud of the plane z, rounded off by weather.
-export function stone(m,x0,x1,y0,y1,z,proud,c,seed=0,tex=4){
+export function stone(m,x0,x1,y0,y1,z,proud,c,seed=0,tex=4,fit=false){
  const r=k=>chance(x0*3.7+seed,y0*5.1,k)-.5
  const w=x1-x0,h=y1-y0,b=min(.075,h*.2,w*.2),f=z+proud*(1+.34*r(1)),j=min(w,h)*.075
  const base=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([x,y])=>[x,y,z-.03])
  const face=[[x0+b,y0+b],[x1-b,y0+b],[x1-b,y1-b],[x0+b,y1-b]].map(([x,y],i)=>[x+r(2+i)*j,y+r(6+i)*j,f+r(10+i)*proud*.26])
- const tone=.87+.29*chance(x0*9.1+seed,y0*2.3),[u0,v0,u1,v1]=blocks[floor(chance(y0*7+seed,x0*3)*3)]
+ const tone=.87+.29*chance(x0*9.1+seed,y0*2.3)
+ let [u0,v0,u1,v1]=blocks[floor(chance(y0*7+seed,x0*3)*3)]
+ // A tall or a long stone takes only as much of the painted block as its own
+ // shape allows, or the brushwork stretches into a grain like wood.
+ if(fit){
+  const du=u1-u0,dv=v1-v0,k=w/h/(du/dv)
+  if(k<1){u0+=du*(1-k)*chance(x0,seed,3);u1=u0+du*k}else{v0+=dv*(1-1/k)*chance(y0,seed,4);v1=v0+dv/k}
+ }
  const turn=chance(x0,y1,seed)>.5,ua=turn?u1:u0,ub=turn?u0:u1
  const n=norm([r(20)*.22,.1+r(21)*.2,1])
  const col=dye(c,tone)

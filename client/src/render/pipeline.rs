@@ -592,6 +592,9 @@ impl Renderer {
             let least = camera.texels[k] * 1.6;
             for &id in &b.used {
                 let mesh = &self.library.meshes[id];
+                if mesh.aloft {
+                    continue;
+                }
                 let first = self.list.len() as u32;
                 self.list.extend(b.groups[id].iter().filter(|inst| {
                     let placed = mesh.bounds.placed(inst);
@@ -740,12 +743,13 @@ impl Renderer {
         let none = &self.slots.none;
         self.screen(&mut encoder, &film.reach, &p.reach, none, samples);
         self.step(&mut encoder, &film.thin, &p.thin);
+        let buried = camera.buried();
         for (steps, pipes) in [(&film.contact, &p.occlusion), (&film.shafts, &p.shafts)] {
             for (step, pipe) in steps.iter().flatten().zip(pipes) {
                 self.step(&mut encoder, step, pipe);
             }
         }
-        for (step, pipe) in film.clouds.iter().zip(&p.clouds) {
+        for (step, pipe) in film.clouds.iter().zip(&p.clouds).filter(|_| !buried) {
             self.step(&mut encoder, step, pipe);
         }
         {
@@ -774,12 +778,14 @@ impl Renderer {
                 pass.set_bind_group(2, &film.veil, &[]);
                 pass.draw(0..3, 0..1);
             }
-            pass.set_pipeline(&p.sky);
-            pass.set_bind_group(2, &film.sky, &[]);
-            pass.draw(0..3, 0..1);
-            pass.set_pipeline(&p.water);
-            pass.set_bind_group(2, &film.water, &[]);
-            pass.draw(0..6, 0..1);
+            if !buried {
+                pass.set_pipeline(&p.sky);
+                pass.set_bind_group(2, &film.sky, &[]);
+                pass.draw(0..3, 0..1);
+                pass.set_pipeline(&p.water);
+                pass.set_bind_group(2, &film.water, &[]);
+                pass.draw(0..6, 0..1);
+            }
             self.effects(&mut pass);
         }
         let lit = &film.lit;

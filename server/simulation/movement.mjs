@@ -92,6 +92,13 @@ export function simulate(p,dt){
   p.jump=Math.max(.07,p.jump-dt)
  }
 }
+// Set a hero down somewhere else. Nothing they were doing comes along.
+export function relocate(p,{x,z,angle=p.angle,lift=0}){
+ Object.assign(p,{x,z,angle,gather:null,casting:null,mounted:false,anchor:null,pet:null})
+ delete p.buffs.borrowed
+ teleport(p)
+ p.lift=lift
+}
 export function teleport(p){
  p.stride=0
  p.warp++;p.dx=p.dz=p.moveTime=0

@@ -1,4 +1,4 @@
-import {teleport} from './movement.mjs'
+import {relocate} from './movement.mjs'
 import {dist,waystones,lineOfSight,solid} from '../../shared/world.mjs'
 
 const stones=new Map(waystones.map(a=>[a.id,a]))
@@ -24,10 +24,8 @@ export function waystone(realm,p,m){
   const x=next.x+1.93*Math.sin(angle),z=next.z+1.93*Math.cos(angle)
   if(!solid(x,z,.72)&&lineOfSight(next,{x,z})){
    realm.fx('home',p,p)
-   Object.assign(p,{x,z,angle,dx:0,dz:0,moveTime:0,pet:null,jump:0,mounted:false,gather:null,waypoint:18})
-   p.anchor=null
-   delete p.buffs.borrowed
-   teleport(p)
+   relocate(p,{x,z,angle})
+   p.waypoint=18
    realm.fx('home',p,p)
    p.tell('Arrived in '+next.name+'.','quest')
    return

@@ -79,9 +79,81 @@ pub struct Parcel {
     pub items: Bag,
     pub finds: Vec<String>,
 }
+/// How a danger on the floor of the vault moves and whom it hurts.
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Peril {
+    Pool,
+    Ring,
+    Arms,
+    Roll,
+    Blast,
+    Share,
+    Spread,
+    Mound,
+    Tether,
+}
+#[derive(Deserialize, Clone, Copy, Debug)]
+#[serde(untagged)]
+pub enum Reach {
+    Span([f32; 2]),
+    Far(f32),
+}
+impl Default for Reach {
+    fn default() -> Self {
+        Self::Far(0.)
+    }
+}
+/// A shape with a clock. Times are seconds of the realm.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Hazard {
+    pub id: u32,
+    pub kind: Peril,
+    pub x: f32,
+    pub z: f32,
+    pub radius: f32,
+    pub from: f64,
+    pub until: f64,
+    #[serde(default)]
+    pub speed: f32,
+    #[serde(default)]
+    pub reach: Reach,
+    #[serde(default)]
+    pub arms: usize,
+    #[serde(default)]
+    pub turn: f32,
+    #[serde(default)]
+    pub spin: f32,
+    #[serde(default)]
+    pub dx: f32,
+    #[serde(default)]
+    pub dz: f32,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default)]
+    pub other: String,
+    #[serde(default)]
+    pub title: String,
+}
+/// Our party's own copy of the vault.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Delve {
+    pub id: u32,
+    pub size: u32,
+    /// How much more health everything has than in the bestiary.
+    pub health: f32,
+    /// Portcullises that stand closed, one bit each.
+    pub gates: u32,
+    pub fallen: Vec<String>,
+    /// The warden who is awake.
+    pub engaged: String,
+}
 #[derive(Deserialize, Clone, Debug, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Hero {
+    pub delve: Option<Delve>,
+    pub hazards: Vec<Hazard>,
     pub anchor: Option<Anchor>,
     pub casting: Option<Casting>,
     pub offers: BTreeMap<usize, Offer>,
@@ -214,6 +286,8 @@ pub struct Peer {
     pub casting: Option<Casting>,
     pub guard: f32,
     pub pet: Option<Pet>,
+    /// The copy of the vault they are in, or zero for the world above.
+    pub delve: u32,
 }
 impl Peer {
     pub fn pos(&self) -> Vec2 {
@@ -304,6 +378,15 @@ pub struct Foe {
     pub hexes: Vec<(usize, f32)>,
     pub slowed: bool,
     pub weakened: bool,
+    /// Nothing can harm it for now.
+    pub immune: bool,
+    pub fleeing: bool,
+    /// On its way back to where the fight began.
+    pub evading: bool,
+    /// Our own place on its list. Below a hundred it is the share of what
+    /// would turn it around, from a hundred up it is after us and the rest
+    /// is how safe that lead is.
+    pub threat: Option<f32>,
 }
 pub fn s(v: &Value) -> &str {
     v.as_str().unwrap_or_default()
@@ -334,6 +417,10 @@ impl Foe {
             },
             slowed: n(&v[12]) as u32 & 1 != 0,
             weakened: n(&v[12]) as u32 & 2 != 0,
+            immune: n(&v[12]) as u32 & 4 != 0,
+            fleeing: n(&v[12]) as u32 & 8 != 0,
+            evading: n(&v[12]) as u32 & 16 != 0,
+            threat: v.get(13).map(n),
         })
     }
 }

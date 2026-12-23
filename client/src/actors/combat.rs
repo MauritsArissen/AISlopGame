@@ -29,6 +29,14 @@ pub fn release(class: usize, slot: usize) -> f32 {
         _ => 0.316,
     }
 }
+/// How long the whole gesture takes.
+pub fn span(m: &Motion) -> f32 {
+    if m.gesture == 0 {
+        DURATION
+    } else {
+        super::moves::get(m.gesture).span
+    }
+}
 /// Where the gesture waits while a spell is being cast or channelled.
 pub fn brace(act: Act, stance: usize) -> f32 {
     match act {
@@ -67,7 +75,7 @@ pub struct Archery {
 impl Archery {
     pub fn new(m: Motion) -> Self {
         let phase = 1. - m.cast;
-        let attack = if matches!(m.spell, 3 | 8) { 0. } else { 1. };
+        let attack = f32::from(m.gesture == 0 && !matches!(m.spell, 3 | 8));
         let raise = attack * ease(0., 0.32, 0.63, 1., phase);
         Self {
             phase,

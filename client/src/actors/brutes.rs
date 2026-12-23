@@ -18,6 +18,9 @@ fn spread(p: &[Vec3; JOINTS], shoulder: usize) -> f32 {
     arm.x.atan2(-arm.y)
 }
 pub(super) fn stand(b: &mut Pose, p: &[Vec3; JOINTS], m: Motion) {
+    if let Some(kind) = super::wardens::style(p) {
+        return super::wardens::perform(b, p, kind, m);
+    }
     let style = p[21].x.round() as i32;
     let heavy = p[21].y;
     let (s, h, t) = (m.speed, m.windup, m.t);
@@ -138,11 +141,7 @@ pub(super) fn stand(b: &mut Pose, p: &[Vec3; JOINTS], m: Motion) {
         b[j + 2] = link(b, p, j + 1, j + 2) * rz(rest) * rx(wrist) * rz(-rest);
 
         let k = 9 + 3 * i;
-        let (z, y) = stride_of(
-            step + if lead { 0. } else { PI },
-            wilds::distance(m),
-            m.slow,
-        );
+        let (z, y) = stride_of(m, step + if lead { 0. } else { PI }, 1.);
         let floor = 0.5 * (m.hooves[i] + m.hooves[i + 2]);
         let brace = if lead { -0.09 } else { 0.13 } * (raise + drop);
         let lift = (0.1 + 0.05 * (1. - heavy)) * y * s;
@@ -178,6 +177,6 @@ pub(super) fn stand(b: &mut Pose, p: &[Vec3; JOINTS], m: Motion) {
 }
 /// Two feet share the weight. Each is on the ground a little over half of
 /// the time while walking and a little under half of it while running.
-fn stride_of(phase: f32, distance: f32, slow: f32) -> (f32, f32) {
-    wilds::stride(phase.rem_euclid(TAU), distance, 0.44 + 0.14 * slow)
+pub(super) fn stride_of(m: Motion, phase: f32, share: f32) -> (f32, f32) {
+    wilds::pad(m, phase.rem_euclid(TAU), share, 0.44 + 0.14 * m.slow)
 }

@@ -1,12 +1,13 @@
 //! The hour, the weather and the province decide the light of a frame. The
 //! realm clock drives the sun and moon, so every player shares one evening.
+use super::landscape::ground::YARD;
 use crate::terrain::Terrain;
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3, Vec4, vec2, vec3};
 use std::f32::consts::TAU;
 
 /// One realm day. Zero is high noon.
-pub const DAY: f32 = 1200.;
+pub const DAY: f32 = crate::game::clock::DAY as f32;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Default, Debug)]
@@ -40,6 +41,8 @@ pub struct Climate {
     water: Vec3,
     murk: f32,
     warmth: f32,
+    /// Daylight that never arrives.
+    pall: f32,
 }
 const FAIR: Climate = Climate {
     haze: Vec3::ONE,
@@ -51,6 +54,7 @@ const FAIR: Climate = Climate {
     water: vec3(0.09, 0.43, 0.49),
     murk: 0.14,
     warmth: 0.,
+    pall: 0.,
 };
 impl Climate {
     fn of(zone: usize) -> Self {
@@ -131,6 +135,16 @@ impl Climate {
                 c.water = vec3(0.07, 0.53, 0.56);
                 c.warmth = 0.4;
             }
+            // The yard of the lych gate keeps its own weather.
+            YARD => {
+                c.haze = vec3(0.86, 0.98, 1.16);
+                c.density = 0.0105;
+                c.mist = 0.0085;
+                c.cover = 0.88;
+                c.beams = 1.2;
+                c.warmth = -0.75;
+                c.pall = 1.35;
+            }
             _ => (),
         }
         c
@@ -147,6 +161,7 @@ impl Climate {
             water: self.water.lerp(b.water, k),
             murk: f(self.murk, b.murk),
             warmth: f(self.warmth, b.warmth),
+            pall: f(self.pall, b.pall),
         }
     }
     /// Weigh the districts within a short walk. Open sea keeps the air of
@@ -172,6 +187,10 @@ impl Climate {
     }
     pub fn water(&self) -> Vec4 {
         self.water.extend(self.murk)
+    }
+    /// How far lamps come out by day.
+    pub fn dusk(&self) -> f32 {
+        self.pall.min(1.) * 0.62
     }
 }
 
@@ -268,6 +287,7 @@ pub fn darkness(time: f32) -> f32 {
 
 /// What the frame knows besides the clock.
 pub struct Moment<'a> {
+    /// Seconds after high noon in Greenwich.
     pub time: f32,
     pub climate: &'a Climate,
     pub indoors: f32,
@@ -304,6 +324,18 @@ impl Sky {
             (moon, vec3(0.215, 0.325, 0.585) * moonlit)
         };
         let fill = a.fill.lerp(b.fill, k) * (1. + 0.18 * overcast);
+        // Under a pall the day is the colour of slate. The night was dark
+        // enough already.
+        let pall = c.pall.min(1.) * (1. - ease(0.02, -0.12, h));
+        let key = key.lerp(
+            vec3(0.46, 0.60, 0.86) * key.max_element() * 0.42,
+            0.84 * pall,
+        );
+        let fill = fill * (1. - 0.30 * pall);
+        let slate = |c: Vec3| {
+            let grey = c.dot(vec3(0.21, 0.72, 0.07));
+            c.lerp(vec3(0.62, 0.80, 1.10) * grey * 0.62, 0.86 * pall)
+        };
         let warm = c.warmth;
         let tint = vec3(1. + 0.045 * warm, 1. + 0.008 * warm, 1. - 0.055 * warm);
         let night = darkness(m.time);
@@ -318,9 +350,9 @@ impl Sky {
             key: (key * tint).extend((0.34 + 0.26 * c.cover) * (1. - 0.45 * night)),
             fill: fill.extend(0.),
             bounce: a.bounce.lerp(b.bounce, k).extend(0.),
-            zenith: a.zenith.lerp(b.zenith, k).extend(0.),
-            horizon: a.horizon.lerp(b.horizon, k).extend(c.aurora),
-            glow: a.glow.lerp(b.glow, k),
+            zenith: slate(a.zenith.lerp(b.zenith, k)).extend(0.),
+            horizon: slate(a.horizon.lerp(b.horizon, k)).extend(c.aurora),
+            glow: a.glow.lerp(b.glow, k) * (1. - 0.7 * pall),
             sun: sun.extend(ease(-0.08, 0.03, h)),
             moon: moon.extend(ease(-0.06, -0.22, h)),
             haze: c.haze.extend(c.density),
@@ -339,6 +371,29 @@ impl Sky {
             grade: Vec4::new(adapted, 1.065, vivid, 0.17 + 0.07 * m.indoors),
             shadows: (vec3(0.965, 0.99, 1.06) - vec3(0.05, 0.01, -0.05) * night).extend(0.95),
             lights: (vec3(1.022, 1.003, 0.965) * tint).extend(0.11),
+        }
+    }
+    /// Deep below the ground there is no sun, no moon and no hour. A breath of
+    /// cold light keeps the stone readable; everything else is lamps, and the
+    /// far end of a hall is lost in the dark.
+    pub fn below(horizon: f32, air: &Gloom, floor: f32) -> Self {
+        Self {
+            light: MOONFALL.normalize().extend(0.),
+            key: air.key.extend(0.),
+            fill: air.fill.extend(air.wet),
+            bounce: air.bounce.extend(air.dust),
+            zenith: (air.fill * 0.09).extend(0.),
+            horizon: (air.damp * 0.16).extend(0.),
+            // No glow around a sun: its colour is that of the mist.
+            glow: air.damp.extend(0.),
+            sun: Vec4::new(0., -1., 0., 0.),
+            moon: Vec4::new(0., -1., 0., 0.),
+            haze: Vec4::new(1., 1., 1., 0.0165),
+            mist: Vec4::new(0.0032, floor, 9., horizon),
+            weather: Vec4::new(0., 0., air.mist.max(0.01), 0.),
+            grade: Vec4::new(1.62, 1.12, 1.03, 0.30),
+            shadows: Vec4::new(0.90, 0.97, 1.13, 1.),
+            lights: Vec4::new(1.04, 1., 0.94, 0.11),
         }
     }
     /// A quiet north room with one large window, for portraits and fittings.
@@ -364,13 +419,122 @@ impl Sky {
     }
 }
 
+/// Where the pale light comes from that falls through a crack in a vault.
+pub const MOONFALL: Vec3 = vec3(-0.28, 0.93, 0.24);
+/// The air of a hall under the ground: what little light it has of its own,
+/// and what hangs in it for the lamps to shine on.
+#[derive(Clone, Copy)]
+pub struct Gloom {
+    key: Vec3,
+    fill: Vec3,
+    bounce: Vec3,
+    damp: Vec3,
+    mist: f32,
+    dust: f32,
+    wet: f32,
+}
+impl Gloom {
+    fn of(hall: &str) -> Self {
+        let night = Self {
+            key: vec3(0.052, 0.074, 0.128),
+            fill: vec3(0.017, 0.024, 0.044),
+            bounce: vec3(0.010, 0.010, 0.014),
+            damp: vec3(0.0110, 0.0154, 0.0264),
+            mist: 0.30,
+            dust: 0.013,
+            wet: 0.7,
+        };
+        match hall {
+            "nave" => Self {
+                key: vec3(0.050, 0.076, 0.140),
+                mist: 0.34,
+                wet: 0.85,
+                ..night
+            },
+            "chandlery" => Self {
+                key: vec3(0.062, 0.056, 0.070),
+                fill: vec3(0.030, 0.023, 0.026),
+                bounce: vec3(0.022, 0.013, 0.007),
+                damp: vec3(0.0231, 0.0154, 0.0099),
+                mist: 0.10,
+                dust: 0.017,
+                wet: 0.35,
+            },
+            "foundry" => Self {
+                key: vec3(0.060, 0.048, 0.062),
+                fill: vec3(0.026, 0.018, 0.026),
+                bounce: vec3(0.030, 0.011, 0.005),
+                damp: vec3(0.0308, 0.0132, 0.0066),
+                mist: 0.22,
+                dust: 0.019,
+                wet: 0.25,
+            },
+            "garth" => Self {
+                key: vec3(0.050, 0.092, 0.116),
+                fill: vec3(0.014, 0.029, 0.036),
+                bounce: vec3(0.008, 0.013, 0.009),
+                damp: vec3(0.0124, 0.0205, 0.0220),
+                mist: 0.50,
+                dust: 0.014,
+                wet: 0.9,
+            },
+            "gallery" => Self {
+                key: vec3(0.054, 0.068, 0.110),
+                mist: 0.20,
+                dust: 0.018,
+                wet: 0.5,
+                ..night
+            },
+            "silence" => Self {
+                key: vec3(0.050, 0.082, 0.168),
+                fill: vec3(0.015, 0.026, 0.060),
+                bounce: vec3(0.008, 0.013, 0.028),
+                damp: vec3(0.0100, 0.0200, 0.0420),
+                mist: 0.45,
+                dust: 0.012,
+                wet: 1.,
+            },
+            _ => night,
+        }
+    }
+    fn mix(self, o: Self, k: f32) -> Self {
+        let f = |a: f32, b: f32| a + (b - a) * k;
+        Self {
+            key: self.key.lerp(o.key, k),
+            fill: self.fill.lerp(o.fill, k),
+            bounce: self.bounce.lerp(o.bounce, k),
+            damp: self.damp.lerp(o.damp, k),
+            mist: f(self.mist, o.mist),
+            dust: f(self.dust, o.dust),
+            wet: f(self.wet, o.wet),
+        }
+    }
+}
+
 /// Eases the air from one province to the next, and in through a doorway.
 #[derive(Default)]
 pub struct Weather {
     climate: Option<Climate>,
     indoors: f32,
+    gloom: Option<(Gloom, f32)>,
 }
 impl Weather {
+    /// The same for the halls below: one air runs into the next.
+    pub fn descend(&mut self, t: &Terrain, at: Vec2, dt: f32) -> (Gloom, f32) {
+        let hall = t.vault.hall(at).map(|h| Gloom::of(&h.id));
+        let floor = t.sample(at, true);
+        let next = hall.or(self.gloom.map(|g| g.0)).unwrap_or(Gloom::of(""));
+        let settled = dt <= 0. || dt >= 0.15;
+        let now = match self.gloom {
+            Some((air, level)) if !settled && (level - floor).abs() < 3. => {
+                let k = |rate: f32| 1. - (-dt * rate).exp();
+                (air.mix(next, k(0.9)), level + (floor - level) * k(2.4))
+            }
+            _ => (next, floor),
+        };
+        self.gloom = Some(now);
+        now
+    }
     pub fn advance(&mut self, t: &Terrain, at: Vec2, room: bool, dt: f32) -> (Climate, f32) {
         let next = Climate::around(t, at).or(self.climate).unwrap_or(FAIR);
         let room = room as u8 as f32;
@@ -387,6 +551,7 @@ impl Weather {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const HOUR: f32 = 3600.;
     fn sky(time: f32) -> Sky {
         Sky::over(Moment {
             time,
@@ -399,15 +564,18 @@ mod tests {
     #[test]
     fn the_clock_carries_the_sun_from_east_to_west_and_hands_over_to_the_moon() {
         assert!((altitude(0.) - 1.).abs() < 1e-5);
-        assert!(sky(-250.).sun.x > 0.3 && sky(250.).sun.x < -0.3);
-        assert!(sky(0.).sun.y > 0.7 && sky(600.).sun.y < -0.1);
+        assert!(sky(-5. * HOUR).sun.x > 0.3 && sky(5. * HOUR).sun.x < -0.3);
+        assert!(sky(0.).sun.y > 0.7 && sky(12. * HOUR).sun.y < -0.1);
         assert_eq!(darkness(0.), 0.);
-        assert_eq!(darkness(600.), 1.);
+        assert_eq!(darkness(12. * HOUR), 1.);
+        // Lamps come out in the evening and go out again after breakfast.
+        assert!(darkness(8. * HOUR) > 0.9 && darkness(6. * HOUR) < 0.1);
+        assert!(darkness(16. * HOUR) > 0.9 && darkness(18. * HOUR) < 0.1);
         for i in 0..2400 {
-            let s = sky(i as f32 * 0.5);
+            let s = sky(i as f32 * 36.);
             assert!((s.light.truncate().length() - 1.).abs() < 1e-4);
             assert!(s.light.y > 0.05, "Light from below at {i}");
-            let next = sky((i + 1) as f32 * 0.5);
+            let next = sky((i + 1) as f32 * 36.);
             // The light may only swing from sun to moon while it is dark.
             let jump = s.light.truncate().distance(next.light.truncate());
             let glare = s
@@ -428,10 +596,10 @@ mod tests {
     #[test]
     fn every_night_stays_readable() {
         for i in 0..240 {
-            let s = sky(i as f32 * 5.);
+            let s = sky(i as f32 * 360.);
             let light = s.key.truncate() * s.light.y + s.fill.truncate();
             let seen = light.dot(vec3(0.21, 0.72, 0.07)) * s.grade.x;
-            assert!(seen > 0.25, "Too dark at {}: {seen}", i * 5);
+            assert!(seen > 0.25, "Too dark at {} minutes: {seen}", i * 6);
         }
     }
 }

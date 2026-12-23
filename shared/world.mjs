@@ -16,8 +16,10 @@ export {walkers} from './world/strolls.mjs'
 export * from './world/ecology.mjs'
 export {trees,rocks} from './world/flora.mjs'
 export {blocks,civic,lineOfSight,solid,streets,streetEdge} from './world/footprints.mjs'
+export {vault,inVault,halls,gates,hallAt} from './world/tollgrave.mjs'
 import {bounds,deepWater,clamp,height,water,maxGrade,steep} from './world/terrain.mjs'
 import {solid,solidAtFoot} from './world/footprints.mjs'
+import {barring} from './world/tollgrave.mjs'
 
 // Check rise per metre on each substep, including diagonals. A real jump
 // can clear a rail, but never pulls a walker up a vertical bank.
@@ -32,6 +34,8 @@ export function move(o,dx,dz,feet){
  // vertical gable or a chimney cannot pull somebody up from the street.
  const step=(x,z)=>{
   if(o.x===x&&o.z===z)return
+  // A portcullis holds back everyone who is not already under it.
+  if(o.barred&&barring(o.barred,x,z)&&!barring(o.barred,o.x,o.z))return
   if(feet===undefined){
    if(solid(x,z))return
   }else if(solidAtFoot(x,z,feet,true))return
@@ -58,7 +62,7 @@ export function move(o,dx,dz,feet){
 export const pace=p=>{
  let quick=0
  for(const id in p.buffs)quick=Math.max(quick,buffs[id]?.speed||0)
- return (1+(p.mods?.speed||0)/100+quick)*(p.buffs?.chill?.75:1)
+ return (1+(p.mods?.speed||0)/100+quick)*(p.buffs?.chill?.75:1)*(p.swift||1)
 }
 // Walking backwards is slower than running. The client predicts the same.
 export const backpedal=.643

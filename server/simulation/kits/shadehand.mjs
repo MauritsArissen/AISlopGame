@@ -2,6 +2,7 @@ import {dist,move,solid,inside} from '../../../shared/world.mjs'
 import {teleport} from '../movement.mjs'
 import {hit,heal,stun,pull,taunt,build,focus,grant,shed,cool,ready,interrupt,curse,around,patients} from '../arts.mjs'
 import {revive} from '../buffs.mjs'
+import {soothe} from '../threat.mjs'
 
 const behind=(p,a)=>(p.x-a.x)*Math.sin(a.angle)+(p.z-a.z)*Math.cos(a.angle)<0
 export const acts={
@@ -35,7 +36,7 @@ export const acts={
   if(foes.length)c.gain(c.s.gain+Number(foes.length>2))
   return 'counted'
  },
- cloak(c){shed(c.p,'bleed','chill');c.buff('cloak',c.v.time)},
+ cloak(c){soothe(c.r,c.p);shed(c.p,'bleed','chill');c.buff('cloak',c.v.time)},
  alley(c){
   const {p,v,s}=c
   c.field(v.time,c.a,at=>{

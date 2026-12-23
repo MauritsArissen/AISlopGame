@@ -45,6 +45,18 @@ Where a hero looks and where they walk are separate. `controller.rs` turns keys 
 
 `shared/protocol.mjs` fixes the order of the 30 public actor fields. Append new fields and update both the Rust decoder and JavaScript tests. The last three fields describe the active companion, mount appearance and customization choices. `client/src/game/company.rs` follows a trail of positions through doorways. A companion is cosmetic. A combat summon has its own server state.
 
+### Creatures and threat
+
+`shared/world/tempers.mjs` says what a creature is like: neutral or not, which clan it belongs to, how far its call carries, whether it runs for help or walks a round, and its speed in a chase. The art compiler hands the neutral types to the client for the colours of names and dots.
+
+`think` in `server/simulation/combat.mjs` runs a creature. Its parts are in three files. `senses.mjs` decides who it notices, whom it calls, when it panics and what it does all day. `threat.mjs` owns the list in `a.threat`: `rile` adds to it, `soothe` takes some away, `choose` strikes off whoever is gone and picks the target, and `standing` is the number each player gets to see. A combat pet is on the list under its own ID, `w` and the ID of its hero. `navigation.mjs` walks.
+
+A fight begins at `a.anchor`, the place where the creature stood. The leash is measured from there and it returns to there. `a.heat` is the last time either side landed a blow, which stretches the leash. A creature with `returning` set refuses damage, control and threat.
+
+`realm.fray` lists every creature that is in a fight, once per pass. Field 13 of a creature packet holds the reader's own `standing`. Field 12 has bits for slowed, weakened, immune, fleeing and returning.
+
+Run `node tools/hunt.mjs 5` after a change. It sends all ten paths out alone against camps of that level and prints how it went. `node tools/delve.mjs` does the same for a party in Tollgrave. `tests/aggro.test.mjs` covers each rule.
+
 ## Abilities and equipment
 
 Each file in `shared/kits` describes one class: its resource, its abilities, two paths of ten lessons, three talent trees and a suggested order for each. Every number has a name and a kind, such as `d` for damage or `t` for seconds. The sentence in the spellbook, the talents that change the number and the realm that applies it all read that one value. `shared/spellbook.mjs` builds the paths from these files, checks them on load and adds the four ranks. Spell IDs 0 to 9 are the lessons in the order they are taught. Higher IDs belong to talents. `arsenal` lists every ability once, and its position travels in effect packets.
@@ -76,6 +88,28 @@ The appearance choices in `shared/appearance.mjs` are stable indices. An older s
 `server/simulation/navigation.mjs` walks directly on open ground. A blocked chase searches a bounded set of nearby cells. A short list of turns records a return route to camp. `encounters.mjs` freezes attack coordinates at wind-up. Each attack carries duration, radius, remaining time and whether it can be jumped. A straight lane has an axis, a ring has an inner radius and a volley has additional centers. `client/src/render/effects/telegraph.rs` draws those shapes over the terrain. The HUD uses the predicted local position to warn about the next impact. The server decides hits from the current position, cover and height.
 
 A death awards experience and kill objectives immediately. `loot.mjs` rolls one private parcel per eligible character. A claim references the body and its death serial. The server checks ownership, range, line of sight and that the creature has not respawned. Items that do not fit remain on the body. A quest find advances its own journal objective. Parcels expire at respawn or logout and stay out of public state and character saves.
+
+## Tollgrave
+
+`server/simulation/stage.mjs` holds what the open world and a dungeon have in common: players, creatures, effects and packets. `Realm` is one stage and each `Delve` in `delve.mjs` is another, so a spell or a creature never reaches across. A hero's `delve` says which copy they are in. Peers from other copies stay in the party list and the chat, and the client does not draw them.
+
+All copies share one place in the world, the rectangle in `shared/world/tollgrave.mjs`, which has halls, passages, walls, gates, packs and wardens as plain shapes. Ground height, collision, sight, the sculptor in `tools/art/world/vault.mjs`, `client/src/terrain/vault.rs` and both maps read that plan. Closed gates are a bit mask that belongs to a copy. A hero carries it as `barred`, and the client receives it in `me.delve.gates`.
+
+`growth` in `delve.mjs` scales health and damage for three, four or five heroes. A copy grows as soon as somebody enters and shrinks only when nobody is fighting. It disappears ten minutes after the last hero left, or at once when the bell has been silenced. A hero saved below wakes at the lych gate.
+
+`wardens.mjs` holds a score for each warden: moments on a clock that repeats. What they do to the floor is a hazard in `hazards.mjs`, a shape with a clock in realm seconds. The client receives the same numbers in `me.hazards`. `client/src/game/perils.rs` turns them into advice and `client/src/render/effects/perils.rs` draws them, so what you see is where it hurts. Nothing in the vault receives daylight. `Sky::below` is almost black and the lamps, hazards and a faint light around the hero do the rest.
+
+`Gloom` in `client/src/render/sky.rs` gives each hall its own air: the colour of the dark, how much mist lies on the floor, how much dust hangs around a lamp and how wet the stones are. `Weather::descend` eases from one hall to the next. `cellar` in `finish.wgsl` paints the mist and the halos in the pass that draws sunbeams in the world above. `openings` in the shared plan lists the cracks in the vaulting. The sculptor breaks the stone there, and `ambience.rs` lets the moonlight fall to the same spot on the floor.
+
+A warden moves through `client/src/actors/wardens.rs`. `client/src/game/cues.rs` turns the hazards and casts from the realm into a named deed with a clock, and each deed is a short list of poses with a weight. Hands and feet are placed in the space of the body, and the limbs are solved to reach them. A blow therefore lands when its hazard does.
+
+`tests/delve.test.mjs` covers the door, the copies, packs, scaling, gates, every hazard, all three scores, the intermission, defeat and loot.
+
+## Game masters
+
+The role is a row in the `staff` table and `server/staff.mjs` is the only way to write one. `session.mjs` looks it up for every `staff` message and passes the typed line to `server/simulation/moderation.mjs`, which holds each command with its arguments. A command answers with a sentence, refuses with a reason, and is written to `staff_log` once it has done something. Mutes and bans live in `sanctions` and belong to the account, not the hero.
+
+The commands and places are sent to a game master in the `entered` message and to nobody else. `client/src/interface/prompt.rs` completes a line from that list, the item catalog and the players online. `EVERCHIME_STAFF=everyone` opens the commands to all in a private game. A realm that runs with `EVERCHIME_QUIC=required` ignores it.
 
 ## Windows
 
@@ -119,7 +153,9 @@ World geometry is partitioned into 24 metre tiles. The client keeps reusable rin
 
 ### Light, air and the finished frame
 
-`client/src/render/sky.rs` turns the realm clock and the province into one `Sky`: sun, moon, fill light, haze, cloud cover and colour grade. The world, the water, the cloud march and the finishing pass all read that same value, so nothing keeps a private idea of the time of day. `Weather` eases from one province to the next and settles at once after a warp.
+The sky keeps Greenwich time. The realm sends its seconds of the UTC day in `hello`, and `client/src/game/clock.rs` counts on from there with the monotonic clock of the computer. The sun, the lamps, the town clock, its bell and the sounds of the night read `Game::clock`. Combat, hazards and wandering herds run on `realm_seconds()`, which starts at zero with the server. Keep the two apart.
+
+`client/src/render/sky.rs` turns that hour and the province into one `Sky`: sun, moon, fill light, haze, cloud cover and colour grade. The world, the water, the cloud march and the finishing pass all read that same value, so nothing keeps a private idea of the time of day. `Weather` eases from one province to the next and settles at once after a warp.
 
 The shaders live in `client/src/render/shaders` and `shaders.rs` joins them into modules. Painted pigments are mixed in display space, converted once by `linear()`, then lit in linear high dynamic range. `Camera` in `camera.rs` mirrors `Scene` in `shared.wgsl` field for field. Change both together.
 

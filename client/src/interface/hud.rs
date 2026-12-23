@@ -1,5 +1,14 @@
 use super::{controller::Panel, skin::*, units::meter};
-use crate::{content::Rules, game::Game, render::camera::Camera, terrain::Terrain};
+use crate::{
+    content::Rules,
+    game::{
+        Game,
+        actors::{Actor, Role},
+        perils::Alarm,
+    },
+    render::camera::Camera,
+    terrain::Terrain,
+};
 use serde_json::json;
 
 #[derive(Default)]
@@ -12,6 +21,7 @@ pub struct Hud {
     pub hovered_interaction: Option<String>,
     pub unit_menu: Option<(String, Pos2)>,
     pub inspect: String,
+    pub dossier_seen: bool,
     pub drag_binding: Option<super::bindings::Drag>,
     pub refund: bool,
     /// The choice whose two answers are on the table.
@@ -45,6 +55,8 @@ pub struct Hud {
     pub chatting: bool,
     pub focus_chat: bool,
     pub chat: String,
+    /// The chosen suggestion and the line it was made for.
+    pub pick: (usize, String),
     pub channel: usize,
     pub chat_offset: usize,
     pub chat_expanded: bool,
@@ -111,8 +123,10 @@ impl Hud {
         }
         let x = ui.screen.center().x;
         let y = ui.screen.bottom();
+        let mut boss = false;
         if !self.covers() {
             self.danger(ui, g, t);
+            boss = self.warden(ui, g);
             if let Some(id) = g.view.aiming {
                 let spell = &g.snapshot.me.path(r).spells[id];
                 let reach = g.snapshot.me.lesson(spell).range();
@@ -216,20 +230,26 @@ impl Hud {
             }
         }
         if let Some((kind, s, _)) = &g.toast {
-            let r = center(
-                x,
-                107.,
-                (s.chars().count() as f32 * 9.5 + 50.).max(216.),
-                36.,
+            // A word from a game master is larger and may need a few lines.
+            let loud = kind == "announce";
+            let c = if kind == "error" { RED } else { GOLD };
+            let font = serif(match kind.as_str() {
+                "announce" => 21.,
+                "warden" => 19.,
+                _ => 16.,
+            });
+            let galley = ui.p().layout(s.clone(), font, c, 760.);
+            let size = galley.size() + v(50., if loud { 34. } else { 16. });
+            let r = Rect::from_min_size(
+                pt(x - size.x.max(216.) * 0.5, if boss { 114. } else { 89. }),
+                size.max(v(216., 36.)),
             );
-            ui.p().rect_filled(r, 5., alpha(SHADE, 174));
-            ui.title(
-                r.center(),
-                CENTER,
-                s,
-                16.,
-                if kind == "error" { RED } else { GOLD },
-            );
+            ui.p()
+                .rect_filled(r, 5., alpha(SHADE, if loud { 235 } else { 174 }));
+            if loud {
+                ui.border(r, 1.4, GOLD);
+            }
+            ui.p().galley(r.center() - galley.size() * 0.5, galley, c);
         }
         if !g.snapshot.me.alive() {
             self.editing = false;
@@ -329,6 +349,10 @@ impl Hud {
             }
             return;
         }
+        if self.panel == Panel::Dossier {
+            self.dossier(ui, g);
+            return;
+        }
         if self.panel == Panel::Inspect {
             self.inspection(ui, g);
             return;
@@ -387,30 +411,39 @@ impl Hud {
         }
         let at = g.driver.pos;
         let lift = g.driver.visible_lift(t);
-        let danger = g
+        let cast = g
             .snapshot
             .foes
             .values()
             .filter_map(|a| a.cast.as_ref())
             .filter(|c| !(c.jumpable && g.driver.clears_low_attack((c.left - g.elapsed).max(0.))))
             .filter(|c| c.threatened(at, |origin| t.sight(at, lift, origin)))
-            .min_by(|a, b| a.left.total_cmp(&b.left));
-        let Some(cast) = danger else { return };
-        let left = (cast.left - g.elapsed).max(0.);
-        let dodge = if cast.fan.is_some() {
-            "Get behind"
-        } else if cast.axis.is_some() {
-            "Sidestep"
-        } else if cast.inner > 0. {
-            "In or out"
-        } else {
-            "Move out"
-        };
-        let advice = if cast.jumpable && left < 0.56 && g.driver.air == 0. && left > 0.1 {
-            "Jump now"
-        } else {
-            dodge
-        };
+            .min_by(|a, b| a.left.total_cmp(&b.left))
+            .map(|cast| {
+                let left = (cast.left - g.elapsed).max(0.);
+                let dodge = if cast.fan.is_some() {
+                    "Get behind"
+                } else if cast.axis.is_some() {
+                    "Sidestep"
+                } else if cast.inner > 0. {
+                    "In or out"
+                } else {
+                    "Move out"
+                };
+                let jump = cast.jumpable && left < 0.56 && g.driver.air == 0. && left > 0.1;
+                Alarm {
+                    title: &cast.title,
+                    advice: if jump { "Jump now" } else { dodge },
+                    left,
+                    share: cast.progress(g.elapsed),
+                    fine: false,
+                }
+            });
+        let alarm = [cast, g.peril()]
+            .into_iter()
+            .flatten()
+            .min_by(|a, b| a.fine.cmp(&b.fine).then(a.left.total_cmp(&b.left)));
+        let Some(alarm) = alarm else { return };
         let y = ui.screen.bottom()
             - if g.view.aiming.is_some()
                 || g.snapshot.me.gather.is_some()
@@ -420,17 +453,65 @@ impl Hud {
             } else {
                 175.
             };
-        let rect = center(ui.screen.center().x, y, 333., 28.);
-        let label = format!("{}   ·   {advice}   ·   {left:.1}s", cast.title);
-        meter(
-            ui,
-            rect,
-            cast.progress(g.elapsed),
-            1.,
-            rgb(0xd35825),
-            rgb(0x891624),
-            &label,
-        );
-        ui.border(rect.expand(2.), 1.2, if left < 0.56 { GOLD } else { RED });
+        let rect = center(ui.screen.center().x, y, 392., 28.);
+        let mut label = format!("{}   ·   {}", alarm.title, alarm.advice);
+        if alarm.left > 0. {
+            label += &format!("   ·   {:.1}s", alarm.left);
+        }
+        let (top, low) = if alarm.fine {
+            (rgb(0x3f9a4a), rgb(0x1c5a38))
+        } else {
+            (rgb(0xd35825), rgb(0x891624))
+        };
+        let full = if alarm.left > 0. { alarm.share } else { 1. };
+        meter(ui, rect, full, 1., top, low, &label);
+        let edge = if alarm.fine {
+            GREEN
+        } else if alarm.left < 0.56 {
+            GOLD
+        } else {
+            RED
+        };
+        ui.border(rect.expand(2.), 1.2, edge);
+    }
+    /// The warden who is awake, in full view for the whole party.
+    fn warden(&self, ui: &Ink, g: &Game) -> bool {
+        let Some(below) = &g.snapshot.me.delve else {
+            return false;
+        };
+        let awake = |a: &&Actor| {
+            a.look.as_ref().is_some_and(|l| l.kind == below.engaged) && a.role == Role::Foe
+        };
+        let Some(a) = g.actors.all.values().find(awake) else {
+            return false;
+        };
+        let bar = center(ui.screen.center().x, 62., 352., 22.);
+        ui.p()
+            .rect_filled(bar.expand2(v(14., 24.)), 5., alpha(SHADE, 150));
+        let name = pt(bar.center().x, bar.top() - 13.);
+        ui.title(name, CENTER, &a.name, 18., GOLD);
+        let safe = g.snapshot.foes.get(&a.id).is_some_and(|f| f.immune);
+        let (top, low) = if safe {
+            (rgb(0x4f86b8), rgb(0x23405f))
+        } else {
+            (rgb(0xc93a2c), rgb(0x6d1118))
+        };
+        let part = (a.hp / a.max_hp.max(1.) * 100.).ceil();
+        let label = if safe {
+            format!("{part:.0}%   ·   Nothing can harm it")
+        } else {
+            format!("{part:.0}%")
+        };
+        meter(ui, bar, a.hp, a.max_hp, top, low, &label);
+        ui.border(bar.expand(2.), 1.4, BRASS);
+        let cast = g.snapshot.foes.get(&a.id).and_then(|f| f.cast.as_ref());
+        if let Some(cast) = cast {
+            let row = center(bar.center().x, bar.bottom() + 13., 240., 17.);
+            let share = cast.progress(g.elapsed);
+            let (top, low) = (rgb(0xe08029), rgb(0x971d12));
+            meter(ui, row, share, 1., top, low, &cast.title);
+            ui.border(row.expand(1.), 1., RIM);
+        }
+        true
     }
 }

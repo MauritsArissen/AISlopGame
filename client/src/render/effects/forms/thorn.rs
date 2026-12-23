@@ -1,126 +1,164 @@
+//! The bough. Leaves, thorns, petals and fur: things that grow, tear and
+//! fall, with only a little light on them.
 use super::{super::brush::*, Cast};
 use glam::{Vec3, Vec3Swizzles, vec3};
 use std::f32::consts::TAU;
 
-const BARK: Vec3 = vec3(0.17, 0.34, 0.12);
+const BARK: Vec3 = vec3(0.17, 0.3, 0.1);
+const WOOD: Vec3 = vec3(0.24, 0.17, 0.09);
+const GREEN: Vec3 = vec3(0.24, 0.52, 0.13);
+const FRESH: Vec3 = vec3(0.5, 0.74, 0.2);
+const ROSE: Vec3 = vec3(0.95, 0.42, 0.58);
+
 /// A living cord with thorns, along any curve.
 fn cord(b: &mut Brush, f: impl Fn(f32) -> Vec3, head: f32, w: f32, c: Vec3, k: f32) {
-    let steps = 18;
+    let steps = 22;
     let mut last = f(0.);
     for i in 1..=steps {
         let u = i as f32 / steps as f32 * head;
         let to = f(u);
         let thick = w * (1.15 - u) * k;
-        b.strip(last, to, thick, thick * 0.94, BARK, false);
-        b.strip(last, to, thick * 0.3, thick * 0.3, c * k, true);
-        if i % 3 == 0 {
-            let side = (b.up * (hash(i) - 0.3) + b.right * (hash(i + 7) - 0.5)).normalize();
-            b.gem(to, side, 0.17 * k, 0.042 * k, c);
+        let reach = (to - last) * 0.12;
+        b.strip(last - reach, to + reach, thick, thick * 0.94, BARK, false);
+        // A lit edge gives it a round back.
+        let side = (to - last).cross(b.forward).normalize_or_zero() * thick * 0.42;
+        b.strip(
+            last + side,
+            to + side,
+            thick * 0.26,
+            thick * 0.24,
+            GREEN * 1.2,
+            false,
+        );
+        let out = (b.up * (hash(i) - 0.35) + b.right * (hash(i + 7) - 0.5)).normalize();
+        if i % 2 == 0 {
+            b.petal(to, out, (0.17 * k, 0.03), WOOD * 1.6, k, 1.7);
+        } else if i % 3 == 0 {
+            b.petal(
+                to,
+                out + (to - last).normalize_or_zero(),
+                (0.3 * k, 0.09),
+                GREEN,
+                k,
+                0.8,
+            );
         }
         last = to;
     }
+    b.gleam(f((head - 0.25).max(0.)), f(head), w * 0.7, c, k * 0.5);
 }
 pub fn lash(b: &mut Brush, s: &Cast) {
     let t = s.t / 0.55;
-    if t >= 1.4 {
+    if t >= 1.6 {
         return;
     }
     let k = fade((t - 0.55) * 1.6);
-    let reach = rush(t * 2.6);
-    let crack = (b.right * 0.8 + b.up * 0.7) * (1. - rush(t * 2.)) * 1.7;
-    let path = |u: f32| s.at(u * reach) + crack * (u * 5.).sin() * u + b_droop(u) * k;
-    cord(b, path, 1., 0.085, s.c, k);
-    b.trail(path, 0.35, 1., 0.18 * k, s.c * k);
-    let (x, y) = ((b.right + b.up * 0.5) * 1.15, (b.up - b.right * 0.4) * 0.7);
-    b.slash(s.body, x, y, 0.4, s.c * k, -1.2, 3.3 * rush(t * 2.));
-    b.burst(s.body, s.foot, 0.85, s.c, s.heart, (s.t - 0.1) * 1.8);
-    leaves(b, s.body, s.c, s.t * 1.4, 7);
-}
-fn b_droop(u: f32) -> Vec3 {
-    Vec3::Y * -0.25 * pulse(u)
-}
-fn leaves(b: &mut Brush, at: Vec3, c: Vec3, t: f32, n: usize) {
-    if t >= 1. {
-        return;
+    let reach = rush(t * 3.);
+    let crack = (b.right * 0.8 + b.up * 0.7) * (1. - rush(t * 2.4)) * 1.7;
+    let path =
+        |u: f32| s.at(u * reach) + crack * (u * 5.).sin() * u - Vec3::Y * 0.25 * pulse(u) * k;
+    if k > 0. {
+        cord(b, path, 1., 0.075, s.c, k);
     }
-    let k = fade(t);
-    for i in 0..n {
-        let d = radial(i as f32 * 2.39996) + Vec3::Y * (0.3 + hash(i));
-        let p = at + d * 1.5 * rush(t) - Vec3::Y * t * t * 1.3;
-        let c = if i % 4 == 0 { PINK } else { c };
-        b.gem(
-            p,
-            radial(t * 7. + i as f32) + Vec3::Y * 0.4,
-            0.19 * k,
-            0.075 * k,
-            c,
-        );
-    }
+    let t = s.t - 0.09;
+    let way = (b.right * 0.9 - b.up * 0.42).normalize();
+    b.cut(s.body, way, 1.1, 0.12, s.heart.lerp(s.c, 0.3), t / 0.36);
+    b.grind(s.body, way, 0.7, t / 0.4, 5);
+    b.drops(s.body, way, 0.8, t / 0.5, 6);
+    b.scatter(s.body, 1.05, [GREEN, FRESH], t / 0.85, 13);
 }
+/// Roots come up, close and pull.
 pub fn strangle(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.3;
+    let t = s.t / 1.35;
     if t >= 1. {
         return;
     }
-    let grow = rush(t * 2.6);
-    let k = fade((t - 0.6) * 2.5);
+    let grow = rush(t * 2.8);
+    let k = fade((t - 0.62) * 2.6);
     for i in 0..4 {
         let turn = i as f32 * TAU / 4.;
         let path = |u: f32| {
-            let r = 0.95 - 0.5 * (u * 1.5).min(1.);
-            s.foot + radial(turn + u * 5.4) * r + Vec3::Y * (u * 1.95)
+            let r = 0.98 - 0.52 * (u * 1.5).min(1.);
+            s.foot + radial(turn + u * 5.4) * r + Vec3::Y * (u * 1.95 - 0.1)
         };
         cord(b, path, grow, 0.095, s.c, k);
-        b.flare(path(grow), 0.4, s.c * k);
     }
-    for i in 0..9 {
-        let d = radial(i as f32 * TAU / 9.);
-        let root = b.t.point((s.foot + d * 1.7).xz());
-        let tip = root - d * 0.75 * grow + Vec3::Y * (0.55 + 0.4 * hash(i)) * pulse(t.sqrt());
-        b.strip(root, tip, 0.1 * k, 0.004, BARK, false);
-        b.strip(root, tip, 0.035 * k, 0.004, s.c * k, true);
+    for i in 0..11 {
+        let d = radial(i as f32 * TAU / 11.);
+        let root = b.t.point((s.foot + d * (1.25 + 0.5 * hash(i))).xz()) - Vec3::Y * 0.05;
+        let high = (0.7 + 0.55 * hash(i + 2)) * pulse(t.powf(0.45));
+        let lean = Vec3::Y - d * 0.75;
+        b.petal(root, lean, (high * 1.25, 0.1), WOOD, k, 1.9);
+        b.petal(
+            root + b.right * 0.02,
+            lean,
+            (high * 1.15, 0.035),
+            BARK * 2.,
+            k,
+            1.9,
+        );
     }
-    b.seal(s.foot, 1.9 * grow, 2, s.c * k, t);
-    b.shock(s.foot, 2.3 * rush(t * 2.), s.c * fade(t * 1.3));
-    leaves(b, s.body, s.c, t, 9);
+    b.kick(s.foot, 1.25, s.t / 0.8, 9);
+    b.crack(s.foot, 1.5 * grow, s.c * 0.6, 0.5 * k, 3);
+    b.scatter(s.body, 0.95, [GREEN, FRESH], (t - 0.12) * 1.2, 11);
 }
 pub fn lily(b: &mut Brush, s: &Cast) {
-    let t = s.t / 1.25;
+    let t = s.t / 1.3;
     if t >= 1. {
         return;
     }
     let f = pulse(t.sqrt());
     if s.hand.distance(s.body) > 1.6 {
         let path = |u: f32| s.at(u) + Vec3::Y * 1.1 * pulse(u);
-        b.trail(path, t * 4. - 0.5, (t * 4.).min(1.), 0.09, s.c);
+        b.trail(path, t * 4. - 0.5, (t * 4.).min(1.), 0.1, s.c);
     }
-    b.lily(s.foot, s.t * 0.85, s.c);
-    b.seal(s.foot, (1.5 + s.r * 0.06) * f, 2, LEAF * f, t * 0.8);
-    b.pillar(s.foot, 2.5, 0.55 * f, s.c * f * 0.55);
-    b.motes(s.foot, 0.9, 2., s.heart * f, t, 11);
+    // The flower opens around the feet, three rows of petals deep.
+    let open = rush(t * 2.4);
+    let close = fade((t - 0.7) * 3.3);
+    for row in 0..3 {
+        let n = 7 + row * 2;
+        for i in 0..n {
+            let a = (i as f32 + row as f32 * 0.5) * TAU / n as f32 + t * 0.4;
+            let lean = 0.35 + 0.85 * open * (0.45 + 0.4 * row as f32);
+            let way = radial(a) * lean + Vec3::Y * (1.15 - 0.34 * row as f32);
+            let long = (0.62 + 0.14 * row as f32) * open * close.sqrt();
+            let c = s.c.lerp(FOAM, 0.32 - 0.13 * row as f32) * 0.95;
+            let root = s.foot + radial(a) * 0.16 + Vec3::Y * 0.06;
+            b.petal(root, way, (long, 0.17), c, close * 0.95, 0.75);
+        }
+    }
+    for i in 0..5 {
+        let a = i as f32 * TAU / 5. + 0.5;
+        b.petal(
+            s.foot + Vec3::Y * 0.05,
+            radial(a) + Vec3::Y * 0.16,
+            (1.05 * open, 0.2),
+            GREEN,
+            close,
+            0.9,
+        );
+    }
+    b.flare(s.foot + Vec3::Y * 0.5, 1.1 * f, s.c * f * 0.6);
+    b.flare(s.body, 0.9 * f, s.c * f * 0.35);
+    b.motes(s.foot, 0.75, 2.1, s.heart * f, t, 13);
     if s.r > 0. {
-        b.shock(s.foot, s.r * 0.55 * rush(t), s.c * fade(t));
-        petal_rain(b, s.foot, 2.8, s.c, t, 15);
+        petal_rain(b, s.foot, 2.8, s.c, t, 26);
+        b.shock(s.foot, s.r * 0.5 * rush(t), s.c * fade(t) * 0.5);
     }
 }
 fn petal_rain(b: &mut Brush, foot: Vec3, r: f32, c: Vec3, t: f32, n: usize) {
     for i in 0..n {
-        let u = (t * 1.1 + hash(i + 3)) % 1.;
+        let u = (t * 1.1 + hash(i + 3)).fract();
         let sway = radial(u * 5. + i as f32) * 0.35;
         let d = radial(i as f32 * 2.39996) * r * hash(i + 11).sqrt();
-        let p = foot + d + sway + Vec3::Y * 3. * (1. - u);
-        let k = pulse(u) * pulse(t.sqrt());
-        let c = if i % 3 == 0 { FOAM } else { c };
-        b.gem(
-            p,
-            radial(u * 8. + i as f32) + Vec3::Y * 0.3,
-            0.15 * k,
-            0.07 * k,
-            c,
-        );
+        let p = foot + d + sway + Vec3::Y * 3.1 * (1. - u);
+        let k = pulse(u).sqrt() * pulse(t.sqrt());
+        let c = c.lerp(FOAM, 0.45 * hash(i + 6)) * 0.95;
+        let lean = radial(u * 8. + i as f32) + Vec3::Y * (u * 11. + i as f32).sin();
+        b.petal(p, lean, (0.22, 0.075), c, k, 0.8);
     }
 }
-/// The wood answers: a paw print of light and leaves running in a circle.
+/// The wood answers. Something with teeth steps out of the leaves.
 pub fn wolfcall(b: &mut Brush, s: &Cast) {
     let t = s.t / 1.35;
     if t >= 1. {
@@ -128,101 +166,141 @@ pub fn wolfcall(b: &mut Brush, s: &Cast) {
     }
     let f = pulse(t.sqrt());
     let at = b.t.point((s.feet + b.right * 1.25).xz());
-    b.seal(at, 1.7 * f, 2, s.c * f, -t * 1.5);
-    b.pillar(at, 3.4, 0.8 * f, s.c * f * 0.7);
+    for i in 0..34 {
+        // A small whirlwind of leaves that thins out from below.
+        let u = hash(i + 2);
+        let a = i as f32 * 2.39996 + t * (9. - 4. * u);
+        let r = (0.4 + 0.75 * u) * (0.65 + 0.7 * rush(t));
+        let p = at + radial(a) * r + Vec3::Y * (0.1 + 1.9 * u * rush(t * 1.7));
+        let c = [GREEN, FRESH, s.c * 0.55][i % 3];
+        let lean = radial(a + 1.6) + Vec3::Y * 0.5 * (t * 13. + i as f32).sin();
+        b.petal(p, lean, (0.24, 0.075), c, f * 1.4, 0.8);
+    }
     for i in 0..9 {
-        let u = (t * 1.5 + hash(i)) % 1.;
-        let p = at + radial(i as f32 * 2.4 + t * 6.) * (1.2 - 0.7 * u) + Vec3::Y * (0.2 + u);
-        b.puff(p, 0.6 * f, s.c.lerp(FOAM, 0.35) * f, i);
+        let u = (t * 1.5 + hash(i)).fract();
+        let p = at + radial(i as f32 * 2.4 + t * 6.) * (0.85 - 0.4 * u) + Vec3::Y * (0.2 + u);
+        b.puff(p, 0.55 * f, s.c * f * 0.5, i);
     }
-    let print = at + Vec3::Y * 1.75;
-    let pad = |b: &mut Brush, x: f32, y: f32, r: f32| {
-        let p = print + b.right * x * f + b.up * y * f;
-        b.flare(p, r * 2.1 * f, s.heart * f);
-        b.gem(p, b.up, r * f, r * 0.8 * f, s.heart);
-    };
-    pad(b, 0., -0.16, 0.24);
-    for (x, y) in [(-0.34, 0.12), (-0.13, 0.33), (0.13, 0.33), (0.34, 0.12)] {
-        pad(b, x, y, 0.12);
+    let eyes = at + Vec3::Y * 0.95;
+    for side in [-1., 1.] {
+        let p = eyes + b.right * side * 0.13;
+        b.gleam(
+            p - b.right * 0.1,
+            p + b.right * 0.1 + b.up * side * 0.03,
+            0.05,
+            s.heart,
+            pulse(t * 1.6),
+        );
     }
-    leaves(b, at + Vec3::Y * 0.7, s.c, t, 11);
-    b.shock(at, 2.7 * rush(t * 1.6), s.c * fade(t));
+    b.kick(at, 0.95, s.t / 0.8, 7);
 }
 /// One long sickle stroke, then everything ripe comes loose.
 pub fn harvest(b: &mut Brush, s: &Cast) {
     let t = s.t / 0.5;
     let k = fade((t - 0.5) * 1.3);
+    let out = (s.t * 14.).min(1.);
     if k > 0. {
-        let (x, y) = (b.right * 1.75 + b.up * 0.5, b.up * 1.15 - b.right * 0.3);
-        b.slash(s.body, x, y, 0.5, s.c * k, 2.7, -4.4 * rush(t * 1.7));
+        let (x, y) = (b.right * 1.6 + b.up * 0.45, b.up * 0.95 - b.right * 0.25);
+        b.slash(s.body, x, y, 0.42, s.c * k * out, 2.7, -4.4 * rush(t * 1.9));
+        let (x, y) = (x * 0.86, y * 0.86);
         b.slash(
             s.body,
-            x * 0.74,
-            y * 0.74,
-            0.5,
-            s.heart * k,
-            2.5,
-            -4. * rush(t * 1.9),
+            x,
+            y,
+            0.22,
+            s.heart * k * out,
+            2.6,
+            -4.2 * rush(t * 2.1),
         );
     }
-    let t = s.t - 0.14;
+    let t = s.t - 0.1;
     if t <= 0. {
         return;
     }
-    b.burst(s.body, s.foot, 1.25, s.c, s.heart, t * 1.5);
-    let spread = 2.1 + s.r * 0.25;
-    for i in 0..15 {
-        let k = fade(t);
-        let d = radial(i as f32 * 2.39996) + Vec3::Y * (0.5 + hash(i));
-        let p = s.body + d * spread * rush(t) * (0.4 + 0.6 * hash(i + 5)) - Vec3::Y * t * t * 2.;
-        b.gem(
-            p,
-            radial(t * 9. + i as f32),
-            0.2 * k,
-            0.085 * k,
-            s.c.lerp(PINK, hash(i + 2)),
-        );
-    }
+    let way = (b.right * -0.9 + b.up * 0.3).normalize();
+    b.cut(s.body, way, 1.35, 0.14, s.heart, t / 0.36);
+    b.drops(s.body, way, 1.1, t / 0.55, 10);
+    let red = s.c.lerp(ROSE, 0.4);
+    b.scatter(
+        s.body,
+        1.5 + s.r * 0.18,
+        [red, ROSE.lerp(FOAM, 0.25)],
+        t / 0.95,
+        27,
+    );
+    b.scatter(s.body, 1.15, [GREEN, FRESH], t / 0.8, 9);
+    b.kick(s.foot, 0.85, t / 0.7, 6);
     if s.r > 0. {
-        b.seal(s.foot, s.r * rush(t * 2.), 2, s.c * fade(t), t);
-        b.shock(s.foot, s.r * rush(t * 1.7), s.c * fade(t));
+        b.shock(s.foot, s.r * rush(t * 1.7), s.c * fade(t) * 0.7);
+        for i in 0..14 {
+            let d = radial(i as f32 * 2.39996) * s.r * hash(i).sqrt() * rush(t * 2.);
+            let p = b.t.point((s.foot + d).xz()) + Vec3::Y * 0.4;
+            b.haze(p, 0.8, s.c * 0.22, i, 0.7 * fade(t));
+        }
     }
 }
 pub fn briarbed(b: &mut Brush, s: &Cast) {
-    let k = fade(s.t);
     let path = |u: f32| s.hand.lerp(s.foot, u) + Vec3::Y * 1.6 * pulse(u);
     b.trail(path, s.t * 5. - 0.6, (s.t * 5.).min(1.), 0.12, s.c);
-    b.seal(s.foot, s.r * rush(s.t * 2.2), 2, s.heart * k, s.t);
-    b.shock(s.foot, s.r * 1.08 * rush(s.t * 1.8), s.c * k);
-    b.vines(s.foot, s.r, (s.t * 0.8).min(1.));
+    let t = s.t - 0.12;
+    if t <= 0. {
+        return;
+    }
+    let k = fade((t - 0.65) * 2.5);
+    for i in 0..30 {
+        let d = radial(i as f32 * 2.39996) * s.r * (0.1 + 0.85 * hash(i + 5)).sqrt();
+        let p = b.t.point((s.foot + d).xz()) - Vec3::Y * 0.04;
+        let grow = rush(t * 4. - d.length() * 0.22);
+        let lean = Vec3::Y + radial(i as f32 * 1.9) * 0.65;
+        let long = (0.75 + 0.75 * hash(i + 8)) * grow;
+        b.petal(p, lean, (long, 0.085), BARK, k * 1.5, 1.8);
+        b.petal(
+            p,
+            lean + radial(i as f32) * 0.5,
+            (long * 0.6, 0.05),
+            WOOD * 1.4,
+            k * 1.5,
+            1.8,
+        );
+    }
+    b.kick(s.foot, s.r * 0.55, t / 0.9, 13);
+    b.scatter(s.foot + Vec3::Y * 0.4, 1.7, [GREEN, FRESH], t, 17);
 }
 /// A swing on a vine, from where the hero stood to where they land.
 pub fn vines(b: &mut Brush, s: &Cast) {
-    let k = fade(s.t * 1.25);
+    let k = fade((s.t - 0.2) * 1.7);
     let over = Vec3::Y * 2.7;
     let path = |u: f32| s.feet.lerp(s.foot, u) + Vec3::Y * 1.3 + over * pulse(u);
     let head = (s.t * 6.).min(1.);
-    cord(b, path, head, 0.1, s.c, k);
-    b.trail(path, 0., head, 0.26 * k, s.c * k);
+    if k > 0. {
+        cord(b, path, head, 0.1, s.c, k);
+    }
     let t = s.t - 0.15;
     if t > 0. {
-        b.seal(s.foot, 2.2 * rush(t * 3.), 2, s.c * fade(t * 1.3), t);
-        b.shock(s.foot, 3. * rush(t * 2.), s.c * fade(t * 1.3));
-        leaves(b, s.foot + Vec3::Y * 0.5, s.c, t * 1.2, 15);
+        b.kick(s.foot, 1.4, t / 0.8, 9);
+        b.scatter(s.foot + Vec3::Y * 0.4, 1.5, [GREEN, FRESH], t, 23);
+        b.shock(s.foot, 2.8 * rush(t * 2.), s.c * fade(t * 1.5) * 0.5);
     }
 }
 pub fn grove(b: &mut Brush, s: &Cast) {
     let k = fade(s.t);
-    b.seal(s.foot, s.r * rush(s.t * 2.), 2, s.heart * k, -s.t);
-    b.shock(s.foot, s.r * rush(s.t * 1.7), s.c * k);
-    for i in 0..17 {
-        let d = radial(i as f32 * 2.39996) * s.r * (0.15 + 0.78 * hash(i + 5)).sqrt();
+    b.shock(s.foot, s.r * rush(s.t * 1.7), s.c * k * 0.6);
+    for i in 0..24 {
+        let d = radial(i as f32 * 2.39996) * s.r * (0.1 + 0.85 * hash(i + 5)).sqrt();
         let p = b.t.point((s.foot + d).xz());
         let rise = rush(s.t * 3. - d.length() * 0.25) * fade((s.t - 0.8) * 2.);
-        let c = if i % 3 == 0 { PINK } else { s.heart };
-        b.blossom(p, 0.65, rise, c, i as f32);
+        if rise <= 0. {
+            continue;
+        }
+        let c = if i % 3 == 0 {
+            ROSE
+        } else {
+            FRESH.lerp(FOAM, 0.4)
+        };
+        b.blossom(p, 0.45 + 0.35 * hash(i), rise, c, i as f32);
     }
-    petal_rain(b, s.foot, s.r * 0.8, PINK, s.t.min(1.), 13);
+    b.scatter(s.foot + Vec3::Y * 0.6, 1.9, [ROSE, FRESH], s.t, 21);
+    b.motes(s.foot, s.r * 0.8, 2., s.heart * k, s.t, 17);
 }
 pub fn petals(b: &mut Brush, s: &Cast) {
     let t = s.t / 1.2;
@@ -231,53 +309,77 @@ pub fn petals(b: &mut Brush, s: &Cast) {
     }
     let f = pulse(t.sqrt());
     let r = s.r.max(2.4);
-    b.seal(s.feet, r.min(6.) * rush(t * 2.), 2, s.c * f, t * 0.6);
-    b.pillar(s.feet, 4., 0.9 * f, s.c * f * 0.55);
-    petal_rain(b, s.feet, r.min(7.), s.c, t, 34);
-    b.motes(s.feet, 1.4, 2.6, s.heart * f, t, 13);
-    b.shock(s.feet, r * rush(t), s.c * fade(t) * 0.7);
+    b.pillar(s.feet, 4., 0.7 * f, s.c * f * 0.3);
+    let soft = if s.spell.tint == crate::content::Tint::Leaf {
+        FRESH
+    } else {
+        s.c
+    };
+    petal_rain(b, s.feet, r.min(7.), soft, t, 60);
+    for i in 0..22 {
+        // Some of it is caught by the wind around the caster.
+        let u = hash(i + 4);
+        let a = i as f32 * 2.39996 + t * 5.;
+        let p = s.feet + radial(a) * (0.8 + 0.5 * u) + Vec3::Y * (0.2 + 2. * u);
+        let c = if i % 2 == 0 { GREEN } else { soft };
+        b.petal(p, radial(a + 1.6) + Vec3::Y * 0.3, (0.26, 0.085), c, f, 0.8);
+    }
+    b.motes(s.feet, 1.4, 2.6, s.heart * f, t, 17);
+    b.shock(s.feet, r * rush(t), s.c * fade(t) * 0.5);
 }
 /// Three parallel cuts, and the leap that brought them.
 pub fn claws(b: &mut Brush, s: &Cast) {
-    let k = fade((s.t - 0.2) * 2.);
     let path = |u: f32| s.feet.lerp(s.foot, u) + Vec3::Y * (0.6 + 1.3 * pulse(u));
-    b.trail(path, s.t * 5. - 0.7, (s.t * 5.).min(1.), 0.34, s.c);
-    let t = s.t - 0.12;
+    b.trail(path, s.t * 5. - 0.7, (s.t * 5.).min(1.), 0.3, s.c * 0.7);
+    let t = s.t - 0.1;
     if t <= 0. {
         return;
     }
-    for i in 0..3 {
-        let shift = (b.right * 0.75 - b.up * 0.5) * (i as f32 - 1.) * 0.42;
-        let (x, y) = (b.right * 0.95 + b.up * 1.25, b.up * 0.4 - b.right * 0.34);
-        let at = s.body + shift;
-        let c = s.c.lerp(s.heart, 0.35) * k;
-        b.slash(at, x, y, 0.32, c, 0.3, 2.6 * rush(t * 6. - i as f32 * 0.3));
+    let way = (b.right * 0.55 - b.up * 0.84).normalize();
+    let aside = way.cross(b.forward).normalize();
+    for i in 0..4 {
+        let n = i as f32 - 1.5;
+        let at = s.body + aside * n * 0.27 + way * (0.08 * n * n - 0.1);
+        let c = FOAM.lerp(s.c, 0.55);
+        b.cut(
+            at,
+            way,
+            1. - 0.1 * n.abs(),
+            0.1,
+            c,
+            (t - 0.018 * i as f32) / 0.4,
+        );
     }
-    b.burst(s.body, s.foot, 1.15, s.c, s.heart, t * 1.6);
-    leaves(b, s.body, s.c, t * 1.3, 9);
+    b.drops(s.body, way, 1.15, t / 0.55, 14);
+    b.scatter(s.body, 1.2, [GREEN, FRESH], t / 0.85, 13);
+    b.kick(s.foot, 1.05, t / 0.7, 8);
 }
+/// You hear it in your ribs.
 pub fn howl(b: &mut Brush, s: &Cast) {
     let t = s.t;
-    let mouth = s.feet + Vec3::Y * 1.75;
+    let mouth = s.feet + Vec3::Y * 1.8;
+    let reach = s.r.max(5.);
     for i in 0..4 {
-        let u = t * 1.2 - i as f32 * 0.12;
-        if !(0.0..1.).contains(&u) {
-            continue;
+        let u = t * 1.35 - i as f32 * 0.15;
+        if (0.0..1.).contains(&u) {
+            // The voice itself: broken rings that leave the mouth and widen.
+            let r = 0.3 + 0.42 * reach * rush(u);
+            let c = s.c.lerp(FOAM, 0.35) * fade(u);
+            let lift = Vec3::Y * 0.5 * u;
+            for j in 0..3 {
+                let spin = j as f32 * TAU / 3. + i as f32 * 0.7 + u;
+                b.slash(mouth + lift, Vec3::X * r, Vec3::Z * r, 0.12, c, spin, 1.5);
+            }
+            b.shock(s.feet, reach * 0.85 * rush(u), s.c * fade(u) * 0.35);
         }
-        let r = 0.3 + 2.5 * rush(u);
-        let c = s.c * fade(u);
-        let (x, y) = (b.right * r, b.up * r * 0.8);
-        for side in [0., std::f32::consts::PI] {
-            b.slash(mouth, x, y, 0.13, c, side - 0.75, 1.5);
-        }
-        b.shock(s.feet, (s.r.max(5.) * 0.8) * rush(u), c * 0.8);
     }
     let k = fade(t);
-    for i in 0..9 {
-        let a = i as f32 * TAU / 9.;
-        let p = s.feet + radial(a + t) * (0.8 + 1.7 * rush(t)) + Vec3::Y * (0.3 + 0.9 * t);
-        b.puff(p, 0.62 * k, s.c * k, i);
+    for i in 0..32 {
+        let a = i as f32 * 2.39996;
+        let r = 0.6 + reach * 0.5 * rush(t * 1.3) * (0.4 + 0.6 * hash(i));
+        let p = s.feet + radial(a + 0.5 * t) * r + Vec3::Y * (0.2 + 1.5 * hash(i + 3) * pulse(t));
+        let lean = radial(a) + Vec3::Y * 0.4 * (t * 15. + i as f32).sin();
+        b.petal(p, lean, (0.26, 0.08), [GREEN, FRESH][i % 2], k, 0.8);
     }
-    b.seal(s.feet, 2.4 * rush(t * 2.5), s.school(), s.c * k, t);
-    b.flare(mouth, 1.2 * k, s.c * k);
+    b.kick(s.feet, 1.3, t / 0.85, 9);
 }

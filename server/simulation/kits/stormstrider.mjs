@@ -2,6 +2,7 @@ import {dist,move} from '../../../shared/world.mjs'
 import {teleport} from '../movement.mjs'
 import {hit,heal,stun,root,shove,build,focus,grant,shed,cool,ready,interrupt,around,patients,wounded,shield} from '../arts.mjs'
 import {spendStack} from '../buffs.mjs'
+import {soothe} from '../threat.mjs'
 
 const shots=new Set(['skyneedle','thunderhead','forked','horizonpin','stillwind'])
 // Slipstream strengthens a shot and the storm follows it.
@@ -50,7 +51,7 @@ export const acts={
   c.mend(v.mend)
   for(const friend of patients(p,a,s.radius,a).slice(0,v.count)){c.arc(a,friend);c.mend(v.mend,friend)}
  },
- ghostwing(c){c.buff('ghost',c.v.time)},
+ ghostwing(c){soothe(c.r,c.p);c.buff('ghost',c.v.time)},
  arrowstorm(c){
   c.fx('field',c.a,{radius:c.s.radius})
   for(const foe of c.foes(c.s.radius,c.a))c.hit(c.v.tick,foe)

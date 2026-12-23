@@ -1,5 +1,7 @@
 import {VERSION} from '../../shared/classes.mjs'
 import {Replicator,RosterChanges} from './replication.mjs'
+import {briefing,moderate} from '../simulation/moderation.mjs'
+import {banNotice} from '../storage/staff.mjs'
 
 const parts=v=>typeof v==='string'&&/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/.test(v)?v.split('.').map(Number):null
 export function ahead(v,of=VERSION){
@@ -10,14 +12,14 @@ export function ahead(v,of=VERSION){
 }
 
 // QUIC and WebSocket connections are subject to the same trust boundary.
-export function sessions(realm,store,cap,closing){
+export function sessions(realm,store,cap,closing,everyone=false){
  const clients=new Set(),roster=new RosterChanges()
  function connect(ws,address){
   if(closing()||clients.size>=cap+48)return ws.close(1013)
   clients.add(ws)
   let p=null,budget=60,last=Date.now(),attempts=0,username=null,authenticating=false,ended=false
   ws.opened=last
-  ws.send({t:'hello',v:VERSION,online:realm.players.size,transport:ws.motion?'QUIC':'WebSocket'})
+  ws.send({t:'hello',v:VERSION,online:realm.players.size,utc:last/1000%86400,transport:ws.motion?'QUIC':'WebSocket'})
   ws.message=m=>{
    if(closing()||ended)return
    let now=Date.now()
@@ -40,12 +42,16 @@ export function sessions(realm,store,cap,closing){
      store.accounts.authenticate(m,address).then(result=>{
       if(ended||closing())return
       if(result.error)return reject(result.error)
+      const ban=store.staff.sanction(result.username,'ban')
+      if(ban){store.accounts.forget(result.username);return reject(banNotice(ban))}
       username=result.username
       ws.send({t:'roster',username,token:result.token,heroes:store.roster(username)})
      }).catch(()=>{if(!closing()&&!ended)reject('Account service unavailable.')}).finally(()=>{authenticating=false})
      return
     }
     if(!username)return reject('Log in before selecting a hero.')
+    const ban=store.staff.sanction(username,'ban')
+    if(ban)return reject(banNotice(ban))
     if(realm.players.size>=cap)return reject('Realm full. Try again shortly.')
     if([...realm.players.values()].some(q=>q.account===username))return reject('An account character is already online.')
     const {saved,error}=store.owned(username,m)
@@ -53,9 +59,20 @@ export function sessions(realm,store,cap,closing){
     if([...realm.players.values()].some(q=>q.name.toLowerCase()===m.name.toLowerCase()))return reject('That hero is already online.')
     const stream=new Replicator(roster)
     p=realm.login(saved,message=>ws.send(stream.encode(message)));p.account=username;ws.entered=true;ws.player=p
-    ws.send({t:'entered',id:p.id,name:p.name,c:p.c,style:p.style,v:VERSION})
+    p.muted=store.staff.sanction(username,'mute')?.until||0
+    p.master=everyone||store.staff.has(username)
+    p.eject=reason=>{ws.send({t:'removed',reason});ended=true;ws.close(4003)}
+    // A moment to look around before anything comes running.
+    p.settle=5
+    ws.send({t:'entered',id:p.id,name:p.name,c:p.c,style:p.style,v:VERSION,...(p.master?{staff:briefing}:{})})
     if(p.relocated)p.tell('The landscape has changed. You arrived on safe ground.','info')
     if(p.renewed)p.tell('The schools have rewritten their books. Your lessons carry over and every talent point is yours to spend again. Press N.','level')
+    return
+   }
+   if(m.t==='staff'){
+    // The role is looked up each time, so it ends the moment it is taken away.
+    if(everyone||store.staff.has(username))moderate(realm,store,p,m)
+    else p.fail('Only game masters can do that.')
     return
    }
    realm.command(p,m)

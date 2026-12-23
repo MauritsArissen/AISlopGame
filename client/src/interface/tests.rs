@@ -38,8 +38,13 @@ struct Play {
 }
 impl Play {
     fn start() -> Self {
+        Self::launch(false)
+    }
+    /// A realm in which everyone may use the commands of a game master.
+    fn launch(everyone: bool) -> Self {
         let mut server=Server(Command::new("node")
             .current_dir(concat!(env!("CARGO_MANIFEST_DIR"),"/.."))
+            .env("EVERCHIME_STAFF", if everyone { "everyone" } else { "" })
             .args(["--input-type=module","-e",
               "import {createInterface} from 'node:readline';import {startServer} from './server/index.mjs';import {Realm} from './server/simulation/realm.mjs';let realm;const cast=Realm.prototype.broadcast;Realm.prototype.broadcast=function(...a){realm=this;return cast.apply(this,a)};const s=startServer({host:'127.0.0.1',port:0,database:':memory:'});createInterface({input:process.stdin}).on('line',line=>{const {name,...patch}=JSON.parse(line);Object.assign([...realm.players.values()].find(p=>p.name===name),patch)}).on('close',s.stop)"])
             .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("Launch a test realm"));
@@ -771,4 +776,56 @@ fn multiplayer_frame_actions_and_custom_layout() {
     p.game.logout();
     p.until(|g| g.online && g.mode == Mode::Login);
     assert!(p.game.last_whisper.is_none() && p.game.notices.is_empty());
+}
+#[test]
+fn a_game_master_works_from_the_chat_box() {
+    let mut p = Play::launch(true);
+    p.until(|g| g.online);
+    p.game.login("overseer", "Bell-master-7".into(), true);
+    p.until(|g| g.mode == Mode::Heroes);
+    let look = crate::actors::Look::hero(4, 0);
+    p.game.enter("Marshal", &look, 0, true, "");
+    p.until(|g| g.mode == Mode::World);
+    let stroke = |key| Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::default(),
+    };
+    // A slash on the seven key opens the chat and casts nothing.
+    p.frame(vec![stroke(Key::Num7), Event::Text("/".into())]);
+    p.frame(vec![]);
+    assert!(p.ui.hud.chatting);
+    assert_eq!(p.ui.hud.chat, "/");
+    assert!(p.game.queued_spell().is_none());
+    p.text("mon");
+    p.frame(vec![stroke(Key::Tab)]);
+    p.frame(vec![]);
+    assert_eq!(p.ui.hud.chat, "/money ");
+    assert!(p.ui.hud.chatting);
+    p.text("mar");
+    // Enter finishes the name first. The second one sends the line.
+    p.frame(vec![stroke(Key::Enter)]);
+    p.frame(vec![]);
+    assert_eq!(p.ui.hud.chat, "/money Marshal ");
+    p.text("777");
+    p.frame(vec![stroke(Key::Enter)]);
+    p.until(|g| g.snapshot.me.coins == 777);
+    assert!(p.ui.hud.chat.is_empty() && !p.ui.hud.chatting);
+    p.game.chat("/give me amber 3", "world");
+    p.until(|g| g.snapshot.me.inventory.get("amber") == Some(&3));
+    p.game.chat("/bag me", "world");
+    p.until(|g| g.dossier.is_some());
+    assert_eq!(p.ui.hud.panel, Panel::Dossier);
+    p.item("amber");
+    p.frame(vec![stroke(Key::Escape)]);
+    p.frame(vec![]);
+    assert!(p.game.dossier.is_none() && p.ui.hud.panel == Panel::None);
+    let before = p.game.driver.pos;
+    p.game.chat("/tp Salt Keep", "world");
+    p.until(|g| g.driver.pos.distance(before) > 900.);
+    // The movement keys follow a changed pace without being pulled back.
+    p.game.chat("/speed 3", "world");
+    p.until(|g| g.snapshot.me.pace == 3.);
 }

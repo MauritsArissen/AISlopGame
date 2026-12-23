@@ -12,6 +12,7 @@ const leaf=['3f7a48','1f3a2e','c99a4a','b6ef7a','7c6a50','b5792f'],dune=['c67a35
 const fern=['5f7f3a','2c3a2a','d8a94f','d4ec85','7a6d55','8f3f35'],mirage=['2f6f9a','2a2748','f3b95c','ffd27a','9c8f7a','d5622f']
 const hush=['8a7f9c','3a3550','e9e0cf','d9d0ff','9c9aa8','6f4a5e'],oil=['8a5f2c','2f2c30','e2a24a','ffc55a','8a8580','2f7a6c']
 const must=['6e2546','2e1a2c','d9b06a','ffb3c0','8b7a78','6f8a3f'],pine=['2f5f4c','233038','c98f4c','c5e8a0','6e6a5e','a8482c']
+const wake=['2f3854','171b2c','a9b8d8','bfe0ff','8a90a6','54688f'],spade=['544a40','2b2725','a08c68','d8b87a','77747a','4f5a73']
 
 export const newcomers=[
  // Dell Harrow, Posy Quill, Otto Spoke, Wim Dovery
@@ -76,7 +77,10 @@ export const newcomers=[
  // Rufus Fallowes, Vittoria Must, Big Sten
  ['c78558','b8864a','6a8a5a','brush',1.14,1.02,barley,{job:'miller',beard:'moustache',smile:.8,hat:'straw'}],
  ['c08058','33202a','7a5a86','cascade',1.0,1.03,must,{job:'vendor',fine:true,smile:.7}],
- ['d9a078','a8602c','6f9a8a','ridge',1.27,1.12,pine,{job:'smith',beard:'forge',smile:.6}]
+ ['d9a078','a8602c','6f9a8a','ridge',1.27,1.12,pine,{job:'smith',beard:'forge',smile:.6}],
+ // Sabeth Crane, Corbin Tull
+ ['e3cdbf','dfe3ee','9fc4f0','cascade',.93,1.06,wake,{job:'keeper',fine:true,carry:'lamp',brow:-.08,smile:.15}],
+ ['b98468','5c5650','7f8f96','mane',1.17,.98,spade,{job:'ferry',beard:'fork',hat:'knit',stand:'fold',age:.6,scar:true,smile:.35}]
 ]
 // Everyone who goes for a walk carries something home.
 const loads=['bread','proof','net','lamp','silk','mint']

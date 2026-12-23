@@ -4,12 +4,14 @@ mod brutes;
 pub mod combat;
 mod leisure;
 mod limb;
+pub mod moves;
 mod scabbard;
 pub use animal::{HORSE_SCALE, graze, reins};
 mod flock;
 pub mod pose;
 pub mod stride;
 pub mod trades;
+pub mod wardens;
 mod wilds;
 pub use flock::Moment;
 pub use wilds::{pace, pose as creature};
@@ -111,6 +113,14 @@ pub fn bulk(kind: &str, rules: &Rules) -> f32 {
         "grandfather" => 2.3,
         "slatewing" | "frostwing" | "emberwing" => 1.34,
         "valdrenoth" => 1.98,
+        "mourner" | "acolyte" => 1.06,
+        "verger" => 1.3,
+        "bearer" => 1.46,
+        "digger" => 1.12,
+        "tollhound" => 1.14,
+        "tallow" => 2.,
+        "sexton" => 1.8,
+        "unrung" => 2.35,
         _ => 1.,
     }
 }
@@ -159,6 +169,25 @@ impl Look {
             Some(id) if id.starts_with("relic5") => 5,
             Some(id) if id.starts_with("relic6") => 6,
             _ => self.class,
+        }
+    }
+    /// Where the cutting part of the held weapon begins and ends, measured
+    /// from the grip along the shaft.
+    pub fn edge(&self) -> (f32, f32) {
+        let first = self
+            .gear
+            .get("weapon")
+            .is_some_and(|w| w.starts_with("starter"));
+        match (self.arm(), first) {
+            (1, true) => (0.42, 0.69),
+            (1, false) => (0.58, 0.92),
+            (2, true) => (0.4, 0.81),
+            (2, false) => (0.5, 0.98),
+            (3, _) => (0.3, 0.92),
+            (4, _) => (0.13, 0.54),
+            (5, _) => (0.6, 0.98),
+            (6, _) => (0.4, 0.62),
+            _ => (0.52, 1.03),
         }
     }
     /// Stance 4 is reserved for humanoid opponents.
