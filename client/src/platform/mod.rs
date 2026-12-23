@@ -228,12 +228,22 @@ impl App {
         g.sound.clear();
         if self.hidden && self.frames >= 5 {
             println!(
-                "Native surface, input and {} silent presented frames passed.",
-                self.frames
+                "Native surface, input and {} silent presented frames passed in {} s.",
+                self.frames,
+                self.started.elapsed().as_secs()
             );
             loop_.exit()
-        } else if self.hidden && self.started.elapsed().as_secs() > 60 {
-            bail!("Window did not present five frames")
+        } else if self.hidden {
+            // Without a graphics card the shaders of the first frame alone
+            // take minutes.
+            let software = v.gpu.adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+            let limit = if software { 600 } else { 60 };
+            if self.started.elapsed().as_secs() > limit {
+                bail!(
+                    "Window presented {} of five frames in {limit} s",
+                    self.frames
+                )
+            }
         }
         if v.display.ui.quit {
             loop_.exit()

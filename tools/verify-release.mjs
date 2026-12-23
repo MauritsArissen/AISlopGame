@@ -1,4 +1,4 @@
-import {copyFileSync,readFileSync,readdirSync,mkdtempSync,mkdirSync,existsSync,unlinkSync,writeFileSync} from 'node:fs'
+import {copyFileSync,cpSync,readFileSync,readdirSync,mkdtempSync,mkdirSync,existsSync,unlinkSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {execFile,execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -44,8 +44,9 @@ const alone=join(temp,'alone'),content=join(alone,'content'),game=join(alone,'Ev
 mkdirSync(alone)
 copyFileSync(exe,game)
 const host=await serve('/v'+version+'/Everchime-'+version+'.zip',resolve('releases','Everchime-'+version+'.zip'))
-const play=async(...args)=>(await promisify(execFile)(game,args,{windowsHide:true,timeout:150000,
- env:{...env,EVERCHIME_CONTENT:content,EVERCHIME_LOCAL_DOWNLOADS:host.url}})).stdout.trim().split(/\r?\n/)
+const start=async(folder,timeout,args)=>(await promisify(execFile)(game,args,{windowsHide:true,timeout,
+ env:{...env,EVERCHIME_CONTENT:folder,EVERCHIME_LOCAL_DOWNLOADS:host.url}})).stdout.trim().split(/\r?\n/)
+const play=(...args)=>start(content,150000,args)
 try{
  assert.match((await play('--verify-package',version)).at(-1),/art still has to be fetched/)
  assert(!host.asked.length&&!existsSync(content),'A check of the program must not use the network')
@@ -66,15 +67,17 @@ try{
  await play('--fetch-content')
  assert.equal(host.asked.length,0)
  // A first start fetches it in a window, here a hidden one, and then opens
- // the game. One that finds a damaged block repairs it the same way.
- const broken=join(content,blocks[7])
+ // the game. One that finds a damaged block repairs it the same way. A
+ // machine without a graphics card needs minutes for each, so both run at once.
+ const other=join(alone,'damaged'),broken=join(other,blocks[7])
+ cpSync(content,other,{recursive:true})
  unlinkSync(join(content,lost))
- await play('--window-check')
- assert.equal(hash(join(content,lost)),lost.slice(0,64))
  const bytes=readFileSync(broken)
  bytes[bytes.length>>1]^=1
  writeFileSync(broken,bytes)
- await play('--window-check')
+ const windows=await Promise.all([content,other].map(folder=>start(folder,720000,['--window-check'])))
+ for(const lines of windows)console.log(lines.at(-1))
+ assert.equal(hash(join(content,lost)),lost.slice(0,64))
  assert.equal(hash(broken),blocks[7].slice(0,64))
  console.log('The game alone fetched',(total/1048576).toFixed(1),'MiB of art in',blocks.length,'blocks, then one block of',(size/1048576).toFixed(1),'MiB')
 }finally{host.close()}
