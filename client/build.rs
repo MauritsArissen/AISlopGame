@@ -17,7 +17,10 @@ fn main() {
     assert!(status.success(), "Art compilation failed");
     // The finished game looks for its art beside itself first.
     if release {
-        let beside = out.ancestors().nth(3).unwrap().join("Everchime.data");
+        // How deep OUT_DIR lies below the build folder differs per Cargo version.
+        let build = out.ancestors().find(|p| p.ends_with("build"));
+        let folder = build.and_then(|p| p.parent()).unwrap();
+        let beside = folder.join("Everchime.data");
         let _ = fs::remove_file(&beside);
         fs::hard_link(&data, &beside)
             .or_else(|_| fs::copy(&data, &beside).map(|_| ()))
