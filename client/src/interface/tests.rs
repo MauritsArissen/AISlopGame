@@ -41,7 +41,7 @@ impl Play {
         let mut server=Server(Command::new("node")
             .current_dir(concat!(env!("CARGO_MANIFEST_DIR"),"/.."))
             .args(["--input-type=module","-e",
-              "import {startServer} from './server/index.mjs';import {Realm} from './server/simulation/realm.mjs';let realm;const cast=Realm.prototype.broadcast;Realm.prototype.broadcast=function(...a){realm=this;return cast.apply(this,a)};const s=startServer({host:'127.0.0.1',port:0,database:':memory:'});process.stdin.on('data',d=>{for(const line of String(d).trim().split('\\n')){const {name,...patch}=JSON.parse(line);Object.assign([...realm.players.values()].find(p=>p.name===name),patch)}}).on('end',s.stop)"])
+              "import {createInterface} from 'node:readline';import {startServer} from './server/index.mjs';import {Realm} from './server/simulation/realm.mjs';let realm;const cast=Realm.prototype.broadcast;Realm.prototype.broadcast=function(...a){realm=this;return cast.apply(this,a)};const s=startServer({host:'127.0.0.1',port:0,database:':memory:'});createInterface({input:process.stdin}).on('line',line=>{const {name,...patch}=JSON.parse(line);Object.assign([...realm.players.values()].find(p=>p.name===name),patch)}).on('close',s.stop)"])
             .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("Launch a test realm"));
         let mut hello = String::new();
         BufReader::new(server.0.stdout.take().unwrap())
