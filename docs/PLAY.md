@@ -1,4 +1,4 @@
-# Everchime v0.13.0
+# Everchime v0.13.1
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. `Everchime.exe` is small. On its first start it downloads the art and music, about 250 MB, and later updates only fetch what changed. The ZIP already contains everything.
 
@@ -109,7 +109,7 @@ A boss alternates a signature move with a familiar attack. The countdown above y
 
 ## Enter Tollgrave
 
-The [lych gate](../snapshots/0.12.0/lychgate.png) stands in the cliff below the Broken Choir. Fenn's quest **A Door Nobody Dug** leads there from level 5. Ask **Sabeth Crane** and **Corbin Tull** at the gate for work before you go in. Their errands all fit into one run. Form a party of three to five heroes and walk into the light one after another. Your party has its own copy of the dungeon, and its creatures get tougher with four or five heroes.
+The [lych gate](../snapshots/0.12.0/lychgate.png) stands in the cliff below the Broken Choir. Fenn's quest **A Door Nobody Dug** leads there from level 5. Ask **Sabeth Crane** and **Corbin Tull** at the gate for work before you go in. Their errands all fit into one run. We suggest a party of three to five heroes. You can also go in alone or as a pair, but five is the most it holds. Walk into the light one after another. Your party has its own copy of the dungeon. Its creatures are made for three heroes and get tougher with four or five. They get no weaker for one or two, so bring a tank and a healer as a pair. Alone, a tank has the best chance.
 
 Creatures wait in packs. Attack one and all of them come, and they follow you anywhere below. Bring somebody who can take a beating and somebody who can heal. When a warden wakes, the gate behind you closes after a moment, so step inside with the others. The bar above your keys names each danger and what to do about it:
 
@@ -117,7 +117,7 @@ Creatures wait in packs. Attack one and all of them come, and they follow you an
 | --- | --- |
 | Red circle or lane | Move out before it lands |
 | Glowing wax | Stay off it until it cools |
-| Green circle | Stand in it together, to share the blow |
+| Green circle | Stand in it together, to share the blow. If you came alone, it is red: step out |
 | Red circle around each hero | Spread out, so your circles touch nobody |
 | Amber mound | One hero stands on each |
 | Blue wave | Jump as it reaches you |

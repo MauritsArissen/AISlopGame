@@ -127,7 +127,7 @@ landmarks.push(
 )
 landmarks.push(...overlooks,
  {id:'lychdoor',embedded:true,name:'The Lych Gate',...place('lychgate',-3.5,4.35),
-  clue:'Over the arch: “Seven were buried so that one would sleep.” Tollgrave. For three to five heroes of level 5 and above.'},
+  clue:'Over the arch: “Seven were buried so that one would sleep.” Tollgrave. Best with three to five heroes of level 5 and above. One may go alone.'},
  {id:'passage',embedded:true,name:'Punched ferry ticket',x:-38.125,z:-11.75,
   clue:'Twelve trips east. One passenger. The name is Thimble and the signature is a horseshoe.'},
  {id:'slippers',embedded:true,name:'Thimble’s hay rack',x:32.785,z:56.871,

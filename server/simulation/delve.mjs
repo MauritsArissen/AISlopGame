@@ -1,8 +1,10 @@
-// One party's own copy of Tollgrave, from the first step on the stair until
-// the last one has left. It grows with the number of heroes inside.
+// One company's own copy of Tollgrave, from the first step on the stair until
+// the last one has left. It is made for three heroes and grows with four or
+// five. One or two may go down as well, but it goes no easier on them.
 import {Stage} from './stage.mjs'
 import {spawn,think} from './combat.mjs'
-import {members,emit} from './impact.mjs'
+import {emit} from './impact.mjs'
+import {company} from './social.mjs'
 import {pulses} from './arts.mjs'
 import {relocate} from './movement.mjs'
 import {tickHazards,visible,place} from './hazards.mjs'
@@ -22,8 +24,8 @@ export class Delve extends Stage{
   serial++
   super(100000*serial)
   this.id=serial;this.realm=realm
-  this.party=p.group;this.names=new Set()
-  this.hazards=[];this.spared=new Map();this.marks=0;this.size=least;this.fallen=[];this.empty=0;this.living=[]
+  this.party=company(p)
+  this.hazards=[];this.spared=new Map();this.marks=0;this.size=least;this.crew=0;this.fallen=[];this.empty=0;this.living=[]
   this.engaged=null
   // Everyone below is awake, and nobody hides behind a cell of a map.
   this.vision={prepare:()=>{},awake:()=>true,candidates:()=>this.living}
@@ -49,16 +51,20 @@ export class Delve extends Stage{
   a.damage=a.base[1]*harm
  }
  // More heroes make the vault stronger at once. Fewer make it weaker as
- // soon as nobody is fighting.
+ // soon as nobody is fighting. The crew is how many hands there really are,
+ // for everything that one or two cannot do.
  measure(){
-  const n=Math.min(most,Math.max(least,this.players.size))
-  if(n===this.size||n<this.size&&this.mobs.some(a=>a.hp&&a.victim))return
-  this.size=n
+  const n=Math.min(most,this.players.size)
+  if(n===this.crew||n<this.crew&&this.mobs.some(a=>a.hp&&a.victim))return
+  this.crew=n
+  const size=Math.max(least,n)
+  if(size===this.size)return
+  this.size=size
   for(const a of this.mobs)this.fit(a)
  }
  enter(p){
   this.realm.forget(p)
-  this.players.set(p.id,p);this.names.add(p.name)
+  this.players.set(p.id,p)
   p.delve=this;p.exile=0;p.barred=this.mask()
   this.empty=0
   this.measure()
@@ -141,8 +147,8 @@ export class Delve extends Stage{
  }
  // Whoever is no longer in the party has a moment to say goodbye.
  escort(p,dt){
-  if(p.master||p.group===this.party&&this.party){p.exile=0;return}
-  if(!p.exile){p.exile=25;p.tell('You are no longer in this party. Tollgrave lets you go in 25 seconds.','error')}
+  if(p.master||company(p)===this.party){p.exile=0;return}
+  if(!p.exile){p.exile=25;p.tell((p.group?'Your party has a Tollgrave of its own. This one':'You are no longer in this party. Tollgrave')+' lets you go in 25 seconds.','error')}
   if((p.exile-=dt)<=0)this.release(p)
  }
  release(p){
@@ -160,10 +166,19 @@ export class Delve extends Stage{
   return {id:this.id,size:this.size,health:growth[this.size][0],gates:this.mask(),fallen:this.fallen,engaged:this.engaged?.type||'',names:this.players.size}
  }
  marksFor(p){return this.hazards.filter(h=>dist(h,p)<60).map(visible)}
- get over(){return !this.players.size&&(this.empty>600||this.empty>5&&this.fallen.includes('unrung'))}
+ // Everybody it belonged to has found another company.
+ get stray(){return ![...this.party].some(p=>company(p)===this.party)}
+ get over(){return !this.players.size&&(this.empty>600||this.empty>5&&(this.stray||this.fallen.includes('unrung')))}
 }
 
-const runFor=(realm,p)=>[...realm.delves].find(d=>p.group?d.party===p.group:p.master&&!d.party&&d.names.has(p.name))
+// The realm takes somebody who signs in again for a new hero, but nobody else
+// goes by that name. What they began alone still waits for them.
+function runFor(realm,p){
+ const own=company(p),runs=[...realm.delves]
+ let run=runs.find(d=>d.party===own)
+ if(!run&&(run=runs.find(d=>d.party.size===1&&[...d.party][0].name===p.name)))run.party=own
+ return run
+}
 // Walking into the light under the lych gate. A refusal is repeated only
 // after a few seconds, however long somebody leans on the door.
 export function knock(realm,p,dt){
@@ -174,9 +189,7 @@ export function knock(realm,p,dt){
  let run=runFor(realm,p)
  if(!p.master){
   if(p.level<vault.level)return refuse('Tollgrave opens for heroes of level '+vault.level+' and above.')
-  const n=members(p).length
-  if(!run&&(n<least||n>most))return refuse('Tollgrave opens for a party of three to five.')
-  if(run&&run.players.size>=most)return refuse('Your party is complete.')
+  if(run?.players.size>=most)return refuse('Tollgrave holds five heroes and no more.')
  }
  if(!run)realm.delves.add(run=new Delve(realm,p))
  descend(realm,p,run)
@@ -186,6 +199,7 @@ export function descend(realm,p,run,at=arrival){
  relocate(p,{...at})
  run.enter(p)
  run.fx('home',p,p)
- p.tell('Tollgrave  •  '+run.players.size+(run.players.size===1?' hero':' heroes')+' below','quest','accepted')
+ const n=run.players.size,few=Math.max(n,company(p).size)<least
+ p.tell('Tollgrave  •  '+n+(n===1?' hero':' heroes')+' below'+(few?'  •  Three to five suggested':''),'quest','accepted')
 }
 export {emit,hallAt,below,spaces}

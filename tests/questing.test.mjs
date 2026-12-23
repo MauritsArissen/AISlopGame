@@ -204,6 +204,8 @@ test('every errand below the lych gate starts at its door and fits into one run'
   if(action==='collect')assert(company[questDrops[key]]===1,q.id)
   if(action==='visit')assert(inscriptions.some(s=>s.id===key),q.id)
  }
+ // The log says how many friends to bring, but only for work below.
+ for(const q of Object.values(quests))assert.deepEqual(q.party,errands.includes(q)?[3,5]:undefined,q.id)
  for(const s of inscriptions){assert(inVault(s.x,s.z)&&!solid(s.x,s.z),s.id);assert(s.clue.length>40)}
  // The map leads to the door from outside, and back to the arch from below.
  const {add,place}=fixture(),p=add()

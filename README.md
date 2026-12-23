@@ -10,7 +10,11 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. It fetches its art on the first start. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build. An update only downloads the parts that changed.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Five Schools](docs/0.11.0.md) · [The Company Below](docs/0.12.0.md) · [Eleven Paths](docs/0.13.0.md) · [Screenshots](snapshots/0.13.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Five Schools](docs/0.11.0.md) · [The Company Below](docs/0.12.0.md) · [Eleven Paths](docs/0.13.0.md) · [Alone in the Dark](docs/0.13.1.md) · [Screenshots](snapshots/0.13.0/) · [Releasing](docs/RELEASING.md)
+
+## Alone in the Dark, 0.13.1
+
+Tollgrave no longer turns anybody away for coming alone. [Three to five heroes are suggested](snapshots/0.13.1/lychgate-company.png), one or two may try, and five is the most it holds. It goes no easier on a small company. [See what changed](docs/0.13.1.md).
 
 ## Eleven Paths in 0.13.0
 
@@ -18,7 +22,7 @@ All five classes start over. Turn into [a bear](snapshots/0.13.0/fight-barkhide.
 
 ## The Company Below in 0.12.0
 
-Take two to four friends through the [lych gate](snapshots/0.12.0/lychgate.png) and down into Tollgrave, the first dungeon. Three wardens keep it, and the last one is [a bell as tall as a house](snapshots/0.12.0/peril-toll.png). Creatures have [a temper of their own](snapshots/0.12.0/threat.png): some only fight back, some attack on sight, and they call their friends. The sun now follows Greenwich time, so it is [evening in the realm](snapshots/0.12.0/day-1836.png) when it is evening there. Every ability has a new move and effect, with weapon trails that follow the blade. [See what changed](docs/0.12.0.md).
+Take two to four friends, or go alone if you dare, through the [lych gate](snapshots/0.12.0/lychgate.png) and down into Tollgrave, the first dungeon. Three wardens keep it, and the last one is [a bell as tall as a house](snapshots/0.12.0/peril-toll.png). Creatures have [a temper of their own](snapshots/0.12.0/threat.png): some only fight back, some attack on sight, and they call their friends. The sun now follows Greenwich time, so it is [evening in the realm](snapshots/0.12.0/day-1836.png) when it is evening there. Every ability has a new move and effect, with weapon trails that follow the blade. [See what changed](docs/0.12.0.md).
 
 ## Five Schools in 0.11.0
 

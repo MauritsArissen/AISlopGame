@@ -13,6 +13,14 @@ fn difficulty(q: &Quest, level: u32) -> Color {
         GREEN
     }
 }
+/// What to bring: a level, and friends for whatever waits below a gate.
+fn suggestion(q: &Quest) -> String {
+    let level = format!("Suggested level {}", q.suggested);
+    match q.party {
+        Some([few, most]) => format!("{level}   ·   {few} to {most} heroes"),
+        None => level,
+    }
+}
 
 impl Hud {
     fn objectives_list(&self, ui: &mut Ink, g: &Game, q: &Quest, start: Pos2) -> f32 {
@@ -165,7 +173,7 @@ impl Hud {
             ui.label(
                 pt(r.right() - 28., row + 6.),
                 RIGHT,
-                format!("Suggested level {}", q.suggested),
+                suggestion(q),
                 15.,
                 difficulty(q, me.level),
             );
@@ -574,7 +582,7 @@ impl Hud {
             ui.label(
                 pt(panel.right() - 38., y + 36.),
                 RIGHT,
-                format!("Suggested level {}", q.suggested),
+                suggestion(q),
                 16.,
                 difficulty(q, p.level),
             );

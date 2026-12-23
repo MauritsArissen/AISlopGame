@@ -82,19 +82,27 @@ const tallow={
 
 // Second: he has dug for everyone in Bellhaven, and he measures by eye.
 const sweep=(r,a,p)=>strike(a,p,'Turn the soil',2.2,10.5,1.5,{inner:3.3})
+// Nobody can lend a hand to a hero who came alone. Those graves stay where
+// they are dug, and a few steps are enough.
+const alone=(r,a,text,shape)=>{
+ r.say(text)
+ for(const q of heroes(r,a))place(r,a,'blast',{x:q.x,z:q.z,time:2.4,...shape})
+}
 const shared=(r,a)=>{
+ if(r.crew<2)return alone(r,a,'A grave, and nobody to share it with. Step out of it!',{radius:3.7,force:2.5,title:'Open grave'})
  const all=heroes(r,a),q=some(all.length>1?all.filter(q=>q.id!==a.victim):all,1)[0]
  if(!q)return
  r.say('A grave for '+q.name+'. Share it, or bury them.')
- place(r,a,'share',{x:q.x,z:q.z,target:q.id,radius:3.7,time:5.5,force:1.25*r.size,title:'Shared grave'})
+ place(r,a,'share',{x:q.x,z:q.z,target:q.id,radius:3.7,time:5.5,force:1.25*r.crew,title:'Shared grave'})
 }
 const knell=(r,a)=>{
+ if(r.crew<2)return alone(r,a,'A plot of your very own. Step out of it!',{radius:4.2,force:1.55,title:'Your own plot'})
  r.say('Everyone gets a plot of their own. Spread out!')
  for(const q of heroes(r,a))place(r,a,'spread',{x:q.x,z:q.z,target:q.id,radius:4.2,time:4.6,force:1.55,title:'Your own plot'})
 }
 const mounds=(r,a)=>{
- const c=middle(a),n=r.size-1,turn=Math.random()*6.28
- r.say('Something knocks below. Stand on the mounds!')
+ const c=middle(a),n=Math.max(1,r.crew-1),turn=Math.random()*6.28
+ r.say('Something knocks below. Stand on the '+(n>1?'mounds!':'mound!'))
  for(let i=0;i<n;i++){
   const at=turn+i*2*Math.PI/n
   place(r,a,'mound',{x:c.x+9.4*Math.sin(at),z:c.z+9.4*Math.cos(at),radius:2.1,time:7,force:.8,title:'Hold it down',

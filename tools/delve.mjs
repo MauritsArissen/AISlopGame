@@ -1,4 +1,5 @@
-// Send parties of three, four and five through Tollgrave to weigh it.
+// Send parties of three, four and five through Tollgrave to weigh it, and the
+// brave who go with fewer.
 // `node tools/delve.mjs [level] [runs] [slips]` prints one line per party.
 // The heroes react late and overlook a share of the dangers, as people do.
 import {Realm} from '../server/simulation/realm.mjs'
@@ -13,6 +14,8 @@ import {passageTo} from '../server/simulation/passages.mjs'
 
 // Tank, healer and then one more fighter for every extra place.
 export const lineups={
+ 1:[[[0,0]],[[2,0]],[[1,0]],[[3,1]]],
+ 2:[[[0,0],[2,2]],[[2,0],[4,1]],[[0,0],[3,1]]],
  3:[[[0,0],[2,2],[3,0]],[[2,0],[4,1],[1,0]],[[0,0],[3,1],[4,0]]],
  4:[[[0,0],[2,2],[3,0],[1,1]],[[2,0],[4,1],[0,1],[2,1]]],
  5:[[[0,0],[2,2],[3,0],[1,0],[4,0]],[[2,0],[4,1],[0,1],[2,1],[3,1]]]
@@ -68,7 +71,7 @@ function duty(r,b,bots){
  }
  const lids=r.hazards.filter(h=>h.kind==='mound'&&b.known(h.id,h.from))
  if(lids.length){
-  const free=bots.filter(o=>o.p.hp&&o!==bots[0])
+  const free=bots.filter(o=>o.p.hp&&(o!==bots[0]||bots.length<2))
   const mine=lids[free.indexOf(b)]
   if(mine)return {x:mine.x,z:mine.z,near:1.2}
  }
@@ -186,7 +189,7 @@ if(process.argv[1]?.endsWith('delve.mjs')){
  const level=Number(process.argv[2])||7,runs=Number(process.argv[3])||1,slips=Number(process.argv[4]??.12)
  // A fifth word picks one line-up, such as 5.1, so several can run at once.
  const [only,which]=(process.argv[5]||'').split('.')
- for(const size of [3,4,5])if(!only||+only===size)for(const [k,lineup] of lineups[size].entries())if(!which||+which===k)for(let i=0;i<runs;i++){
+ for(const size of [1,2,3,4,5])if(!only||+only===size)for(const [k,lineup] of lineups[size].entries())if(!which||+which===k)for(let i=0;i<runs;i++){
   const l=party(level,lineup,{slips,trace:runs===1})
   console.log('level',level,'size',size,lineup.map(v=>v.join('')).join(' '),l.clear?'cleared':'stuck at '+l.stuck,'in',(l.time/60).toFixed(1)+' min','deaths',l.deaths,'wipes',l.wipes,Object.entries(l.bosses).map(([k,v])=>k+' '+v.time+'s/'+v.tries).join(', '))
  }

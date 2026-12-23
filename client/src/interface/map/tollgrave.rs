@@ -119,7 +119,7 @@ impl Hud {
         );
         if let Some(d) = &g.snapshot.me.delve {
             let line = format!(
-                "A copy for {} heroes   ·   {} of {} wardens at rest",
+                "As tough as for {} heroes   ·   {} of {} wardens at rest",
                 d.size,
                 d.fallen.len(),
                 plan.wardens.len()

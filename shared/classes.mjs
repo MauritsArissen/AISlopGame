@@ -1,4 +1,4 @@
-export const VERSION='0.13.0'
+export const VERSION='0.13.1'
 import sunwarden from './kits/sunwarden.mjs'
 import weaver from './kits/weaver.mjs'
 import thornkeeper from './kits/thornkeeper.mjs'

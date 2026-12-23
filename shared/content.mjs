@@ -17,7 +17,7 @@ export const site=id=>landmarks.find(n=>n.id===id)||inscriptions.find(n=>n.id===
 export {searches}
 import {frontier} from './frontier.mjs'
 import {vaultItems,vaultStories,relics,questDrops as vaultDrops} from './catalog/tollgrave.mjs'
-import {inscriptions,inVault,exit as wayOut} from './world/tollgrave.mjs'
+import {inscriptions,inVault,vault,exit as wayOut} from './world/tollgrave.mjs'
 import {vaultBeasts} from './world/mourners.mjs'
 import {CLASSES,buffs} from './classes.mjs'
 import {pathFor,muster} from './spellbook.mjs'
@@ -148,7 +148,9 @@ function quest(id,title,chain,from,to,pre,story,objectives,xp,coin,gift,end,leve
  if(Object.hasOwn(quests,id))throw Error('Two quests are called '+id)
  const suggested=Math.max(level,journey[id]||1,...objectives.map(([action,key])=>
   action==='kill'?beasts[key][2]:action==='collect'?beasts[questDrops[key]][2]:1))
- quests[id]={id,title,chain,from,to,pre,story,objectives,suggested,xp,coin,gift,end}
+ // Whatever waits below the lych gate is better faced together.
+ const below=objectives.some(([action,key])=>action==='visit'?inscriptions.some(s=>s.id===key):vaultBeasts[action==='collect'?questDrops[key]:key])
+ quests[id]={id,title,chain,from,to,pre,story,objectives,suggested,...(below&&{party:vault.party}),xp,coin,gift,end}
 }
 const main='The Thirteenth Toll', west='A Debt of Silver', field='The Miller’s Table', craft='Bronze & Bloom'
 quest('toll','The Missing Note',main,'orrin','ida',null,

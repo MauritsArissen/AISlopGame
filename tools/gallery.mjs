@@ -63,7 +63,7 @@ const add=(name,settings={})=>{
 const kit={head:'visor',hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',bag:'pack',weapon:'star0'}
 const {briefing}=await import('../server/simulation/moderation.mjs')
 for(const [name,line] of Object.entries({commands:'/',goods:'/give Marin dawn',place:'/tp sa',sentence:'/ban Marin '}))add('staff-'+name,{line,staff:briefing,c:4})
-add('staff-word',{c:4,messages:[{t:'notice',kind:'announce',text:'The realm restarts in ten minutes for Everchime 0.13.0. Finish your fights and find an inn before the bell rings twice.'}]})
+add('staff-word',{c:4,messages:[{t:'notice',kind:'announce',text:'The realm restarts in ten minutes for Everchime 0.13.1. Finish your fights and find an inn before the bell rings twice.'}]})
 add('staff-bag',{c:4,staff:briefing,messages:[{t:'dossier',name:'Marin',account:'Marin_88',online:true,level:8,c:3,spec:0,coins:1432,capacity:20,
  inventory:{potion:6,bread:4,amber:7,silk:3,horn:2,fang:9,claw:5,bow:1,star3:1,letter:1},gear:{weapon:'bow',shirt:'homespun',pants:'trousers',feet:'shoes',ring:'quillband',charm:'pendant'},bank:{lance:1,frost:4,cake:2,scale:12}}]})
 add('postorder',{panel:'Talk',npc:'wax',c:3,world:false,heroState:{inventory:{fang:6,claw:3,potion:4}},setup:({send,tick},p)=>{send(p,'talk',{npc:'wax'});tick(.8)}})
@@ -184,11 +184,11 @@ for(const [key,{path,spell}] of arts){
    }})
  }
 }
-// A party of three in its own copy of Tollgrave. `at` is measured from the
+// A party of three in its own copy of Tollgrave, or one hero with `alone`. `at` is measured from the
 // middle of the vault, like the plan itself.
 const delve=(name,at,settings={})=>add(name,{c:0,world:false,gear:{weapon:'star0',chest:'mail'},pitch:.2,distance:7,age:.5,...settings,heroState:{level:7,spec:1,...settings.heroState},setup:(f,p)=>{
  const {add,place,join,tick,realm}=f
- const crew=[['Marin',2,0],['Kit',4,0]].map(([name,c,spec])=>{
+ const crew=(settings.alone?[]:[['Marin',2,0],['Kit',4,0]]).map(([name,c,spec])=>{
   const q=add(name,c,c%2);master(q,7,spec);q.gear.weapon='star'+c;q.refresh();q.hp=q.maxHp
   return q
  })
@@ -232,6 +232,7 @@ const duel=(name,type,at,run,after,settings={})=>delve(name,at,{pitch:.42,distan
 const [wax,dig,ring]=[[0,16],[-52,-40],[12,-79]]
 duel('peril-pool','tallow',wax,({p,place})=>{place('blast',{x:p.x+1.2,z:p.z-2.6,radius:2.5,time:1.8,title:'Hot drip'});place('pool',{x:p.x-3.6,z:p.z-3,radius:2.5,time:28})},1.4)
 duel('peril-share','sexton',dig,({crew,place})=>place('share',{target:crew[0].id,radius:3.7,time:5.5,title:'Shared grave'}),2,{apart:[[-3.5,-3],[1.8,1]]})
+duel('peril-alone','sexton',dig,({p,place})=>place('blast',{x:p.x,z:p.z,radius:3.7,time:2.4,title:'Open grave'}),1,{alone:true,messages:[{t:'notice',kind:'warden',text:'A grave, and nobody to share it with. Step out of it!'}]})
 duel('peril-spread','sexton',dig,({p,crew,place})=>{for(const q of [p,...crew])place('spread',{target:q.id,radius:4.2,time:4.6,title:'Your own plot'})},2,{apart:[[-5.4,-2],[5,-1]]})
 duel('peril-mound','sexton',dig,({a,place})=>{for(let i=0;i<3;i++)place('mound',{x:-52+843+9.4*Math.sin(i*2.1),z:-44+599+9.4*Math.cos(i*2.1),radius:2.1,time:7,title:'Hold it down'})},3)
 duel('peril-toll','unrung',ring,({a,place})=>place('ring',{radius:.6,speed:7.2,time:3.9,title:'Toll'}),1.2)
@@ -264,11 +265,13 @@ add('lychgate-sabeth',{c:0,npc:'sabeth',yaw:-.42,pitch:.1,distance:3.4,heroState
 add('lychgate-corbin',{c:0,npc:'corbin',yaw:-.75,pitch:.1,distance:3.4,heroState:{done:['lychdoor'],level:6},hidden:true})
 add('lychgate-giant',{c:0,point:[lychdoor.x-6,lychdoor.z+7.6],yaw:.12,pitch:-.12,distance:4.6,hidden:true})
 add('lychgate-quests',{c:0,npc:'sabeth',panel:'Talk',yaw:2.7,pitch:.12,distance:6,heroState:{done:['lychdoor'],level:6},hidden:true})
+add('lychgate-company',{c:0,npc:'sabeth',panel:'Talk',info:'company',yaw:2.7,pitch:.12,distance:6,heroState:{done:['lychdoor'],level:7},hidden:true})
 add('lychgate-journal',{c:0,panel:'Journal',info:'seventh',point:[lychdoor.x+1.5,lychdoor.z+9],yaw:.25,pitch:.13,distance:7.4,heroState:{done:['lychdoor'],level:7,active:{snuffed:[2,1],goodboys:[1],nosong:[1,0,0],seventh:[1,0,0]}},hidden:true})
 delve('vault-tomb',[6.4,72.6],{yaw:.9,pitch:.2,distance:5,hidden:true})
 delve('vault-mould',[-36.6,-7.4],{yaw:1.1,pitch:.2,distance:5,hidden:true})
 delve('vault-seventh',[.6,-75.6],{yaw:-1.0,pitch:.12,distance:5,hidden:true})
 delve('vault-map',[0,24],{panel:'Map'})
+delve('vault-alone',[0,99],{yaw:0,alone:true,messages:[{t:'notice',kind:'quest',sound:'accepted',text:'Tollgrave  •  1 hero below  •  Three to five suggested'}]})
 delve('vault-empty',[0,61],{yaw:.3,act:deserted})
 add('partyroles',{c:3,world:false,point:[0,-28],distance:6.1,pitch:.16,age:.645,gear:{weapon:'star3'},heroState:{spec:1},setup:({add,place,join,send,realm},p)=>{
  const friends=[['Marin',0,0,-1.85,-32],['Liora',1,0,1.9,-31],['Kit',4,1,.2,-33]]

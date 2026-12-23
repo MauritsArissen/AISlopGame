@@ -30,7 +30,7 @@ fn cast(title: &str) -> Option<Deed> {
 fn hazard(title: &str, left: f32) -> Option<(Deed, f32)> {
     Some(match title {
         "Hot drip" => (Deed::Fling, 0.95),
-        "Shared grave" => (Deed::Point, 0.7),
+        "Shared grave" | "Open grave" => (Deed::Point, 0.7),
         "Your own plot" | "Hold it down" => (Deed::Thump, 1.1),
         "Falling bell" | "Discord" => (Deed::Point, 1.),
         "The bell closes" | "The bell comes down" => (Deed::Crush, left),

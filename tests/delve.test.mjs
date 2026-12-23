@@ -33,20 +33,93 @@ function company(n,{level=7,down=true}={}){
 }
 const slay=(d,p,a)=>{a.hp=1;hit(d,p,a,50,{raw:true,sure:true})}
 
-test('the lych gate asks for a party of three to five of the right level',()=>{
+test('the lych gate asks for the right level and suggests three to five heroes',()=>{
  const f=company(3,{down:false}),[a,b,c]=f.heroes
  const alone=master(f.add('Lone',1),7)
  f.enter(alone)
- assert(!alone.delve);assert.match(f.last(alone),/three to five/)
+ assert(alone.delve&&inVault(alone.x,alone.z));assert.match(f.last(alone),/1 hero below.*Three to five suggested/)
  c.level=vault.level-1;f.enter(c)
  assert(!c.delve);assert.match(f.last(c),/level 5/)
  c.level=7;f.place(c,{x:door.x,z:door.z+9})
  a.knocked=0;a.combat=5;f.place(a,door);f.tick(.05)
  assert(!a.delve);assert.match(f.last(a),/fight/)
  f.place(a,{x:door.x,z:door.z+9})
- for(const p of [a,b,c])f.enter(p)
- assert.equal(f.realm.delves.size,1)
+ for(const p of [a,b,c]){f.enter(p);assert.doesNotMatch(f.last(p),/suggested/)}
+ assert.equal(f.realm.delves.size,2);assert(alone.delve!==a.delve)
  for(const p of [a,b,c])assert(p.delve===a.delve&&inVault(p.x,p.z)&&dist(p,arrival)<2)
+})
+
+test('one or two heroes may go down, and it goes no easier on them',()=>{
+ for(const n of [1,2]){
+  const f=company(n)
+  for(const p of f.heroes){assert(p.delve===f.d);assert.match(f.last(p),/suggested/)}
+  assert.equal(f.d.size,3);assert.equal(f.d.crew,n)
+  for(const m of f.d.mobs)assert.equal(m.maxHp,beasts[m.type][3],m.type)
+  f.tick(40)
+  for(const p of f.heroes)assert(p.delve===f.d&&!p.exile,'sent away')
+ }
+})
+
+test('no copy ever holds more than five heroes',()=>{
+ const f=company(5),[a]=f.heroes,late=master(f.add('Late',1),7)
+ assert.equal(f.d.players.size,5);assert.equal(f.d.size,5)
+ f.place(late,{x:door.x,z:door.z+9})
+ f.send(a,'invite',{id:late.id});assert.match(f.last(a),/full/)
+ // Somebody new has to wait until whoever left the party is out.
+ f.send(f.heroes[4],'leave');f.join(a,late);f.enter(late)
+ assert(!late.delve);assert.match(f.last(late),/five heroes and no more/)
+ f.tick(26)
+ assert(late.delve===f.d&&!f.heroes[4].delve);assert.equal(f.d.players.size,5)
+})
+
+test('whoever went down alone keeps that copy, with or without friends',()=>{
+ const f=company(1),[a]=f.heroes,b=master(f.add('Bo',1),7)
+ f.place(b,{x:door.x,z:door.z+9})
+ slay(f.d,a,f.d.mobs[0])
+ // A friend is asked along, and leaves again.
+ f.join(a,b);f.enter(b)
+ assert(b.delve===f.d);assert.equal(f.d.crew,2)
+ f.send(b,'leave');f.tick(26)
+ assert(!b.delve&&a.delve===f.d&&!a.exile);assert.equal(f.d.crew,1)
+ // It waits for a hero who loses the connection.
+ const saved=JSON.parse(serialize(a))
+ f.realm.logout(a);f.tick(20)
+ const again=master(f.realm.login(saved,()=>{}),7)
+ f.tick(.1);f.enter(again)
+ assert(again.delve===f.d)
+ // Asked into a party that has not been below, it comes along as well.
+ f.tick(2.1);f.join(b,again);f.enter(b);f.tick(30)
+ assert(b.delve===f.d&&again.delve===f.d);assert.equal(f.realm.delves.size,1)
+})
+
+test('a copy that belongs to nobody any more makes room',()=>{
+ const f=company(1),[a]=f.heroes,b=master(f.add('Bo',1),7),first=f.d
+ f.place(b,{x:door.x,z:door.z+9});f.enter(b)
+ const second=b.delve
+ assert(second&&first!==second);assert.equal(f.realm.delves.size,2)
+ // Both have been below. The guest has to leave the old copy behind.
+ f.join(b,a);f.tick(1)
+ assert(a.exile>0);f.tick(26)
+ assert(!a.delve&&b.delve===second);f.tick(6)
+ assert(f.realm.delves.size===1&&f.realm.delves.has(second))
+ f.enter(a);assert(a.delve===second)
+})
+
+test('Sexton Grimble digs no grave that takes more hands than there are',()=>{
+ for(const n of [1,2,3]){
+  const f=company(n),seen=new Map()
+  for(const p of f.heroes)p.immune=true
+  const w=f.face('sexton')
+  for(let t=0;t<47;t+=.25){
+   f.tick(.25)
+   for(const h of f.d.hazards)seen.set(h.id,h)
+   for(const p of f.heroes)if(dist(p,w)>17)f.place(p,{x:w.x+1,z:w.z+4})
+  }
+  const all=[...seen.values()],of=kind=>all.filter(h=>h.kind===kind)
+  assert.equal(of('mound').length,Math.max(1,n-1))
+  if(n===1){assert(!of('share').length&&!of('spread').length);assert.equal(of('blast').length,2);continue}
+  assert.equal(of('share').length,1);assert.equal(of('share')[0].force/n,1.25);assert.equal(of('spread').length,n)
+ }
 })
 
 test('every party has a copy of its own and sees nobody from another',()=>{

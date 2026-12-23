@@ -67,7 +67,7 @@ Fractures, Burns and Stings lie on the enemy and are counted per hero. Every oth
 
 `server/simulation/arts.mjs` takes a key press to its effect. It checks training, target, range, sight, cost and recovery, then runs the cast bar, the channel or the instant. A step breaks a cast unless the spell allows it. The step already in flight when the spell began does not. `server/simulation/kits` holds what each ability does, one file per class. Everything goes through the verbs of `impact.mjs`, which resolves armor, critical hits, shields, threat, healing and rewards. `buffs.mjs` keeps boons, stacks and marks. A lasting effect keeps the talents it was cast with and reads its hero’s current power each time it works. Switching paths clears pending effects and companions, retains recoveries and exchanges the two saved builds.
 
-`tools/balance.mjs` plays each path against a dummy and a wounded party and prints a table. `tools/delve.mjs` sends parties of three to five through Tollgrave. `tests/combat.test.mjs` holds the results to a range. Run both after changing a number.
+`tools/balance.mjs` plays each path against a dummy and a wounded party and prints a table. `tools/delve.mjs` sends one to five heroes through Tollgrave. `tests/combat.test.mjs` holds the results to a range. Run both after changing a number.
 
 The bars hold 48 references to spells or items: the main row, the row above it, the side bar and the row that replaces the first in another shape. Mount and Hearthstone have fixed controls. Trainers validate class, distance, line of sight, level, combat state and payment. A lesson that is already known is never sold twice. A direct attack requires an explicit living enemy. A ground cast sends coordinates. The realm checks range and visibility and publishes its location and lifetime to nearby players.
 
@@ -97,7 +97,9 @@ A death awards experience and kill objectives immediately. `loot.mjs` rolls one 
 
 All copies share one place in the world, the rectangle in `shared/world/tollgrave.mjs`, which has halls, passages, walls, gates, packs and wardens as plain shapes. Ground height, collision, sight, the sculptor in `tools/art/world/vault.mjs`, `client/src/terrain/vault.rs` and both maps read that plan. Closed gates are a bit mask that belongs to a copy. A hero carries it as `barred`, and the client receives it in `me.delve.gates`.
 
-`growth` in `delve.mjs` scales health and damage for three, four or five heroes. A copy grows as soon as somebody enters and shrinks only when nobody is fighting. It disappears ten minutes after the last hero left, or at once when the bell has been silenced. A hero saved below wakes at the lych gate.
+`growth` in `delve.mjs` scales health and damage for three, four or five heroes. One or two meet the strength for three, and no copy admits a sixth. A copy grows as soon as somebody enters and shrinks only when nobody is fighting. Its `crew` is the number of heroes that are really there, so a warden never asks for more hands than that.
+
+A copy belongs to a `company` from `social.mjs`: the party, or the hero alone. A hero who joins a party brings a copy along unless the party has one. Whoever remains when a party breaks up keeps its copy, and a hero who signs in again finds their own. It disappears ten minutes after the last hero left, or within seconds when the bell has been silenced or everybody has found another company. A hero saved below wakes at the lych gate.
 
 `wardens.mjs` holds a score for each warden: moments on a clock that repeats. What they do to the floor is a hazard in `hazards.mjs`, a shape with a clock in realm seconds. The client receives the same numbers in `me.hazards`. `client/src/game/perils.rs` turns them into advice and `client/src/render/effects/perils.rs` draws them, so what you see is where it hurts. Nothing in the vault receives daylight. `Sky::below` is almost black and the lamps, hazards and a faint light around the hero do the rest.
 
@@ -105,7 +107,7 @@ All copies share one place in the world, the rectangle in `shared/world/tollgrav
 
 A warden moves through `client/src/actors/wardens.rs`. `client/src/game/cues.rs` turns the hazards and casts from the realm into a named deed with a clock, and each deed is a short list of poses with a weight. Hands and feet are placed in the space of the body, and the limbs are solved to reach them. A blow therefore lands when its hazard does.
 
-`tests/delve.test.mjs` covers the door, the copies, packs, scaling, gates, every hazard, all three scores, the intermission, defeat and loot.
+`tests/delve.test.mjs` covers the door, the copies, companies of one to five, packs, scaling, gates, every hazard, all three scores, the intermission, defeat and loot.
 
 ## Game masters
 

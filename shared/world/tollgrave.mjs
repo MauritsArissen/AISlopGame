@@ -1,7 +1,8 @@
 // Tollgrave, the vault below the Broken Choir. It lies in a corner of the
-// open sea that nobody can sail to, and every party has a copy to itself.
+// open sea that nobody can sail to, and every company has a copy to itself.
 // The realm, the sculptor and the client all build it from this plan.
 // Rooms are drawn in metres from the middle: u to the east, v to the south.
+// The party is a suggestion: made for three, and five is the most it holds.
 export const vault={x:843,z:599,w:150,d:232,index:18,name:'Tollgrave',level:5,party:[3,5]}
 export const inVault=(x,z)=>Math.abs(x-vault.x)<=vault.w/2&&Math.abs(z-vault.z)<=vault.d/2
 export const below=(u,v)=>({x:vault.x+u,z:vault.z+v})

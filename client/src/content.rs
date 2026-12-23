@@ -160,6 +160,9 @@ pub struct Quest {
     pub story: String,
     pub objectives: Vec<Objective>,
     pub suggested: u32,
+    /// How many heroes a quest is made for, the fewest and the most. One may
+    /// always try alone.
+    pub party: Option<[u32; 2]>,
     pub labels: Vec<String>,
     pub xp: u32,
     pub coin: u32,
