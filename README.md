@@ -2,7 +2,7 @@
 
 Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux or Windows realm. Five classes follow eleven paths. Each has 23 to 30 abilities, a resource of its own and 27 talents. Form a party of up to five, follow 129 quests, enter a dungeon that is all your own, practice 12 professions and explore seven regions connecting 24 settlements. The current level cap is 18.
 
-[![A Briarcaller fights beside a wolf, an oak and two sprouts](snapshots/0.13.0/fight-briarcaller.png)](docs/0.13.0.md)
+[![A Dawnguard fights an ash sentinel in Bellhaven](snapshots/0.14.0/fight-dawnguard.png)](docs/0.14.0.md)
 
 [Watch the 16-second High Roads preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.6.0/Everchime-0.6.0.mp4) · [Watch the 35-second game preview](https://raw.githubusercontent.com/MauritsArissen/AISlopGame/main/snapshots/0.5.0/Everchime-0.5.0.mp4)
 
@@ -10,11 +10,15 @@ Everchime is a native 3D multiplayer RPG for Windows x64, with a separate Linux 
 
 - **[Download the online game](https://mmorpg.mauritsa.nl/)** to play together. Save the EXE in a writable folder and run it. It fetches its art on the first start. The game checks `server.mauritsa.nl` for newer versions and updates itself when the realm requires a newer build. An update only downloads the parts that changed.
 - **Download the full ZIP** from the version list on [the download page](https://mmorpg.mauritsa.nl/) to play locally. Extract it and double-click **Play Everchime.bat**. It owns a private server and a client. Close the game or its launcher to stop the session. Local accounts stay on that PC.
-- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Five Schools](docs/0.11.0.md) · [The Company Below](docs/0.12.0.md) · [Eleven Paths](docs/0.13.0.md) · [Alone in the Dark](docs/0.13.1.md) · [Screenshots](snapshots/0.13.0/) · [Releasing](docs/RELEASING.md)
+- [Controls and getting started](docs/PLAY.md) · [0.5.0 illustrated guide](docs/0.5.0.md) · [0.5.1 patch notes](docs/0.5.1.md) · [The High Roads](docs/0.6.0.md) · [The White Reach](docs/0.7.0.md) · [The Two Paths](docs/0.8.0.md) · [The First Bell](docs/0.9.0.md) · [Bellhaven on foot](docs/0.9.1.md) · [A Question of Fares](docs/0.9.2.md) · [A New Light](docs/0.10.0.md) · [Five Schools](docs/0.11.0.md) · [The Company Below](docs/0.12.0.md) · [Eleven Paths](docs/0.13.0.md) · [Alone in the Dark](docs/0.13.1.md) · [A New Frame](docs/0.14.0.md) · [Screenshots](snapshots/0.14.0/) · [Releasing](docs/RELEASING.md)
 
-## Alone in the Dark, 0.13.1
+## A New Frame, 0.14.0
 
-Tollgrave no longer turns anybody away for coming alone. [Three to five heroes are suggested](snapshots/0.13.1/lychgate-company.png), one or two may try, and five is the most it holds. It goes no easier on a small company. [See what changed](docs/0.13.1.md).
+The whole interface is new. [Your frame and your target's](snapshots/0.14.0/fight-dawnguard.png) stand beside your hero, windows open at the side, and everything takes its size from your display. The ground, walls and plants of [the world](snapshots/0.14.0/market.png) are painted anew. Tollgrave now takes the measure of your company, and every class was weighed again. [See what changed](docs/0.14.0.md).
+
+## Alone in the Dark in 0.13.1
+
+Tollgrave no longer turns anybody away for coming alone. [Three to five heroes are suggested](snapshots/0.13.1/lychgate-company.png), one or two may try, and five is the most it holds. [See what changed](docs/0.13.1.md).
 
 ## Eleven Paths in 0.13.0
 

@@ -147,26 +147,16 @@ impl Hud {
         let width = area.right() - x;
         let base = area.top();
         let lower = area.bottom();
-        ui.title(
-            pt(x + width / 2., base + 16.),
-            CENTER,
-            "Town directory",
-            21.,
-            GOLD,
-        );
+        ui.section(pt(x, base + 9.), width, "Who lives where");
         let size = (width - 12.) / 3.;
         for (i, s) in ["Services", "Schools", "Trades"].into_iter().enumerate() {
-            if ui.button(
-                box_at(x + (size + 6.) * i as f32, base + 39., size, 32.),
-                s,
-                self.town_tab == i,
-                true,
-            ) {
+            let button = box_at(x + (size + 6.) * i as f32, base + 26., size, 31.);
+            if ui.button(button, s, self.town_tab == i, true) {
                 self.town_tab = i;
             }
         }
         let entries = directory(r, self.town_tab, g.snapshot.me.c);
-        let stride = ((area.height() - 143.) / entries.len() as f32).min(76.);
+        let stride = ((area.height() - 110.) / entries.len() as f32).min(66.);
         let cursor = ui.pointer.filter(|at| map.contains(*at));
         let closest = cursor
             .and_then(|m| {
@@ -191,7 +181,7 @@ impl Hud {
         }
         let mut hover = None;
         for (i, (n, desc)) in entries.iter().enumerate() {
-            let row = box_at(x, base + 85. + i as f32 * stride, width, stride - 3.);
+            let row = box_at(x, base + 66. + i as f32 * stride, width, stride - 4.);
             let touch = ui.sense(row, false);
             let over = touch.hovered() || Some(i) == closest;
             if over {
@@ -201,16 +191,7 @@ impl Hud {
                 g.view.pin = Some(n.pos());
             }
             let selected = g.view.pin.is_some_and(|p| p.distance(n.pos()) < 0.7);
-            let ink = if selected {
-                rgb(0x1d4855)
-            } else if over {
-                rgb(0x4c3726)
-            } else if i % 2 == 0 {
-                rgb(0x1a2129)
-            } else {
-                rgb(0x131b23)
-            };
-            ui.p().rect_filled(row, 4., ink);
+            ui.card(row, selected, over);
             let anchor = row.left_center();
             badge(ui, anchor + v(21., 0.), i, over, selected);
             let tone = if selected {
@@ -220,21 +201,17 @@ impl Hud {
             } else {
                 PALE
             };
-            ui.title(anchor + v(44., -stride * 0.171), LEFT, *desc, 17., tone);
+            ui.title(anchor + v(44., -stride * 0.16), LEFT, *desc, 15., tone);
             let line = if self.town_tab == 1 {
                 format!("{} · {}", n.name, address(r, n))
             } else {
                 address(r, n).into()
             };
-            ui.label(anchor + v(44., stride * 0.205), LEFT, line, 14., MUTED);
+            let wide = ui.width(&line, body(13.)).max(1.);
+            let size = 13. * ((width - 56.) / wide).clamp(0.75, 1.);
+            ui.label(anchor + v(44., stride * 0.18), LEFT, line, size, MUTED);
             if let Some(mark) = Quest::mark(&g.snapshot.me, r, &n.id) {
-                ui.title(
-                    row.right_center() - v(18., stride * 0.171),
-                    RIGHT,
-                    mark,
-                    17.,
-                    GOLD,
-                );
+                ui.mark(mark, row.right_center() - v(18., stride * 0.1), 21.);
             }
             if over {
                 ui.hint(
@@ -310,7 +287,7 @@ impl Hud {
                 Color::WHITE,
             );
         }
-        let footer = box_at(x, lower - 42., width, 34.);
+        let footer = box_at(x, lower - 34., width, 32.);
         if let Some(to) = g.view.pin {
             let clear = box_at(footer.right() - 99., footer.top(), 99., footer.height());
             if ui.button(clear, "Clear pin", false, true) {
@@ -332,12 +309,5 @@ impl Hud {
                 MUTED,
             );
         }
-        ui.label(
-            area.center_bottom() + v(0., 29.),
-            CENTER,
-            "Doorways face the pale notches   ·   Click to pin   ·   Right-click to clear",
-            16.,
-            PALE,
-        );
     }
 }

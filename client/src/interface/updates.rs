@@ -132,24 +132,24 @@ impl Updates {
         if g.mode != Mode::Login {
             return;
         }
-        let x = ui.screen.center().x - 245.;
+        let x = super::entrance::wings(ui.screen).0;
         let y = ui.screen.bottom() - 93.;
         if matches!(
             self.state,
             State::Working(..) | State::Installing | State::Waiting
         ) || !g.required.is_empty()
         {
-            let r = center(x, ui.screen.center().y + 66., 559., 203.);
+            let r = center(x, ui.screen.center().y + 130., 480., 190.);
             ui.panel(r);
             let label = if self.required.is_empty() {
                 "Updating Everchime".to_string()
             } else {
                 format!("Realm version   {}", self.required)
             };
-            ui.title(r.center_top() + v(0., 38.), CENTER, label, 24., GOLD);
+            ui.title(r.center_top() + v(0., 36.), CENTER, label, 21., GOLD);
             let (message, retry) = match &self.state {
                 State::Working(now, total) => {
-                    let bar = center(r.center().x, r.center().y + 30., 462., 25.);
+                    let bar = center(r.center().x, r.center().y + 34., 420., 24.);
                     meter(
                         ui,
                         bar,
@@ -163,7 +163,6 @@ impl Updates {
                             *total as f64 / 1048576.
                         ),
                     );
-                    ui.border(bar.expand(2.), 1., RIM);
                     (
                         "Downloading from the Everchime server. The game will restart.",
                         false,
@@ -178,10 +177,10 @@ impl Updates {
                 _ => ("Asking the Everchime server for this version…", false),
             };
             ui.wrap(
-                r.min + v(36., 74.),
-                487.,
+                r.min + v(30., 66.),
+                420.,
                 message,
-                body(17.),
+                body(14.5),
                 if retry { RED } else { PALE },
             );
             if retry
@@ -203,13 +202,8 @@ impl Updates {
             State::Available(p) => {
                 let title = format!("Everchime {} available", p.version());
                 if g.online {
-                    ui.label(
-                        pt(x, y),
-                        CENTER,
-                        format!("{title}   ·   Waiting for realm"),
-                        16.,
-                        GOLD,
-                    );
+                    let text = format!("{title}  ·  Waiting for the realm");
+                    ui.edged(pt(x, y), CENTER, text, body(15.), GOLD);
                 } else if ui.button(
                     center(x, y, 327., 43.),
                     &format!("Install {}", p.version()),
@@ -227,7 +221,7 @@ impl Updates {
                 self.query("")
             }
         } else {
-            ui.label(pt(x, y), CENTER, text, 14., MUTED);
+            ui.edged(pt(x, y), CENTER, text, body(13.5), PALE);
         }
     }
 }

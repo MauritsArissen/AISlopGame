@@ -1,8 +1,10 @@
 use super::{
     controller::Panel,
     hud::Hud,
+    layout,
     skin::*,
     units::{arrow, regard_tone},
+    window::{EDGE, Emblem, RAIL, Sign, inside},
 };
 use crate::{
     content::{Quest, Rules},
@@ -14,6 +16,9 @@ use std::f32::consts::TAU;
 
 mod bellhaven;
 mod tollgrave;
+
+/// The line under a map.
+const FOOT: f32 = 38.;
 
 fn local(g: &Game, center: Pos2, p: glam::Vec2, scale: f32) -> Pos2 {
     let d = p - g.driver.pos;
@@ -82,18 +87,12 @@ impl Hud {
         self.trail.update(&t.trails, g.driver.pos, goal);
     }
     pub fn mini(&mut self, ui: &mut Ink, g: &mut Game, t: &Terrain) {
-        let x = ui.screen.right() - 145.;
-        let p = pt(x, 160.);
-        let radius = 98.;
+        let x = ui.screen.right() - 130.;
+        let p = pt(x, 118.);
+        let radius = 82.;
         let map = Rect::from_center_size(p, Vec2::splat(2. * radius + 16.));
         let button = ui.sense(map, false);
-        let title = center(x, 34., 283., 36.);
-        ui.gradient(
-            title,
-            Color::from_black_alpha(54),
-            Color::from_black_alpha(156),
-            false,
-        );
+        let title = center(x, 226., 226., 36.);
         let z = &ui.rules.zones[t.at(g.driver.pos).zone()];
         let district = ui
             .rules
@@ -107,16 +106,19 @@ impl Hud {
             .or_else(|| bellhaven::venue(ui.rules, t.room(g.driver.pos)))
             .or_else(|| bellhaven::neighborhood(g.driver.pos))
             .unwrap_or_else(|| district.map_or(z.0.as_str(), |d| d.0.as_str()));
-        ui.title(
-            title.center(),
-            CENTER,
-            location,
-            if location.len() > 20 { 17. } else { 20. },
-            GOLD,
-        );
-        for (r, c) in [(9., SHADE), (7., BRASS), (5., RIM), (3., SHADE)] {
-            ui.p().circle_filled(p, radius + r, c);
+        // Whoever crosses into another region reads its name.
+        let region = hall.map_or(z.0.as_str(), |s| s.name.as_str());
+        if self.place.as_ref().is_none_or(|(name, _)| name != region) {
+            let zone = t.at(g.driver.pos).zone();
+            let note = match zone {
+                _ if below => ui.rules.vault.name.clone(),
+                0 => "Sanctuary".into(),
+                _ => format!("Level {}", ui.rules.grades[zone]),
+            };
+            self.arrived = if self.place.is_some() { g.time } else { -99. };
+            self.place = Some((region.to_owned(), note));
         }
+        ui.p().circle_filled(p, radius + 6., SHADE);
         if below {
             tollgrave::radar(ui, g, p, radius);
         } else {
@@ -130,18 +132,11 @@ impl Hud {
             |v| local(g, p, v, radius / 29.),
             |q| q.distance(p) < radius - 6.,
         );
-        ui.p().circle_stroke(p, radius + 6., (1., GOLD));
-        ui.p()
-            .circle_stroke(p, radius - 3., (6., Color::from_black_alpha(65)));
-        for i in 0..48 {
-            let d = Vec2::angled(TAU * i as f32 / 48.);
-            ui.line(
-                p + d * (radius + 6.),
-                p + d * (radius + if i % 3 == 0 { 2. } else { 4.5 }),
-                1.,
-                SHADE,
-            );
+        for (inset, dark) in [(1.5, 90), (4.5, 46), (7.5, 20)] {
+            ui.p()
+                .circle_stroke(p, radius - inset, (3., Color::from_black_alpha(dark)));
         }
+        ui.ring(p, radius);
         for a in g.actors.all.values() {
             if a.local_guide
                 || a.id == g.snapshot.me.id
@@ -154,7 +149,7 @@ impl Hud {
             let (size, c) = match a.role {
                 Role::Npc => {
                     if let Some(mark) = Quest::mark(&g.snapshot.me, ui.rules, &a.id) {
-                        ui.title(q, CENTER, mark, 16., rgb(0xffe055));
+                        ui.mark(mark, q, 17.);
                         continue;
                     }
                     if ui.rules.couriers.iter().any(|n| n.id == a.id) {
@@ -185,7 +180,7 @@ impl Hud {
             let c = if g.view.pin.is_some() { AQUA } else { GOLD };
             if pos.distance(p) > radius - 6. {
                 let dir = (pos - p).normalized();
-                arrow(ui, p + dir * (radius - 6.), dir, 8., c)
+                arrow(ui, p + dir * (radius - 6.), dir, 7.5, c)
             } else if g.view.pin.is_some() {
                 pin(ui, pos, c)
             } else {
@@ -199,113 +194,25 @@ impl Hud {
             10.,
             Color::WHITE,
         );
-        let north = p - v(0., radius + 3.);
-        ui.p().circle(north, 11., SHADE, (1., GOLD));
-        ui.title(north, CENTER, "N", 13., PALE);
-        let dial = center(x, 260., 62., 22.);
-        ui.p().rect_filled(dial, 9., Color::from_black_alpha(205));
-        ui.p()
-            .rect_stroke(dial, 9., (1., GOLD), egui::StrokeKind::Inside);
-        ui.label(dial.center(), CENTER, g.clock.face(), 14., PALE);
+        ui.plaque(title);
+        let size = ui.fit(location, 16., title.width() - 58.);
+        ui.title(title.center(), CENTER, location, size, GOLD);
+        let below = center(x, 255., 236., 20.);
+        let slow = if g.ping > 180. { RED } else { PALE };
+        let words = format!("{}   ·   {} online   ·   {:.0} ms", g.clock.face(), g.population, g.ping);
+        ui.haze(below.expand2(v(6., 5.)), 16., 150);
+        ui.edged(below.center(), CENTER, words, body(13.), slow);
         ui.hint(
-            dial,
+            below,
             "Greenwich Mean Time",
-            "The sun over the realm keeps the real hour. High noon is at 12:00 GMT.",
-            GOLD,
-        );
-        let status = center(x, 284., 215., 23.);
-        ui.p().rect_filled(status, 9., Color::from_black_alpha(150));
-        ui.label(
-            status.center(),
-            CENTER,
             format!(
-                "{}  ·  {} online  ·  {:.0} ms",
-                g.connection_name(),
-                g.population,
-                g.ping
+                "The sun over the realm keeps the real hour. High noon is at 12:00 GMT.\n\nConnected to {}.",
+                g.connection_name()
             ),
-            14.,
-            PALE,
+            GOLD,
         );
         if button.clicked() {
             self.toggle(g, Panel::Map)
-        }
-    }
-    pub fn objectives(&mut self, ui: &mut Ink, g: &mut Game) {
-        let w = ui.screen.right();
-        let rect = box_at(w - 309., 335., 291., 165.);
-        let p = &g.snapshot.me;
-        if let Some(q) = g.tracked(ui.rules) {
-            let mut lines = vec![];
-            if let Some(counts) = p.active.get(&q.id).filter(|_| !q.ready(p)) {
-                for (i, _) in q.labels.iter().enumerate() {
-                    let label = q.objective_label(i, ui.rules, p);
-                    let max = q.objectives[i].2;
-                    lines.push((
-                        format!("{}   {}/{}", label, counts[i], max),
-                        counts[i] >= max,
-                    ))
-                }
-            } else if let Some(n) = ui.rules.npc(if q.ready(p) { &q.to } else { &q.from }) {
-                lines.push((format!("Speak to {}", n.name), false))
-            }
-            let area = box_at(
-                rect.left(),
-                rect.top(),
-                rect.width(),
-                125. + lines
-                    .iter()
-                    .map(|(line, _)| {
-                        ui.p().layout(line.clone(), body(15.), WHITE, 259.).size().y + 5.
-                    })
-                    .sum::<f32>(),
-            );
-            ui.gradient(area, alpha(SHADE, 109), alpha(SHADE, 158), true);
-            let a = area.min;
-            ui.title(a + v(15., 20.), LEFT, "Quests", 20., GOLD);
-            ui.label(area.right_top() + v(-12., 20.), RIGHT, "[L]", 14., PALE);
-            ui.rule(a.x + 2., a.y + 41., area.width() - 4.);
-            ui.title(a + v(15., 63.), LEFT, &q.title, 17., GOLD);
-            let mut y = a.y + 78.;
-            for (label, done) in lines {
-                y = ui.wrap(
-                    pt(a.x + 18., y),
-                    259.,
-                    label,
-                    body(15.),
-                    if done { GREEN } else { WHITE },
-                ) + 5.;
-            }
-            y += 7.;
-            if let Some(to) = g
-                .view
-                .pin
-                .or_else(|| g.goals(ui.rules, q).into_iter().next())
-            {
-                let (s, c) = g.view.yaw.sin_cos();
-                let delta = to - g.driver.pos;
-                let d = v(delta.x * c - delta.y * s, delta.x * s + delta.y * c);
-                let col = if g.view.pin.is_some() { AQUA } else { GOLD };
-                arrow(ui, pt(a.x + 23., y + 7.), d, 8., col);
-                ui.label(
-                    pt(a.x + 41., y + 7.),
-                    LEFT,
-                    format!(
-                        "{:.0} m{}",
-                        d.length(),
-                        if g.view.pin.is_some() {
-                            "  ·  Pin"
-                        } else {
-                            ""
-                        }
-                    ),
-                    16.,
-                    col,
-                );
-            }
-            if ui.sense(area, false).clicked() {
-                self.toggle(g, Panel::Journal)
-            }
         }
     }
     pub fn map(&mut self, ui: &mut Ink, g: &mut Game) {
@@ -314,70 +221,41 @@ impl Hud {
         }
         let world = ui.rules.bounds;
         let ratio = world.span().x / world.span().y;
-        let width = (ui.screen.width() - 94.)
-            .min((ui.screen.height() - 158.) * ratio)
-            .clamp(580., 1530.);
+        // The map takes all the room there is around its rail and its foot.
+        let around = v(2. * EDGE, RAIL + 12. + FOOT);
+        let free = ui.screen.size() - v(40., 32. + layout::TABS) - around;
+        let width = free.x.min(free.y * ratio).clamp(560., 1700.);
         let sheet = v(width, width / ratio);
-        let box_ = super::layout::window(
-            ui,
-            &mut g.options,
-            Panel::Map,
-            Rect::from_center_size(ui.screen.center(), sheet + v(48., 116.)),
-        );
-        ui.panel(box_);
-        ui.title(
-            box_.center_top() + v(0., 32.),
-            CENTER,
-            if self.town_map {
-                "Bellhaven"
-            } else {
-                "The Everchime Atlas"
-            },
-            26.,
-            GOLD,
-        );
-        if ui.button(
-            box_at(box_.right() - 51., box_.top() + 16., 34., 32.),
-            "×",
-            false,
-            true,
-        ) {
-            self.open(g, Panel::None);
+        let middle = ui.screen.center() - v(0., layout::TABS * 0.5 - 3.);
+        let base = Rect::from_center_size(middle, sheet + around);
+        let title = if self.town_map { "Bellhaven" } else { "The Chimevale" };
+        let sign = Emblem::Sign(Sign::Map);
+        let Some(box_) = self.shell(ui, g, Panel::Map, base, title, sign) else {
             return;
+        };
+        let names = ["The Chimevale", "Bellhaven"];
+        if let Some(tab) = ui.tabs(box_, &names, usize::from(self.town_map)) {
+            self.town_map = tab == 1;
         }
-        if ui.button(
-            box_at(box_.left() + 24., box_.top() + 16., 151., 33.),
-            if self.town_map {
-                "World atlas"
-            } else {
-                "Bellhaven"
-            },
-            false,
-            true,
-        ) {
-            self.town_map = !self.town_map;
-        }
-        let toggle = box_at(box_.right() - 224., box_.top() + 16., 151., 33.);
-        if ui.button(
-            toggle,
-            if g.options.show_trail {
-                "Hide trail"
-            } else {
-                "Show trail"
-            },
-            false,
-            true,
-        ) {
-            g.options.show_trail = !g.options.show_trail;
+        let map = Rect::from_min_size(box_.min + v(EDGE, RAIL + 12.), sheet);
+        let foot = pt(map.left(), box_.bottom() - FOOT * 0.5 - 1.);
+        let words = "Scroll to zoom  ·  Drag to move  ·  Click to pin a place  ·  Right-click to clear";
+        let words = if self.town_map {
+            "Doors face the pale notches  ·  Click to pin a place  ·  Right-click to clear"
+        } else {
+            words
+        };
+        ui.label(foot + v(24., -3.), LEFT, words, 13.5, MUTED);
+        let on = g.options.show_trail;
+        let text = "Show the way";
+        let wide = ui.width(text, body(14.5)) + 36.;
+        let at = pt(map.right() - wide - 24., foot.y - 3.);
+        if ui.tick(at, text, on) {
+            g.options.show_trail = !on;
             g.options.save();
         }
-        ui.hint(
-            toggle,
-            "Travel trail",
-            "Follow the dots to your pin or tracked quest. Favors roads and bridges.",
-            GOLD,
-        );
-        let map = Rect::from_center_size(box_.center() + v(0., 5.), sheet);
+        let note = "Follow the dots to your pin or to your quest. They keep to roads and bridges.";
+        ui.hint(box_at(at.x, at.y - 12., wide, 24.), text, note, GOLD);
         if self.town_map {
             self.bellhaven(ui, g, map);
             return;
@@ -619,7 +497,7 @@ impl Hud {
                     ));
                 }
                 if let Some(m) = quest {
-                    caption(ui, pos + v(13., -8.), m, 18., GOLD)
+                    ui.mark(m, pos + v(15., -8.), 21.)
                 }
                 if self.zoom > 6. && inside.shrink2(v(63., 25.)).contains(pos) {
                     caption(ui, pos - v(0., 21.), &n.outpost, 14., PALE)
@@ -633,7 +511,7 @@ impl Hud {
                 continue;
             }
             if let Some(mark) = quest {
-                caption(ui, pos, mark, 20., GOLD);
+                ui.mark(mark, pos, 23.);
             } else if n.mirror && self.zoom > 9. {
                 // Innkeepers use the same stone as the action bar.
                 ui.icon(
@@ -691,7 +569,7 @@ impl Hud {
                     .filter_map(|n| Quest::mark(&g.snapshot.me, ui.rules, &n.id))
                     .max();
                 if let Some(mark) = mark {
-                    caption(ui, pos + v(9., -7.), mark, 18., GOLD);
+                    ui.mark(mark, pos + v(11., -8.), 21.);
                     description = if mark == "?" {
                         "Quest ready to complete"
                     } else {
@@ -741,104 +619,69 @@ impl Hud {
                 WHITE,
             );
         }
-        ui.label(box_.center_bottom()-v(0.,24.),CENTER,"Scroll to zoom   ·   Drag to pan   ·   Click to pin a destination   ·   Right-click to clear",16.,PALE);
     }
 }
 
 impl Hud {
-    pub fn paths(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
+    pub fn paths(&mut self, ui: &mut Ink, g: &mut Game) {
+        const ROW: f32 = 54.;
+        let base = layout::side(ui.screen, 600., 580.);
+        let sign = Emblem::Sign(Sign::Lantern);
+        let Some(r) = self.shell(ui, g, Panel::Paths, base, "Waystones", sign) else {
+            return;
+        };
+        let room = inside(r);
         let me = &g.snapshot.me;
         let known = me.attuned.contains(&self.npc);
-        let start = r.left_top() + v(28., 94.);
-        ui.tile(
-            ui.art.catalog["outfit"].0.id(),
-            15,
-            4,
-            4,
-            center(start.x + 21., start.y + 8., 42., 42.),
-            AQUA,
-        );
-        let header = if me.combat > 0. {
-            "Leave combat before traveling.".to_owned()
+        let (header, c) = if me.combat > 0. {
+            ("You cannot travel in the middle of a fight.".to_owned(), RED)
         } else if me.waypoint > 0. {
-            format!(
-                "The waystone will be ready in {:.0} seconds.",
-                me.waypoint.ceil()
-            )
+            let left = me.waypoint.ceil();
+            (format!("The stone sings again in {left:.0} seconds."), GOLD)
         } else {
-            "Visit a waystone to learn its song.".to_owned()
+            let (own, all) = (me.attuned.len(), ui.rules.waystones.len());
+            (format!("You know the song of {own} of the {all} stones."), PALE)
         };
-        ui.title(start + v(62., -2.), LEFT, header, 18., PALE);
-        ui.label(
-            start + v(62., 22.),
-            LEFT,
-            format!(
-                "{} of {} waystones discovered",
-                me.attuned.len(),
-                ui.rules.waystones.len()
-            ),
-            15.,
-            MUTED,
-        );
+        ui.label(room.min + v(2., 5.), LEFT, header, 14.5, c);
         let mut stones = ui.rules.waystones.iter().collect::<Vec<_>>();
         stones.sort_by_key(|s| (s.id != self.npc, !me.attuned.contains(&s.id), s.region));
-        self.pages(
-            ui,
-            center(r.center().x, r.bottom() - 41., 262., 34.),
-            stones.len(),
-            8,
-        );
-        for (i, s) in stones.into_iter().skip(self.offset * 8).take(8).enumerate() {
-            let a = start + v(0., 47. + i as f32 * 54.);
+        let list = Rect::from_min_max(room.min + v(0., 24.), room.max);
+        let shown = ((list.height() + 5.) / ROW) as usize;
+        let track = box_at(list.right() - 8., list.top() + 2., 6., shown as f32 * ROW - 9.);
+        let all = stones.len();
+        ui.scroll(list, track, "stones", &mut self.offset, shown, all);
+        let wide = list.width() - if all > shown { 14. } else { 0. };
+        for (i, s) in stones.into_iter().skip(self.offset).take(shown).enumerate() {
+            let row = box_at(list.left(), list.top() + i as f32 * ROW, wide, ROW - 5.);
             let current = s.id == self.npc;
             let learned = me.attuned.contains(&s.id);
-            let col = if current {
-                GOLD
-            } else if learned {
-                AQUA
-            } else {
-                MUTED
+            let c = match (current, learned) {
+                (true, _) => GOLD,
+                (_, true) => AQUA,
+                _ => MUTED,
             };
-            let region = s.region;
-            ui.gradient(
-                Rect::from_min_size(a, v(r.width() - 56., 49.)),
-                alpha(col, if current { 46 } else { 18 }),
-                alpha(SHADE, 45),
-                true,
-            );
-            ui.gem(a + v(19., 24.), 6., col);
-            ui.title(a + v(40., 16.), LEFT, &s.name, 18., col);
-            let bracket = if region == 0 {
-                "Sanctuary".to_owned()
+            ui.card(row, current, ui.under(row));
+            let at = row.left_center();
+            let gem = center(at.x + 26., at.y, 32., 32.);
+            ui.tile(ui.art.catalog["outfit"].0.id(), 15, 4, 4, gem, c);
+            ui.title(at + v(54., -9.), LEFT, &s.name, 16., c);
+            let region = &ui.rules.zones[s.region].0;
+            let grade = if s.region == 0 {
+                "Safe from harm".to_owned()
             } else {
-                format!("Lv. {}", ui.rules.grades[region])
+                format!("Level {}", ui.rules.grades[s.region])
             };
-            ui.label(
-                a + v(40., 37.),
-                LEFT,
-                format!("{}   ·   {bracket}", ui.rules.zones[region].0),
-                14.,
-                PALE,
-            );
+            ui.label(at + v(54., 10.), LEFT, format!("{region}  ·  {grade}"), 13., PALE);
+            let go = center(row.right() - 70., at.y, 120., 32.);
             if current {
-                ui.label(a + v(546., 24.), RIGHT, "You are here", 16., GOLD);
+                ui.title(go.center(), CENTER, "You are here", 14.5, GOLD);
                 continue;
             }
-            ui.label(
-                a + v(379., 24.),
-                RIGHT,
-                format!("{:.0} m", g.driver.pos.distance(s.pos())),
-                15.,
-                PALE,
-            );
-            let go = box_at(a.x + 398., a.y + 6., 157., 37.);
+            let far = format!("{:.0} m", g.driver.pos.distance(s.pos()));
+            ui.label(go.left_center() - v(14., 0.), RIGHT, far, 13.5, MUTED);
             if learned {
-                if ui.button(
-                    go,
-                    "Travel",
-                    true,
-                    known && me.waypoint <= 0. && me.combat <= 0.,
-                ) {
+                let able = known && me.waypoint <= 0. && me.combat <= 0.;
+                if ui.button(go, "Travel", true, able) {
                     g.send(serde_json::json!({"t":"travel","from":self.npc,"id":s.id}));
                     g.view.pin = None;
                     self.open(g, Panel::None);

@@ -26,14 +26,14 @@ Put something on your blades. It lasts an hour and works on every strike.
 
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | <img src="icons/quickcut.png" width="48"> **Quick Cut** | 35 Energy | | 4 m | 115%. **+1 combo point**, or **+1 Dose** for an Apothecary. | A short knife with a silver arc behind it. Burnt orange. |
+| 1 | <img src="icons/quickcut.png" width="48"> **Quick Cut** | 35 Energy | | 4 m | 115%. **+1 combo point**, or 160% and **+1 Dose** for an Apothecary, who pays 30 Energy. | A short knife with a silver arc behind it. Burnt orange. |
 | 2 | <img src="icons/fade.png" width="48"> **Fade** | | 6 s | | Outside combat. You are hidden until you attack or are found. | A masked face in a hood with one pale eye, the cloak blowing apart under a dim moon. Cold green night. |
 | 3 | <img src="icons/cuttheword.png" width="48"> **Cut the Word** | 20 Energy | 12 s | 4 m | **Instant reaction.** Interrupts a spell and locks that school for 3 seconds. | A knife across a speech scroll. Maroon. |
 | 4 | <img src="icons/keyhole.png" width="48"> **Keyhole** | | 18 s | 18 m | Step through a shadow and appear behind a foe. Your next strike hits 20% harder. | A keyhole with a lit eye behind it. Warm brown. |
 | 6 | <img src="icons/lightsout.png" width="48"> **Lights Out** | 30 Energy, from Fade | | 4 m | A foe that is not fighting is knocked out for 20 seconds. Damage wakes it. | A snuffed candle with a curl of smoke. Deep blue. |
 | 7 | <img src="icons/handfulofknives.png" width="48"> **Handful of Knives** | 30 Energy | | 12 m in front | 65% to up to five foes. Your coating works on all of them. | Five knives fanned like playing cards. Emerald. |
 | 8 | <img src="icons/vanish.png" width="48"> **Vanish** | | 90 s | | **Instant reaction.** You are hidden at once, even in the middle of a fight. Every creature forgets you. | A cloak falling with nobody in it. Dusty rose. |
-| 9 | <img src="icons/violetcloak.png" width="48"> **Violet Cloak** | | 60 s | | **Instant reaction.** Every strike misses you for 4 seconds. | A violet cloak swept sideways past a blade. Sand. |
+| 6 | <img src="icons/violetcloak.png" width="48"> **Violet Cloak** | | 60 s | | **Instant reaction.** Every strike misses you for 4 seconds. | A violet cloak swept sideways past a blade. Sand. |
 | 10 | <img src="icons/coldhand.png" width="48"> **Cold Hand** | 35 Energy, from Fade | | 4 m | Stuns for 3 seconds. **+2 combo points**, or **+2 Doses**. | A pale hand on a shoulder from behind. Ink blue. |
 | 12 | <img src="icons/throwncoin.png" width="48"> **Thrown Coin** | | 20 s | 25 m | Foes near the spot look the other way for 8 seconds. | A spinning gold coin. Stone grey. |
 | 14 | <img src="icons/framejob.png" width="48"> **Frame Job** | | 40 s | 25 m | **Instant reaction.** For 6 seconds the threat you cause belongs to a friend of your choice. | A wanted poster with the wrong face. Pine green. |
@@ -53,9 +53,9 @@ Five red marks on the target's frame. Every strike adds some, and a **finishing 
 
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | <img src="icons/backstab.png" width="48"> **Backstab** | 45 Energy | | 4 m | 200%. From behind 280% and **+2 combo points** instead of one. | A dagger between the shoulders of a cloaked figure. Icy blue. |
-| 1 | <img src="icons/openvein.png" width="48"> **Open Vein** | 25 Energy, finisher | | 4 m | A bleed of 50% each second. Lasts 4 seconds, and 3 more for each combo point. | Three red slashes with drops falling. Bone white. |
-| 3 | <img src="icons/twisttheknife.png" width="48"> **Twist the Knife** | 35 Energy, finisher | | 4 m | 105% for each combo point. A fifth more if the foe is bleeding. | A knife hilt turned by a gloved fist. Turquoise. |
+| 1 | <img src="icons/backstab.png" width="48"> **Backstab** | 45 Energy | | 4 m | 220%. From behind 300% and **+2 combo points** instead of one. | A dagger between the shoulders of a cloaked figure. Icy blue. |
+| 1 | <img src="icons/openvein.png" width="48"> **Open Vein** | 25 Energy, finisher | | 4 m | A bleed of 50% each second. Lasts 4 seconds, and 3 more for each combo point. You recover 2.5% of your health for each one. | Three red slashes with drops falling. Bone white. |
+| 3 | <img src="icons/twisttheknife.png" width="48"> **Twist the Knife** | 35 Energy, finisher | | 4 m | 125% for each combo point. A fifth more if the foe is bleeding. | A knife hilt turned by a gloved fist. Turquoise. |
 | 4 | <img src="icons/redribbon.png" width="48"> **Red Ribbon** | 45 Energy, from Fade | | 4 m | Silences for 3 seconds and bleeds for 36% each second for 14 seconds. **+1 combo point.** | A thin red ribbon pulled tight between two hands. Black. |
 | 5 | <img src="icons/caughtredhanded.png" width="48"> **Caught Red-Handed** | | | | **Passive.** Each time one of your bleeds hurts critically you get 6 Energy back. | A red handprint on a door. Pale green. |
 | 6 | <img src="icons/bitterend.png" width="48"> **Bitter End** | 30 Energy, finisher | | 4 m | 60% for each combo point, and 40% for each stack of Widow's Kiss, which it uses up. | A green skull rising from a broken bottle. Dark orange. |
@@ -89,7 +89,7 @@ An elixir makes one friend a lot stronger for a short time. **A body can only ho
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | <img src="icons/redflask.png" width="48"> **Red Flask** | 1 Dose | | 28 m | Heals for 210% and leaves **Tonic**. | A round flask of red syrup tumbling through the air. Leaf green. |
-| 1 | <img src="icons/spitdart.png" width="48"> **Spit Dart** | 20 Energy | | 22 m | 90%. **+1 Dose.** | A dart with a yellow tuft leaving a reed. Faded blue. |
+| 1 | <img src="icons/spitdart.png" width="48"> **Spit Dart** | 20 Energy | | 22 m | 120%. **+1 Dose.** | A dart with a yellow tuft leaving a reed. Faded blue. |
 | 2 | <img src="icons/bandageroll.png" width="48"> **Bandage Roll** | 3 s channel | | 5 m | Heals for 120% each second. Costs nothing. | A pair of hands winding a bandage. Dusty pink. |
 | 3 | <img src="icons/splashflask.png" width="48"> **Splash Flask** | 2 Doses | | 28 m, 6 m wide | Heals everyone in the splash for 140% and leaves **Tonic**. | A bottle breaking on stone in a crown of blue drops. Peach. |
 | 4 | <img src="icons/elixirfury.png" width="48"> **Elixir of Fury** | 2 Doses | 20 s | 28 m | A friend deals and heals 12% more for 15 seconds. | An angular orange bottle with a snarling face in the glass. Violet. |

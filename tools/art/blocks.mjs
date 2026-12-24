@@ -14,7 +14,7 @@ export const SIZES=[8*MiB,24*MiB]
 export const MAGIC='EC05'
 
 // Pictures and recordings are compressed already.
-const finished=id=>/\.(png|ogg)$/i.test(id)
+const finished=id=>/\.(png|jpg|ogg)$/i.test(id)
 // Neighbours in this order resemble each other most: the same garment on
 // every body, the same wall in every town.
 const kin=id=>{
@@ -26,7 +26,7 @@ const kin=id=>{
 }
 const family=id=>{
  const k=kin(id).split('/')
- if(finished(id))return /\.png$/i.test(id)?id:'recordings/'+k[1]
+ if(finished(id))return /\.(png|jpg)$/i.test(id)?id:'recordings/'+k[1]
  return k[0]==='mesh'?k.slice(0,k[1]==='gear'||k[1]==='npc'?3:2).join('/'):k[0]==='bind'?'bind':id
 }
 

@@ -38,7 +38,7 @@ export default {
   lastlight:{name:'Last Light',level:16,cd:300,range:22,aim:'ally',show:'raise phoenix sun 0 sunrise lift',
    text:'Uses all your mana and restores a friend or yourself to full health.'},
 
-  aegis:{name:'Aegis of Morning',level:1,spend:3,aim:'self',reflex:true,ward:'a2.7',time:'t7',iron:'p20',show:'ward mirror sun 0 shield brace',
+  aegis:{name:'Aegis of Morning',level:1,spend:3,aim:'self',reflex:true,ward:'a1.8',time:'t7',iron:'p20',show:'ward mirror sun 0 shield brace',
    text:'Absorbs [ward] for [time] and raises your armour by [iron] for as long.'},
   chainofoaths:{name:'Chain of Oaths',level:2,cost:2,cd:9,range:18,aim:'enemy',time:'t5',show:'strike chain sun 0 chain wrench',
    text:'Drags a foe to your feet. It must attack you for [time].'},

@@ -465,6 +465,8 @@ impl Renderer {
                 picture(TextureViewDimension::D2, soft),
                 picture(TextureViewDimension::D3, soft),
                 filter,
+                picture(TextureViewDimension::D2Array, soft),
+                filter,
             ],
         );
         let light_layout = layout(
@@ -483,12 +485,14 @@ impl Renderer {
                 globals.as_entire_binding(),
                 instances.as_entire_binding(),
                 joints.as_entire_binding(),
-                BindingResource::TextureView(&atlas.view),
+                BindingResource::TextureView(&atlas.surfaces),
                 BindingResource::Sampler(&atlas.sampler),
                 BindingResource::TextureView(&atlas.relief),
                 BindingResource::TextureView(&noise.grain),
                 BindingResource::TextureView(&noise.vapour),
                 BindingResource::Sampler(&wrap),
+                BindingResource::TextureView(&atlas.sprays),
+                BindingResource::Sampler(&atlas.clamped),
             ],
         );
         let mut numbers = [[0u32; 64]; SLICES];

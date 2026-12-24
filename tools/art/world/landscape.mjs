@@ -103,6 +103,20 @@ export function spruce(variant,low){
  for(const a of [0,PI*.5])m.card(0,8.24,0,1.02,1.9,a,0,0,17,'adcaa7',.48)
  return m
 }
+// What grows at the foot of trees, along roads and beside water. Each plant
+// is one painting on three cards that lean apart, so it looks full from any
+// side. Its name says which quarter of which sheet it is.
+export const undergrowth=[
+ ['fern',1.16],['dock',.98],['daisies',.78],['bellflower',1.02],
+ ['mushrooms',.62],['bramble',1.24],['seedgrass',1.18],['sapling',1.52],
+ ['cattail',1.86],['marigold',.8],['iris',1.24],['thrift',.72],
+ ['heather',.82],['thistle',1.12],['rosette',.96],['wintershrub',1.22]
+]
+export function plant(i){
+ const m=new Mesh(),size=undergrowth[i][1],wind=i===4||i===14?.12:i===15?.3:.85
+ for(let j=0;j<3;j++)m.card(0,size*.485,0,size,size,PI*j/3+.2,j*.13-.13,0,20+i,'ffffff',wind)
+ return m
+}
 export function grass(flower){
  const m=new Mesh()
  for(let j=0;j<3;j++)m.card(0,flower?.386:.268,0,1.31,flower?1.1:.88,PI*j/3,j*.16-.17,0,flower?19:18,flower?'ffffff':'c6e7ab',1.18)

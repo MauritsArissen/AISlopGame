@@ -102,11 +102,11 @@ struct Tuft {
     mesh: MeshId,
 }
 impl Tuft {
-    fn instance(&self) -> Instance {
+    fn instance(&self, grown: f32) -> Instance {
         Instance::at(Mat4::from_cols(
-            glam::vec4(self.cos, 0., -self.sin, 0.),
-            glam::vec4(0., self.scale, 0., 0.),
-            glam::vec4(self.sin, 0., self.cos, 0.),
+            glam::vec4(self.cos, 0., -self.sin, 0.) * grown,
+            glam::vec4(0., self.scale, 0., 0.) * grown,
+            glam::vec4(self.sin, 0., self.cos, 0.) * grown,
             glam::vec4(self.pos.x, self.y, self.pos.y, 1.),
         ))
         .shade(self.tint)
@@ -164,13 +164,79 @@ pub struct Landscape {
     fine: ground::Ring,
     distant: ground::Ring,
     cover: Vec<Understory>,
-    grass: [MeshId; 2],
+    green: Greenery,
     rooms: Vec<crate::content::Room>,
     rotors: Vec<(MeshId, Mat4, f32)>,
     /// The halls of the vault. Nobody can see them from the world above.
     halls: Vec<(MeshId, Instance)>,
     portcullises: Vec<Portcullis>,
     carillon: Vec<(MeshId, Mat4, ClockPart)>,
+}
+/// Everything that grows below the trees. The models are in
+/// tools/art/world/landscape.mjs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Herb {
+    Fern,
+    Dock,
+    Daisies,
+    Bellflower,
+    Mushrooms,
+    Bramble,
+    Seedgrass,
+    Sapling,
+    Cattail,
+    Marigold,
+    Iris,
+    Thrift,
+    Heather,
+    Thistle,
+    Rosette,
+    Wintershrub,
+}
+const HERBS: [&str; 16] = [
+    "fern",
+    "dock",
+    "daisies",
+    "bellflower",
+    "mushrooms",
+    "bramble",
+    "seedgrass",
+    "sapling",
+    "cattail",
+    "marigold",
+    "iris",
+    "thrift",
+    "heather",
+    "thistle",
+    "rosette",
+    "wintershrub",
+];
+#[derive(Clone, Copy)]
+struct Greenery {
+    grass: [MeshId; 2],
+    herbs: [MeshId; 16],
+    pebbles: [MeshId; 2],
+}
+/// What likes to grow in a spot, commonest first. A name may come twice.
+fn herbs(zone: usize, shade: f32, wet: f32) -> &'static [Herb] {
+    use Herb::*;
+    match zone {
+        8 | 9 | 17 => &[Wintershrub],
+        16 if wet > 0.5 => &[Cattail, Seedgrass, Marigold],
+        16 => &[Rosette, Seedgrass, Rosette, Thistle],
+        ground::YARD => &[Wintershrub, Seedgrass, Thistle],
+        _ if wet > 0.5 => &[Cattail, Iris, Cattail, Marigold, Dock],
+        12 | 15 if shade > 0.3 => &[Fern, Fern, Mushrooms, Dock, Bramble],
+        _ if shade > 0.3 => &[Fern, Dock, Fern, Mushrooms, Bramble, Sapling],
+        12 | 15 => &[Bellflower, Fern, Dock, Bellflower, Seedgrass],
+        2 | 7 => &[Heather, Seedgrass, Iris, Heather, Dock],
+        4 => &[Bellflower, Heather, Fern, Seedgrass],
+        6 => &[Seedgrass, Daisies, Seedgrass, Thistle, Bellflower],
+        13 => &[Heather, Seedgrass, Thistle, Heather, Daisies],
+        10 | 11 => &[Thrift, Seedgrass, Daisies, Thrift, Dock],
+        14 => &[Daisies, Dock, Bellflower, Daisies, Seedgrass],
+        _ => &[Daisies, Dock, Seedgrass, Bellflower, Fern, Daisies],
+    }
 }
 // Only materialize grass inside the current camera neighbourhood.
 // Independent seeds preserve the exact same meadow on every visit.
@@ -182,7 +248,7 @@ fn meadow(
     t: &Terrain,
     rooms: &[crate::content::Room],
     water: f32,
-    cover_ids: [MeshId; 2],
+    ids: Greenery,
     center: Vec2,
 ) -> Vec<Tuft> {
     let x = center.x as i32 - 12;
@@ -227,7 +293,7 @@ fn meadow(
                 ground::YARD => 1.,
                 _ => 0.86,
             };
-        let id = cover_ids[flower as usize];
+        let id = ids.grass[flower as usize];
         let tint = match cell.zone() {
             2 | 9 => [1., 0.6, 0.32],
             4 => [0.8, 0.66, 1.],
@@ -254,6 +320,94 @@ fn meadow(
             sin: sin * scale,
             tint,
             mesh: id,
+        });
+    }
+    // Plants keep company. Every kind has places it fills, with bare
+    // stretches between them, and all of them like the edge of a road.
+    for _ in 0..430 {
+        let p = vec2(x as f32 + random() * 24., z as f32 + random() * 24.);
+        let (pick, chance, size, turn) = (random(), random(), random(), random());
+        let cell = t.at(p);
+        let zone = cell.zone();
+        let y = t.sample(p, false);
+        if cell.dirt > 96
+            || cell.near_platform()
+            || cell.bridge()
+            || y < water + 0.05
+            || t.blocked(p, 0.42, y)
+            || near_rooms && t.room(p) != 0
+            || p.distance(vec2(0., 3.)) < 9.
+        {
+            continue;
+        }
+        let tilt = (y - t.sample(p + Vec2::X * 0.4, false))
+            .abs()
+            .max((y - t.sample(p + Vec2::Y * 0.4, false)).abs());
+        if tilt > 0.27 {
+            continue;
+        }
+        let at = p.round().as_ivec2();
+        let shade = t.litter(at.x, at.y);
+        let wet = ((water + 0.75 - y) * 2.).clamp(0., 1.);
+        let verge = (1. - (cell.dirt as f32 / 255. - 0.2).abs() * 6.).max(0.);
+        if verge > 0.2 && chance < 0.11 && !matches!(zone, 8 | 9 | 17) {
+            let grow = 0.05 + size * size * 0.13;
+            let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
+            cover.push(Tuft {
+                pos: p,
+                y: y + grow * 0.2,
+                scale: grow * 0.8,
+                cos: cos * grow,
+                sin: sin * grow,
+                tint: [0.86 + pick * 0.2, 0.82 + pick * 0.18, 0.78 + pick * 0.16],
+                mesh: ids.pebbles[(pick > 0.5) as usize],
+            });
+            continue;
+        }
+        let thick = super::turf::swells(p * 0.11 + 5.);
+        let room = ((thick - 0.46) * 2.1).clamp(0., 1.) * 0.55 + shade * 0.5 + wet * 0.42
+            + verge * 0.24
+            - cell.crag as f32 / 255. * 0.5;
+        let room = room
+            * match zone {
+                8 | 9 | 17 => 0.2,
+                16 => 0.22 + wet,
+                ground::YARD => 0.3,
+                _ => 1.,
+            };
+        if chance > room {
+            continue;
+        }
+        let list = herbs(zone, shade, wet);
+        // The same kinds stand together over ten metres or so.
+        let kind = super::turf::swells(p * 0.093 + 71.) * 0.8 + pick * 0.45 - 0.1;
+        let herb = list[((kind * list.len() as f32).max(0.) as usize).min(list.len() - 1)];
+        if herb == Herb::Cattail && y > water + 0.5 {
+            continue;
+        }
+        let tint = match (zone, herb) {
+            (_, Herb::Mushrooms) => [1.; 3],
+            (ground::YARD, _) => [0.55, 0.56, 0.68],
+            (8 | 9 | 17, _) => [1.05, 1.07, 1.15],
+            (12, _) => [0.86, 0.86, 1.16],
+            (15, _) => [0.68, 0.93, 1.05],
+            (4, _) => [0.84, 0.82, 1.04],
+            (2 | 7, _) => [1.05, 0.86, 0.72],
+            (6 | 13, _) => [1.10, 1.02, 0.82],
+            (16, _) => [1.08, 0.98, 0.84],
+            _ => [0.96, 0.98, 0.94],
+        };
+        let shadow = 1. - 0.14 * shade;
+        let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
+        let scale = 0.58 + size * 0.56;
+        cover.push(Tuft {
+            pos: p,
+            y: y - 0.03 - tilt * 0.2,
+            scale,
+            cos: cos * scale,
+            sin: sin * scale,
+            tint: tint.map(|v| v * shadow * (0.93 + pick * 0.12)),
+            mesh: ids.herbs[herb as usize],
         });
     }
 
@@ -480,7 +634,11 @@ impl Landscape {
                     blades: Vec::new(),
                 })
                 .collect(),
-            grass: [lib.id("grass/0"), lib.id("grass/1")],
+            green: Greenery {
+                grass: [lib.id("grass/0"), lib.id("grass/1")],
+                herbs: HERBS.map(|name| lib.id(&format!("plant/{name}"))),
+                pebbles: [lib.id("pebble/0"), lib.id("pebble/1")],
+            },
             views: HORIZON.map(view_offsets),
             rooms: r.rooms.clone(),
             halls,
@@ -615,15 +773,17 @@ impl Landscape {
                 let lawn = &mut self.cover[k];
                 if lawn.tile != at {
                     lawn.tile = at;
-                    lawn.blades = meadow(terrain, &self.rooms, water, self.grass, patch.center)
+                    lawn.blades = meadow(terrain, &self.rooms, water, self.green, patch.center)
                 }
                 for a in &lawn.blades {
                     let delta = a.pos - eye;
-                    if turf && a.mesh == self.grass[0] {
+                    if turf && a.mesh == self.green.grass[0] {
                         continue;
                     }
-                    if delta.length_squared() < grass * grass && delta.dot(dir) > -1. {
-                        b.add(a.mesh, a.instance())
+                    let left = grass - delta.length();
+                    if left > 0. && delta.dot(dir) > -1. {
+                        // Plants rise out of the grass instead of popping up.
+                        b.add(a.mesh, a.instance((left * 0.22).min(1.)))
                     }
                 }
             }

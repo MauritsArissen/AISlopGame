@@ -1,8 +1,35 @@
-use super::{controller::Panel, hud::Hud, skin::*};
-use crate::{actors::Look, content::Quest, game::Game};
+//! Stories: how people tell them, and the journal that keeps them.
+use super::{
+    controller::Panel,
+    hud::Hud,
+    layout,
+    skin::*,
+    window::{Emblem, FADED, GREEN_INK, INK, RED_INK, Sign, inside},
+};
+use crate::{
+    actors::Look,
+    content::{Quest, Site},
+    game::Game,
+};
 use serde_json::json;
 
+/// Stands for no story at all, so that the only one is not opened again.
+const NOTHING: &str = "-";
+
+/// How hard a quest is for somebody, in ink.
 fn difficulty(q: &Quest, level: u32) -> Color {
+    if q.suggested > level + 2 {
+        RED_INK
+    } else if q.suggested > level {
+        rgb(0x8a5410)
+    } else if q.suggested + 3 < level {
+        FADED
+    } else {
+        GREEN_INK
+    }
+}
+/// The same on leather.
+fn bright(q: &Quest, level: u32) -> Color {
     if q.suggested > level + 2 {
         RED
     } else if q.suggested > level {
@@ -22,8 +49,55 @@ fn suggestion(q: &Quest) -> String {
     }
 }
 
+/// Whoever signs it wakes up in this inn.
+fn guest_book(ui: &mut Ink, g: &mut Game, n: &Site, r: Rect) {
+    let home = g.snapshot.me.lodging == n.id;
+    let label = if home { "Leave this inn" } else { "Set home" };
+    if ui.button(r, label, false, true) {
+        g.send(json!({"t":"lodging","npc":n.id,"bind":!home}))
+    }
+    let (title, note) = if home {
+        ("Return to Bellhaven", "Give back your room. Your Hearthstone and revivals will take you to Bellhaven.")
+    } else {
+        ("Set your Hearthstone", "Come back to this inn when you revive or use your Hearthstone. Signing the guest book is free.")
+    };
+    ui.hint(r, title, note, GOLD);
+}
 impl Hud {
-    fn objectives_list(&self, ui: &mut Ink, g: &Game, q: &Quest, start: Pos2) -> f32 {
+    /// The story of a quest, what it asks and what it brings. Returns where
+    /// the writing ends.
+    fn tale(&self, ui: &mut Ink, g: &Game, q: &Quest, at: Pos2, width: f32, ended: bool) -> f32 {
+        let p = &g.snapshot.me;
+        let ready = q.ready(p);
+        ui.write(at + v(0., 9.), LEFT, &q.chain, script(14.), FADED);
+        let side = at + v(width, 9.);
+        if !ended {
+            let c = difficulty(q, p.level);
+            ui.write(side, RIGHT, suggestion(q), script(14.), c);
+        }
+        let size = ui.fit(&q.title, 22., width);
+        ui.write(at + v(0., 34.), LEFT, &q.title, serif(size), RED_INK);
+        ui.stroke(at.x, at.y + 54., width);
+        let story = if ready { &q.end } else { &q.story };
+        let mut y = ui.pen(at + v(0., 64.), width, story, script(16.5), INK) + 14.;
+        if ended {
+            y = ui.pen(pt(at.x, y), width, &q.end, script(16.5), FADED) + 14.;
+        }
+        ui.write(pt(at.x, y + 6.), LEFT, "What to do", serif(16.), RED_INK);
+        y = self.errands(ui, g, q, pt(at.x, y + 30.), width) + 4.;
+        ui.write(pt(at.x, y + 6.), LEFT, "What it brings", serif(16.), RED_INK);
+        y += 22.;
+        let item = &ui.rules.items[&q.gift(p.c)];
+        let icon = box_at(at.x + 2., y, 44., 44.);
+        ui.item(item, icon);
+        self.item_tip(ui, icon, item);
+        let left = icon.right() + 13.;
+        ui.write(pt(left, y + 12.), LEFT, &item.name, serif(16.), INK);
+        let coins = format!("{} experience     {} copper", q.xp, q.coin);
+        ui.write(pt(left, y + 33.), LEFT, coins, script(15.), FADED);
+        y + 56.
+    }
+    fn errands(&self, ui: &mut Ink, g: &Game, q: &Quest, start: Pos2, width: f32) -> f32 {
         let p = &g.snapshot.me;
         let active = p.active.get(&q.id);
         let mut y = start.y;
@@ -32,56 +106,27 @@ impl Hud {
             let current = active.map_or(0, |v| v[i]);
             let total = q.objectives[i].2;
             let done = p.done.contains(&q.id) || current >= total;
-            let collect = matches!(
-                q.objectives[i].0.as_str(),
-                "collect" | "search" | "gather" | "craft"
-            );
-            if collect {
+            let c = if done { GREEN_INK } else { INK };
+            let kind = q.objectives[i].0.as_str();
+            if matches!(kind, "collect" | "search" | "gather" | "craft") {
                 let item = &ui.rules.items[&q.objectives[i].1];
-                let icon = center(start.x + 4., y, 23., 23.);
+                let icon = center(start.x + 12., y, 24., 24.);
                 ui.item(item, icon);
                 ui.hint(icon, &item.name, &item.note, GOLD);
             } else {
-                ui.gem(pt(start.x + 4., y), 4.6, if done { GREEN } else { RIM });
+                ui.dot(pt(start.x + 12., y), 4., c);
             }
-            let text = if active.is_some() {
-                format!("{label}    {current}/{total}")
-            } else if total > 1 {
-                format!("{label}    ×{total}")
-            } else {
-                label
+            let text = match (active.is_some(), total) {
+                (true, _) => format!("{label}   {current}/{total}"),
+                (_, 2..) => format!("{label}   ×{total}"),
+                _ => label,
             };
-            ui.label(
-                pt(start.x + 20., y),
-                LEFT,
-                text,
-                if collect { 15. } else { 17. },
-                if done { GREEN } else { PALE },
-            );
-            y += 26.
+            let galley = ui.p().layout(text, script(16.), c, width - 34.);
+            let tall = galley.size().y;
+            ui.p().galley(pt(start.x + 34., y - 13.), galley, c);
+            y += tall.max(18.) + 9.;
         }
         y
-    }
-    fn reward(&self, ui: &mut Ink, g: &Game, q: &Quest, at: Pos2) {
-        let p = &g.snapshot.me;
-        let item = &ui.rules.items[&q.gift(p.c)];
-        let rect = Rect::from_min_size(at, v(51., 51.));
-        ui.item(item, rect);
-        self.item_tip(ui, rect, item);
-        ui.title(
-            at + v(66., 12.),
-            LEFT,
-            &item.name,
-            17.,
-            hex(&ui.rules.colors[item.q]),
-        );
-        ui.label(
-            at + v(66., 38.),
-            LEFT,
-            format!("{} XP      {} copper", q.xp, q.coin),
-            16.,
-            GOLD,
-        );
     }
     pub fn conversation(&mut self, ui: &mut Ink, g: &mut Game) {
         let rules = ui.rules;
@@ -94,39 +139,15 @@ impl Hud {
             Some(class) if g.snapshot.me.crossroads => return self.calling(ui, g, n, class),
             _ => {}
         }
-        // A long story with a long list of errands gets a longer page.
-        let high = ui.rules.quests.get(&self.info).map_or(0., |q| {
-            let text = if q.ready(&g.snapshot.me) {
-                &q.end
-            } else {
-                &q.story
-            };
-            473. + 26. * q.objectives.len() as f32 + ui.tall(475., text, body(18.))
-        });
-        let r = super::layout::window(
-            ui,
-            &mut g.options,
-            Panel::Talk,
-            super::layout::side(ui.screen, 536., high.clamp(636., 760.)),
-        );
-        let a = r.min;
-        ui.panel(r);
-        if self.close_button(ui, g, r) {
-            return;
-        }
         let me = &g.snapshot.me;
-        ui.portrait(&Look::npc(n), a + v(71., 70.), 48., GOLD);
-        ui.title(a + v(140., 53.), LEFT, &n.name, 24., GOLD);
-        ui.label(a + v(141., 85.), LEFT, &n.role, 17., GREEN);
-        ui.rule(a.x + 18., a.y + 135., 500.);
-        let mut choices = rules
+        let mut quests: Vec<_> = rules
             .quests
             .values()
             .filter(|q| {
                 (q.from == n.id && q.available(me)) || q.to == n.id && me.active.contains_key(&q.id)
             })
-            .collect::<Vec<_>>();
-        choices.sort_by_key(|q| {
+            .collect();
+        quests.sort_by_key(|q| {
             (
                 !q.ready(me),
                 !q.available(me),
@@ -135,354 +156,256 @@ impl Hud {
                 q.suggested,
             )
         });
-        if choices.is_empty() {
-            self.info.clear()
+        // Somebody with a single story starts telling it right away.
+        if self.info.is_empty() && quests.len() == 1 {
+            self.info = quests[0].id.clone()
         }
-        if !choices.is_empty() && !choices.iter().any(|q| q.id == self.info) {
-            self.info = choices[0].id.clone()
+        let told = quests.iter().find(|q| q.id == self.info).copied();
+        let base = layout::side(ui.screen, 480., 590.);
+        let look = Look::npc(n);
+        let title = &n.name;
+        let Some(r) = self.shell(ui, g, Panel::Talk, base, title, Emblem::Face(&look)) else {
+            return;
+        };
+        let mut tabs = vec![(Panel::Talk, "Talk")];
+        if !n.shop.is_empty() {
+            tabs.push((Panel::Shop, "Goods"))
         }
-        let mut row = a.y + 153.;
-        if choices.len() > 1 {
-            let width = (480. / choices.len() as f32).min(238.);
-            for (i, quest) in choices.iter().enumerate() {
-                let rect = box_at(a.x + 26. + width * i as f32, row, width - 4., 32.);
-                let label = if quest.ready(me) {
-                    "Ready"
-                } else if quest.available(me) {
-                    "Quest"
-                } else {
-                    "Current"
-                };
-                if ui.button(
-                    rect,
-                    &format!("{} {label}", i + 1),
-                    quest.id == self.info,
-                    true,
-                ) {
-                    self.info = quest.id.clone()
-                }
-                ui.hint(rect, &quest.title, &quest.chain, GOLD);
+        if !n.guild.is_empty() {
+            tabs.push((Panel::Guild, "Guild orders"))
+        }
+        if !n.station.is_empty() {
+            tabs.push((Panel::Trades, n.station.as_str()))
+        }
+        if n.mirror {
+            tabs.push((Panel::Mirror, "Inn mirror"))
+        }
+        if n.id == "ness" {
+            tabs.push((Panel::Vault, "Vault"))
+        }
+        let names: Vec<_> = tabs.iter().map(|(_, name)| *name).collect();
+        if let Some(i) = ui.tabs(r, &names, 0) {
+            let panel = tabs[i].0;
+            self.open(g, panel);
+            if panel == Panel::Trades {
+                self.info = n.station.clone()
+            } else if panel == Panel::Guild {
+                self.info = n.guild.clone();
+                self.page = 0;
             }
-            row += 44.;
+            return;
         }
-        let x = a.x + 29.;
-        if let Some(q) = rules.quests.get(&self.info) {
-            let ready = q.ready(me);
-            let active = me.active.contains_key(&q.id);
-            ui.label(pt(x, row + 6.), LEFT, q.chain.to_uppercase(), 14., MUTED);
-            ui.label(
-                pt(r.right() - 28., row + 6.),
-                RIGHT,
-                suggestion(q),
-                15.,
-                difficulty(q, me.level),
-            );
-            ui.title(pt(x, row + 38.), LEFT, &q.title, 23., GOLD);
-            let bottom = ui.wrap(
-                pt(x, row + 63.),
-                475.,
-                if ready { &q.end } else { &q.story },
-                body(18.),
-                WHITE,
-            );
-            let after = self.objectives_list(ui, g, q, pt(x, bottom + 24.));
-            let prize = (after + 10.).max(r.bottom() - 196.).min(r.bottom() - 179.);
-            self.reward(ui, g, q, pt(x, prize));
-            let base = r.bottom() - 118.;
-            let label = if ready {
-                "Complete quest"
-            } else if active {
-                "Track quest"
-            } else {
-                "Accept quest"
+        let room = inside(r);
+        ui.label(pt(room.center().x, room.top() - 1.), CENTER, &n.role, 14., GREEN);
+        let sheet = Rect::from_min_max(room.min + v(-6., 12.), room.max + v(6., -44.));
+        let foot = |i: usize, of: usize| {
+            let w = (room.width() + 12. - 8. * (of - 1) as f32) / of as f32;
+            box_at(sheet.left() + i as f32 * (w + 8.), sheet.bottom() + 10., w, 36.)
+        };
+        let (at, width) = ui.lay(sheet, self.leafing);
+        if let Some(q) = told {
+            let end = self.tale(ui, g, q, at, width, false);
+            self.leafing = ui.lift(sheet, self.leafing, end);
+            let (ready, active) = {
+                let me = &g.snapshot.me;
+                (q.ready(me), me.active.contains_key(&q.id))
             };
-            if ui.button(box_at(x, base, 278., 44.), label, true, true) {
+            let label = match (ready, active) {
+                (true, _) => "Complete quest",
+                (_, true) => "Follow this quest",
+                _ => "Accept quest",
+            };
+            // An inn has a room whatever else the innkeeper talks about.
+            let of = if n.mirror { 3 } else { 2 };
+            if n.mirror {
+                guest_book(ui, g, n, foot(1, of));
+            }
+            if ui.button(foot(0, of), label, true, true) {
+                self.leafing = 0.;
                 if ready {
                     g.send(json!({"t":"turnin","id":q.id,"npc":n.id}));
                     self.info.clear();
-                } else {
-                    if !active {
-                        g.send(json!({"t":"accept","id":q.id,"npc":n.id}))
-                    }
-                    g.view.focus = q.id.clone();
-                    g.view.pin = None;
-                    self.open(g, Panel::None);
                     return;
                 }
-            }
-            if ui.button(box_at(x + 291., base, 183., 44.), "Farewell", false, true) {
+                if !active {
+                    g.send(json!({"t":"accept","id":q.id,"npc":n.id}))
+                }
+                g.view.focus = q.id.clone();
+                g.view.pin = None;
                 self.open(g, Panel::None);
                 return;
             }
-        } else {
-            ui.wrap(pt(x, row + 19.), 465., &n.say, serif(20.), PALE);
-            if n.trainer.is_some() {
-                if let Some(t) = rules.npcs.iter().find(|t| t.trainer == Some(me.c)) {
-                    ui.wrap(
-                        pt(x, row + 145.),
-                        470.,
-                        format!(
-                            "You are a {}. Your trainer is {}.",
-                            rules.classes[me.c].name, t.name
-                        ),
-                        body(18.),
-                        GOLD,
-                    );
-                    if ui.button(
-                        box_at(x, row + 212., 472., 44.),
-                        "Mark my trainer on the map",
-                        true,
-                        true,
-                    ) {
-                        g.view.pin = Some(t.pos());
-                        self.open(g, Panel::None);
-                        return;
-                    }
-                }
-            } else if !n.directions.is_empty() {
-                ui.rule(x, row + 164., 470.);
-                ui.title(pt(x, row + 193.), LEFT, "Ask for directions", 19., GOLD);
-                let places = n
-                    .directions
-                    .iter()
-                    .filter_map(|id| rules.npc(id))
-                    .filter(|n| n.trainer != Some(me.c));
-                let teacher = rules.npcs.iter().find(|t| t.trainer == Some(me.c));
-                for (i, place) in places.chain(teacher).take(3).enumerate() {
-                    let subject = if place.trainer == Some(me.c) {
-                        "My class trainer"
-                    } else {
-                        place.role.as_str()
-                    };
-                    let label = format!("{} · {}", subject, place.name);
-                    if ui.button(
-                        box_at(x, row + 219. + i as f32 * 51., 470., 43.),
-                        &label,
-                        false,
-                        true,
-                    ) {
-                        g.view.pin = Some(place.pos());
-                        self.open(g, Panel::None);
-                        return;
-                    }
-                }
-                if ui.button(
-                    box_at(x, r.bottom() - 68., 470., 40.),
-                    "Farewell",
-                    false,
-                    true,
-                ) {
-                    self.open(g, Panel::None);
-                    return;
-                }
-            } else if n.shop.is_empty() && n.station.is_empty() {
-                if ui.button(
-                    box_at(x, r.bottom() - 117., 473., 44.),
-                    "Farewell",
-                    true,
-                    true,
-                ) {
-                    self.open(g, Panel::None);
-                    return;
-                }
-            } else {
-                if let Some(o) = rules.guilds.iter().find(|o| o.product == n.guild) {
-                    let item = &rules.items[&o.product];
-                    let ready = me.count(&o.product) > 0;
-                    let card = box_at(x, row + 320., 470., 72.);
-                    ui.gradient(
-                        card,
-                        alpha(if ready { rgb(0x295a4c) } else { rgb(0x3e4659) }, 155),
-                        alpha(SHADE, 96),
-                        true,
-                    );
-                    let icon = box_at(x + 10., row + 330., 52., 52.);
-                    ui.item(item, icon);
-                    self.item_tip(ui, icon, item);
-                    ui.title(
-                        pt(x + 76., row + 343.),
-                        LEFT,
-                        &item.name,
-                        17.,
-                        if ready { GREEN } else { PALE },
-                    );
-                    ui.label(
-                        pt(x + 76., row + 368.),
-                        LEFT,
-                        format!("{}   ·   {} copper", o.trade, o.fee),
-                        15.,
-                        GOLD,
-                    );
-                    if ui.button(
-                        box_at(x + 329., row + 336., 134., 40.),
-                        if ready { "Deliver" } else { "View order" },
-                        ready,
-                        !ready || me.combat <= 0. && me.gather.is_none(),
-                    ) {
-                        if ready {
-                            g.send(json!({"t":"deliver","npc":n.id,"id":o.product}));
-                        } else {
-                            self.open(g, Panel::Guild);
-                            self.info = o.product.clone();
-                            self.page = 0;
-                        }
-                        return;
-                    }
-                }
-                if let Some(item) = rules.items.get(&n.order) {
-                    row += 51.;
-                    let card = box_at(x, row + 91., 470., 72.);
-                    let res = ui.sense(card, false);
-                    ui.gradient(
-                        card,
-                        alpha(rgb(0x295a4c), if res.hovered() { 229 } else { 148 }),
-                        alpha(SHADE, 76),
-                        true,
-                    );
-                    ui.border(card, 1., if res.hovered() { GOLD } else { BRASS });
-                    ui.item(item, box_at(x + 10., row + 101., 52., 52.));
-                    let each = super::equipment::price(item, true);
-                    ui.title(
-                        pt(x + 76., row + 113.),
-                        LEFT,
-                        format!("Wanted   ·   {}", item.name),
-                        17.,
-                        GOLD,
-                    );
-                    ui.label(
-                        pt(x + 76., row + 141.),
-                        LEFT,
-                        format!("{each} copper each   ·   {} in bags", me.count(&n.order)),
-                        16.,
-                        PALE,
-                    );
-                    if me.count(&n.order) > 0 {
-                        ui.title(
-                            card.right_center() - v(14., 0.),
-                            RIGHT,
-                            "Sell  ›",
-                            17.,
-                            GREEN,
-                        );
-                        if res.clicked() {
-                            self.open(g, Panel::Shop);
-                            return;
-                        }
-                    } else {
-                        ui.hint(
-                            card,
-                            &item.name,
-                            "Bring this material for the higher postal rate.",
-                            GREEN,
-                        );
-                    }
-                }
-                ui.rule(x, row + 176., 470.);
-                if !n.shop.is_empty() {
-                    ui.title(pt(x, row + 211.), LEFT, "On the counter", 18., GOLD);
-                    for (i, id) in n.shop.iter().take(7).enumerate() {
-                        let rect = box_at(x + i as f32 * 68., row + 243., 58., 58.);
-                        let it = &rules.items[id];
-                        ui.item(it, rect);
-                        self.item_tip(ui, rect, it);
-                        if ui.sense(rect, false).clicked() {
-                            self.open(g, Panel::Shop);
-                            self.item = id.clone();
-                            self.preview = id.clone();
-                            return;
-                        }
-                    }
+            let back = quests.len() > 1;
+            if ui.button(foot(of - 1, of), if back { "Back" } else { "Farewell" }, false, true) {
+                self.leafing = 0.;
+                if back {
+                    self.info = NOTHING.into()
+                } else {
+                    self.open(g, Panel::None)
                 }
             }
-        }
-        let mut services = vec![];
-        if !n.shop.is_empty() {
-            services.push((Panel::Shop, if n.mirror { "Goods" } else { "Browse goods" }))
-        }
-        if !n.guild.is_empty() {
-            services.push((Panel::Guild, "All guild orders"))
-        }
-        if !n.station.is_empty() {
-            services.push((Panel::Trades, n.station.as_str()))
-        }
-        if n.mirror {
-            services.push((Panel::Mirror, "Inn mirror"))
-        }
-        if n.id == "ness" {
-            services.push((Panel::Vault, "Vault"))
-        }
-        let width = 481. / (services.len() + usize::from(n.mirror)).max(1) as f32;
-        if n.mirror {
-            let home = me.lodging == n.id;
-            let button = box_at(
-                x + services.len() as f32 * width,
-                r.bottom() - 58.,
-                width - 7.,
-                36.,
-            );
-            if ui.button(
-                button,
-                if home { "Unbind" } else { "Set home" },
-                !home,
-                true,
-            ) {
-                g.send(json!({"t":"lodging","npc":n.id,"bind":!home}))
-            }
-            ui.hint(button,if home{"Return to Bellhaven"}else{"Set your Hearthstone"},if home{
-                "Release this room. Your Hearthstone and revivals will return you to Bellhaven."
-            }else{
-                "Return to this inn when you revive or use your Hearthstone. Signing the guest book is free."
-            },GOLD);
-        }
-        for (i, (panel, name)) in services.into_iter().enumerate() {
-            if ui.button(
-                box_at(x + i as f32 * width, r.bottom() - 58., width - 7., 36.),
-                name,
-                false,
-                true,
-            ) {
-                self.open(g, panel);
-                if panel == Panel::Trades {
-                    self.info = n.station.clone()
-                } else if panel == Panel::Guild {
-                    self.info = n.guild.clone();
-                    self.page = 0;
-                }
-                return;
-            }
-        }
-    }
-    pub fn journal(&mut self, ui: &mut Ink, g: &mut Game) {
-        let r = ui.rules;
-        let panel = super::layout::window(
-            ui,
-            &mut g.options,
-            Panel::Journal,
-            super::layout::side(ui.screen, 930., 617.),
-        );
-        let a = panel.min;
-        ui.panel(panel);
-        if self.close_button(ui, g, panel) {
             return;
         }
-        let p = &g.snapshot.me;
-        ui.title(a + v(28., 35.), LEFT, "Quest journal", 24., GOLD);
-        ui.rule(a.x + 12., a.y + 68., panel.width() - 24.);
-        let names = ["Active", "Available", "Complete"];
-        for (i, s) in names.into_iter().enumerate() {
-            if ui.button(
-                box_at(a.x + 306. + i as f32 * 150., a.y + 16., 145., 38.),
-                s,
-                i == self.page,
-                true,
-            ) {
-                self.page = i;
-                self.offset = 0;
-                self.sell = false;
-                self.info.clear()
+        let end = self.greeting(ui, g, n, &quests, at, width);
+        self.leafing = ui.lift(sheet, self.leafing, end);
+        if self.panel != Panel::Talk {
+            return;
+        }
+        let of = if n.mirror { 2 } else { 1 };
+        if ui.button(foot(of - 1, of), "Farewell", true, true) {
+            self.open(g, Panel::None);
+            return;
+        }
+        if n.mirror {
+            guest_book(ui, g, n, foot(0, 2));
+        }
+    }
+    /// What somebody says when there is no story on the table, and everything
+    /// one can ask for.
+    fn greeting(
+        &mut self,
+        ui: &mut Ink,
+        g: &mut Game,
+        n: &Site,
+        quests: &[&Quest],
+        at: Pos2,
+        width: f32,
+    ) -> f32 {
+        let rules = ui.rules;
+        let me = &g.snapshot.me;
+        let mut y = ui.pen(at + v(0., 6.), width, &n.say, script(18.), INK) + 16.;
+        let heading = |ui: &Ink, y: &mut f32, text: &str| {
+            ui.stroke(at.x, *y, width);
+            ui.write(pt(at.x, *y + 20.), LEFT, text, serif(16.), RED_INK);
+            *y += 36.;
+        };
+        let mut go = None;
+        if !quests.is_empty() {
+            heading(ui, &mut y, "Stories");
+            for q in quests {
+                let row = box_at(at.x, y, width, 32.);
+                y += 34.;
+                let ready = q.ready(me);
+                let open = q.available(me);
+                let c = if ready || open { INK } else { FADED };
+                let side = if ready {
+                    "Done".to_owned()
+                } else if open {
+                    format!("Level {}", q.suggested)
+                } else {
+                    "On your way".to_owned()
+                };
+                if ui.entry(row, &q.title, &side, c) {
+                    self.info = q.id.clone();
+                    self.leafing = 0.;
+                }
+                let mark = if open { "!" } else { "?" };
+                ui.mark(mark, row.left_center() + v(17., 0.), 24.);
+            }
+            y += 10.;
+        }
+        let order = rules.items.get(&n.order);
+        let guild = rules.guilds.iter().find(|o| o.product == n.guild);
+        if order.is_some() || guild.is_some() {
+            heading(ui, &mut y, "Wanted here");
+        }
+        if let Some(item) = order {
+            let row = box_at(at.x, y, width, 40.);
+            y += 43.;
+            let each = super::equipment::price(item, true);
+            let own = me.count(&n.order);
+            let side = format!("{each} copper each  ·  you have {own}");
+            let taken = ui.entry(row, "", &side, INK);
+            ui.item(item, box_at(row.left() + 3., row.top() + 5., 30., 30.));
+            ui.write(row.left_center() + v(44., 0.), LEFT, &item.name, serif(15.5), INK);
+            let note = "Bring this material for the higher postal rate.";
+            ui.hint(row, &item.name, note, GREEN);
+            if taken {
+                go = Some(Panel::Shop);
             }
         }
-        let mut quests: Vec<_> = r
+        if let Some(o) = guild {
+            let item = &rules.items[&o.product];
+            let ready = me.count(&o.product) > 0;
+            let row = box_at(at.x, y, width, 40.);
+            y += 43.;
+            let side = if ready { "Deliver it".into() } else { format!("{} copper", o.fee) };
+            let taken = ui.entry(row, "", &side, INK);
+            let icon = box_at(row.left() + 3., row.top() + 5., 30., 30.);
+            ui.item(item, icon);
+            let c = if ready { GREEN_INK } else { INK };
+            ui.write(row.left_center() + v(44., 0.), LEFT, &item.name, serif(15.5), c);
+            self.item_tip(ui, row, item);
+            if taken && ready && me.combat <= 0. && me.gather.is_none() {
+                g.send(json!({"t":"deliver","npc":n.id,"id":o.product}));
+            } else if taken && !ready {
+                go = Some(Panel::Guild);
+            }
+        }
+        let me = &g.snapshot.me;
+        let teacher = rules.npcs.iter().find(|t| t.trainer == Some(me.c));
+        let mut places = vec![];
+        if n.trainer.is_some() {
+            let own = &rules.classes[me.c].name;
+            let name = teacher.map_or("", |t| t.name.as_str());
+            let text = format!("You are a {own}. Your trainer is {name}.");
+            y = ui.pen(pt(at.x, y), width, text, script(17.), FADED) + 14.;
+            places.extend(teacher);
+        } else if !n.directions.is_empty() {
+            let known = n.directions.iter().filter_map(|id| rules.npc(id));
+            places.extend(known.filter(|n| n.trainer != Some(me.c)).chain(teacher).take(4));
+        }
+        let mut pin = None;
+        if !places.is_empty() {
+            heading(ui, &mut y, "Where do I find …");
+            for place in places {
+                let row = box_at(at.x, y, width, 30.);
+                y += 32.;
+                let subject = if place.trainer == Some(me.c) {
+                    "My class trainer"
+                } else {
+                    place.role.as_str()
+                };
+                if ui.entry(row, subject, &place.name, INK) {
+                    pin = Some(place.pos());
+                }
+                ui.dot(row.left_center() + v(17., 0.), 4., RED_INK);
+            }
+        }
+        if pin.is_some() {
+            g.view.pin = pin;
+            self.open(g, Panel::None);
+        } else if let Some(panel) = go {
+            let order = n.order.clone();
+            self.open(g, panel);
+            if panel == Panel::Guild {
+                self.info = n.guild.clone();
+                self.page = 0;
+            } else {
+                self.item = order;
+            }
+        }
+        y
+    }
+    pub fn journal(&mut self, ui: &mut Ink, g: &mut Game) {
+        const ROW: f32 = 46.;
+        let rules = ui.rules;
+        let base = layout::side(ui.screen, 860., 600.);
+        let sign = Emblem::Sign(Sign::Scroll);
+        let Some(r) = self.shell(ui, g, Panel::Journal, base, "Quest journal", sign) else {
+            return;
+        };
+        let p = &g.snapshot.me;
+        let count = p.active.len();
+        let active = format!("Active  {count}");
+        if let Some(page) = ui.tabs(r, &[&active, "Available", "Complete"], self.page) {
+            self.page = page;
+            self.offset = 0;
+            self.leafing = 0.;
+            self.sell = false;
+            self.info.clear();
+        }
+        let mut quests: Vec<_> = rules
             .quests
             .values()
             .filter(|q| match self.page {
@@ -497,7 +420,8 @@ impl Hud {
                     q.id != "toll",
                     q.suggested > p.level + 1,
                     q.suggested.abs_diff(p.level),
-                    r.npc(&q.from)
+                    rules
+                        .npc(&q.from)
                         .map_or(u32::MAX, |n| n.pos().distance(g.driver.pos).round() as u32),
                     &q.chain,
                 )
@@ -505,162 +429,99 @@ impl Hud {
         } else {
             quests.sort_by_key(|q| (!q.ready(p), q.id != "toll", &q.chain));
         }
-        if let Some(position) = quests.iter().position(|q| q.id == self.info) {
-            self.offset = position / 8;
-        } else {
-            self.offset = 0;
-            self.info = quests.first().map_or_else(String::new, |q| q.id.clone())
+        let room = inside(r);
+        let list = Rect::from_min_max(room.min, pt(room.left() + 292., room.bottom()));
+        let shown = (list.height() / ROW) as usize;
+        if !quests.iter().any(|q| q.id == self.info) {
+            self.info = quests.first().map_or_else(String::new, |q| q.id.clone());
+            self.leafing = 0.;
+        } else if self.offset == 0 && self.page == 0 && self.leafing == 0. {
+            // The journal opens at the quest somebody clicked on.
+            let at = quests.iter().position(|q| q.id == self.info).unwrap_or(0);
+            self.offset = at.saturating_sub(shown - 1);
         }
-        let old_page = self.offset;
-        self.pages(
-            ui,
-            box_at(a.x + 21., a.y + 556., 316., 36.),
-            quests.len(),
-            8,
-        );
-        if old_page != self.offset
-            && let Some(q) = quests.get(8 * self.offset)
-        {
-            self.info = q.id.clone();
-            self.sell = false;
-        }
-        for (i, q) in quests.iter().skip(8 * self.offset).take(8).enumerate() {
-            let rect = box_at(a.x + 21., a.y + 82. + i as f32 * 59., 316., 54.);
-            let res = ui.sense(rect, false);
+        let track = box_at(list.right() - 8., list.top() + 2., 6., shown as f32 * ROW - 8.);
+        ui.scroll(list, track, "journal", &mut self.offset, shown, quests.len());
+        let wide = list.width() - if quests.len() > shown { 14. } else { 2. };
+        for (i, q) in quests.iter().skip(self.offset).take(shown).enumerate() {
+            let row = box_at(list.left(), list.top() + i as f32 * ROW, wide, ROW - 4.);
+            let res = ui.sense(row, false);
             if res.clicked() {
                 self.sell = false;
+                self.leafing = 0.;
                 self.info = q.id.clone()
             }
-            if q.id == self.info || res.hovered() {
-                ui.gradient(rect, alpha(RIM, 86), alpha(RIM, 12), true)
-            }
-            ui.title(
-                rect.min + v(10., 16.),
-                LEFT,
-                &q.title,
-                16.,
-                if q.ready(p) { GREEN } else { PALE },
-            );
-            ui.label(rect.min + v(10., 39.), LEFT, &q.chain, 14., MUTED);
-            if self.page != 2 {
-                let (text, color) = if q.ready(p) {
-                    ("Ready".into(), GREEN)
-                } else {
-                    (format!("Lv {}", q.suggested), difficulty(q, p.level))
-                };
-                ui.label(rect.right_top() + v(-10., 39.), RIGHT, text, 14., color);
-            }
+            ui.card(row, q.id == self.info, res.hovered());
+            let ready = q.ready(p);
+            let c = if ready { GREEN } else { PALE };
+            let size = ui.fit(&q.title, 14.5, row.width() - 24.);
+            ui.title(row.min + v(12., 14.), LEFT, &q.title, size, c);
+            ui.label(row.min + v(12., 30.), LEFT, &q.chain, 12.5, MUTED);
+            let (text, c) = match (self.page, ready) {
+                (2, _) => ("Done".to_owned(), MUTED),
+                (_, true) => ("Ready".to_owned(), GREEN),
+                _ => (format!("Level {}", q.suggested), bright(q, p.level)),
+            };
+            ui.label(pt(row.right() - 11., row.top() + 30.), RIGHT, text, 12.5, c);
         }
-        let Some(q) = r.quests.get(&self.info) else {
-            ui.label(
-                panel.center(),
-                CENTER,
-                match self.page {
-                    0 => "Select Available to find your next quest.",
-                    1 => "No new stories are available.",
-                    _ => "Completed stories will appear here.",
-                },
-                18.,
-                PALE,
-            );
+        let sheet = Rect::from_min_max(pt(list.right() + 12., room.top() - 2.), room.max);
+        let Some(q) = rules.quests.get(&self.info) else {
+            ui.paper(sheet);
+            let text = match self.page {
+                0 => "Your pages are empty. Look under Available for a first story.",
+                1 => "Nobody has a new story for you today.",
+                _ => "The stories you finish are kept here.",
+            };
+            let galley = ui.p().layout(text.into(), script(18.), FADED, sheet.width() - 120.);
+            ui.p().galley(sheet.center() - galley.size() * 0.5, galley, FADED);
             return;
         };
-        let x = a.x + 372.;
-        let y = a.y + 105.;
-        ui.title(pt(x, y), LEFT, &q.title, 24., GOLD);
+        let sheet = Rect::from_min_max(sheet.min, sheet.max - v(0., 44.));
+        let (at, width) = ui.lay(sheet, self.leafing);
+        let mut end = self.tale(ui, g, q, at, width, self.page == 2);
         let who = if self.page == 1 { &q.from } else { &q.to };
-        if let Some(n) = r.npc(who) {
-            ui.label(
-                pt(x, y + 36.),
-                LEFT,
-                format!("{}   ·   {:.0} m", n.name, n.pos().distance(g.driver.pos)),
-                17.,
-                GREEN,
-            );
+        if let Some(n) = rules.npc(who) {
+            let far = n.pos().distance(g.driver.pos);
+            let text = if self.page == 1 {
+                format!("Ask {}, {far:.0} m from here", n.name)
+            } else {
+                format!("Report to {}, {far:.0} m from here", n.name)
+            };
+            ui.write(pt(at.x, end + 8.), LEFT, text, script(15.), FADED);
+            end += 22.;
         }
-        if self.page != 2 {
-            ui.label(
-                pt(panel.right() - 38., y + 36.),
-                RIGHT,
-                suggestion(q),
-                16.,
-                difficulty(q, p.level),
-            );
-        }
-        let bottom = ui.wrap(pt(x, y + 68.), 513., &q.story, body(18.), WHITE);
-        let end = self.objectives_list(ui, g, q, pt(x, bottom + 30.));
+        self.leafing = ui.lift(sheet, self.leafing, end);
         if self.page == 2 {
-            ui.wrap(pt(x, end + 10.), 512., &q.end, body(17.), GOLD);
-        }
-        self.reward(ui, g, q, pt(x, panel.bottom() - 166.));
-        if self.page < 2 {
-            if ui.button(
-                box_at(x, panel.bottom() - 76., 260., 44.),
-                if self.page == 0 {
-                    "Track on map"
-                } else {
-                    "Find quest giver"
-                },
-                true,
-                true,
-            ) {
-                g.view.focus = q.id.clone();
-                g.view.pin = if self.page == 1 {
-                    r.npc(&q.from).map(|n| n.pos())
-                } else {
-                    None
-                };
-                self.open(g, Panel::Map)
-            }
-            if self.page == 0
-                && ui.button(
-                    box_at(x + 300., panel.bottom() - 76., 208., 44.),
-                    if self.sell {
-                        "Confirm abandon"
-                    } else {
-                        "Abandon"
-                    },
-                    false,
-                    true,
-                )
-            {
-                if self.sell {
-                    g.send(json!({"t":"abandon","id":q.id}));
-                    self.sell = false
-                } else {
-                    self.sell = true
-                }
-            }
-        }
-    }
-    pub fn pages(&mut self, ui: &mut Ink, rect: Rect, total: usize, size: usize) {
-        let pages = total.div_ceil(size).max(1);
-        self.offset = self.offset.min(pages - 1);
-        if pages == 1 {
             return;
         }
-        if ui.button(
-            box_at(rect.left(), rect.top(), 39., rect.height()),
-            "‹",
-            false,
-            self.offset > 0,
-        ) {
-            self.offset -= 1
+        let y = sheet.bottom() + 9.;
+        let label = if self.page == 0 { "Show on the map" } else { "Find who tells it" };
+        if ui.button(box_at(sheet.left() + 2., y, 190., 35.), label, true, true) {
+            g.view.focus = q.id.clone();
+            g.view.pin = if self.page == 1 {
+                rules.npc(&q.from).map(|n| n.pos())
+            } else {
+                None
+            };
+            self.open(g, Panel::Map);
+            return;
         }
-        ui.label(
-            rect.center(),
-            CENTER,
-            format!("{} of {pages}", self.offset + 1),
-            15.,
-            GOLD,
-        );
-        if ui.button(
-            box_at(rect.right() - 39., rect.top(), 39., rect.height()),
-            "›",
-            false,
-            self.offset + 1 < pages,
-        ) {
-            self.offset += 1
+        if self.page > 0 {
+            return;
+        }
+        let first = g.tracked(rules).is_some_and(|t| t.id == q.id);
+        let follow = box_at(sheet.left() + 200., y, 150., 35.);
+        if ui.button(follow, if first { "Following" } else { "Follow" }, false, !first) {
+            g.view.focus = q.id.clone();
+            g.view.pin = None;
+        }
+        let label = if self.sell { "Really give up" } else { "Give up" };
+        let drop = box_at(sheet.right() - 134., y, 132., 35.);
+        if ui.button(drop, label, self.sell, true) {
+            if self.sell {
+                g.send(json!({"t":"abandon","id":q.id}));
+            }
+            self.sell = !self.sell
         }
     }
 }

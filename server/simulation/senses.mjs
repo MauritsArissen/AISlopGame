@@ -36,15 +36,18 @@ export function notice(r,a){
 }
 
 // Friends within earshot join in. Whoever was called does not call others,
-// so one careless step never wakes a whole valley.
+// so one careless step never wakes a whole valley. In the open the nearest come
+// first, and only so many at a time: one against a young hero, two later on,
+// and one more for every friend.
+export const answers=p=>(p.level<7?1:2)+(p.group?.size||1)-1
 export function call(r,a,p,far=a.call){
- let came=0
- if(far)for(const b of r.mobs){
-  if(b===a||!b.hp||b.gone||b.still||b.boss||b.clan!==a.clan||b.threat.size||b.returning)continue
-  if(b.neutral!==a.neutral||dist(a,b)>far||!lineOfSight(a,b))continue
-  b.threat.set(p.id,0);b.called=true;came++
- }
- return came
+ if(!far)return 0
+ const near=r.mobs.filter(b=>b!==a&&b.hp&&!b.gone&&!b.still&&!b.boss&&b.clan===a.clan&&!b.threat.size&&!b.returning&&
+  b.neutral===a.neutral&&dist(a,b)<=far&&lineOfSight(a,b)).sort((b,c)=>dist(a,b)-dist(a,c))
+ const here=a.below?0:r.mobs.filter(b=>b.hp&&b.called&&b.threat.has(p.id)).length
+ const come=a.below?near:near.slice(0,Math.max(0,answers(p)-here))
+ for(const b of come){b.threat.set(p.id,0);b.called=true}
+ return come.length
 }
 export function clamour(r,a,p,dt){
  if(a.called||!a.call||(a.shout-=dt)>0)return

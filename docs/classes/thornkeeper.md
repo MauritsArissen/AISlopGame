@@ -17,10 +17,10 @@ This is the only class with three paths, and the only one that changes shape.
 
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | <img src="icons/thornlash.png" width="48"> **Thornlash** | 1% mana | | 22 m | A whip of thorns for 90%. | A green thorn whip curling into a hook. Clay red. |
+| 1 | <img src="icons/thornlash.png" width="48"> **Thornlash** | 1% mana | | 22 m | A whip of thorns for 90%, or 135% for a Wildheart. | A green thorn whip curling into a hook. Clay red. |
 | 1 | <img src="icons/mendingmoss.png" width="48"> **Mending Moss** | 6% mana, 1.5 s cast | | 26 m | Heals you or a friend for 200%. | A soft cushion of moss with a stitched cut. Lilac. |
 | 2 | <img src="icons/lily.png" width="48"> **Lantern Lily** | 3% mana | | 26 m | A glowing flower on a friend heals for 40% each second for 9 seconds. | A pink lily with a lamp inside. Night blue pond. |
-| 3 | <img src="icons/bearform.png" width="48"> **Bear Form** | 2% mana | | | Become a bear. 60% more armour, 15% more health, and Bite and Swipe. | A roaring brown bear in profile. Cold mountain blue. |
+| 3 | <img src="icons/bearform.png" width="48"> **Bear Form** | 2% mana | | | Become a bear. 60% more armour, 15% more health, and Bite and Swipe. A Barkhide gets 110% and 30%. | A roaring brown bear in profile. Cold mountain blue. |
 | 4 | <img src="icons/strangleroot.png" width="48"> **Strangleroot** | 2% mana | 16 s | 22 m | **Instant reaction.** Interrupts a spell and holds the foe for 2 seconds. | Roots closing round a boot. Autumn yellow. |
 | 6 | <img src="icons/stagform.png" width="48"> **Stag Form** | 2% mana | | | Become a stag. 40% faster outside. You cannot attack. | An antlered head in profile, leaping. Sunrise orange. |
 | 7 | <img src="icons/mothlight.png" width="48"> **Mothlight** | 3% mana | 10 s | 26 m | **Any shape.** A moth carries off poison, bleeding and cold and heals for 60%. | A pale moth carrying a drop of poison away. Dark plum. |
@@ -44,12 +44,12 @@ A red bar from 0 to 100. **Biting** fills it. So does **being hit**, one point f
 
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | <img src="icons/bite.png" width="48"> **Bite** | | 4 s | 4 m | 120%. **+15 Rage.** | Open jaws seen from the side. Teal. |
+| 1 | <img src="icons/bite.png" width="48"> **Bite** | | 4 s | 4 m | 155%. **+15 Rage.** | Open jaws seen from the side. Teal. |
 | 1 | <img src="icons/swipe.png" width="48"> **Swipe** | | | 5 m in front | 60% to everything in front of you. **+4 Rage** for each foe, up to five. | A broad paw sweeping sideways. Wheat gold. |
 | 2 | <img src="icons/growl.png" width="48"> **Growl** | | 8 s | 20 m | A foe must attack you for 4 seconds. | A bear's nose and bared teeth, close up. Smoke purple. |
-| 4 | <img src="icons/thickfur.png" width="48"> **Thick Fur** | 40 Rage | | | **Instant reaction.** 35% more armour for 7 seconds. Stacks up to three times. | A patch of bristling fur with arrows stuck in it. Ice blue. |
+| 4 | <img src="icons/thickfur.png" width="48"> **Thick Fur** | 40 Rage | | | **Instant reaction.** 50% more armour for 8 seconds, and you heal for 5% of your health. Stacks up to three times. | A patch of bristling fur with arrows stuck in it. Ice blue. |
 | 5 | <img src="icons/maul.png" width="48"> **Maul** | 45 Rage | | 4 m | 230%, and 110% to one other foe next to it. | A heavy bear paw with ivory claws above four red slashes. Dark earth brown. |
-| 6 | <img src="icons/lickwounds.png" width="48"> **Lick Wounds** | 30 Rage | 20 s, 2 charges | | Heals you over 4 seconds for 40% of the damage you took in the last 6 seconds. | A bear's tongue over a scratched paw. Meadow green. |
+| 6 | <img src="icons/lickwounds.png" width="48"> **Lick Wounds** | 30 Rage | 20 s, 2 charges | | Heals you over 4 seconds for 55% of the damage you took in the last 6 seconds. | A bear's tongue over a scratched paw. Meadow green. |
 | 7 | <img src="icons/thornedpelt.png" width="48"> **Thorned Pelt** | | | | **Passive.** Whoever strikes you takes 12%. | Fur with rose thorns growing through. Storm grey. |
 | 8 | <img src="icons/rendingclaws.png" width="48"> **Rending Claws** | | 6 s | 6 m around you | 60%, and a bleed of 8% each second for 12 seconds. Stacks three times. Each stack makes the foe deal 2% less damage to you. **+8 Rage.** | Four deep scratches in tree bark. Deep orange. |
 | 9 | <img src="icons/lumber.png" width="48"> **Lumber** | | 14 s | 8 to 20 m | Run a foe over. It is stunned for 1 second. **+15 Rage.** | A bear at full gallop, seen from the front. Dust and pine. |
@@ -74,9 +74,9 @@ Helpers have names over their heads and a small row of portraits under yours. Th
 
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | <img src="icons/rendingthorns.png" width="48"> **Rending Thorns** | 2% mana | | 22 m | 25%, and 26% each second for 12 seconds. Each time it hurts, 15% chance of a **Seed**. | Three black thorns in torn cloth. Pale rose. |
-| 2 | <img src="icons/sprout.png" width="48"> **Sprout** | 1 Seed | | 24 m | **Instant reaction.** A little thorn creature whips your target for 19% each second for 12 seconds. Up to five. | A grumpy sprout with two leaf ears. Chocolate brown. |
-| 3 | <img src="icons/kindredwolf.png" width="48"> **Kindred Wolf** | 4% mana | 10 s | | A spirit wolf stays with you until it falls. Bites for 42% every 1.5 seconds and keeps foes off you when you are alone. | A grey wolf head with leaf-shaped ears. Honey yellow. |
+| 1 | <img src="icons/rendingthorns.png" width="48"> **Rending Thorns** | 2% mana | | 22 m | 25%, and 23% each second for 12 seconds. Each time it hurts, 15% chance of a **Seed**. | Three black thorns in torn cloth. Pale rose. |
+| 2 | <img src="icons/sprout.png" width="48"> **Sprout** | 1 Seed | | 24 m | **Instant reaction.** A little thorn creature whips your target for 17% each second for 12 seconds. Up to five. | A grumpy sprout with two leaf ears. Chocolate brown. |
+| 3 | <img src="icons/kindredwolf.png" width="48"> **Kindred Wolf** | 4% mana | 10 s | | A spirit wolf stays with you until it falls. Bites for 36% every 1.5 seconds and keeps foes off you when you are alone. | A grey wolf head with leaf-shaped ears. Honey yellow. |
 | 4 | <img src="icons/greenkin.png" width="48"> **Green Kin** | | | | **Passive.** Your spells deal 2% more damage for each helper that is alive. | Leaves of five shapes on one twig. Night blue. |
 | 5 | <img src="icons/stingingswarm.png" width="48"> **Stinging Swarm** | 2% mana | | 24 m | Hornets sting for 20% each second for 10 seconds. The foe takes 5% more damage from your helpers. When it dies, the swarm finds another. | A paper nest with one hornet in front. Sea green. |
 | 7 | <img src="icons/thornfield.png" width="48"> **Thornfield** | 4% mana | 14 s | 24 m, 5 m wide | Thorns grow for 7 seconds. Foes in them move at half speed and take 45% each second. | A path closed by knee high thorns. Red evening. |

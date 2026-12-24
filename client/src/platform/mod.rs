@@ -6,7 +6,7 @@ use crate::{
     assets::Assets,
     content::Rules,
     game::{Game, Mode},
-    interface::Desktop,
+
     net::{Endpoint, VERSION},
     options::Options,
     render::{
@@ -120,9 +120,12 @@ impl Viewport {
             Err(wgpu::SurfaceError::Timeout) => return Ok(false),
             Err(e) => bail!("Cannot draw frame. {e}"),
         };
+        self.display.ui.dpi = self.window.scale_factor() as f32;
         let input = self.input.take(
             dt,
-            Desktop::scale(self.config.width, self.config.height, g.options.ui_percent),
+            self.display
+                .ui
+                .scale(self.config.width, self.config.height, &g.options),
         );
         let platform = self.display.frame(
             &self.gpu,
@@ -281,14 +284,11 @@ impl ApplicationHandler for App {
             WindowEvent::Resized(size) => v.configure(size.width, size.height),
             WindowEvent::Occluded(value) => v.occluded = value,
             WindowEvent::RedrawRequested => {}
-            _ => v.input.event(
-                &event,
-                Desktop::scale(
-                    v.config.width,
-                    v.config.height,
-                    self.game.options.ui_percent,
-                ),
-            ),
+            _ => {
+                let ui = &v.display.ui;
+                let scale = ui.scale(v.config.width, v.config.height, &self.game.options);
+                v.input.event(&event, scale)
+            }
         }
     }
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {

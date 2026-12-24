@@ -10,6 +10,29 @@ use egui::{
 use std::collections::HashMap;
 use wgpu::*;
 
+/// The same picture at half the size, so a large painting stays smooth on a
+/// small key.
+fn halved(from: &[egui::Color32], w: usize, h: usize) -> Vec<egui::Color32> {
+    let (cols, rows) = ((w / 2).max(1), (h / 2).max(1));
+    let mut half = Vec::with_capacity(cols * rows);
+    for y in 0..rows {
+        let above = &from[(y * 2).min(h - 1) * w..][..w];
+        let below = &from[(y * 2 + 1).min(h - 1) * w..][..w];
+        for x in 0..cols {
+            let (a, b) = ((x * 2).min(w - 1), (x * 2 + 1).min(w - 1));
+            let four = [above[a], above[b], below[a], below[b]].map(|c| c.to_array());
+            let [r, g, b, a] = std::array::from_fn(|i| {
+                (four.iter().map(|c| u16::from(c[i])).sum::<u16>().div_ceil(4)) as u8
+            });
+            half.push(egui::Color32::from_rgba_premultiplied(r, g, b, a));
+        }
+    }
+    half
+}
+/// Tiles of one sheet lie side by side. Below this many halvings they would
+/// run into each other.
+const HALVINGS: u32 = 4;
+
 struct Picture {
     bind: BindGroup,
     owned: Option<Texture>,
@@ -72,6 +95,7 @@ impl Painter {
         let sampler = g.d.create_sampler(&SamplerDescriptor {
             min_filter: FilterMode::Linear,
             mag_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
             ..Default::default()
         });
         let pl = g.d.create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -154,12 +178,21 @@ impl Painter {
         for (id, delta) in out.textures_delta.set {
             let egui::ImageData::Color(data) = delta.image;
             let size = extent(data.width() as u32, data.height() as u32);
+            // The font grows piece by piece and is drawn at its own size.
+            let painting = delta.pos.is_none() && id != TextureId::default();
+            let levels = if painting {
+                1 + (size.width.min(size.height) / 32)
+                    .checked_ilog2()
+                    .map_or(0, |n| (n + 1).min(HALVINGS))
+            } else {
+                1
+            };
             if delta.pos.is_none() {
                 let texture = g.d.create_texture(&TextureDescriptor {
                     label: Some("Icons or font"),
                     size,
                     format: FORMAT,
-                    mip_level_count: 1,
+                    mip_level_count: levels,
                     sample_count: 1,
                     dimension: TextureDimension::D2,
                     usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
@@ -183,19 +216,30 @@ impl Painter {
                 y: y as u32,
                 z: 0,
             };
-            g.q.write_texture(
-                TexelCopyTextureInfo {
-                    origin,
-                    ..texture.as_image_copy()
-                },
-                bytemuck::cast_slice(&data.pixels),
-                TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(size.width * 4),
-                    rows_per_image: None,
-                },
-                size,
-            );
+            let write = |level: u32, pixels: &[egui::Color32], w: u32, h: u32| {
+                g.q.write_texture(
+                    TexelCopyTextureInfo {
+                        origin,
+                        mip_level: level,
+                        ..texture.as_image_copy()
+                    },
+                    bytemuck::cast_slice(pixels),
+                    TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(w * 4),
+                        rows_per_image: None,
+                    },
+                    extent(w, h),
+                );
+            };
+            write(0, &data.pixels, size.width, size.height);
+            let (mut w, mut h) = (data.width(), data.height());
+            let mut smaller = Vec::new();
+            for level in 1..levels {
+                smaller = halved(if level == 1 { &data.pixels } else { &smaller }, w, h);
+                (w, h) = ((w / 2).max(1), (h / 2).max(1));
+                write(level, &smaller, w as u32, h as u32);
+            }
         }
         let scale = out.pixels_per_point;
         let meshes = context.tessellate(out.shapes, scale);

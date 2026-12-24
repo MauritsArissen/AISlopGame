@@ -94,7 +94,7 @@ export const acts={
   c.hit(back?v.back:v.hit)
   if(back)c.gain()
  },
- openvein(c){c.hit(c.v.tick,c.a,{quiet:true});if(c.a.hp)vein(c,c.a,c.spent)},
+ openvein(c){c.hit(c.v.tick,c.a,{quiet:true});c.restore(c.v.back*c.spent);if(c.a.hp)vein(c,c.a,c.spent)},
  twisttheknife(c){
   const {p,a,v,spent}=c
   c.hit(v.each*spent*(bleeding(a,p)?1+v.more/100:1))

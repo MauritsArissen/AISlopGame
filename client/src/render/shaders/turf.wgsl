@@ -14,7 +14,8 @@ struct Blade {
     @location(3) tip: vec2f,
 }
 fn sampled(uv:vec2f,layer:i32)->vec3f{
-    return textureSampleLevel(atlas,paint_sampler,uv,layer,4.6).rgb;
+    // Sixteen texels are left of the whole picture.
+    return textureSampleLevel(atlas,paint_sampler,uv,layer,f32(textureNumLevels(atlas))-5.).rgb;
 }
 @vertex fn turf_vs(c:Clump)->Blade{
     var out:Blade;
@@ -85,7 +86,9 @@ fn sampled(uv:vec2f,layer:i32)->vec3f{
     let patches=field(c.root.zx*.023+.37);
     let macro_=field(c.root.xz*.0061);
     let q=c.root.xz;
-    let tone=meadow_tone(sampled(q*.19,0),sampled(q*.127,3),sampled(q*.22,1),q,patches,c.biome);
+    var tone=meadow_tone(sampled(q*.24,0),sampled(q*.17,3),sampled(q*.2,1),q,patches,c.biome);
+    let wild=wilds(c.biome);
+    if(wild.y>.02 && wild.x>17.5){tone=mix(tone,sampled(q*.21,18)*vec3f(.94,1.02,.86),wild.y*.8*swathe(q));}
     let ash=ashen(c.biome);
     var paint_=tone*(.9+.21*macro_.x+(macro_.z-.5)*vec3f(.13,.02,-.10));
     paint_*=mix(vec3f(.93,.98,1.08),vec3f(1.12,1.04,.83),(r.x*.7+c.soil.w*.5)*(1.-.8*ash));
@@ -108,7 +111,7 @@ fn sampled(uv:vec2f,layer:i32)->vec3f{
     let shade=sunlit(f.pos+vec3f(0.,.03,0.),vec3f(0.,1.,0.))*f.tip.y;
     let back=pow(clamp(dot(-v,l),0.,1.),3.);
     let direct=s.key.rgb*shade*(f.color*(max(nl,0.)*.88+.1)
-        +f.color*vec3f(1.15,1.2,.5)*back*1.1*f.tip.x
+        +f.color*vec3f(1.08,1.16,.66)*back*.85*f.tip.x
         +vec3f(.022)*glossy(n,v,l,.42)*f.tip.x);
     let fill=f.color*mix(s.bounce.rgb,s.fill.rgb,.42+.58*f.tip.x);
     let c=(direct+fill)*root+f.color*lamplight(f.pos,n,v,1.).diffuse*root;

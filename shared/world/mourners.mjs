@@ -5,12 +5,12 @@ export const vaultBeasts={
  wick:['Restless wick',26,5,1250,34,50,'amber'],
  acolyte:['Hushed acolyte',26,7,2300,52,135,'silk'],
  tollhound:['Clapper hound',12,6,2300,66,120,'fang'],
- verger:['Bronze verger',26,7,4300,101,170,'ingot'],
+ verger:['Bronze verger',26,7,4100,94,170,'ingot'],
  bearer:['Pallbearer',26,8,5400,118,210,'hide'],
  digger:['Eager digger',26,7,1300,56,0,'shard'],
  votive:['Votive candle',26,6,1350,0,0,'amber'],
- tallow:['Old Tallow',26,7,27500,148,560,'amber'],
- sexton:['Sexton Grimble',26,8,31000,158,700,'shard'],
- unrung:['The Unrung',26,9,43000,166,1200,'core']
+ tallow:['Old Tallow',26,7,25500,144,560,'amber'],
+ sexton:['Sexton Grimble',26,8,29500,152,700,'shard'],
+ unrung:['The Unrung',26,9,37500,156,1200,'core']
 }
 export const wardenTypes=['tallow','sexton','unrung']

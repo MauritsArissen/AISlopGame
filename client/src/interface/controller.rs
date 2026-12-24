@@ -34,28 +34,6 @@ pub enum Panel {
     Dossier,
 }
 impl Panel {
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Inspect => "Inspect equipment",
-            Self::Dossier => "Belongings",
-            Self::Hero => "Character",
-            Self::Bags => "Bags",
-            Self::Journal => "Quest journal",
-            Self::Book => "Spellbook & talents",
-            Self::Trades => "Professions",
-            Self::Guild => "Guild orders",
-            Self::Guide => "Item guide",
-            Self::Social => "Fellow travelers",
-            Self::Map => "The Chimevale",
-            Self::Menu => "Game menu",
-            Self::Talk => "Conversation",
-            Self::Mirror => "The inn mirror",
-            Self::Shop => "Market",
-            Self::Vault => "Bellhaven vault",
-            Self::Paths => "Waystones",
-            Self::None => "",
-        }
-    }
     pub fn needs_npc(self) -> bool {
         matches!(self, Self::Talk | Self::Vault | Self::Shop | Self::Mirror)
     }
@@ -126,6 +104,7 @@ impl Hud {
         self.selected_slot.clear();
         self.page = 0;
         self.offset = 0;
+        self.leafing = 0.;
         self.info.clear();
         self.before.clone_from(&g.snapshot.me.learned);
         if resume {

@@ -79,13 +79,13 @@ You are always choosing. Let the Burn run, share it with **Wildfire**, or cash i
 
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | <img src="icons/cinderbolt.png" width="48"> **Cinderbolt** | 2% mana, 1.5 s cast | | 28 m | A ball of fire hits for 130%. | A burning coal with a ragged tail. Deep blue night. |
+| 1 | <img src="icons/cinderbolt.png" width="48"> **Cinderbolt** | 2% mana, 1.5 s cast | | 28 m | A ball of fire hits for 145%. | A burning coal with a ragged tail. Deep blue night. |
 | 1 | <img src="icons/flashburn.png" width="48"> **Flashburn** | 2% mana | 8 s, 2 charges | 28 m | **Instant reaction.** 80%, and it always strikes critically. You can use it during a cast. | Fingers snapping a bright spark. Soot black. |
-| 3 | <img src="icons/pyre.png" width="48"> **Pyre** | 4% mana, 3 s cast | | 28 m | A great ball of flame for 310%. Instant on a foe that is Ablaze. | A tall bonfire with a crown of flame. Purple dusk. |
+| 3 | <img src="icons/pyre.png" width="48"> **Pyre** | 4% mana, 3 s cast | | 28 m | A great ball of flame for 330%. Instant on a foe that is Ablaze. | A tall bonfire with a crown of flame. Purple dusk. |
 | 4 | <img src="icons/drytinder.png" width="48"> **Dry Tinder** | | | | **Passive.** Critical fire hits add twice as much to the Burn. | A bundle of twigs just catching. Straw yellow. |
-| 5 | <img src="icons/scorchedearth.png" width="48"> **Scorched Earth** | 4% mana | 18 s | 26 m, 5 m wide | The ground burns for 50% each second for 6 seconds. This counts as direct fire. | Footprints of flame on dry earth. Blue grey. |
+| 5 | <img src="icons/scorchedearth.png" width="48"> **Scorched Earth** | 4% mana | 18 s | 26 m, 5 m wide | The ground burns for 42% each second for 6 seconds. This counts as direct fire. | Footprints of flame on dry earth. Blue grey. |
 | 7 | <img src="icons/backdraft.png" width="48"> **Backdraft** | 3% mana | 18 s | 9 m in front | A wave of heat for 110%. Throws foes back and slows them by half for 4 seconds. | A door blown open by fire. Cold cyan. |
-| 8 | <img src="icons/detonate.png" width="48"> **Detonate** | 3% mana | 16 s | 28 m | All that is left of the Burn goes off at once at 120% of its strength. Splashes a third on foes within 5 m. | A round iron bomb bursting along its seams. Blue green. |
+| 8 | <img src="icons/detonate.png" width="48"> **Detonate** | 3% mana | 16 s | 28 m | All that is left of the Burn goes off at once at 110% of its strength. Splashes a quarter on foes within 5 m. | A round iron bomb bursting along its seams. Blue green. |
 | 9 | <img src="icons/wildfire.png" width="48"> **Wildfire** | 3% mana | 14 s | 28 m | **Instant reaction.** Copies the Burn of your target to every foe within 8 m. | Three small flames leaping from one torch. Dark pine. |
 | 11 | <img src="icons/livingember.png" width="48"> **Living Ember** | 3% mana | 25 s | 28 m | Sticks to a foe for 5 seconds, drinks every fire hit and bursts for 120% plus a quarter of what it drank, within 6 m. | A smiling salamander curled round a coal. Moss. |
 | 13 | <img src="icons/hearthskin.png" width="48"> **Hearthskin** | 3% mana | 60 s | | **Instant reaction.** You take 30% less damage for 8 seconds. Whoever strikes you catches a Burn of 60%. | A hand of cracked coal with glowing veins. Snow. |

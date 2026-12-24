@@ -5,7 +5,7 @@ import {door} from '../shared/world/lychgate.mjs'
 import {arrival,exit,inVault,watch,residents,gates,below,vault} from '../shared/world/tollgrave.mjs'
 import {relics} from '../shared/catalog/tollgrave.mjs'
 import {dist,move,solid,lineOfSight,beasts,speed} from '../shared/world.mjs'
-import {growth} from '../server/simulation/delve.mjs'
+import {growth,strength,lessons} from '../server/simulation/delve.mjs'
 import {place as danger} from '../server/simulation/hazards.mjs'
 import {peal} from '../server/simulation/wardens.mjs'
 import {serialize} from '../server/simulation/character.mjs'
@@ -49,12 +49,12 @@ test('the lych gate asks for the right level and suggests three to five heroes',
  for(const p of [a,b,c])assert(p.delve===a.delve&&inVault(p.x,p.z)&&dist(p,arrival)<2)
 })
 
-test('one or two heroes may go down, and it goes no easier on them',()=>{
+test('one or two heroes may go down, and the vault takes their measure',()=>{
  for(const n of [1,2]){
   const f=company(n)
   for(const p of f.heroes){assert(p.delve===f.d);assert.match(f.last(p),/suggested/)}
-  assert.equal(f.d.size,3);assert.equal(f.d.crew,n)
-  for(const m of f.d.mobs)assert.equal(m.maxHp,beasts[m.type][3],m.type)
+  assert.equal(f.d.size,n);assert.equal(f.d.crew,n)
+  for(const m of f.d.mobs)assert(m.maxHp<beasts[m.type][3],m.type)
   f.tick(40)
   for(const p of f.heroes)assert(p.delve===f.d&&!p.exile,'sent away')
  }
@@ -177,16 +177,26 @@ test('nothing below gives up a chase, however far it goes',()=>{
  for(const m of mates)assert(m.victim===a.id&&dist(m,a)<6,m.type+' is '+dist(m,a).toFixed(1)+' m away')
 })
 
-test('three, four and five heroes meet a vault that fits them',()=>{
- for(const n of [3,4,5]){
-  const f=company(n),[health,harm]=growth[n]
-  assert.equal(f.d.size,n)
+test('one to five heroes meet a vault that fits them',()=>{
+ let before=0
+ for(const n of [1,2,3,4,5]){
+  const f=company(n),{size,health,harm}=strength(f.heroes)
+  assert.equal(f.d.size,n);assert.equal(size,n)
   for(const m of f.d.mobs){
-   assert.equal(m.maxHp,Math.round(beasts[m.type][3]*health),m.type)
+   assert.equal(m.maxHp,Math.round(m.base[0]*health*(m.part||1)),m.type)
    assert(Math.abs(m.damage-m.base[1]*harm)<1e-9)
   }
+  assert(health>before,'more heroes, more to do');before=health
  }
- assert(growth[5][0]>growth[4][0]&&growth[4][0]>1)
+ // Trades and levels count too.
+ const crew=(level,...paths)=>paths.map(([c,spec])=>({c,spec,level})),tank=[0,0],healer=[2,2],archer=[3,1]
+ const whole=strength(crew(8,tank,healer,archer))
+ assert.deepEqual([whole.health,whole.harm],growth[3])
+ assert(strength(crew(8,tank,archer,archer)).harm<whole.harm,'nobody to mend')
+ assert(strength(crew(8,archer,healer,archer)).harm<whole.harm,'nobody in front')
+ const young=strength(crew(5,tank,healer,archer))
+ assert(young.harm<whole.harm*.6&&young.health<whole.health)
+ assert.deepEqual(strength(crew(18,tank,healer,archer)),whole,'it never outgrows its own strength')
  // A wounded foe keeps its share of health, and nobody leaves mid-fight to
  // make a warden smaller.
  const f=company(4),a=f.d.mobs.find(m=>m.type==='bearer')
@@ -195,6 +205,26 @@ test('three, four and five heroes meet a vault that fits them',()=>{
  assert.equal(f.d.size,3);assert(Math.abs(a.hp/a.maxHp-.5)<.01)
  f.d.enter(f.heroes[3]);assert.equal(f.d.size,4)
  a.victim=f.heroes[0].id;f.d.leave(f.heroes[3]);assert.equal(f.d.size,4)
+})
+
+test('each fall of the whole company teaches it something, five times at most',()=>{
+ const f=company(3),[a,b,c]=f.heroes
+ const fall=()=>{for(const p of f.heroes){p.hp=0;p.dead=p.dead||1};f.tick(.1)}
+ const rise=()=>{for(const p of f.heroes){p.hp=p.maxHp;p.dead=0};f.tick(.1)}
+ a.hp=0;f.tick(.1);assert.equal(f.d.falls,0,'two of them still stand')
+ a.hp=a.maxHp;f.tick(.1);assert(!a.buffs.secondpeal)
+ for(let n=1;n<=lessons.most+2;n++){
+  fall();rise()
+  const most=Math.min(n,lessons.most)
+  assert.equal(f.d.falls,most)
+  for(const p of f.heroes){
+   assert.equal(p.force.secondpeal.stacks,most)
+   assert(Math.abs(p.force.secondpeal.dealt-(1+most*lessons.rise/100))<1e-9)
+   assert(Math.abs(p.force.secondpeal.taken-(1-most*lessons.cut/100))<1e-9)
+  }
+ }
+ // It stays below.
+ f.d.leave(b);assert(!b.buffs.secondpeal&&a.buffs.secondpeal&&c.buffs.secondpeal)
 })
 
 test('a warden shuts the way behind the party and opens the way ahead',()=>{

@@ -42,7 +42,7 @@ You stand in front. Holy Power goes into **Aegis of Morning** before the big blo
 
 | Level | Ability | Cost | Cooldown | Range | What it does | Icon |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | <img src="icons/aegis.png" width="48"> **Aegis of Morning** | 3 Holy Power | | | **Instant reaction.** Absorbs 270% for 7 seconds and raises armour by 20%. | A round shield with a carved sun, breaking an arrow. Storm violet. |
+| 1 | <img src="icons/aegis.png" width="48"> **Aegis of Morning** | 3 Holy Power | | | **Instant reaction.** Absorbs 180% for 7 seconds and raises armour by 20%. | A round shield with a carved sun, breaking an arrow. Storm violet. |
 | 2 | <img src="icons/chainofoaths.png" width="48"> **Chain of Oaths** | 2% mana | 9 s | 18 m | Drags a foe to your feet. It must attack you for 5 seconds. | A heavy hook on a taut chain. Rust orange. |
 | 3 | <img src="icons/risingdisc.png" width="48"> **Rising Disc** | 3% mana | 10 s | 20 m | Your shield flies through up to three foes for 130% each and interrupts them. **+1 Holy Power.** | A spinning shield with a sharp rim. Sky blue. |
 | 4 | <img src="icons/hammeringlight.png" width="48"> **Hammering Light** | 2% mana | 6 s, 2 charges | 5 m in front | Slam the shield into everything in front of you for 90%. **+1 Holy Power.** | The boss of a shield, head on, with cracks around it. Ochre. |

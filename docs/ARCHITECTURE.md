@@ -51,11 +51,11 @@ Where a hero looks and where they walk are separate. `controller.rs` turns keys 
 
 `think` in `server/simulation/combat.mjs` runs a creature. Its parts are in three files. `senses.mjs` decides who it notices, whom it calls, when it panics and what it does all day. `threat.mjs` owns the list in `a.threat`: `rile` adds to it, `soothe` takes some away, `choose` strikes off whoever is gone and picks the target, and `standing` is the number each player gets to see. A combat pet is on the list under its own ID, `w` and the ID of its hero. `navigation.mjs` walks.
 
-A fight begins at `a.anchor`, the place where the creature stood. The leash is measured from there and it returns to there. `a.heat` is the last time either side landed a blow, which stretches the leash. A creature with `returning` set refuses damage, control and threat.
+A fight begins at `a.anchor`, the place where the creature stood. The leash is measured from there and it returns to there. `a.heat` is the last time either side landed a blow, which stretches the leash. A named beast follows further than others, and tells everybody it hates before it gives up. A creature with `returning` set refuses damage, control and threat.
 
 `realm.fray` lists every creature that is in a fight, once per pass. Field 13 of a creature packet holds the reader's own `standing`. Field 12 has bits for slowed, weakened, immune, fleeing and returning.
 
-Run `node tools/hunt.mjs 5` after a change. It sends all ten paths out alone against camps of that level and prints how it went. `node tools/delve.mjs` does the same for a party in Tollgrave. `tests/aggro.test.mjs` covers each rule.
+Run `node tools/hunt.mjs 5` after a change. It sends every path out alone against camps of that level and prints how it went. `node tools/delve.mjs` does the same for a party in Tollgrave. `tests/aggro.test.mjs` covers each rule.
 
 ## Abilities and equipment
 
@@ -67,7 +67,7 @@ Fractures, Burns and Stings lie on the enemy and are counted per hero. Every oth
 
 `server/simulation/arts.mjs` takes a key press to its effect. It checks training, target, range, sight, cost and recovery, then runs the cast bar, the channel or the instant. A step breaks a cast unless the spell allows it. The step already in flight when the spell began does not. `server/simulation/kits` holds what each ability does, one file per class. Everything goes through the verbs of `impact.mjs`, which resolves armor, critical hits, shields, threat, healing and rewards. `buffs.mjs` keeps boons, stacks and marks. A lasting effect keeps the talents it was cast with and reads its hero’s current power each time it works. Switching paths clears pending effects and companions, retains recoveries and exchanges the two saved builds.
 
-`tools/balance.mjs` plays each path against a dummy and a wounded party and prints a table. `tools/delve.mjs` sends one to five heroes through Tollgrave. `tests/combat.test.mjs` holds the results to a range. Run both after changing a number.
+`tools/balance.mjs` plays each path against a dummy and a wounded party and prints a table. `node tools/balance.mjs siege 7` shows how long each path stands alone against a strong foe. `tools/delve.mjs` sends one to five heroes through Tollgrave. All of them play like people: `hands` sets how late a new, usual or practised player moves out of danger, how often they miss it and how long they wait between keys, and `wardrobe` dresses them in quest rewards, some finds or the best there is. `tools/bout.mjs` sets them against the named beasts of the open country. `tools/weigh.mjs` runs many dungeon parties or hunts at once on a few threads. `tests/combat.test.mjs` holds the results to a range. Run them after changing a number, with new players in quest rewards first.
 
 The bars hold 48 references to spells or items: the main row, the row above it, the side bar and the row that replaces the first in another shape. Mount and Hearthstone have fixed controls. Trainers validate class, distance, line of sight, level, combat state and payment. A lesson that is already known is never sold twice. A direct attack requires an explicit living enemy. A ground cast sends coordinates. The realm checks range and visibility and publishes its location and lifetime to nearby players.
 
@@ -97,7 +97,7 @@ A death awards experience and kill objectives immediately. `loot.mjs` rolls one 
 
 All copies share one place in the world, the rectangle in `shared/world/tollgrave.mjs`, which has halls, passages, walls, gates, packs and wardens as plain shapes. Ground height, collision, sight, the sculptor in `tools/art/world/vault.mjs`, `client/src/terrain/vault.rs` and both maps read that plan. Closed gates are a bit mask that belongs to a copy. A hero carries it as `barred`, and the client receives it in `me.delve.gates`.
 
-`growth` in `delve.mjs` scales health and damage for three, four or five heroes. One or two meet the strength for three, and no copy admits a sixth. A copy grows as soon as somebody enters and shrinks only when nobody is fighting. Its `crew` is the number of heroes that are really there, so a warden never asks for more hands than that.
+`strength` in `delve.mjs` sets the health and damage of everything below. `growth` holds both for one hero to five, and no copy admits a sixth. A company without a tank or without a healer is struck less hard (`relief`), one that deals little damage meets less health, and each level below eight takes some of both away. A copy grows as soon as somebody enters and shrinks only when nobody is fighting. Each time everybody is down at once, `learn` adds a stack of Second Peal, up to five: more damage and healing, and less damage taken, until they leave. Its `crew` is the number of heroes that are really there, so a warden never asks for more hands than that.
 
 A copy belongs to a `company` from `social.mjs`: the party, or the hero alone. A hero who joins a party brings a copy along unless the party has one. Whoever remains when a party breaks up keeps its copy, and a hero who signs in again finds their own. It disappears ten minutes after the last hero left, or within seconds when the bell has been silenced or everybody has found another company. A hero saved below wakes at the lych gate.
 
@@ -117,7 +117,13 @@ The commands and places are sent to a game master in the `entered` message and t
 
 ## Windows
 
-`Hud::covers` names the panels that take over the screen: the map, the menu, the spellbook and the item guide. Every other panel is a window over the running game and leaves keys and mouse to the hero outside its frame. `layout.rs` stores window positions as fractions of the free space, so a smaller monitor cannot strand one. The bag in `satchel.rs` is not a panel. It stays open next to a merchant, a vault or the character sheet, and a right-click means whatever fits that company.
+`Hud::covers` names the panels that take over the screen: the map, the menu, the spellbook and the item guide. Every other panel is a window over the running game and leaves keys and mouse to the hero outside its frame.
+
+The interface is drawn on a canvas in points. `layout::scale` decides how many pixels a point takes. It follows the display and the scaling of Windows, multiplied by the size somebody chose, and always leaves a canvas of at least 1200 by 675 points. Every window has to fit on that smallest canvas. Ask `layout::side`, `layout::middle` and `layout::room` for a place instead of writing coordinates, and put `EVERCHIME_GALLERY_DISPLAY=1366x768` or `3840x2160@150` in front of a gallery run to see a window on another display. The number after the `@` is the chosen size in percent.
+
+`window.rs` holds the furniture: `Hud::shell` opens a window with its rail, emblem and close button and returns the free room inside. Tabs, cards, ticks, sliders, scroll bars, sections and parchment come from there too. Text lists scroll through `Ink::scroll`, long stories through `lay` and `lift`. `skin.rs` loads the painted pieces from `client/assets/interface` with the sizes that `tools/art/cutout.py` prints.
+
+`layout.rs` stores window positions as fractions of the free space, so a smaller monitor cannot strand one. Raise `DESIGN` in `options.rs` when windows get another shape, and the places saved for the old one are forgotten. The bag in `satchel.rs` is not a panel. It stays open next to a merchant, a vault or the character sheet, and a right-click means whatever fits that company.
 
 ## World and art
 

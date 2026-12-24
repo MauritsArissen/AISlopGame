@@ -61,6 +61,8 @@ struct Instance {
 @group(0) @binding(6) var grain: texture_2d<f32>;
 @group(0) @binding(7) var vapour: texture_3d<f32>;
 @group(0) @binding(8) var wrap_sampler: sampler;
+@group(0) @binding(9) var sprays: texture_2d_array<f32>;
+@group(0) @binding(10) var spray_sampler: sampler;
 
 fn linear(c:vec3f)->vec3f{
     let x=max(c,vec3f(0.));
@@ -166,6 +168,21 @@ fn unevenness(p:vec2f)->f32{
 // nowhere else.
 fn ashen(biome:vec4f)->f32{return smoothstep(.05,.8,min(max(-biome.y,0.),max(-biome.w,0.)));}
 fn cinder(c:vec3f,ash:f32)->vec3f{return mix(c,dot(c,vec3f(.35,.5,.15))*vec3f(.66,.68,.79)+c*.12,ash*.82);}
+// What a province lays over its grass: straw on the uplands, fallen leaves
+// in the great woods, peat in the fens. The number of the paint and how much.
+fn wilds(biome:vec4f)->vec2f{
+    let straw=max(max(-biome.y,0.)*(1.-ashen(biome)),max(-biome.z,0.)*.75);
+    let woods=max(biome.y,0.);
+    let fen=max(biome.w,0.);
+    if(straw>=max(woods,fen)){return vec2f(18.,straw-max(woods,fen));}
+    if(woods>=fen){return vec2f(16.,woods-max(straw,fen));}
+    return vec2f(17.,fen-max(straw,woods));
+}
+// It comes and goes in long swathes, so no meadow is one even colour.
+fn swathe(p:vec2f)->f32{
+    let a=field(p*vec2f(.0083,.0117)+.71);
+    return .12+.88*smoothstep(.40,.60,a.z*.62+a.x*.38);
+}
 fn meadow_tone(meadow:vec3f,moss:vec3f,dirt:vec3f,p:vec2f,patches:vec4f,biome:vec4f)->vec3f{
     let noise=unevenness(p);
     let plain=mix(meadow,moss,clamp(noise*.5+patches.z*.55-.08,0.,1.))*vec3f(.83,.96,1.10);
@@ -173,7 +190,7 @@ fn meadow_tone(meadow:vec3f,moss:vec3f,dirt:vec3f,p:vec2f,patches:vec4f,biome:ve
     let fen=max(biome.w,0.);
     let veil=max(-biome.w,0.);
     let downs=max(-biome.y,0.);
-    var c=mix(plain,plain*vec3f(1.25,1.04,.76)+vec3f(.065,.022,.0),amber);
+    var c=mix(plain,plain*vec3f(1.16,.99,.86)+vec3f(.045,.018,.0),amber);
     c=mix(c,c*vec3f(1.13,.77,.71)+vec3f(.04,.01,.03),fen*.68);
     c=mix(c,mix(c*vec3f(1.24,1.14,.62),dirt*vec3f(1.19,1.11,.86),.24+noise*.22),downs);
     let orchard=mix(meadow*vec3f(1.09,.79,.78)+vec3f(.12,.06,.02),moss*vec3f(1.13,1.03,.82),noise);
@@ -185,5 +202,5 @@ fn meadow_tone(meadow:vec3f,moss:vec3f,dirt:vec3f,p:vec2f,patches:vec4f,biome:ve
     let straw=dot(meadow,vec3f(.35,.5,.15));
     c=mix(c,mix(straw*vec3f(.72,.75,.80),dirt*vec3f(.56,.55,.62),.16+.42*noise),ashen(biome)*.95);
     // Linear light deepens every hue. Rest the greens a little.
-    return mix(vec3f(dot(c,vec3f(.3,.55,.15))),c,.83)*vec3f(1.05,.98,.93);
+    return mix(vec3f(dot(c,vec3f(.3,.55,.15))),c,.72)*vec3f(1.0,.965,.95);
 }

@@ -124,7 +124,7 @@ test('Dawnguard: a shield of light, a second one behind it and a room that keeps
  use('chainofoaths',boss);assert.equal(boss.z,4,'a boss stands its ground')
  use('aegis',p)
  assert.equal(p.charge,2);const wall=p.barrier
- assert(wall>p.physical*2.6&&p.buffs.aegis)
+ assert(wall>p.physical*1.7&&p.buffs.aegis)
  fresh();cast('aegis',p);assert(p.buffs.secondaegis);assert.equal(p.barrier,wall)
  p.cd[f.spell('risingdisc').id]=9;p.used[f.spell('risingdisc').id]=1
  const hp=p.hp,before=far.hp

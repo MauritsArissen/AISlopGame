@@ -1,7 +1,7 @@
 // Costs are points of Energy, a bar from 0 to 100 that fills by itself.
 const elixir=(name,note,more)=>({name,note,group:'elixir',...more})
 export default {
- name:'Shadehand',weapon:'Twin daggers',color:'#ff5d73',maxHp:150,armor:8,strength:5,agility:8,intellect:3,
+ name:'Shadehand',weapon:'Twin daggers',color:'#ff5d73',maxHp:168,armor:11,strength:5,agility:8,intellect:3,
  intro:'Nobody sees a Shadehand arrive. With the first kind you notice when you start to bleed. With the second kind you notice when it stops.',
  book:'quickcut fade cuttheword keyhole widowskiss lightsout handfulofknives slowroot vanish violetcloak coldhand numbleaf throwncoin framejob borrowedshadows',
  abilities:{
@@ -23,7 +23,7 @@ export default {
    text:'Coats your blades for an hour. Every strike slows the foe by [slow] for [time].'},
   vanish:{name:'Vanish',quiet:true,level:8,cd:90,aim:'self',reflex:true,show:'raise vanish rose 0 smoke vanish',
    text:'You are hidden at once, even in the middle of a fight. Every creature forgets you.'},
-  violetcloak:{name:'Violet Cloak',quiet:true,level:9,cd:60,aim:'self',reflex:true,time:'t4',show:'ward guard moon 0 cloak twirl',
+  violetcloak:{name:'Violet Cloak',quiet:true,level:6,cd:60,aim:'self',reflex:true,time:'t4',show:'ward guard moon 0 cloak twirl',
    text:'Every strike misses you for [time].'},
   coldhand:{name:'Cold Hand',level:10,cost:35,range:4,aim:'enemy',needs:'fade',gain:2,stun:'t3',show:'strike backstab moon 0 mask backstab',
    text:'From Fade. Stuns a foe for [stun].'},
@@ -36,11 +36,11 @@ export default {
   borrowedshadows:{name:'Borrowed Shadows',quiet:true,level:16,cost:50,cd:240,radius:20,aim:'self',calm:true,time:'t12',show:'raise smoke moon 0 cloak vanish',
    text:'Outside combat. The whole party is hidden for [time].'},
 
-  backstab:{name:'Backstab',level:1,cost:45,range:4,aim:'enemy',gain:1,hit:'d2',back:'d2.8',show:'strike backstab rose 0 knife backstab',
+  backstab:{name:'Backstab',level:1,cost:45,range:4,aim:'enemy',gain:1,hit:'d2.2',back:'d3',show:'strike backstab rose 0 knife backstab',
    text:'Hits for [hit]. From behind it hits for [back] and gives one more.'},
-  openvein:{name:'Open Vein',level:1,cost:25,spend:1,all:true,range:4,aim:'enemy',tick:'d.5',time:'t4',each:'t3',show:'finish vein blush 0 harvest rip',
-   text:'Finisher. A bleed of [tick] each second. Lasts [time], and [each] more for each combo point.'},
-  twisttheknife:{name:'Twist the Knife',level:3,cost:35,spend:1,all:true,range:4,aim:'enemy',each:'d1.05',more:'p20',show:'finish sever rose 0 verdict execute',
+  openvein:{name:'Open Vein',level:1,cost:25,spend:1,all:true,range:4,aim:'enemy',tick:'d.5',time:'t4',each:'t3',back:'p2.5',show:'finish vein blush 0 harvest rip',
+   text:'Finisher. A bleed of [tick] each second. Lasts [time], and [each] more for each combo point. You recover [back] of your health for each one.'},
+  twisttheknife:{name:'Twist the Knife',level:3,cost:35,spend:1,all:true,range:4,aim:'enemy',each:'d1.25',more:'p20',show:'finish sever rose 0 verdict execute',
    text:'Finisher. Hits for [each] for each combo point, and [more] more if the foe is bleeding.'},
   redribbon:{name:'Red Ribbon',level:4,cost:45,range:4,aim:'enemy',needs:'fade',gain:1,lock:'t3',tick:'d.36',time:'t14',show:'strike vein blush 0 harvest rip',
    text:'From Fade. Silences for [lock] and bleeds for [tick] each second for [time].'},
@@ -63,7 +63,7 @@ export default {
 
   redflask:{name:'Red Flask',level:1,spend:1,range:28,aim:'ally',mend:'h2.1',show:'raise vial blush .3 bottle toss',
    text:'Heals for [mend] and leaves Tonic.'},
-  spitdart:{name:'Spit Dart',level:1,cost:20,range:22,aim:'enemy',gain:1,hit:'d.9',show:'shot needle lime .15 needle whistle',
+  spitdart:{name:'Spit Dart',level:1,cost:20,range:22,aim:'enemy',gain:1,hit:'d1.2',show:'shot needle lime .15 needle whistle',
    text:'A dart for [hit].'},
   bandageroll:{name:'Bandage Roll',level:2,channel:3,every:1,range:5,aim:'ally',tick:'h1.2',show:'channel wrap pale 0 mend sow',
    text:'Heals for [tick] each second. Costs nothing.'},
@@ -187,6 +187,7 @@ export default {
  },{
   name:'Apothecary',role:'Healer',icon:'redflask',pool:'energy',resource:{name:'Doses',one:'Dose',note:'One every three seconds, and from fighting. Flasks and elixirs use them.',icon:'doses',tint:'rose',max:6,own:true},
   note:'A belt with six glass bottles, a good arm and no bedside manner. You keep people alive, and you make them better than they were.',
+  alter:{quickcut:{hit:'d1.6',cost:30}},
   book:'redflask spitdart bandageroll splashflask elixirfury honeyglaze steadydrip elixirofquicksilver elixirofstone shakewell antidote acidflask bottomsup smellingsalts openbar thegoodstuff',
   bar:['redflask splashflask bottomsup quickcut spitdart elixirfury elixirofquicksilver elixirofstone shakewell bandageroll acidflask cuttheword',
    'thegoodstuff openbar smellingsalts antidote violetcloak elixirofsecondwind smokepot keyhole vanish handfulofknives framejob fade',

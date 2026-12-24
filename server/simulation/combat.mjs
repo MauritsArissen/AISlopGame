@@ -15,8 +15,9 @@ import {mark} from './marks.mjs'
 // body keeps clear of whoever it is biting.
 const stretch={31:2.5,32:3.2}
 // How far a creature follows from where the fight began. As long as blows
-// land on either side it goes further than that.
-export const leash={calm:34,angry:58,temper:6}
+// land on either side it goes further than that. A named beast goes further
+// still, and lets its hunters know before it turns around.
+export const leash={calm:34,angry:58,temper:6,named:26,notice:16}
 export const homing=6.6
 // Rams, stags, bears, bison and snappers do not go down quietly.
 const furious=[18,20,28,30,31]
@@ -35,7 +36,7 @@ function reset(a,respawn=false){
  a.victim=null;a.hexes=[];a.marks.clear();a.threat.clear();a.contributors.clear()
  a.taunt=a.root=a.stun=0
  a.cd=1;a.next=5;a.cast=null;a.followUp=false;a.hp=a.maxHp;a.route=null;a.blocked=0;a.roused=false
- a.called=a.fled=a.raged=false;a.flight=null;a.shout=1
+ a.called=a.fled=a.raged=a.wavering=false;a.flight=null;a.shout=1
  if(respawn){a.anchor=null;a.leisure=null}
  const to=post(a)
  a.returning=!respawn&&dist(a,to)>.15
@@ -83,7 +84,15 @@ export function think(r,a,dt){
   a.anchor={x:a.x,z:a.z};a.trail=null;a.route=null;a.heat=r.time
   if(!a.called)r.fx('aggro',a,p)
  }
- if(!a.below&&(dist(a,a.anchor)>(r.time-a.heat<leash.temper?leash.angry:leash.calm)||a.trail?.length>96||guarded(a,.78)&&!guarded(a.anchor,.78))){reset(a);return}
+ if(!a.below){
+  const far=dist(a,a.anchor),extra=a.boss?leash.named:0,end=(r.time-a.heat<leash.temper?leash.angry:leash.calm)+extra
+  if(far>end||a.trail?.length>96+2*extra||guarded(a,.78)&&!guarded(a.anchor,.78)){reset(a);return}
+  if(extra){
+   const near=leash.angry+extra-leash.notice
+   if(far>near&&!a.wavering){a.wavering=true;for(const id of a.threat.keys())r.players.get(id)?.tell(a.name+' is about to turn back. Lead it home.','warden')}
+   else if(far<near-10)a.wavering=false
+  }
+ }
  if(a.below&&!a.roused){a.roused=true;r.rouse(a,p)}
  a.returning=false
  a.victim=target.id

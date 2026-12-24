@@ -30,7 +30,7 @@ import {wardrobe} from './models/head.mjs'
 import {styles} from '../../shared/appearance.mjs'
 import {identity} from './models/people/identity.mjs'
 import {localTree} from './world/biomes.mjs'
-import {oak,spruce,rockModel,grass} from './world/landscape.mjs'
+import {oak,spruce,rockModel,grass,undergrowth,plant} from './world/landscape.mjs'
 import {stronghold} from './world/citadels.mjs'
 import {pageant} from './world/pageant.mjs'
 import {gardenArt} from './world/gardens.mjs'
@@ -191,7 +191,9 @@ for(let i=0;i<4;i++)for(let lod=0;lod<2;lod++){
 for(let lod=0;lod<2;lod++)mesh('oak/4/'+lod,()=>oak(4,!!lod))
 for(let i=0;i<2;i++){
  mesh('rock/'+i,()=>rockModel(i));mesh('grass/'+i,()=>grass(!!i))
+ mesh('pebble/'+i,()=>rockModel(i,1))
 }
+undergrowth.forEach(([name],i)=>mesh('plant/'+name,()=>plant(i)))
 mesh('tool/pick',pick)
 mesh('tool/rod',fishingRod)
 mesh('tool/sickle',sickle)
@@ -379,7 +381,7 @@ const data={
 put('rules',json(()=>data))
 const assets=join(root,'client/assets')
 for(const f of readdirSync(assets,{recursive:true}).sort()){
- if(!/\.(ogg|png)$/i.test(f)||/chimevale\.png|faces\.png/.test(f))continue
+ if(!/\.(ogg|png|jpg)$/i.test(f)||/chimevale\.png|faces\.png|textures.tiles\.png/.test(f))continue
  put(f.replaceAll('\\','/'),()=>readFileSync(join(assets,f)))
 }
 const entries=[]

@@ -46,105 +46,17 @@ impl Default for Entrance {
         }
     }
 }
-fn crest(ui: &Ink, p: Pos2, k: f32) {
-    let point = |x: f32, y: f32| p + v(x, y) * k;
-    let shadow = rgb(0x48250b);
-    let poly = |points: Vec<Pos2>, c: Color| {
-        ui.p()
-            .add(Shape::convex_polygon(points, c, (1.2 * k, shadow)))
-    };
-    for side in [-1., 1.] {
-        for (i, (a, b, c)) in [(54., -23., -2.), (46., -4., 10.), (34., 11., 17.)]
-            .into_iter()
-            .enumerate()
-        {
-            let y = i as f32 * 11. - 8.;
-            poly(
-                vec![
-                    point(10. * side, y),
-                    point(a * side, b),
-                    point((a - 10.) * side, c),
-                    point(14. * side, y + 12.),
-                ],
-                GOLD,
-            );
-            ui.line(
-                point(14. * side, y + 8.),
-                point((a - 13.) * side, c - 3.),
-                1.8 * k,
-                BRASS,
-            );
-        }
-        for (x, y) in [(25., -35.), (32., -21.)] {
-            poly(
-                vec![
-                    point(9. * side, -7.),
-                    point(x * side, y),
-                    point(18. * side, 2.),
-                ],
-                RIM,
-            );
-        }
-    }
-    for sign in [-1., 1.] {
-        poly(
-            vec![point(-11., 0.), point(0., sign * 44.), point(11., 0.)],
-            GOLD,
-        );
-    }
-    ui.p().circle(point(0., 0.), 18.8 * k, BRASS, (k, shadow));
-    ui.p()
-        .circle(point(0., 0.), 16.7 * k, rgb(0x12283d), (2.3 * k, PALE));
-    poly(
-        vec![
-            point(0., -23.),
-            point(12., 0.),
-            point(0., 24.),
-            point(-12., 0.),
-        ],
-        GOLD,
-    );
-    let gem = vec![
-        point(0., -17.),
-        point(7.7, 0.),
-        point(0., 18.),
-        point(-7.7, 0.),
-    ];
-    poly(gem, rgb(0x27cefc));
-    ui.p().add(Shape::convex_polygon(
-        vec![point(0., -14.), point(-6.5, 0.), p],
-        Color::WHITE,
-        Stroke::NONE,
-    ));
-    ui.p().add(Shape::convex_polygon(
-        vec![point(0., 15.), point(6.5, 0.), p],
-        rgb(0x1265b8),
-        Stroke::NONE,
-    ));
+/// The painted name of the game, `wide` points across.
+fn brand(ui: &Ink, at: Pos2, wide: f32) {
+    let shape = ui.art.kit.logo.size_vec2();
+    let r = Rect::from_center_size(at, v(wide, wide * shape.y / shape.x));
+    ui.stamp(&ui.art.kit.logo, r, Color::WHITE);
 }
-fn brand(ui: &Ink, x: f32, y: f32, s: f32) {
-    ui.rule(x - 165. * s, y, 330. * s);
-    crest(ui, pt(x, y), 0.7 * s);
-    let base = pt(x, y + 59. * s);
-    for (offset, c) in [
-        (6., SHADE),
-        (4., rgb(0x633710)),
-        (2., RIM),
-        (0., rgb(0xffe6a3)),
-    ] {
-        let galley = ui.p().layout_no_wrap("EVERCHIME".into(), serif(65. * s), c);
-        let min = base - galley.size() * 0.5;
-        ui.p().galley(min + v(0., offset * s), galley, c);
-    }
-    let z = pt(x, y + 108. * s);
-    for i in 0..14 {
-        ui.p().add(Shape::ellipse_filled(
-            z,
-            v(135. + i as f32 * 4., 12. + i as f32 * 1.6) * s,
-            Color::from_black_alpha(20),
-        ));
-    }
-    ui.title(z, CENTER, "T H E   B R O K E N   C H O I R", 14.5 * s, GOLD);
+/// Where the name of the game stands on the first page, and the window next
+/// to it. News about updates hangs below the name.
+pub(super) fn wings(screen: Rect) -> (f32, f32) {
+    let (mid, w) = (screen.center().x, screen.width());
+    (mid - (w * 0.18).min(300.), mid + (w * 0.25).min(420.))
 }
 fn edit(
     ui: &mut Ink,
@@ -157,14 +69,15 @@ fn edit(
     primary: bool,
 ) -> egui::Response {
     ui.block(r);
-    ui.flat(r, alpha(rgb(0x060b15), 239));
+    ui.p()
+        .rect(r, 5., alpha(rgb(0x060b15), 240), (1.3, BRASS), StrokeKind::Inside);
     let edit = TextEdit::singleline(data)
         .id_salt(id)
         .frame(false)
         .char_limit(limit)
         .hint_text(hint)
-        .desired_width(r.width() - 20.)
-        .font(if primary { serif(20.) } else { body(19.) })
+        .desired_width(r.width() - 26.)
+        .font(if primary { serif(19.) } else { body(16.) })
         .text_color(PALE)
         .password(secret)
         .vertical_align(egui::Align::Center)
@@ -173,57 +86,77 @@ fn edit(
         } else {
             egui::Align::LEFT
         });
-    let res = ui.ui.put(r.shrink2(v(11., 3.)), edit);
-    ui.border(r, 1.3, if res.has_focus() { GOLD } else { BRASS });
-    ui.border(r.shrink(3.), 0.8, alpha(RIM, 80));
+    let res = ui.ui.put(r.shrink2(v(13., 3.)), edit);
+    if res.has_focus() {
+        ui.border(r, 1.8, GOLD);
+    }
     res
 }
 fn status(ui: &mut Ink, g: &Game) {
-    let pos = pt(41., 41.);
+    let pos = pt(34., 34.);
     let light = if g.online { GREEN } else { RED };
-    for (r, c) in [
-        (15., alpha(light, 13)),
-        (10., alpha(light, 24)),
-        (7., BRASS),
-        (6., SHADE),
-        (5., light),
-    ] {
-        ui.p().circle_filled(pos + v(0., 7.), r, c);
-    }
-    ui.title(
-        pos + v(17., -2.),
-        LEFT,
-        if g.link.endpoint.local() {
-            "Bellhaven Local"
-        } else {
-            "Bellhaven"
-        },
-        17.,
-        GOLD,
-    );
+    ui.p().circle(pos + v(0., 1.), 6.5, light, (2., BRASS));
+    let name = if g.link.endpoint.local() {
+        "Bellhaven Local"
+    } else {
+        "Bellhaven"
+    };
+    ui.edged(pos + v(17., -7.), LEFT, name, serif(16.), GOLD);
     let sub = if g.online {
         format!("{}  ·  {} playing", g.connection_name(), g.population)
     } else {
-        "Connecting to realm…".to_string()
+        "Connecting to the realm…".to_string()
     };
-    ui.label(pos + v(17., 19.), LEFT, sub, 14., WHITE);
-    ui.label(
-        pt(30., ui.screen.bottom() - 25.),
-        LEFT,
-        format!("EVERCHIME  /  {VERSION}"),
-        14.,
-        MUTED,
-    );
+    ui.edged(pos + v(17., 12.), LEFT, sub, body(13.5), WHITE);
+    let foot = pt(26., ui.screen.bottom() - 20.);
+    ui.edged(foot, LEFT, format!("Everchime {VERSION}"), body(13.), MUTED);
+}
+/// How the pages before the world divide the screen.
+struct Stage {
+    left: Rect,
+    right: Rect,
+    /// The room a hero stands in, between the columns.
+    hero: Rect,
+    /// The middle of the lowest row of buttons.
+    foot: Pos2,
+    logo: (Pos2, f32),
+}
+impl Stage {
+    fn new(screen: Rect) -> Self {
+        let (w, h) = (screen.width(), screen.height());
+        let mid = screen.center().x;
+        let reach = (w * 0.5 - 26.).min(780.);
+        let (top, bottom) = (74., (h - 74.).min(74. + 640.));
+        let wide = (w * 0.235).clamp(272., 330.);
+        let left = Rect::from_min_max(pt(mid - reach, top), pt(mid - reach + wide, bottom));
+        let wide = (w * 0.27).clamp(330., 390.);
+        let right = Rect::from_min_max(pt(mid + reach - wide, top), pt(mid + reach, bottom));
+        let x = (left.right() + right.left()) * 0.5;
+        let room = right.left() - left.right() - 30.;
+        let name = (h * 0.42).min(room).min(430.);
+        let high = name * 0.44;
+        let foot = pt(x, h - 62.);
+        let hero = Rect::from_min_max(
+            pt(left.right() + 12., 14. + high),
+            pt(right.left() - 12., foot.y - 46.),
+        );
+        Self {
+            left,
+            right,
+            hero,
+            foot,
+            logo: (pt(x, 12. + high * 0.5), name),
+        }
+    }
 }
 impl Entrance {
     pub fn show(&mut self, ui: &mut Ink, g: &mut Game, quit: &mut bool) {
         let (w, h) = (ui.screen.width(), ui.screen.height());
-        let (x, y) = (w * 0.5, h * 0.5 - 450.);
         let ratio = ui.art.haven.aspect_ratio();
         let width = w.max(h * ratio);
         let screen = ui.screen;
         let bg = Rect::from_center_size(
-            screen.center() - v(0., (width / ratio - 900.) * 0.238),
+            screen.center() - v(0., (width / ratio - h) * 0.238),
             v(width, width / ratio),
         );
         ui.p().image(ui.art.haven.id(), bg, UV, Color::WHITE);
@@ -253,272 +186,100 @@ impl Entrance {
             ui.gradient(r, a, b, horizontal)
         }
         status(ui, g);
-        if ui.button(
-            box_at(w - 373., 28., 124., 36.),
-            if g.options.mute {
-                "Sound off"
-            } else {
-                "Sound on"
-            },
-            false,
-            true,
-        ) {
+        if ui.button(box_at(w - 104., 20., 78., 33.), "Quit", false, true) {
+            *quit = true
+        }
+        let label = if g.options.mute { "Sound off" } else { "Sound on" };
+        if ui.button(box_at(w - 220., 20., 108., 33.), label, false, true) {
             g.options.mute = !g.options.mute;
             g.sound.push("click".into());
         }
-        if ui.button(box_at(w - 109., 28., 75., 36.), "Quit", false, true) {
-            *quit = true
-        }
         if g.mode == Mode::Login {
-            self.account(ui, g, x, y);
+            self.account(ui, g);
             return;
         }
         self.password.clear();
-        brand(ui, x, y + 51., 1.);
-        if ui.button(box_at(w - 238., 28., 119., 36.), "Sign out", false, true) {
+        if ui.button(box_at(w - 336., 20., 108., 33.), "Sign out", false, true) {
             g.logout();
             return;
         }
-        let some = !g.heroes.is_empty();
-        if some
-            && ui.button(
-                box_at(36., 88., 160., 38.),
-                if self.creating {
-                    "My heroes"
-                } else {
-                    "New character"
-                },
-                false,
-                self.creating || g.heroes.len() < 8,
-            )
-        {
-            self.creating = !self.creating;
-            self.legacy = false;
-            self.angle = -0.12;
-            g.error.clear()
-        }
-        let create = self.creating || !some;
-        let left = x - 725.;
+        let stage = Stage::new(screen);
+        brand(ui, stage.logo.0, stage.logo.1);
+        let create = self.creating || g.heroes.is_empty();
         let mut chosen = if create {
-            ui.title(
-                pt(left + 173., y + 245.),
-                CENTER,
-                "C H O O S E   A   C L A S S",
-                15.,
-                GOLD,
-            );
-            for i in 0..ui.rules.classes.len() {
-                let class = &ui.rules.classes[i];
-                let row = box_at(left, y + 267. + i as f32 * 78., 347., 69.);
-                if self.choice_row(
-                    ui,
-                    row,
-                    &Look::hero(i, self.style),
-                    self.class == i,
-                    &class.name,
-                    &ui.rules.roles(i),
-                    hex(&class.color),
-                ) {
-                    if self.class != i {
-                        self.spec = 0;
-                    }
-                    self.class = i;
-                    self.legacy = false;
-                    self.angle = -0.125;
-                    g.sound.push("open".into())
-                }
-            }
-            for i in 0..2 {
-                let pos = pt(x + (i as f32 - 0.5) * 156., y + 769.);
-                let rect = Rect::from_center_size(pos, v(51., 51.));
-                if ui.sense(rect, false).clicked() {
-                    self.style = i;
-                    self.angle = -0.12;
-                }
-                if i == self.style {
-                    ui.p().circle_filled(pos, 26., alpha(GOLD, 127));
-                }
-                let mut sample = Look::hero(self.class, i);
-                sample.appearance = self.looks[sample.class + 5 * sample.style];
-                ui.portrait(
-                    &sample,
-                    pos,
-                    19.,
-                    if i == self.style { GOLD } else { BRASS },
-                );
-                if i != self.style {
-                    ui.p().circle_filled(pos, 20., Color::from_black_alpha(92));
-                }
-            }
-            ui.title(pt(x, y + 769.), CENTER, "Build", 15., PALE);
-            Look::hero(self.class, self.style)
+            self.classes(ui, g, stage.left)
         } else {
-            ui.title(
-                pt(left + 173., y + 199.),
-                CENTER,
-                "Y O U R   H E R O E S",
-                15.,
-                GOLD,
-            );
-            let mut index = self.selected.unwrap_or_default().min(g.heroes.len() - 1);
-            for (i, hero) in g.heroes.iter().enumerate() {
-                let class = &ui.rules.classes[hero.c];
-                let row = box_at(left, y + 226. + i as f32 * 74., 347., 67.);
-                let path = ui.rules.path(hero.c, hero.spec);
-                let sub = format!("{}  ·  {}  ·  {}", hero.level, class.name, path.role);
-                if self.choice_row(
-                    ui,
-                    row,
-                    &hero.look(),
-                    i == index,
-                    &hero.name,
-                    &sub,
-                    hex(&class.color),
-                ) {
-                    index = i;
-                    self.angle = -0.12;
-                }
-            }
-            self.selected = Some(index);
-            g.heroes[index].look()
+            self.heroes(ui, g, stage.left)
         };
-        let class = &ui.rules.classes[chosen.class];
-        let right = x + 388.;
-        for i in 0..15 {
-            ui.p().add(Shape::ellipse_filled(
-                pt(right + 239., y + 452.),
-                v(249. + i as f32 * 7., 275. + i as f32 * 10.),
-                alpha(SHADE, 23),
-            ));
-        }
         if create {
             chosen.appearance = self.looks[chosen.class + 5 * chosen.style];
-            for (i, title) in ["Class guide", "Customize"].iter().enumerate() {
-                if ui.button(
-                    box_at(right + 171. * i as f32, y + 151., 160., 42.),
-                    title,
-                    self.customizing == (i == 1),
-                    true,
-                ) {
-                    self.customizing = i == 1;
-                    self.angle = -0.12;
-                    self.full = false;
-                    g.sound.push("open".into());
-                }
-            }
         }
         let editing = create && self.customizing;
+        let page = stage.right;
+        ui.panel(page);
+        if create
+            && let Some(tab) = ui.tabs(
+                page,
+                &["Class guide", "Customize"],
+                usize::from(self.customizing),
+            )
+        {
+            self.customizing = tab == 1;
+            self.angle = -0.12;
+            self.full = false;
+            g.sound.push("open".into());
+        }
+        let inner = page.shrink2(v(22., 20.));
         if editing {
             let id = chosen.class + chosen.style * 5;
             let original = ui.rules.styles.presets[chosen.preset()];
             let colors = self.looks[id].get_or_insert(original);
-            ui.title(pt(right, y + 235.), LEFT, "Appearance", 29., GOLD);
-            ui.rule(right, y + 261., 331.);
-            super::stylist::choices(ui, pt(right, y + 282.), colors, original);
+            ui.title(inner.min + v(0., 10.), LEFT, "Appearance", 23., GOLD);
+            ui.rule(inner.left(), inner.top() + 32., inner.width());
+            let room = Rect::from_min_max(inner.min + v(0., 44.), inner.max - v(0., 44.));
+            super::stylist::choices(ui, room, colors, original);
             chosen.appearance = Some(*colors);
-            if ui.button(
-                box_at(right, y + 716., 331., 40.),
-                if self.full { "Close-up" } else { "Full outfit" },
-                false,
-                true,
-            ) {
+            let button = box_at(inner.left(), inner.bottom() - 34., inner.width(), 34.);
+            let label = if self.full { "Close-up" } else { "Full outfit" };
+            if ui.button(button, label, false, true) {
                 self.full = !self.full;
             }
         } else {
-            ui.title(pt(right, y + 246.), LEFT, &class.name, 37., GOLD);
             let spec = if create {
                 self.spec
             } else {
                 g.heroes[self.selected.unwrap_or_default()].spec
             };
-            let paths = &ui.rules.paths[chosen.class];
-            let spec = spec.min(paths.len() - 1);
-            let path = &paths[spec];
-            ui.label(
-                pt(right, y + 286.),
-                LEFT,
-                format!("{}   ·   {} {}", class.weapon, path.name, path.role),
-                15.,
-                hex(&class.color),
-            );
-            let end = ui.wrap(pt(right, y + 306.), 331., &class.intro, serif(15.), PALE);
-            ui.rule(right, end + 11., 331.);
-            let wide = (331. - 8. * (paths.len() - 1) as f32) / paths.len() as f32;
-            for (i, p) in paths.iter().enumerate() {
-                let r = box_at(right + i as f32 * (wide + 8.), end + 26., wide, 62.);
-                let response = ui.sense(r, false);
-                let tone = role_tone(&p.role);
-                let lit = i == spec || create && response.hovered();
-                let top = if lit { 0x32465a } else { 0x1c2430 };
-                ui.gradient(r, rgb(top), rgb(0x121825), false);
-                let edge = if i == spec { tone } else { BRASS };
-                ui.border(r, if i == spec { 2. } else { 1. }, edge);
-                let icon = Rect::from_min_size(r.min + v(6., 6.), v(24., 24.));
-                ui.icon(&p.sheet, p.icon, icon, tone);
-                ui.label(r.min + v(36., 18.), LEFT, &p.role, 13.5, tone);
-                let name = if i == spec { GOLD } else { PALE };
-                ui.title(r.min + v(wide * 0.5, 46.), CENTER, &p.name, 15., name);
-                if response.clicked() && create && self.spec != i {
-                    self.spec = i;
-                    g.sound.push("click".into());
-                }
+            if let Some(spec) = class_page(ui, inner, chosen.class, spec, create) {
+                self.spec = spec;
+                g.sound.push("click".into());
             }
-            let end = ui.wrap(pt(right, end + 99.), 331., &path.note, body(15.), PALE);
-            ui.label(pt(right, end + 24.), LEFT, "STARTS WITH", 13., GOLD);
-            let start = path.spells.iter();
-            let start = start.filter(|s| s.level <= 1 && s.talent.is_none() && !s.hidden);
-            let room = ((y + 735. - end - 40.) / 45.).floor().max(1.) as usize;
-            for (i, ability) in start.take(room).enumerate() {
-                let r = box_at(right, end + 40. + i as f32 * 45., 39., 39.);
-                ui.spell(ability, r);
-                ui.title(r.center() + v(33., 0.), LEFT, &ability.name, 16., PALE);
-                let kind = if ability.passive {
-                    "Always on"
-                } else if ability.aim == "ground" {
-                    "Area"
-                } else {
-                    ""
-                };
-                ui.label(pt(right + 327., r.center().y), RIGHT, kind, 13., GOLD);
-                let row = Rect::from_min_size(r.min, v(332., 39.));
-                ui.spell_tip(row, ability, path, None, format!("Level {}", ability.level));
-            }
-            ui.label(
-                pt(right, y + 752.),
-                LEFT,
-                "You can change your path whenever you like.",
-                14.,
-                PALE,
-            );
         }
-        let hero = center(x, y + 445., 484., 559.);
+        // The hero, as large as the room between the columns allows.
+        let room = stage.hero;
+        let high = room.height().min(room.width() / 0.866).min(700.);
+        let hero = Rect::from_center_size(room.center(), v(high * 0.866, high));
         super::stylist::rotate(ui, hero, &mut self.angle);
-        let close = editing && !self.full;
-        if close {
+        if editing && !self.full {
             let id = ui.requests.close_up(&chosen, self.angle);
             super::stylist::mirror_glass(ui, hero, id);
         } else {
+            let k = high / 559.;
+            let feet = pt(hero.center().x, hero.top() + high * 0.935);
             for i in (0..10).rev() {
-                ui.p().add(Shape::ellipse_filled(
-                    pt(x, y + 688.),
-                    v(81. + i as f32 * 9., 7. + i as f32 * 1.9),
-                    Color::from_black_alpha(26),
-                ));
+                let size = v(81. + i as f32 * 9., 7. + i as f32 * 1.9) * k;
+                let shade = Color::from_black_alpha(26);
+                ui.p().add(Shape::ellipse_filled(feet, size, shade));
             }
             let id = ui.requests.request(&chosen, Some(self.angle));
             ui.p().image(id, hero, UV, Color::WHITE);
         }
-        ui.label(
-            pt(x, y + 729.),
-            CENTER,
-            "‹      Drag to rotate      ›",
-            15.,
-            PALE,
-        );
+        let foot = stage.foot;
+        let row = |x: f32, w: f32| center(foot.x + x, foot.y, w, 50.);
         let text = if create {
-            let r = box_at(x - 278., y + 806., 233., 53.);
-            edit(ui, r, &mut self.name, "hero", "Hero name", false, 16, true);
-            let die = box_at(x - 41., r.top(), 46., r.height());
+            let field = row(-126., 226.);
+            edit(ui, field, &mut self.name, "hero", "Name your hero", false, 16, true);
+            let die = row(16., 46.);
             if ui.button(die, "", false, true) {
                 let names = [
                     "Aelwyn", "Calder", "Fenna", "Liora", "Thalen", "Ysra", "Odran", "Elynd",
@@ -532,52 +293,22 @@ impl Entrance {
             for d in [v(0., 0.), v(-5., -5.), v(5., -5.), v(5., 5.), v(-5., 5.)] {
                 ui.p().circle_filled(center + d, 1.35, GOLD);
             }
-            ui.hint(
-                die,
-                "Roll a name",
-                "Pick another name for your character.",
-                GOLD,
-            );
-            if ui.button(
-                box_at(x + 394., y + 799., 212., 37.),
-                if self.legacy {
-                    "Create a new hero"
-                } else {
-                    "Claim an older hero"
-                },
-                false,
-                true,
-            ) {
-                self.legacy = !self.legacy;
-                self.claim.clear()
-            }
+            ui.hint(die, "Roll a name", "Pick another name for your hero.", GOLD);
             if self.legacy {
-                edit(
-                    ui,
-                    box_at(x + 341., y + 842., 319., 39.),
-                    &mut self.claim,
-                    "claim",
-                    "Original return key",
-                    true,
-                    128,
-                    false,
-                );
+                let field = box_at(stage.left.left(), stage.left.bottom() - 78., stage.left.width(), 34.);
+                edit(ui, field, &mut self.claim, "claim", "Original return key", true, 128, false);
             }
             self.name.clone()
         } else {
             let hero = &g.heroes[self.selected.unwrap()];
-            ui.title(pt(x - 139., y + 830.), CENTER, &hero.name, 28., GOLD);
+            let size = ui.fit(&hero.name, 27., 230.);
+            ui.edged(row(-118., 0.).center(), CENTER, &hero.name, serif(size), GOLD);
             hero.name.clone()
         };
         let enter = ui.ui.input(|i| i.key_pressed(Key::Enter));
         let can = g.online && !g.busy && !text.is_empty();
-        if ui.button(
-            box_at(x + 17., y + 805., 263., 55.),
-            if g.busy { "Entering…" } else { "ENTER WORLD" },
-            true,
-            can,
-        ) || enter && can
-        {
+        let label = if g.busy { "Entering…" } else { "Enter world" };
+        if ui.button(row(146., 200.), label, true, can) || enter && can {
             g.enter(
                 &text,
                 &chosen,
@@ -588,144 +319,249 @@ impl Entrance {
             self.claim.clear()
         }
         if !g.error.is_empty() {
-            ui.label(pt(x, y + 881.), CENTER, &g.error, 16., RED);
+            let at = pt(foot.x, h - 17.);
+            ui.edged(at, CENTER, &g.error, body(14.5), RED);
         }
     }
-    fn choice_row(
-        &self,
-        ui: &mut Ink,
-        r: Rect,
-        look: &Look,
-        chosen: bool,
-        name: &str,
-        role: &str,
-        c: Color,
-    ) -> bool {
-        let res = ui.sense(r, false);
-        let high = res.hovered() || chosen;
-        let accent = if chosen {
-            GOLD
-        } else if high {
-            RIM
+    /// Everybody on this account, and the way to one more.
+    fn heroes(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) -> Look {
+        ui.section(r.min + v(2., 8.), r.width() - 2., "Your heroes");
+        let mut index = self.selected.unwrap_or_default().min(g.heroes.len() - 1);
+        let room = r.height() - 26. - 46.;
+        let pitch = (room / g.heroes.len() as f32).min(72.);
+        for (i, hero) in g.heroes.iter().enumerate() {
+            let class = &ui.rules.classes[hero.c];
+            let row = box_at(r.left(), r.top() + 26. + i as f32 * pitch, r.width(), pitch - 6.);
+            let path = ui.rules.path(hero.c, hero.spec);
+            let sub = format!("Level {}  ·  {}  ·  {}", hero.level, class.name, path.role);
+            let c = hex(&class.color);
+            if choice_row(ui, row, &hero.look(), i == index, &hero.name, &sub, c) {
+                index = i;
+                self.angle = -0.12;
+            }
+        }
+        self.selected = Some(index);
+        let more = box_at(r.left(), r.bottom() - 34., r.width(), 34.);
+        if ui.button(more, "New character", false, g.heroes.len() < 8) {
+            self.creating = true;
+            self.legacy = false;
+            self.angle = -0.12;
+            g.error.clear()
+        }
+        g.heroes[index].look()
+    }
+    /// What a new hero can be.
+    fn classes(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) -> Look {
+        let some = !g.heroes.is_empty();
+        ui.section(r.min + v(2., 8.), r.width() - 2., "Choose a class");
+        let count = ui.rules.classes.len();
+        let foot = 128. + if self.legacy { 44. } else { 0. };
+        let pitch = ((r.height() - 26. - foot) / count as f32).min(74.);
+        for i in 0..count {
+            let class = &ui.rules.classes[i];
+            let row = box_at(r.left(), r.top() + 26. + i as f32 * pitch, r.width(), pitch - 6.);
+            let look = Look::hero(i, self.style);
+            let c = hex(&class.color);
+            let roles = ui.rules.roles(i);
+            if choice_row(ui, row, &look, self.class == i, &class.name, &roles, c) {
+                if self.class != i {
+                    self.spec = 0;
+                }
+                self.class = i;
+                self.legacy = false;
+                self.angle = -0.125;
+                g.sound.push("open".into())
+            }
+        }
+        let y = r.top() + 26. + count as f32 * pitch + 10.;
+        ui.section(pt(r.left() + 2., y), r.width() - 2., "Build");
+        for i in 0..2 {
+            let pos = pt(r.left() + 36. + i as f32 * 66., y + 42.);
+            let rect = Rect::from_center_size(pos, v(56., 56.));
+            let res = ui.sense(rect, false);
+            #[cfg(test)]
+            SEEN.with_borrow_mut(|v| v.push((format!("build {i}"), rect)));
+            if res.clicked() {
+                self.style = i;
+                self.angle = -0.12;
+            }
+            let on = i == self.style;
+            let mut sample = Look::hero(self.class, i);
+            sample.appearance = self.looks[sample.class + 5 * sample.style];
+            ui.portrait(&sample, pos, 23., if on { GOLD } else { BRASS });
+            if on {
+                ui.p().circle_stroke(pos, 28., (2.4, GOLD));
+            } else if !res.hovered() {
+                ui.p().circle_filled(pos, 23., Color::from_black_alpha(92));
+            }
+        }
+        let half = if some { (r.width() - 8.) * 0.5 } else { r.width() };
+        let claim = box_at(r.right() - half, r.bottom() - 34., half, 34.);
+        let label = if self.legacy {
+            "New hero"
         } else {
-            BRASS
+            "Older hero"
         };
-        ui.gradient(
-            r,
-            alpha(rgb(0x10121b), 228),
-            alpha(
-                if chosen { rgb(0x683416) } else { rgb(0x172134) },
-                if high { 209 } else { 171 },
-            ),
-            true,
-        );
-        if high {
-            ui.flat(r, alpha(GOLD, 20))
+        if ui.button(claim, label, self.legacy, true) {
+            self.legacy = !self.legacy;
+            self.claim.clear()
         }
-        ui.border(r, 1.3, accent);
-        if chosen {
-            ui.border(r.shrink(3.), 1., alpha(RIM, 147));
-            ui.gem(r.right_center(), 11., GOLD);
-        }
-        ui.portrait(
-            look,
-            pt(r.left() + 48., r.center().y),
-            r.height() * 0.375,
-            accent,
-        );
-        ui.title(
-            r.left_center() + v(95., -10.),
-            LEFT,
-            name,
-            23.,
-            if chosen { GOLD } else { PALE },
-        );
-        ui.label(r.left_center() + v(95., 16.), LEFT, role, 15., c);
-        res.clicked()
-    }
-    fn account(&mut self, ui: &mut Ink, g: &mut Game, x: f32, y: f32) {
-        let cx = x + 411.;
-        brand(ui, x - 264., y + 99., 1.24);
-        let panel = center(cx, y + 452., 436., 505.);
-        ui.panel(panel);
-        ui.title(
-            pt(cx, y + 257.),
-            CENTER,
-            if self.register {
-                "Create account"
-            } else {
-                "Return to Bellhaven"
-            },
-            26.,
+        ui.hint(
+            claim,
+            "Claim an older hero",
+            "A hero from before there were accounts comes back with their name and their original return key.",
             GOLD,
         );
-        ui.rule(cx - 171., y + 289., 342.);
-        let left = cx - 175.;
-        ui.label(pt(left, y + 322.), LEFT, "Account name", 16., GOLD);
-        edit(
-            ui,
-            box_at(left, y + 342., 350., 48.),
-            &mut self.username,
-            "account",
-            "3–24 characters",
-            false,
-            24,
-            false,
-        );
-        ui.label(pt(left, y + 418.), LEFT, "Password", 16., GOLD);
-        edit(
-            ui,
-            box_at(left, y + 438., 350., 48.),
-            &mut self.password,
-            "password",
-            "At least 10 characters",
-            true,
-            128,
-            false,
-        );
+        if some {
+            let back = box_at(r.left(), r.bottom() - 34., half, 34.);
+            if ui.button(back, "My heroes", false, true) {
+                self.creating = false;
+                self.legacy = false;
+                self.angle = -0.12;
+                g.error.clear()
+            }
+        }
+        Look::hero(self.class, self.style)
+    }
+    fn account(&mut self, ui: &mut Ink, g: &mut Game) {
+        let (name, side) = wings(ui.screen);
+        let mid = ui.screen.center().y;
+        let wide = (ui.screen.width() * 0.44).min(640.);
+        brand(ui, pt(name, mid - 70.), wide);
+        let r = center(side, mid + 6., 392., 440.);
+        ui.panel(r);
+        let title = if self.register {
+            "Create an account"
+        } else {
+            "Return to Bellhaven"
+        };
+        ui.title(pt(side, r.top() + 38.), CENTER, title, 23., GOLD);
+        ui.rule(r.left() + 26., r.top() + 66., r.width() - 52.);
+        let left = r.left() + 30.;
+        let field = |y: f32, h: f32| box_at(left, r.top() + y, r.width() - 60., h);
+        ui.label(field(92., 0.).min, LEFT, "Account name", 14.5, GOLD);
+        let name = field(106., 42.);
+        edit(ui, name, &mut self.username, "account", "3–24 characters", false, 24, false);
+        ui.label(field(170., 0.).min, LEFT, "Password", 14.5, GOLD);
+        let pass = field(184., 42.);
+        let hint = "At least 10 characters";
+        edit(ui, pass, &mut self.password, "password", hint, true, 128, false);
         let can = g.online && !g.busy && g.required.is_empty();
         let enter = ui.ui.input(|i| i.key_pressed(Key::Enter));
         let title = if g.busy {
             "Connecting…"
         } else if self.register {
-            "CREATE ACCOUNT"
+            "Create account"
         } else {
-            "LOG IN"
+            "Log in"
         };
-        if ui.button(box_at(left, y + 519., 350., 54.), title, true, can) || enter && can {
+        if ui.button(field(250., 50.), title, true, can) || enter && can {
             g.login(
                 &self.username,
                 std::mem::take(&mut self.password),
                 self.register,
             );
         }
-        if ui.button(
-            box_at(left, y + 588., 350., 39.),
-            if self.register {
-                "I have an account"
-            } else {
-                "Create an account"
-            },
-            false,
-            !g.busy,
-        ) {
+        let other = if self.register {
+            "I have an account"
+        } else {
+            "Create an account"
+        };
+        if ui.button(field(310., 36.), other, false, !g.busy) {
             self.register = !self.register;
             g.error.clear();
         }
         if !g.error.is_empty() {
-            ui.wrap(pt(left, y + 640.), 350., &g.error, body(15.), RED);
+            let at = field(358., 0.).min;
+            ui.wrap(at, r.width() - 60., &g.error, body(14.), RED);
         } else {
-            ui.label(
-                pt(cx, y + 666.),
-                CENTER,
-                if g.link.endpoint.local() {
-                    "Heroes are saved on this computer"
-                } else {
-                    "Heroes are saved on the realm"
-                },
-                15.,
-                MUTED,
-            );
+            let text = if g.link.endpoint.local() {
+                "Your heroes are kept on this computer."
+            } else {
+                "Your heroes are kept on the realm."
+            };
+            ui.label(pt(side, r.top() + 384.), CENTER, text, 13.5, MUTED);
         }
     }
+}
+/// What a class is about. Returns a path that was chosen instead.
+fn class_page(ui: &mut Ink, r: Rect, class: usize, spec: usize, create: bool) -> Option<usize> {
+    let rules = ui.rules;
+    let class_ = &rules.classes[class];
+    let paths = &rules.paths[class];
+    let spec = spec.min(paths.len() - 1);
+    let path = &paths[spec];
+    let mut chosen = None;
+    let (x, wide) = (r.left(), r.width());
+    ui.title(pt(x, r.top() + 12.), LEFT, &class_.name, 27., GOLD);
+    let line = format!("{}  ·  {} {}", class_.weapon, path.name, path.role);
+    ui.label(pt(x, r.top() + 41.), LEFT, line, 14., hex(&class_.color));
+    let mut y = ui.wrap(pt(x, r.top() + 56.), wide, &class_.intro, body(14.), PALE) + 20.;
+    ui.section(pt(x, y), wide, "Its paths");
+    y += 16.;
+    let tall = 52.;
+    for (i, p) in paths.iter().enumerate() {
+        let row = box_at(x, y, wide, tall - 5.);
+        y += tall;
+        let res = ui.sense(row, false);
+        let tone = role_tone(&p.role);
+        let icon = super::book::plate(ui, row, i == spec, create && res.hovered());
+        ui.icon(&p.sheet, p.icon, icon, tone);
+        let c = if i == spec { PALE } else { GOLD };
+        super::book::caption_of(ui, row, icon, &p.name, &p.role, c, tone);
+        if res.clicked() && create && spec != i {
+            chosen = Some(i);
+        }
+    }
+    y = ui.wrap(pt(x, y + 5.), wide, &path.note, body(14.), PALE) + 20.;
+    let start = path.spells.iter();
+    let start = start.filter(|s| s.level <= 1 && s.talent.is_none() && !s.hidden);
+    let foot = r.bottom() - 22.;
+    if y + 52. < foot {
+        ui.section(pt(x, y), wide, "Starts with");
+        y += 15.;
+        // Two to a row, as many rows as there is room.
+        let pitch = 42.;
+        let rows = ((foot - y) / pitch) as usize;
+        for (i, ability) in start.take(rows * 2).enumerate() {
+            let half = (wide - 8.) * 0.5;
+            let at = v((i % 2) as f32 * (half + 8.), (i / 2) as f32 * pitch);
+            let row = Rect::from_min_size(pt(x, y) + at, v(half, pitch - 5.));
+            let icon = box_at(row.left(), row.top(), pitch - 5., pitch - 5.);
+            ui.spell(ability, icon);
+            let left = icon.right() + 9.;
+            let size = ui.fit(&ability.name, 14., row.right() - left);
+            ui.title(pt(left, row.center().y), LEFT, &ability.name, size, PALE);
+            ui.spell_tip(row, ability, path, None, format!("Level {}", ability.level));
+        }
+    }
+    let note = "You can change your path whenever you like.";
+    ui.label(r.center_bottom() - v(0., 2.), CENTER, note, 13., MUTED);
+    chosen
+}
+/// Somebody or something to be, with a face.
+fn choice_row(
+    ui: &mut Ink,
+    r: Rect,
+    look: &Look,
+    chosen: bool,
+    name: &str,
+    role: &str,
+    c: Color,
+) -> bool {
+    let res = ui.sense(r, false);
+    ui.card(r, chosen, res.hovered());
+    let size = (r.height() * 0.5 - 8.).min(25.);
+    let rim = if chosen { GOLD } else { BRASS };
+    ui.portrait(look, pt(r.left() + 40., r.center().y), size, rim);
+    let left = r.left() + 78.;
+    let free = r.right() - left - 12.;
+    let tone = if chosen { PALE } else { GOLD };
+    let gap = r.height() * 0.17;
+    let size = ui.fit(name, 18., free);
+    ui.title(pt(left, r.center().y - gap), LEFT, name, size, tone);
+    let wide = ui.width(role, body(13.5)).max(1.);
+    let size = 13.5 * (free / wide).clamp(0.75, 1.);
+    ui.label(pt(left, r.center().y + gap), LEFT, role, size, c);
+    res.clicked()
 }

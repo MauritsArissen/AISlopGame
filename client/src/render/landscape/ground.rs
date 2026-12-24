@@ -121,7 +121,13 @@ impl Ring {
                     blend.x,
                     blend.y,
                     h.dirt as f32 / 255.,
-                    h.paving as f32 / 255.,
+                    // Nobody rakes the woods. Where no road runs, the channel
+                    // of the pavement counts fallen leaves below zero.
+                    if h.dirt > 0 || h.paving > 0 {
+                        h.paving as f32 / 255.
+                    } else {
+                        -t.litter(a, b)
+                    },
                     rock,
                     -3.,
                     blend.z,

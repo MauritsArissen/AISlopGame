@@ -1,10 +1,15 @@
 //! Everything a hero owns, laid out for a game master.
-use super::{controller::Panel, hud::Hud, layout, skin::*};
+use super::{
+    controller::Panel,
+    hud::Hud,
+    layout,
+    skin::*,
+    window::{Emblem, Sign, inside},
+};
 use crate::game::Game;
 
 const PITCH: f32 = 45.;
 const COLUMNS: usize = 12;
-const ROWS: usize = 11;
 
 enum Row {
     Head(String),
@@ -12,32 +17,23 @@ enum Row {
 }
 impl Hud {
     pub(super) fn dossier(&mut self, ui: &mut Ink, g: &mut Game) {
-        let base = layout::side(ui.screen, COLUMNS as f32 * PITCH + 46., 632.);
-        let r = layout::window(ui, &mut g.options, Panel::Dossier, base);
-        ui.panel(r);
-        if self.close_button(ui, g, r) {
+        let base = layout::side(ui.screen, COLUMNS as f32 * PITCH + 50., 610.);
+        let title = g.dossier.as_ref().map_or("", |d| d.name.as_str()).to_owned();
+        let sign = Emblem::Sign(Sign::Bag);
+        let Some(r) = self.shell(ui, g, Panel::Dossier, base, &title, sign) else {
             return;
-        }
+        };
         let Some(d) = &g.dossier else { return };
         let rules = ui.rules;
+        let room = inside(r);
         let class = &rules.classes[d.c.min(rules.classes.len() - 1)];
-        ui.title(r.min + v(26., 30.), LEFT, &d.name, 23., GOLD);
         let state = if d.online { "online" } else { "offline" };
-        ui.label(
-            r.min + v(26., 53.),
-            LEFT,
-            format!(
-                "Level {} {}  ·  Account {}  ·  {state}",
-                d.level, class.name, d.account
-            ),
-            15.,
-            hex(&class.color),
+        let line = format!(
+            "Level {} {}  ·  Account {}  ·  {state}",
+            d.level, class.name, d.account
         );
-        let coin = pt(r.right() - 78., r.top() + 32.);
-        ui.p()
-            .circle(coin, 6.4, rgb(0xb96a36), (1.4, rgb(0x4a230e)));
-        ui.title(coin - v(13., 0.), RIGHT, d.coins.to_string(), 17., WHITE);
-        ui.rule(r.left() + 14., r.top() + 70., r.width() - 28.);
+        ui.label(room.min + v(2., 4.), LEFT, line, 14., hex(&class.color));
+        ui.coins(pt(room.right() - 2., room.top() + 4.), d.coins, 15., WHITE);
         let worn: Vec<_> = rules
             .slots
             .iter()
@@ -78,58 +74,35 @@ impl Hud {
             rows.push(Row::Head(name));
             rows.extend(goods.chunks(COLUMNS).map(|c| Row::Goods(c.to_vec())));
         }
-        if ui.under(r) {
-            let wheel = ui.ui.input(|i| i.raw_scroll_delta.y);
-            if wheel < 0. {
-                self.offset += 1
-            } else if wheel > 0. {
-                self.offset = self.offset.saturating_sub(1)
-            }
-        }
-        self.offset = self.offset.min(rows.len().saturating_sub(ROWS));
-        for (i, row) in rows.iter().skip(self.offset).take(ROWS).enumerate() {
-            let y = r.top() + 84. + i as f32 * PITCH;
+        let list = Rect::from_min_max(room.min + v(0., 22.), room.max);
+        let shown = (list.height() / PITCH) as usize;
+        let track = box_at(list.right() - 7., list.top(), 6., list.height());
+        ui.scroll(list, track, "dossier", &mut self.offset, shown, rows.len());
+        for (i, row) in rows.iter().skip(self.offset).take(shown).enumerate() {
+            let y = list.top() + i as f32 * PITCH;
             match row {
                 Row::Head(name) => {
-                    ui.title(pt(r.left() + 25., y + 27.), LEFT, name, 16., PALE);
-                    ui.line(
-                        pt(r.left() + 24., y + 41.),
-                        pt(r.right() - 24., y + 41.),
-                        1.,
-                        alpha(BRASS, 120),
-                    );
+                    let wide = list.width() - 16.;
+                    ui.section(pt(list.left() + 2., y + 28.), wide, name);
                 }
                 Row::Goods(goods) => {
                     for (j, (id, n)) in goods.iter().enumerate() {
-                        let slot = box_at(
-                            r.left() + 24. + j as f32 * PITCH,
-                            y + 1.,
-                            PITCH - 4.,
-                            PITCH - 4.,
-                        );
-                        ui.gradient(slot, rgb(0x080c14), rgb(0x141a25), false);
-                        ui.border(slot, 1., rgb(0x4d3d30));
+                        let x = list.left() + j as f32 * PITCH;
+                        let slot = box_at(x, y + 1., PITCH - 4., PITCH - 4.);
                         let Some(item) = rules.items.get(id) else {
+                            ui.socket(slot);
                             continue;
                         };
-                        ui.item_for(item, slot.shrink(1.5), d.c);
+                        ui.socket(slot);
+                        ui.item_for(item, slot.shrink(2.), d.c);
                         if *n > 1 {
-                            let at = slot.max - v(4., 9.);
-                            ui.title(at, RIGHT, n.to_string(), 14., WHITE);
+                            let at = slot.max - v(4.5, 9.);
+                            ui.edged(at, RIGHT, n.to_string(), serif(13.), WHITE);
                         }
                         self.item_tip(ui, slot, item)
                     }
                 }
             }
-        }
-        if rows.len() > ROWS {
-            ui.label(
-                r.center_bottom() - v(0., 19.),
-                CENTER,
-                "Scroll for more",
-                14.,
-                MUTED,
-            );
         }
     }
 }

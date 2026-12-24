@@ -15,5 +15,6 @@ struct Vertex {
  return v;
 }
 @fragment fn paint(v:Vertex)->@location(0) vec4f {
- return textureSample(panel,brush,v.uv)*v.color;
+ // A little sharper than the plain halves, or paint turns to fog.
+ return textureSampleBias(panel,brush,v.uv,-.55)*v.color;
 }

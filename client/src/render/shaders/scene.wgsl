@@ -1,15 +1,20 @@
 // Every solid thing in the world. The number a mesh carries per triangle
-// chooses its material, 0 to 19 are painted tiles.
+// chooses its material, 0 to 15 are painted surfaces, 16 to 35 plants.
 @vertex fn world_vs(v:Vertex)->Fragment{return animated(v,v.index);}
 
 fn paint(uv:vec2f,layer:i32)->vec4f{
     return textureSample(atlas,paint_sampler,uv,layer);
 }
-// Slopes recovered from the brushwork. Mirrored repeats reverse them.
+// Numbers from 16 are leaves and plants, cut out of their own sheets.
+fn brushed(uv:vec2f,layer:i32)->vec4f{
+    let x=dpdx(uv);let y=dpdy(uv);
+    if(layer>=16){return textureSampleGrad(sprays,spray_sampler,uv,layer-16,x,y);}
+    return textureSampleGrad(atlas,paint_sampler,uv,layer,x,y);
+}
+// Slopes recovered from the brushwork.
 fn relief(uv:vec2f,layer:i32)->vec4f{
-    var r=textureSample(relief_atlas,paint_sampler,uv,layer);
-    let turn=1.-2.*vec2f(vec2i(floor(uv))&vec2i(1));
-    return vec4f((r.xy*2.-1.)*turn,r.z,r.w);
+    let r=textureSample(relief_atlas,paint_sampler,uv,layer);
+    return vec4f(r.xy*2.-1.,r.z,r.w);
 }
 fn tangent(n:vec3f,pos:vec3f,uv:vec2f,slope:vec2f)->vec3f{
     let px=dpdx(pos);let py=dpdy(pos);
@@ -25,120 +30,206 @@ fn matte(albedo:vec3f,n:vec3f,rough:f32)->Surface{
 }
 
 struct Ground { color: vec3f, slope: vec3f, rough: f32, sparkle: f32, hollow: f32 }
+// How the ground is painted. Two copies of a picture share every spot, each
+// with its corner at a random place, and the brushwork itself decides which
+// of them lies on top. Nothing repeats, however far the eye can see.
+struct Lay { a:vec2f, b:vec2f, k:f32 }
+fn lay(p:vec2f)->Lay{
+    let l=field(p*.0131+.19).z*7.+field(p*.041+.63).x*1.6;
+    let i=floor(l);
+    return Lay(sin(vec2f(3.1,7.3)*i)*7.7,sin(vec2f(3.1,7.3)*(i+1.))*7.7,l-i);
+}
+// Paint, slope, height and crevice of one material.
+struct Coat { c:vec3f, s:vec2f, h:f32, w:f32 }
+struct Spot { at:vec2f, x:vec2f, y:vec2f, lay:Lay, fine:bool }
+fn coat(q:Spot,scale:f32,layer:i32,sharp:f32)->Coat{
+    let uv=q.at*scale;let ux=q.x*scale;let uy=q.y*scale;
+    let a=textureSampleGrad(atlas,paint_sampler,uv+q.lay.a,layer,ux,uy).rgb;
+    let b=textureSampleGrad(atlas,paint_sampler,uv+q.lay.b,layer,ux,uy).rgb;
+    let k=smoothstep(.5-sharp,.5+sharp,q.lay.k+(luma(b)-luma(a))*.9*(1.-abs(2.*q.lay.k-1.)));
+    var r=vec4f(.5,.5,.5,1.);
+    if(q.fine){
+        r=mix(textureSampleGrad(relief_atlas,paint_sampler,uv+q.lay.a,layer,ux,uy),
+              textureSampleGrad(relief_atlas,paint_sampler,uv+q.lay.b,layer,ux,uy),k);
+    }
+    return Coat(mix(a,b,k),r.xy*2.-1.,r.z,r.w);
+}
+fn over(a:Coat,b:Coat,k:f32)->Coat{
+    return Coat(mix(a.c,b.c,k),mix(a.s,b.s,k),mix(a.h,b.h,k),mix(a.w,b.w,k));
+}
+// One material creeps over another through its low places first.
+fn creep(k:f32,low:f32,high:f32)->f32{
+    return smoothstep(.22,.78,k+(high-low)*1.1*(1.-abs(2.*k-1.)));
+}
 fn land(f:Fragment,n:vec3f)->Ground{
     let pos=f.pos;
-    let fine=scene.detail.x>.5;
-    // Two scales of the same brushwork and a slow drift between them hide
-    // the repeat of the tile across an open field.
+    let d=distance(scene.eye.xyz,pos);
+    let fine=scene.detail.x>.5 && d<120.;
     let macro_=field(pos.xz*.0061);
     let patches=field(pos.zx*.023+.37);
     let noise=unevenness(pos.xz);
-    let near=paint(pos.xz*.19,0).rgb;
-    let turned=paint(vec2f(pos.x*.061+pos.z*.043,pos.z*.061-pos.x*.043),0).rgb;
-    let meadow=mix(near,turned,smoothstep(.35,.68,patches.x)*.62);
-    let moss=paint(pos.xz*.127,3).rgb;
+    let dx=dpdx(pos);let dy=dpdy(pos);
+    let spot=Spot(pos.xz,dx.xz,dy.xz,lay(pos.xz),fine);
     let biome=vec4f(f.uv,f.district);
     let ash=ashen(biome);
-    let dirt=cinder(mix(paint(pos.xz*.22,1).rgb,paint(pos.zx*.083,1).rgb,.34),ash);
-    let pave=cinder(paint(pos.xz*.28,2).rgb,ash);
-    var grass=meadow_tone(meadow,moss,dirt,pos.xz,patches,biome);
-
-    var r_grass=vec4f(0.,0.,.5,1.);var r_dirt=r_grass;var r_pave=r_grass;
-    var r_top=r_grass;var r_xy=r_grass;var r_zy=r_grass;
-    let steep=1.-smoothstep(.48,.86,n.y+(noise-.5)*.11);
-    let shear=vec2f(.099*sin(pos.y*.64+pos.x*.177+pos.z*.113),
-                    .086*cos(pos.x*.4-pos.z*.385+pos.y*.142));
-    // Look along the axis a slope faces most. Nothing stretches that way.
-    let top_uv=pos.xz*.14+shear*.52;
-    let xy=pos.xy*vec2f(.142,-.147)+shear;
-    let zy=pos.zy*vec2f(.137,-.143)+shear.yx;
-    var axis=max(abs(n)-.22,vec3f(0.));
-    axis*=axis*axis;
-    axis/=axis.x+axis.y+axis.z;
-    if(fine){
-        r_grass=relief(pos.xz*.19,0);
-        r_dirt=relief(pos.xz*.22,1);
-        r_pave=relief(pos.xz*.28,2);
-        r_top=relief(top_uv,10);
-        r_xy=relief(xy,10);
-        r_zy=relief(zy,10);
-    }
-    let rock=paint(top_uv,10).rgb*axis.y+paint(xy,10).rgb*axis.z+paint(zy,10).rgb*axis.x;
-    // The same strata again, five times larger, for the shape of a hillside.
-    let broad=paint(top_uv*.21+.3,10).rgb*axis.y+paint(xy*.21,10).rgb*axis.z+paint(zy*.21,10).rgb*axis.x;
-    let r_rock=r_top*axis.y+r_xy*axis.z+r_zy*axis.x;
-    let stratum=sin(pos.y*1.77+pos.x*.19+pos.z*.14+noise*.88);
-    let face=mix(rock,rock*(.35+broad*1.45),.72)*vec3f(.78,.72,.84)*(1.+steep*(stratum*.06+noise*.12));
     let frost=max(biome.x,0.);
     let silk=max(-biome.x,0.);
-    let grove=meadow_tone(meadow,moss,dirt,pos.xz,patches,vec4f(0.,1.,0.,0.));
-    let crag=clamp(max(f.col.z,steep)+(r_rock.z-.5)*.35*f.col.z,0.,1.);
-    var cliff=mix(face,face*vec3f(1.21,.97,1.06),max(biome.z,0.));
-    cliff=mix(cliff,face*vec3f(.69,1.06,1.09),max(biome.y,0.));
-    grass=mix(grass,cliff,crag);
-
-    // Wind-blown ripples run across the dunes.
-    let bend=pos.x*1.18+pos.z*2.41+4.*sin(pos.x*.107+pos.z*.483)+noise*3.1;
-    let ripple=sin(bend*2.2+macro_.x*9.);
-    // Hand-high combing and loose grain, only where the eye can follow it.
-    let close=silk*(1.-smoothstep(9.,38.,distance(scene.eye.xyz,pos)));
-    let wave=field(pos.xz*.031+.13);
-    let comb=(pos.x*.83+pos.z*2.02)*5.6+17.*wave.x+5.*wave.z;
-    let ridge=pow(.5+.5*sin(comb),1.7);
-    let grain=field(pos.xz*2.3).x*.6+field(pos.zx*5.9+.4).x*.4;
-    let sand=mix(dirt,vec3f(.78,.61,.36),.68)*vec3f(1.,.97,.84)+vec3f(.03*ripple+.06*noise)
-        +vec3f(.95,.9,.8)*close*((ridge-.42)*.075+(grain-.5)*.16);
-    let sandstone=mix(vec3f(.99,.48,.34),vec3f(1.32,.93,.49),smoothstep(-.6,.79,stratum*.61+sin(pos.y*.52)))*rock;
+    // Below zero the channel of the pavement tells how deep the leaves lie.
+    let paving=clamp(f.col.y,0.,1.);
+    let litter=clamp(-f.col.y,0.,1.);
+    let steep=1.-smoothstep(.48,.86,n.y+(noise-.5)*.11);
     let oasis=1.-smoothstep(.19,.85,pos.y+noise*.269);
-    grass=mix(grass,mix(mix(sand,grove,oasis),sandstone,steep),silk);
+    let bank=(1.-smoothstep(-.49,.045,pos.y))*(1.-paving);
 
-    // Snow keeps its own soft drifts. Only a hint of the stone shows.
-    let drift=field(pos.xz*.017+.2).x;
-    let snow=vec3f(.665,.725,.80)+vec3f(.13)*(drift-.5)+(rock-vec3f(.45))*vec3f(.10,.09,.07);
-    let elevation=pos.y+noise*5.7+rock.r*3.1;
+    // Grass and moss, and from afar the same grass four times as large.
+    var green=coat(spot,.24,0,.3);
+    let moss=coat(spot,.17,3,.3);
+    let turned=textureSampleGrad(atlas,paint_sampler,vec2f(pos.x*.061+pos.z*.043,pos.z*.061-pos.x*.043),0,
+        vec2f(dx.x*.061+dx.z*.043,dx.z*.061-dx.x*.043),vec2f(dy.x*.061+dy.z*.043,dy.z*.061-dy.x*.043)).rgb;
+    let earth_=coat(spot,.2,1,.25);
+    let dirt=cinder(earth_.c,ash);
+    green=over(green,moss,creep(clamp(noise*.5+patches.z*.55-.08,0.,1.),green.h,moss.h));
+    let sward=mix(green.c,turned,smoothstep(18.,70.,d)*.5);
+    green.c=meadow_tone(sward,sward,dirt,pos.xz,patches,biome);
+    let wild=wilds(biome);
+    if(wild.y>.02){
+        let own=coat(spot,.21,i32(wild.x),.3);
+        let much=wild.y*swathe(pos.xz);
+        green=over(green,own,creep(much,green.h,own.h));
+    }
+    // Under every crown lie its leaves of many years.
+    if(litter>.01){
+        var fallen=coat(spot,.26,16,.3);
+        fallen.c=cinder(fallen.c,ash);
+        green=over(green,fallen,creep(litter*(.75+.5*patches.y)*(1.-silk),green.h,fallen.h));
+    }
+
+    var g:Ground;
+    if(silk>.004){
+        var sand=coat(spot,.17,21,.34);
+        let bend=pos.x*1.18+pos.z*2.41+4.*sin(pos.x*.107+pos.z*.483)+noise*3.1;
+        sand.c=mix(sand.c,vec3f(luma(sand.c)),.12)*vec3f(1.,.99,.95)*(.97+.06*sin(bend*2.2+macro_.x*9.));
+        let grove=meadow_tone(sward,sward,dirt,pos.xz,patches,vec4f(0.,1.,0.,0.));
+        green=over(sand,Coat(mix(green.c,grove,.8),green.s,green.h,green.w),mix(1.,creep(oasis,sand.h,green.h),silk));
+    }
+
+    // The bones of the land. Look along the axis a slope faces most, so
+    // nothing stretches that way.
+    let shear=vec2f(.099*sin(pos.y*.64+pos.x*.177+pos.z*.113),
+                    .086*cos(pos.x*.4-pos.z*.385+pos.y*.142));
+    let stratum=sin(pos.y*1.77+pos.x*.19+pos.z*.14+noise*.88);
+    let elevation=pos.y+noise*5.7+patches.y*3.1;
     let peak=smoothstep(67.,83.,elevation)*(1.-silk);
-    let white=max(frost,peak)*smoothstep(.39,.8,n.y+noise*.09-(r_rock.z-.5)*.3);
-    grass=mix(grass,snow,white);
-    let bank=(1.-smoothstep(-.49,.045,pos.y))*(1.-f.col.y);
-    grass=mix(grass,dirt*vec3f(1.16,1.13,1.18),.96*bank);
+    var crag=max(f.col.z,steep);
+    var upright_=vec3f(0.);
+    var stony=.5;
+    if(crag>.004){
+        let stone=select(10,22,silk+(noise-.5)*.3>.5);
+        let sk=select(vec3f(.12,.118,.115),vec3f(.082,.08,.078),stone==22);
+        let top_uv=pos.xz*sk.x+shear*.52;
+        let xy=pos.xy*vec2f(sk.y,-sk.y)+shear;
+        let zy=pos.zy*vec2f(sk.z,-sk.z)+shear.yx;
+        let tx=dx.xz*sk.x;let ty=dy.xz*sk.x;
+        let fx=dx.xy*vec2f(sk.y,-sk.y);let fy=dy.xy*vec2f(sk.y,-sk.y);
+        let zx=dx.zy*vec2f(sk.z,-sk.z);let zy_=dy.zy*vec2f(sk.z,-sk.z);
+        var axis=max(abs(n)-.22,vec3f(0.));
+        axis*=axis*axis;
+        axis/=axis.x+axis.y+axis.z;
+        let rock=textureSampleGrad(atlas,paint_sampler,top_uv,stone,tx,ty).rgb*axis.y
+            +textureSampleGrad(atlas,paint_sampler,xy,stone,fx,fy).rgb*axis.z
+            +textureSampleGrad(atlas,paint_sampler,zy,stone,zx,zy_).rgb*axis.x;
+        // The same strata again, five times larger, for the shape of a hillside.
+        let broad=textureSampleGrad(atlas,paint_sampler,top_uv*.21+.3,stone,tx*.21,ty*.21).rgb*axis.y
+            +textureSampleGrad(atlas,paint_sampler,xy*.21,stone,fx*.21,fy*.21).rgb*axis.z
+            +textureSampleGrad(atlas,paint_sampler,zy*.21,stone,zx*.21,zy_*.21).rgb*axis.x;
+        var r_top=vec4f(.5,.5,.5,1.);var r_xy=r_top;var r_zy=r_top;
+        if(fine){
+            r_top=textureSampleGrad(relief_atlas,paint_sampler,top_uv,stone,tx,ty);
+            r_xy=textureSampleGrad(relief_atlas,paint_sampler,xy,stone,fx,fy);
+            r_zy=textureSampleGrad(relief_atlas,paint_sampler,zy,stone,zx,zy_);
+        }
+        let a=r_top.xy*2.-1.;let b=r_xy.xy*2.-1.;let c_=r_zy.xy*2.-1.;
+        // The sheets on a cliff run upwards while the picture runs down.
+        upright_=vec3f(a.x,0.,a.y)*axis.y+vec3f(b.x,-b.y,0.)*axis.z+vec3f(0.,-c_.y,c_.x)*axis.x;
+        stony=r_top.z*axis.y+r_xy.z*axis.z+r_zy.z*axis.x;
+        let crease=r_top.w*axis.y+r_xy.w*axis.z+r_zy.w*axis.x;
+        var face=mix(rock,rock*(.4+luma(broad)*1.35),.6)*(1.+steep*(stratum*.05+noise*.1));
+        face*=mix(vec3f(1.),vec3f(1.16,.97,1.05),max(biome.z,0.));
+        face*=mix(vec3f(1.),vec3f(.78,1.03,1.05),max(biome.y,0.));
+        face*=mix(vec3f(1.),vec3f(1.06,.92,.84),max(biome.w,0.));
+        crag=creep(clamp(crag,0.,1.),green.h,stony);
+        // Grass keeps a hold on every ledge.
+        crag*=1.-.55*smoothstep(.62,.9,n.y)*smoothstep(.45,.62,patches.y)*(1.-silk);
+        green=over(green,Coat(face,vec2f(0.),stony,crease),crag);
+    }else{crag=0.;}
 
-    // Grass creeps into the joints first and leaves the crowns of stones.
-    let road=mix(dirt*vec3f(.9,.89,.94),dirt*vec3f(.89,.68,.44),silk);
-    let court=mix(pave,pave*vec3f(1.14,.955,.826),silk);
-    let track=mix(road,court,f.col.y);
-    let crown=mix(r_dirt.z,r_pave.z,f.col.y)-r_grass.z*.6;
-    let mask=clamp(f.col.x+(noise-.5)*.3+(patches.x-.5)*.34+(crown-.2)*.42*(1.-abs(2.*f.col.x-1.)),0.,1.);
-    let lane=smoothstep(.18,.82,mask)*(1.-steep*.79);
-    var c=mix(grass,mix(track,snow,frost*.37),lane);
+    let rime=max(frost,peak);
+    var white=0.;
+    if(rime>.004){
+        var snow=coat(spot,.105,19,.36);
+        let far=textureSampleGrad(atlas,paint_sampler,pos.zx*.027+.31,19,dx.zx*.027,dy.zx*.027).rgb;
+        snow.c=mix(snow.c,far,.38)*vec3f(.835,.845,.855);
+        white=rime*smoothstep(.39,.8,n.y+noise*.09-(stony-.5)*.3)*(1.-.7*litter*smoothstep(.35,.6,patches.y+green.h*.2));
+        green=over(green,snow,white);
+        if(frost>.01 && bank>.01){
+            var ice=coat(spot,.13,24,.3);
+            ice.c*=.86;
+            green=over(green,ice,creep(frost*bank,green.h,ice.h));
+        }
+    }
+    green=over(green,Coat(dirt*vec3f(.93,.94,.98),earth_.s,earth_.h,earth_.w),.96*bank*(1.-frost));
+
+    // Roads. Grass creeps into the joints first and leaves the crowns of
+    // stones, and what the wheels throw aside gathers along both edges.
+    var lane=0.;
+    if(f.col.x>.02){
+        var way=Coat(dirt,earth_.s,earth_.h,earth_.w);
+        let fen=max(biome.w,0.);
+        way.c*=mix(vec3f(1.),vec3f(.74,.70,.72),fen);
+        way.c=mix(way.c,way.c*vec3f(1.18,1.0,.78)+vec3f(.10,.05,.0),silk);
+        if(frost>.01){
+            var pressed=coat(spot,.19,20,.3);
+            pressed.c*=.9;
+            way=over(way,pressed,creep(frost*.93,way.h,pressed.h));
+        }
+        let edge=1.-abs(2.*clamp(f.col.x,0.,1.)-1.);
+        let strewn=(edge*.62+smoothstep(.5,.68,patches.z)*.55)*(1.-paving)*(1.-frost*.8)*(1.-silk*.6);
+        if(strewn>.02){
+            var chips=coat(spot,.27,23,.2);
+            chips.c=cinder(chips.c,ash);
+            way=over(way,chips,creep(clamp(strewn,0.,1.),way.h,chips.h));
+        }
+        if(paving>.004){
+            var court=coat(spot,.235,2,.09);
+            court.c=cinder(court.c,ash)*mix(vec3f(1.),vec3f(1.14,.955,.826),silk);
+            way=over(way,court,creep(paving,way.h,court.h));
+        }
+        let mask=clamp(f.col.x+(noise-.5)*.3+(patches.x-.5)*.34+(way.h-green.h*.6-.2)*.42*edge,0.,1.);
+        let crisp=mix(.27,.14,paving);
+        lane=smoothstep(.5-crisp,.5+crisp,mask)*(1.-steep*.79);
+        way.s*=mix(.8,1.25,paving);
+        green.s*=.55;
+        // Snow drifts back over a road that nobody shovels.
+        green=over(green,way,lane*(1.-.3*frost*smoothstep(.5,.64,patches.z)));
+    }else{green.s*=.55;}
+    var c=green.c;
     c*=.93+.055*cos(pos.z*.57+pos.x*.23)+.05*sin(pos.x*.35-pos.z*.24);
     c*=.9+.21*macro_.x+(macro_.z-.5)*vec3f(.13,.02,-.10);
 
-    var g:Ground;
-    var slope=vec3f(0.);
-    let stone=max(crag,0.)*(1.-lane)*(1.-white*.8);
-    let flat_part=(1.-stone);
-    let turf=vec2f(r_grass.xy)*.55*(1.-lane)*(1.-white)*(1.-silk*.8);
-    let way=mix(r_dirt.xy*.75,r_pave.xy*1.25,f.col.y)*max(lane,bank*.7);
-    slope+=vec3f(turf.x+way.x,0.,turf.y+way.y)*flat_part;
-    // The sheets on a cliff run upwards while the picture runs down.
-    slope+=(vec3f(r_top.x,0.,r_top.y)*axis.y+vec3f(r_xy.x,-r_xy.y,0.)*axis.z+vec3f(0.,-r_zy.y,r_zy.x)*axis.x)*stone*1.15;
-    let dune=cos(bend*2.2+macro_.x*9.)*.17*silk*(1.-steep)*(1.-oasis)*(1.-lane);
+    let stone_=crag*(1.-lane)*(1.-white*.8);
+    var slope=vec3f(green.s.x,0.,green.s.y)*(1.-stone_)*(1.+.5*max(white,silk*(1.-oasis))*(1.-lane));
+    slope+=upright_*stone_*1.15;
+    let bend=pos.x*1.18+pos.z*2.41+4.*sin(pos.x*.107+pos.z*.483)+noise*3.1;
+    let dune=cos(bend*2.2+macro_.x*9.)*.13*silk*(1.-steep)*(1.-oasis)*(1.-lane);
     slope-=vec3f(.44,0.,.9)*dune;
-    slope-=vec3f(.38,0.,.92)*cos(comb)*.2*close*(1.-steep)*(1.-oasis)*(1.-lane)*(.35+.65*smoothstep(.35,.6,wave.y));
-    let e=.6;
-    let ds=vec2f(field((pos.xz+vec2f(e,0.))*.047).x-field((pos.xz-vec2f(e,0.))*.047).x,
-                 field((pos.xz+vec2f(0.,e))*.047).x-field((pos.xz-vec2f(0.,e))*.047).x);
-    slope-=vec3f(ds.x,0.,ds.y)*3.4*white;
     g.slope=slope;
     let soaked=1.-smoothstep(-.42,-.12,pos.y+noise*.09);
     g.color=linear(c)*(1.-.45*soaked*(1.-frost));
-    let paved=lane*f.col.y;
-    g.rough=mix(mix(.95,.74,paved),.32,soaked*.85);
+    g.rough=mix(mix(.95,.74,lane*paving),.32,soaked*.85);
     g.rough=mix(g.rough,.62,white);
+    g.rough=mix(g.rough,.24,frost*bank*(1.-lane));
     g.sparkle=white*(1.-lane)+silk*.35*(1.-steep)*(1.-oasis);
-    let crease=mix(r_grass.w,mix(r_dirt.w,r_pave.w,f.col.y),lane);
-    g.hollow=mix(crease,r_rock.w,stone);
-    g.hollow=mix(g.hollow,1.,white);
+    g.hollow=mix(green.w,1.,white*.6);
     return g;
 }
 @fragment fn ground_fs(f:Fragment)->@location(0) vec4f{
@@ -493,11 +584,12 @@ fn surface(f:Fragment,facing:vec3f)->vec4f{
     }
     var m=matte(linear(f.col),facing,.84);
     if(layer>=0){
-        let brush=paint(uv,layer);
+        let brush=brushed(uv,layer);
         var c=f.col;
         if(layer>=16){
             let bloom=layer==16 && f.col.r>f.col.g*1.8 && pos.x< -1590.;
-            c*=brush.rgb*vec3f(.96,.915,1.);
+            // Leaves of a crown shade each other. What grows below is painted whole.
+            c*=brush.rgb*select(vec3f(.96,.915,1.),vec3f(.74,.79,.74),layer>=20);
             if(bloom){
                 c=mix(vec3f(.52,.095,.15),vec3f(1.24,.827,.907),clamp(brush.g*1.1-.08,0.,1.));
                 c*=(.93+.18*cos(pos.x*3.+pos.y*3.1+pos.z*2.7))*clamp(f.col.r,.6,1.1);
@@ -598,7 +690,7 @@ struct Cut { @location(0) color: vec4f, @builtin(sample_mask) mask: u32 }
     if(f.kind>=16){
         // Sharpen the painted edge to one pixel. The four samples of that
         // pixel then resolve into an even outline at any distance.
-        let a=textureSample(atlas,paint_sampler,f.uv,f.kind).a;
+        let a=textureSample(sprays,spray_sampler,f.uv,f.kind-16).a;
         solid=clamp((a-.45)/max(fwidth(a),.0001)+.5,0.,1.);
         // A card seen from its edge is a line of smeared leaves.
         let side=normalize(cross(dpdx(pos),dpdy(pos)));

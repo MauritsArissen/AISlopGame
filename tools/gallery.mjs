@@ -63,7 +63,7 @@ const add=(name,settings={})=>{
 const kit={head:'visor',hands:'fists',feet:'wing',shirt:'tide',pants:'chausses',chest:'mail',bag:'pack',weapon:'star0'}
 const {briefing}=await import('../server/simulation/moderation.mjs')
 for(const [name,line] of Object.entries({commands:'/',goods:'/give Marin dawn',place:'/tp sa',sentence:'/ban Marin '}))add('staff-'+name,{line,staff:briefing,c:4})
-add('staff-word',{c:4,messages:[{t:'notice',kind:'announce',text:'The realm restarts in ten minutes for Everchime 0.13.1. Finish your fights and find an inn before the bell rings twice.'}]})
+add('staff-word',{c:4,messages:[{t:'notice',kind:'announce',text:'The realm restarts in ten minutes for Everchime 0.14.0. Finish your fights and find an inn before the bell rings twice.'}]})
 add('staff-bag',{c:4,staff:briefing,messages:[{t:'dossier',name:'Marin',account:'Marin_88',online:true,level:8,c:3,spec:0,coins:1432,capacity:20,
  inventory:{potion:6,bread:4,amber:7,silk:3,horn:2,fang:9,claw:5,bow:1,star3:1,letter:1},gear:{weapon:'bow',shirt:'homespun',pants:'trousers',feet:'shoes',ring:'quillband',charm:'pendant'},bank:{lance:1,frost:4,cake:2,scale:12}}]})
 add('postorder',{panel:'Talk',npc:'wax',c:3,world:false,heroState:{inventory:{fang:6,claw:3,potion:4}},setup:({send,tick},p)=>{send(p,'talk',{npc:'wax'});tick(.8)}})
@@ -625,6 +625,9 @@ for(let i=0;i<8;i++){
 }
 add('goods',{c:2,panel:'Bags',gear:{bag:'buckle'},item:'pendant',heroState:{inventory:{scale:3,amber:6,claw:4,horn:1,silk:2,buckle:1,frost:1,cake:1,quillband:1,pendant:1,stew:1,heart:1,potion:3,hide:1,jade:1,bud:1,bread:1,fish:2,ingot:1}}})
 add('questcursor',{point:[0,12],cursor:[628,397]})
+add('entering',{point:[0,-60],entering:true})
+add('invited',{point:[0,13],invited:'Liora'})
+add('fallen',{point:[0,-60],setup:({tick},p)=>{p.hp=0;p.dead=0}})
 add('shopcursor',{point:[2,6],cursor:[953,391],age:1.28})
 for(const loot of [false,true])add(loot?'lootcursor':'corpse',{cursor:loot?[1009,475]:null,c:0,world:false,point:[0,-28],age:.84,heroState:{active:{petition:[1]}},setup:({mob,send},p)=>{
  const t=mob('gander',2,-30);t.hp=1;t.angle=-.58

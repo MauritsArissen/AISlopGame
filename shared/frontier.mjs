@@ -8,7 +8,7 @@ export function frontier(item,recipes,quest){
  item('regent','Diadem of Salt',0,5,1180,{sheet:'heirlooms',slot:'head',power:14,armor:16,hp:45,level:11,note:'The lost crown of Ione, with sea glass set in its crest.'})
  item('atlas','Wayfarer’s Chart',32,2,37,{buff:'survey',note:'Reveal nearby resources on the world map for five minutes.'})
  item('caravan','Orchard Honey',5,2,23,{sheet:'heirlooms',buff:'honey',note:'Restore an extra 2 focus per second for five minutes.'})
- item('tackle','Silverline Charm',3,2,89,{sheet:'heirlooms',slot:'charm',hp:17,power:4,note:'Fish 35% faster.'})
+ item('tackle','Silverline Charm',3,2,89,{sheet:'heirlooms',slot:'charm',level:4,hp:17,power:4,note:'Fish 35% faster.'})
  Object.assign(recipes,{
   tackle:['Smithing',2,{ingot:1,fish:2,fang:2},1],
   caravan:['Cooking',2,{bud:3,lily:1},2],

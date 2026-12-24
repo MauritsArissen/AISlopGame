@@ -58,10 +58,30 @@ fn projected(half: Vec2, axis: Vec2) -> Vec2 {
     let a = axis.abs();
     vec2(a.dot(half), a.y * half.x + a.x * half.y)
 }
+/// Leaves fall where the crowns are, and pile up where crowns meet.
+fn fallen(r: &Rules) -> Vec<u8> {
+    let b = r.bounds;
+    let mut out = vec![0u8; b.count()];
+    for t in &r.trees {
+        let reach = t.s * if t.pine { 2.9 } else { 3.7 };
+        let (x0, x1) = ((t.x - reach).ceil() as i32, (t.x + reach) as i32);
+        let (z0, z1) = ((t.z - reach).ceil() as i32, (t.z + reach) as i32);
+        for z in z0.max(b.north)..=z1.min(b.south) {
+            for x in x0.max(b.west)..=x1.min(b.east) {
+                let d = vec2(x as f32 - t.x, z as f32 - t.z).length() / reach;
+                let cell = &mut out[((z - b.north) * b.stride() + x - b.west) as usize];
+                *cell = cell.saturating_add(((1. - d * d).max(0.) * 200.) as u8);
+            }
+        }
+    }
+    out
+}
 pub struct Terrain {
     pub bounds: Bounds,
     pub deep_water: f32,
     pub cells: Vec<Cell>,
+    /// How deep the leaves lie under the trees, one byte per cell.
+    litter: Vec<u8>,
     pub trails: trails::Chart,
     pub vault: vault::Vault,
     bridges: Vec<Bridge>,
@@ -104,6 +124,7 @@ impl Terrain {
             platforms: r.platforms.clone(),
             rooms: r.rooms.clone(),
             covers: roofs::Covers::new(&r.roofs),
+            litter: fallen(r),
             trails: trails::Chart::load(a, r.bounds)?,
             vault: vault::Vault::new(r.vault.clone()),
             grid,
@@ -115,11 +136,17 @@ impl Terrain {
                 .collect(),
         })
     }
-    pub fn cell(&self, x: i32, z: i32) -> Cell {
+    fn index(&self, x: i32, z: i32) -> usize {
         let b = self.bounds;
-        let idx =
-            (z.clamp(b.north, b.south) - b.north) * b.stride() + x.clamp(b.west, b.east) - b.west;
-        self.cells[idx as usize]
+        let row = z.clamp(b.north, b.south) - b.north;
+        (row * b.stride() + x.clamp(b.west, b.east) - b.west) as usize
+    }
+    pub fn cell(&self, x: i32, z: i32) -> Cell {
+        self.cells[self.index(x, z)]
+    }
+    /// Fallen leaves around a point, from bare to a full bed of them.
+    pub fn litter(&self, x: i32, z: i32) -> f32 {
+        self.litter[self.index(x, z)] as f32 / 255.
     }
     pub fn at(&self, p: Vec2) -> Cell {
         self.cell(p.x.round() as i32, p.y.round() as i32)
@@ -341,6 +368,7 @@ impl Terrain {
             trails: Default::default(),
             vault: Default::default(),
             cells: vec![bytemuck::Zeroable::zeroed(); 49 * 49],
+            litter: vec![0; 49 * 49],
             grid: HashMap::new(),
         }
     }

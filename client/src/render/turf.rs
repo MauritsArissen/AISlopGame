@@ -54,7 +54,7 @@ pub struct Turf {
 
 // Smooth value noise. Tall and short stretches follow each other every few
 // metres, so a meadow never reads as a lawn.
-fn swells(p: Vec2) -> f32 {
+pub(super) fn swells(p: Vec2) -> f32 {
     let cell = p.floor();
     let f = p - cell;
     let u = f * f * (3. - 2. * f);
@@ -145,7 +145,13 @@ fn plant(t: &Terrain, r: &Rules, tile: IVec2, out: &mut Vec<Clump>) {
                     YARD => 0.66,
                     _ => 1.,
                 };
+                // Little light reaches the ground under a crown.
+                let shade = t.litter(at.x, at.y);
+                if order < shade * 0.62 {
+                    continue;
+                }
                 let height = (0.1 + swell * swell * 0.95 + stature * 0.2)
+                    * (1. - 0.45 * shade)
                     * wild
                     * shore
                     * (1. - 0.72 * worn);

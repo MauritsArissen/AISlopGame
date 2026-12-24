@@ -1,86 +1,69 @@
-use super::{controller::Panel, hud::Hud, skin::*};
+use super::{
+    controller::Panel,
+    hud::Hud,
+    layout,
+    skin::*,
+    window::{Emblem, Sign, inside},
+};
 use crate::{game::Game, net::VERSION, options::Side};
 use serde_json::json;
 
 impl Hud {
-    pub fn social(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
-        let a = r.min;
+    pub fn social(&mut self, ui: &mut Ink, g: &mut Game) {
+        const ROW: f32 = 56.;
+        let base = layout::side(ui.screen, 640., 580.);
+        let sign = Emblem::Sign(Sign::Hands);
+        let Some(r) = self.shell(ui, g, Panel::Social, base, "Fellow travelers", sign) else {
+            return;
+        };
+        let room = inside(r);
         let me = &g.snapshot.me;
-        if !g.snapshot.party.is_empty()
-            && ui.button(
-                box_at(r.right() - 226., a.y + 17., 151., 35.),
-                "Leave party",
-                false,
-                true,
-            )
-        {
+        let party = &g.snapshot.party;
+        let count = g.snapshot.users.len();
+        let head = if party.is_empty() {
+            format!("{count} online  ·  A party of up to five shares its kills and its loot")
+        } else {
+            format!("{count} online  ·  {} in your party", party.len())
+        };
+        ui.label(room.min + v(2., 8.), LEFT, head, 14., MUTED);
+        let leave = box_at(room.right() - 118., room.top() - 7., 118., 30.);
+        if !party.is_empty() && ui.button(leave, "Leave party", false, true) {
             g.send(json!({"t":"leave"}))
         }
-        ui.label(
-            a + v(27., 91.),
-            LEFT,
-            format!(
-                "{} online     ·     Parties of up to five share nearby kills and loot",
-                g.snapshot.users.len()
-            ),
-            17.,
-            MUTED,
-        );
         let mut members = g.snapshot.users.values().collect::<Vec<_>>();
-        members.sort_by_key(|u| (!g.snapshot.party.contains(&u.id), u.id != me.id, &u.name));
-        self.pages(
-            ui,
-            box_at(a.x + 221., r.bottom() - 69., 306., 38.),
-            members.len(),
-            6,
-        );
+        members.sort_by_key(|u| (!party.contains(&u.id), u.id != me.id, &u.name));
+        let list = Rect::from_min_max(room.min + v(0., 30.), room.max - v(0., 40.));
+        let shown = ((list.height() + 5.) / ROW) as usize;
+        let track = box_at(list.right() - 8., list.top() + 2., 6., shown as f32 * ROW - 9.);
+        let all = members.len();
+        ui.scroll(list, track, "company", &mut self.offset, shown, all);
+        let wide = list.width() - if all > shown { 14. } else { 0. };
         let mut click = None;
-        for (i, peer) in members
-            .into_iter()
-            .skip(self.offset * 6)
-            .take(6)
-            .enumerate()
-        {
-            let row = box_at(a.x + 20., a.y + 116. + i as f32 * 65., r.width() - 40., 61.);
+        for (i, peer) in members.into_iter().skip(self.offset).take(shown).enumerate() {
+            let row = box_at(list.left(), list.top() + i as f32 * ROW, wide, ROW - 5.);
             let at = row.left_center();
-            let member = g.snapshot.party.contains(&peer.id);
-            let lead = g.snapshot.party.first();
+            let member = party.contains(&peer.id);
+            let lead = party.first();
             let own = peer.id == me.id;
-            let name = if lead == Some(&peer.id) {
-                format!("{}   ·  Leader", peer.name)
+            let mut name = peer.name.clone();
+            if lead == Some(&peer.id) {
+                name.push_str("  ·  Leader");
             } else if own {
-                format!("{}   ·  You", peer.name)
-            } else {
-                peer.name.clone()
-            };
-            ui.gradient(
-                row,
-                alpha(if member { AQUA } else { GOLD }, 26),
-                Color::TRANSPARENT,
-                true,
+                name.push_str("  ·  You");
+            }
+            let user = ui.sense(row, false);
+            ui.card(row, false, user.hovered());
+            ui.portrait(&peer.look(), at + v(30., 0.), 19., RIM);
+            let c = if member { AQUA } else { PALE };
+            ui.title(at + v(62., -10.), LEFT, name, 15.5, c);
+            let line = format!(
+                "Level {} {}  ·  {}  ·  {:.0} m",
+                peer.level,
+                ui.rules.classes[peer.c].name,
+                ui.rules.path(peer.c, peer.spec).role,
+                g.driver.pos.distance(peer.pos())
             );
-            ui.portrait(&peer.look(), at + v(31., 0.), 22., RIM);
-            ui.title(
-                at + v(71., -11.),
-                LEFT,
-                name,
-                17.,
-                if member { AQUA } else { PALE },
-            );
-            ui.label(
-                at + v(71., 12.),
-                LEFT,
-                format!(
-                    "{} {} · {} · {:.0} m",
-                    peer.level,
-                    ui.rules.classes[peer.c].name,
-                    ui.rules.path(peer.c, peer.spec).role,
-                    g.driver.pos.distance(peer.pos())
-                ),
-                15.,
-                MUTED,
-            );
-            let user = ui.sense(box_at(row.left(), row.top(), 328., 61.), false);
+            ui.label(at + v(62., 10.), LEFT, line, 13., MUTED);
             if user.clicked() {
                 click = Some(peer.id.clone())
             }
@@ -92,258 +75,240 @@ impl Hud {
             if own {
                 continue;
             }
-            if ui.button(
-                Rect::from_center_size(row.right_center() - v(210., 0.), v(119., 34.)),
-                "Whisper",
-                false,
-                true,
-            ) {
+            let button = |n: f32| {
+                let x = row.right() - 60. - n * 104.;
+                Rect::from_center_size(pt(x, row.center().y), v(98., 31.))
+            };
+            if ui.button(button(1.), "Whisper", false, true) {
                 let name = peer.name.clone();
                 self.open(g, Panel::None);
                 self.whisper(&name);
                 return;
             }
-            if ui.button(
-                Rect::from_center_size(row.right_center() - v(77., 0.), v(119., 34.)),
-                if member { "Remove" } else { "Invite" },
-                !member,
-                lead.is_none() || lead == Some(&me.id),
-            ) {
+            let label = if member { "Remove" } else { "Invite" };
+            let able = lead.is_none() || lead == Some(&me.id);
+            if ui.button(button(0.), label, !member, able) {
                 g.send(json!({"t":if member{"kick"}else{"invite"},"id":peer.id}));
             }
         }
         if let Some(target) = click {
             g.select(Some(target))
         }
-        ui.label(
-            r.center_bottom() - v(0., 26.),
-            CENTER,
-            "/p party    /s nearby    /world everyone    /w name message    /r reply    /invite name",
-            15.,
-            MUTED,
-        );
+        let foot = room.center_bottom();
+        let lines = [
+            "/p party     /s nearby     /world everyone     /w name message     /r answer     /invite name",
+            "Right-click somebody to see what they wear.",
+        ];
+        for (i, line) in lines.into_iter().enumerate() {
+            let y = foot.y - 20. + i as f32 * 18.;
+            ui.label(pt(foot.x, y), CENTER, line, 13., MUTED);
+        }
     }
-    pub fn settings(&mut self, ui: &mut Ink, g: &mut Game, r: Rect, quit: &mut bool) {
-        let a = r.min;
-        let mut close = false;
-        ui.title(a + v(30., 104.), LEFT, "Audio", 20., GOLD);
-        if ui.button(
-            box_at(a.x + 271., a.y + 86., 139., 34.),
-            if g.options.mute {
-                "Enable sound"
-            } else {
-                "Mute sound"
-            },
-            false,
-            true,
-        ) {
-            g.options.mute = !g.options.mute
-        }
-        for (i, label) in [
-            "Master volume",
-            "Music",
-            "Ambience",
-            "Effects",
-            "Interface",
-            "Camera speed",
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let y = a.y + 148. + i as f32 * 34.;
-            let val = if i < 5 {
-                &mut g.options.sound[i]
-            } else {
-                &mut g.options.camera_speed
-            };
-            let range = if i < 5 { 0.0..=1.0 } else { 0.25..=2. };
-            ui.label(pt(a.x + 30., y), LEFT, label, 16., WHITE);
-            ui.ui.spacing_mut().slider_width = 171.;
-            ui.ui.put(
-                center(a.x + 259., y, 171., 26.),
-                egui::Slider::new(val, range)
-                    .show_value(false)
-                    .step_by(0.01),
-            );
-            ui.label(
-                pt(a.x + 409., y),
-                RIGHT,
-                format!("{:.0}%", *val * 100.),
-                16.,
-                GOLD,
-            );
-        }
-        ui.title(a + v(30., 361.), LEFT, "Graphics", 19., GOLD);
-        for (i, label) in ["Low", "Balanced", "High", "Ultra"].into_iter().enumerate() {
-            if ui.button(
-                box_at(a.x + 30. + 96.5 * i as f32, a.y + 381., 91.5, 34.),
-                label,
-                g.options.quality == i,
-                true,
-            ) {
-                g.options.quality = i
-            }
-        }
-        if ui.button(
-            box_at(a.x + 30., a.y + 421., 186., 34.),
-            if g.options.fullscreen {
-                "Windowed"
-            } else {
-                "Full screen"
-            },
-            false,
-            true,
-        ) {
-            g.options.fullscreen = !g.options.fullscreen
-        }
-        if ui.button(
-            box_at(a.x + 225., a.y + 421., 186., 34.),
-            if g.options.show_fps {
-                "Hide frame rate"
-            } else {
-                "Show frame rate"
-            },
-            false,
-            true,
-        ) {
-            g.options.show_fps = !g.options.show_fps
-        }
-        ui.title(a + v(30., 482.), LEFT, "Action bars", 19., GOLD);
-        let o = &mut g.options;
-        let row = |y: f32| box_at(a.x + 30., a.y + y, 186., 34.);
-        let label = if o.second_bar {
-            "Hide second bar"
-        } else {
-            "Show second bar"
+    /// Everything somebody can set, one kind at a time.
+    pub fn settings(&mut self, ui: &mut Ink, g: &mut Game, quit: &mut bool) {
+        let base = layout::middle(ui.screen, 720., 520.);
+        let sign = Emblem::Sign(Sign::Cog);
+        let Some(r) = self.shell(ui, g, Panel::Menu, base, "Game menu", sign) else {
+            return;
         };
-        if ui.button(row(502.), label, false, true) {
+        let pages = ["Display", "Interface", "Sound", "Controls"];
+        if let Some(page) = ui.tabs(r, &pages, self.page) {
+            self.page = page
+        }
+        let foot = r.bottom() - 58.;
+        let room = Rect::from_min_max(inside(r).min + v(12., 6.), pt(r.right() - 30., foot - 8.));
+        match self.page {
+            0 => display(ui, g, room),
+            1 => self.arrange(ui, g, room),
+            2 => sound(ui, g, room),
+            _ => controls(ui, g, room),
+        }
+        if self.editing {
+            return;
+        }
+        ui.rule(r.left() + 18., foot - 9., r.width() - 36.);
+        let row = |i: f32, w: f32| box_at(r.left() + 24. + i, foot + 8., w, 34.);
+        if ui.button(row(0., 170.), "Back to the game", true, true) {
+            self.open(g, Panel::None);
+            return;
+        }
+        if ui.button(row(180., 116.), "Sign out", false, true) {
+            g.logout();
+            self.open(g, Panel::None);
+            return;
+        }
+        if ui.button(row(306., 116.), "Quit", false, true) {
+            *quit = true
+        }
+        let at = pt(r.right() - 28., foot + 25.);
+        ui.label(at, RIGHT, format!("Everchime {VERSION}"), 13.5, MUTED);
+    }
+    /// How large the interface is and what stands where.
+    fn arrange(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
+        let a = r.min;
+        ui.section(a + v(0., 8.), r.width(), "Size");
+        let (low, high) = (*layout::SIZES.start(), self.largest.max(65));
+        let now = g.options.ui_size.min(high);
+        let span = (high - low) as f32;
+        let shown = self.sizing.unwrap_or(now);
+        let y = a.y + 44.;
+        ui.label(pt(a.x, y), LEFT, "Size of the interface", 15., WHITE);
+        // The knob would slide away under the hand if the size followed it.
+        let track = box_at(a.x + 206., y - 13., 250., 26.);
+        let share = (shown.saturating_sub(low)) as f32 / span;
+        if let Some(to) = ui.slide(track, "size", share) {
+            let to = low + ((to * span) / 5.).round() as u32 * 5;
+            self.sizing = Some(to.min(high));
+        }
+        let mut wish = None;
+        if !ui.ui.input(|i| i.pointer.primary_down()) {
+            wish = self.sizing.take()
+        }
+        ui.title(pt(a.x + 470., y), LEFT, format!("{shown}%"), 16., GOLD);
+        if ui.button(box_at(a.x + 528., y - 14., 108., 28.), "Automatic", now == 100, true) {
+            wish = Some(100)
+        }
+        if let Some(size) = wish.filter(|size| *size != g.options.ui_size) {
+            g.options.ui_size = size;
+            g.options.save();
+        }
+        let note = "100% suits this display. Everything keeps its place at every size.";
+        ui.label(pt(a.x, y + 30.), LEFT, note, 13.5, MUTED);
+        let y = a.y + 106.;
+        ui.section(pt(a.x, y), r.width(), "Action bars");
+        let o = &mut g.options;
+        if ui.tick(pt(a.x, y + 32.), "Second bar  (Shift and a number)", o.second_bar) {
             o.second_bar = !o.second_bar
         }
-        let label = if o.lock_bars {
-            "Unlock buttons"
-        } else {
-            "Lock buttons"
-        };
-        let right = row(502.).translate(v(195., 0.));
-        if ui.button(right, label, false, true) {
+        if ui.tick(pt(a.x + 330., y + 32.), "Lock the keys in place", o.lock_bars) {
             o.lock_bars = !o.lock_bars
         }
-        ui.label(a + v(30., 560.), LEFT, "Side bar", 16., WHITE);
-        for (i, (side, label)) in [
+        ui.label(pt(a.x, y + 68.), LEFT, "Bar beside the screen", 15., WHITE);
+        let sides = [
             (Side::Used, "When used"),
             (Side::Always, "Always"),
             (Side::Never, "Never"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let at = box_at(a.x + 111. + i as f32 * 101., a.y + 544., 98., 32.);
+        ];
+        for (i, (side, label)) in sides.into_iter().enumerate() {
+            let at = box_at(a.x + 206. + i as f32 * 112., y + 54., 106., 28.);
             if ui.button(at, label, o.third_bar == side, true) {
                 o.third_bar = side
             }
         }
-        let x = a.x + 464.;
-        ui.title(pt(x, a.y + 104.), LEFT, "Controls", 20., GOLD);
-        for (i, (key, label)) in [
-            ("W  ·  S", "Run  ·  Back up"),
-            ("A  D  ·  Q  E", "Strafe  ·  Turn"),
-            ("Left drag", "Look around"),
-            ("Right drag", "Steer · Both run"),
-            ("Space · `  · V", "Jump, auto-run, walk"),
-            ("Z  ·  Wheel", "Sheathe · Zoom"),
-            ("F", "Interact, gather or loot"),
-            ("Tab  ·  Shift Tab", "Cycle enemies"),
-            ("Right-click", "Attack, invite or interact"),
-            ("1 – =", "First bar"),
-            ("Shift  1 – =", "Second bar"),
-            ("T", "Auto-attack"),
-            ("P  ·  N", "Spellbook · Talents"),
-            ("F1 – F5", "Target self or party"),
-            ("R  ·  H  ·  G", "Ride · Recall · Heroic"),
-            ("C  B  L", "Gear, bags, quests"),
-            ("I  ·  U", "Item guide · Guild orders"),
-            ("K O M", "Professions, social, map"),
-            ("Enter", "Chat   ·   /r reply"),
-            ("F10  ·  F12", "Hide UI · Save photo"),
-            ("Esc", "Close or clear target"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let y = a.y + 140. + 23. * i as f32;
-            ui.label(pt(x, y), LEFT, key, 16., GOLD);
-            ui.label(pt(x + 143., y), LEFT, label, 16., WHITE);
+        let y = a.y + 220.;
+        ui.section(pt(a.x, y), r.width(), "Around the hero");
+        if ui.tick(pt(a.x, y + 32.), "Show the way to a quest", o.show_trail) {
+            o.show_trail = !o.show_trail
         }
-        let y = a.y + 585.;
-        ui.label(pt(a.x + 30., y + 17.), LEFT, "HUD size", 16., WHITE);
-        for (i, pct) in [0, 75, 85, 100].into_iter().enumerate() {
-            let label = if pct == 0 {
-                "Auto".into()
-            } else {
-                format!("{pct}%")
-            };
-            if ui.button(
-                box_at(a.x + 141. + i as f32 * 68., y + 1., 65., 32.),
-                &label,
-                g.options.ui_percent == pct,
-                true,
-            ) {
-                g.options.ui_percent = pct
-            }
+        if ui.tick(pt(a.x + 330., y + 32.), "Fold the quests away", o.fold_quests) {
+            o.fold_quests = !o.fold_quests
         }
-        ui.label(
-            pt(x, y - 17.),
-            LEFT,
-            "Drag a window by its title to reposition it.",
-            15.,
-            PALE,
-        );
-        if ui.button(box_at(x, y, 163., 34.), "Edit frames", false, true) {
+        let note = "Every window moves by its title, and stays where you leave it.";
+        ui.label(pt(a.x, y + 66.), LEFT, note, 13.5, MUTED);
+        if ui.button(box_at(a.x, y + 84., 200., 34.), "Move the unit frames", false, true) {
             return self.begin_edit(g);
         }
-        if ui.button(
-            box_at(x + 171., y, 182., 34.),
-            "Reset positions",
-            false,
-            true,
-        ) {
-            super::layout::reset(&mut g.options);
+        if ui.button(box_at(a.x + 210., y + 84., 200., 34.), "Put everything back", false, true) {
+            layout::reset(&mut g.options);
         }
-        ui.rule(a.x + 18., r.bottom() - 97., r.width() - 36.);
-        if ui.button(
-            box_at(a.x + 29., r.bottom() - 73., 205., 43.),
-            "Resume",
-            true,
-            true,
-        ) {
-            close = true
+    }
+}
+fn display(ui: &mut Ink, g: &mut Game, r: Rect) {
+    let a = r.min;
+    let o = &mut g.options;
+    ui.section(a + v(0., 8.), r.width(), "Quality");
+    let levels = [
+        ("Low", "For a small or an old computer."),
+        ("Balanced", "Shadows and light for most computers."),
+        ("High", "Dense grass, soft shadows and full light."),
+        ("Ultra", "Everything the realm can show."),
+    ];
+    for (i, (label, note)) in levels.into_iter().enumerate() {
+        let row = box_at(a.x, a.y + 28. + i as f32 * 46., r.width(), 42.);
+        let res = ui.sense(row, false);
+        ui.card(row, o.quality == i, res.hovered());
+        let c = if o.quality == i { PALE } else { GOLD };
+        ui.title(row.left_center() + v(18., 0.), LEFT, label, 15., c);
+        ui.label(row.left_center() + v(130., 0.), LEFT, note, 14., WHITE);
+        if res.clicked() {
+            o.quality = i
         }
-        if ui.button(
-            box_at(a.x + 245., r.bottom() - 73., 160., 43.),
-            "Sign out",
-            false,
-            true,
-        ) {
-            g.logout();
-            close = true
-        }
-        if ui.button(
-            box_at(a.x + 416., r.bottom() - 73., 148., 43.),
-            "Quit game",
-            false,
-            true,
-        ) {
-            *quit = true
-        }
-        ui.label(
-            r.max - v(35., 52.),
-            RIGHT,
-            format!("Everchime   ·   {VERSION}"),
-            15.,
-            MUTED,
-        );
-        if close {
-            self.open(g, Panel::None)
-        }
+    }
+    let y = a.y + 234.;
+    ui.section(pt(a.x, y), r.width(), "Screen");
+    if ui.tick(pt(a.x, y + 32.), "Full screen  (F11)", o.fullscreen) {
+        o.fullscreen = !o.fullscreen
+    }
+    if ui.tick(pt(a.x + 330., y + 32.), "Show the frame rate", o.show_fps) {
+        o.show_fps = !o.show_fps
+    }
+}
+fn sound(ui: &mut Ink, g: &mut Game, r: Rect) {
+    let a = r.min;
+    let o = &mut g.options;
+    ui.section(a + v(0., 8.), r.width(), "Sound");
+    if ui.tick(a + v(0., 40.), "Play sound", !o.mute) {
+        o.mute = !o.mute
+    }
+    let names = [
+        "Everything",
+        "Music",
+        "The world around you",
+        "Fighting and work",
+        "Windows and buttons",
+    ];
+    for (i, name) in names.into_iter().enumerate() {
+        let y = a.y + 82. + i as f32 * 38.;
+        dial(ui, r, y, name, &mut o.sound[i], 1.);
+    }
+}
+/// A row with a slider. `span` is what its right end stands for.
+fn dial(ui: &mut Ink, r: Rect, y: f32, name: &str, value: &mut f32, span: f32) {
+    ui.label(pt(r.left(), y), LEFT, name, 15., WHITE);
+    let track = box_at(r.left() + 206., y - 13., r.width() - 280., 26.);
+    if let Some(to) = ui.slide(track, name, *value / span) {
+        *value = (to * span * 100.).round() / 100.
+    }
+    let share = format!("{:.0}%", *value * 100.);
+    ui.title(pt(r.right(), y), RIGHT, share, 15., GOLD);
+}
+fn controls(ui: &mut Ink, g: &mut Game, r: Rect) {
+    let a = r.min;
+    dial(ui, r, a.y + 10., "Speed of the camera", &mut g.options.camera_speed, 2.);
+    g.options.camera_speed = g.options.camera_speed.max(0.25);
+    ui.section(a + v(0., 46.), r.width(), "Keys");
+    let keys = [
+        ("W  S", "Run and back up"),
+        ("A  D", "Step aside"),
+        ("Q  E", "Turn"),
+        ("Space", "Jump"),
+        ("`", "Keep running"),
+        ("V", "Walk"),
+        ("Left drag", "Look around"),
+        ("Right drag", "Steer the hero"),
+        ("Wheel", "Closer or further"),
+        ("F", "Talk, gather, loot"),
+        ("Tab", "Next enemy"),
+        ("T", "Attack"),
+        ("1 to =", "First bar"),
+        ("Shift 1 to =", "Second bar"),
+        ("R", "Ride"),
+        ("H", "Return to your inn"),
+        ("Z", "Draw or put away"),
+        ("F1 to F5", "Target your party"),
+        ("C  B  L", "Hero, bag, quests"),
+        ("P  N", "Spells, talents"),
+        ("K  U  I", "Work, guild, items"),
+        ("O  M", "Friends, map"),
+        ("Enter  /", "Talk, commands"),
+        ("F10  F12", "Hide bars, photo"),
+    ];
+    let lines = keys.len().div_ceil(2);
+    let step = ((r.height() - 66.) / lines as f32).min(26.);
+    for (i, (key, label)) in keys.into_iter().enumerate() {
+        let x = a.x + if i < lines { 0. } else { r.width() * 0.5 + 6. };
+        let y = a.y + 76. + (i % lines) as f32 * step;
+        ui.title(pt(x, y), LEFT, key, 14., GOLD);
+        ui.label(pt(x + 112., y), LEFT, label, 14., WHITE);
     }
 }

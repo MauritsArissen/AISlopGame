@@ -108,7 +108,7 @@ impl Hud {
         if path.pool != Pool::Mana {
             // Whoever watches this bar all the time finds it above the keys.
             top -= POOL + 3.;
-            let r = center(x, top + POOL * 0.5 - 1., 296., POOL);
+            let r = center(x, top + POOL * 0.5 - 1., 290., POOL);
             let (a, b) = pool_tones(path.pool);
             let text = format!("{:.0}", p.energy.floor());
             super::units::meter(ui, r, p.energy, p.max_mana, a, b, &text);
@@ -134,13 +134,11 @@ impl Hud {
             }
         }
         if let Some(casting) = p.casting {
-            let r = center(x + 15., top - 51., 296., 23.);
-            let plate = box_at(r.left() - 36., r.top() - 6., r.width() + 45., 35.);
-            ui.p().rect_filled(plate, 5., alpha(SHADE, 205));
-            ui.p()
-                .rect_stroke(plate, 5., (1.2, BRASS), StrokeKind::Inside);
+            let r = center(x + 16., top - 51., 240., 20.);
+            let plate = box_at(r.left() - 35., r.top() - 6., r.width() + 43., 32.);
+            ui.slate(plate, false);
             if let Some(spell) = rules.ability(casting.0) {
-                let icon = box_at(r.left() - 32., r.top() - 2., 27., 27.);
+                let icon = box_at(r.left() - 30., r.top() - 2.5, 25., 25.);
                 ui.icon(&spell.sheet, spell.icon, icon, RIM);
             }
             cast_bar(ui, r, casting, g.realm_seconds(), rules, true);
@@ -153,7 +151,7 @@ impl Hud {
         let max = resource.max as f32;
         let picture = (resource.sheet.as_str(), resource.icon);
         if resource.style != Gauge::Pips {
-            let r = center(at.x + 13., at.y, 262., 17.);
+            let r = center(at.x + 13., at.y, 236., 15.);
             let bed = Rect::from_min_max(r.min - v(33., 5.), r.max + v(7., 5.));
             ui.p().rect_filled(bed, 5., alpha(SHADE, 196));
             let heat = (amount / max).min(1.);

@@ -1,6 +1,13 @@
 //! Orders connect the field guide, workshop, buyer and companion collection.
 //! The client suggests a route. The realm owns progress and rewards.
-use super::{controller::Panel, hud::Hud, skin::*};
+use super::{
+    book::caption_of,
+    controller::Panel,
+    hud::Hud,
+    layout,
+    skin::*,
+    window::{Emblem, FADED, INK, RED_INK, Sign, inside},
+};
 use crate::{
     actors::Look,
     content::{Guild, Rules},
@@ -21,51 +28,22 @@ fn seals(p: &Hero, r: &Rules) -> usize {
 }
 
 impl Hud {
-    pub fn guild(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
+    pub fn guild(&mut self, ui: &mut Ink, g: &mut Game) {
         let rules = ui.rules;
+        let base = layout::side(ui.screen, 860., 600.);
+        let sign = Emblem::Sign(Sign::Seal);
+        let title = if self.page == 1 { "Collection" } else { "Guild orders" };
+        let Some(r) = self.shell(ui, g, Panel::Guild, base, title, sign) else {
+            return;
+        };
+        if self.trade_tabs(ui, g, r, self.page + 1) {
+            return;
+        }
         let p = &g.snapshot.me;
-        let a = r.min;
         let count = seals(p, rules);
-        ui.label(
-            a + v(226., 34.),
-            LEFT,
-            format!("{count} / {} seals", rules.guilds.len()),
-            17.,
-            if count == rules.guilds.len() {
-                GREEN
-            } else {
-                PALE
-            },
-        );
-        if ui.button(
-            box_at(a.x + 398., a.y + 16., 147., 36.),
-            "Professions",
-            false,
-            true,
-        ) {
-            let skill = rules
-                .guilds
-                .iter()
-                .find(|o| o.product == self.info)
-                .map(|o| o.trade.clone())
-                .unwrap_or_default();
-            self.open(g, Panel::Trades);
-            self.info = skill;
-            return;
-        }
-        for (page, name) in ["Orders", "Collection"].into_iter().enumerate() {
-            if ui.button(
-                box_at(a.x + 553. + 133. * page as f32, a.y + 16., 126., 36.),
-                name,
-                self.page == page,
-                true,
-            ) {
-                self.page = page;
-            }
-        }
+        let room = inside(r);
         if self.page == 1 {
-            self.collection(ui, g, r, count);
-            return;
+            return self.collection(ui, g, room, count);
         }
         if !rules.guilds.iter().any(|o| o.product == self.info) {
             // Suggest a ready order first, then a short trip for a beginner.
@@ -78,61 +56,41 @@ impl Hud {
                 self.info = o.product.clone();
             }
         }
+        let list = Rect::from_min_max(room.min, pt(room.left() + 206., room.bottom()));
+        let head = format!("{count} of {} seals", rules.guilds.len());
+        ui.section(list.min + v(2., 7.), list.width() - 2., &head);
+        let pitch = ((list.height() - 21.) / rules.guilds.len() as f32).min(43.);
         for (i, o) in rules.guilds.iter().enumerate() {
-            let row = box_at(a.x + 20., a.y + 78. + 43.6 * i as f32, 236., 41.);
+            let y = list.top() + 21. + i as f32 * pitch;
+            let row = box_at(list.left(), y, list.width(), pitch - 4.);
             let hit = ui.sense(row, false);
             if hit.clicked() {
                 self.info = o.product.clone();
             }
-            let selected = self.info == o.product;
+            let on = self.info == o.product;
             let done = completed(p, o) > 0;
             let ready = p.count(&o.product) > 0;
-            if selected || hit.hovered() {
-                ui.gradient(
-                    row,
-                    alpha(RIM, if selected { 112 } else { 49 }),
-                    Color::TRANSPARENT,
-                    true,
-                );
-            }
-            ui.item(
-                &rules.items[&o.product],
-                Rect::from_center_size(row.left_center() + v(23., 0.), v(35., 35.)),
-            );
-            ui.title(
-                row.left_center() + v(53., 0.),
-                LEFT,
-                &o.trade,
-                16.,
-                if selected { GOLD } else { PALE },
-            );
-            let mark = row.right_center() - v(15., 0.);
+            ui.card(row, on, hit.hovered());
+            let side = row.height() - 7.;
+            let icon = box_at(row.left() + 6., row.top() + 3.5, side, side);
+            ui.item(&rules.items[&o.product], icon);
+            let c = if on { GOLD } else { PALE };
+            ui.title(pt(icon.right() + 9., row.center().y), LEFT, &o.trade, 14.5, c);
+            let mark = row.right_center() - v(17., 0.);
             if ready {
-                ui.title(mark, CENTER, "!", 21., GOLD);
+                ui.mark("?", mark, 24.);
             } else {
-                ui.gem(mark, 5., if done { GREEN } else { rgb(0x4c433c) });
+                ui.gem(mark, 4.6, if done { GREEN } else { rgb(0x4a5060) });
             }
-            if hit.hovered() {
-                ui.hint(
-                    row,
-                    &rules.items[&o.product].name,
-                    if ready {
-                        "Ready for delivery"
-                    } else if done {
-                        "Seal earned · Repeat for copper"
-                    } else {
-                        "First delivery unlocks a companion"
-                    },
-                    GOLD,
-                );
-            }
+            let text = if ready {
+                "Ready for delivery"
+            } else if done {
+                "Seal earned · Repeat for copper"
+            } else {
+                "First delivery unlocks a companion"
+            };
+            ui.hint(row, &rules.items[&o.product].name, text, GOLD);
         }
-        ui.line(
-            a + v(264., 79.),
-            a + v(264., r.height() - 23.),
-            1.,
-            alpha(RIM, 95),
-        );
         let Some(o) = rules.guilds.iter().find(|o| o.product == self.info) else {
             return;
         };
@@ -143,99 +101,80 @@ impl Hud {
             .find(|s| s.kind == n.town)
             .map_or("", |s| s.name.as_str());
         let d = n.pos().distance(g.driver.pos);
-        let x = a.x + 286.;
-        let right = r.right() - 26.;
-        let w = right - x;
-        let at = |y| pt(x, a.y + y);
+        let room = Rect::from_min_max(pt(list.right() + 16., room.top()), room.max);
         let title = &rules.items[&o.product];
         let earned = completed(p, o);
         let ready = p.count(&o.product) > 0;
-        ui.portrait(&Look::npc(n), at(120.) + v(39., 0.), 38., GOLD);
-        ui.title(at(102.) + v(92., 0.), LEFT, &title.name, 22., GOLD);
-        ui.label(
-            at(136.) + v(92., 0.),
-            LEFT,
-            format!("{}   ·   {town}", n.name),
-            16.,
-            PALE,
-        );
-        if ui.button(
-            box_at(right - 148., a.y + 98., 148., 39.),
-            &format!("Buyer   ·   {d:.0} m"),
-            false,
-            true,
-        ) {
-            self.point_to(g, n.pos());
-            return;
-        }
-        ui.wrap(at(168.), w, &n.say, body(16.), PALE);
-        ui.rule(x, a.y + 234., w);
+        // Who asks for it, in their own words.
+        let words = ui.tall(room.width() - 110., &n.say, script(16.));
+        let slip = box_at(room.left(), room.top() - 2., room.width(), (words + 58.).max(92.));
+        ui.paper(slip);
+        ui.portrait(&Look::npc(n), slip.left_center() + v(46., 0.), 31., GOLD);
+        let left = slip.left() + 92.;
+        ui.write(pt(left, slip.top() + 21.), LEFT, &title.name, serif(18.), RED_INK);
+        let from = format!("{}, {town}", n.name);
+        let side = pt(slip.right() - 18., slip.top() + 22.);
+        ui.write(side, RIGHT, from, script(15.), FADED);
+        let at = pt(left, slip.top() + 38.);
+        ui.pen(at, slip.right() - 18. - left, &n.say, script(16.), INK);
+        // Three steps, one after the other.
+        let foot = 92.;
+        let top = slip.bottom() + 18.;
+        ui.section(pt(room.left() + 2., top), room.width() - 2., "How to fill the order");
+        let first = top + 15.;
+        let pitch = ((room.bottom() - foot - first) / 3.).min(70.);
         let has_tool = p.tools.get(&o.trade) == Some(&o.tool);
         let marks = p.work_marks.get(&o.trade).copied().unwrap_or_default();
         let rank = p.skills.get(&o.trade).copied().unwrap_or(1);
         for (i, id) in [&o.tool, &o.find, &o.product].into_iter().enumerate() {
-            let top = a.y + 247. + 74. * i as f32;
-            let row = box_at(x, top, w, 68.);
+            let row = box_at(room.left(), first + pitch * i as f32, room.width(), pitch - 6.);
+            let item = &rules.items[id];
             let success = match i {
                 0 => has_tool,
                 1 => p.count(id) > 0,
                 _ => ready,
             };
-            ui.gradient(
-                row,
-                alpha(
-                    if success {
-                        rgb(0x24574c)
-                    } else {
-                        rgb(0x334156)
-                    },
-                    132,
-                ),
-                alpha(SHADE, 54),
-                true,
-            );
-            let icon = box_at(x + 8., top + 8., 52., 52.);
-            ui.item(&rules.items[id], icon);
-            self.item_tip(ui, icon, &rules.items[id]);
-            ui.title(
-                pt(x + 76., top + 20.),
-                LEFT,
-                &rules.items[id].name,
-                17.,
-                if success { GREEN } else { PALE },
-            );
             let (line, button) = if i == 1 {
                 let line = if has_tool {
-                    format!(
-                        "{} on hand   ·   Perfect or {marks}/3 regular jobs",
-                        p.count(id)
-                    )
+                    let own = p.count(id);
+                    format!("You have {own}  ·  Perfect work or {marks} of 3 regular jobs")
                 } else {
                     format!("Use the tool, then practise {}", o.trade)
                 };
                 (line, "Practise")
             } else {
                 let (station, level, ..) = &rules.recipes[id];
-                let known = i == 0 && has_tool;
                 let use_tool = i == 0 && !has_tool && p.count(id) > 0;
-                let line = if known {
-                    format!("In your kit   ·   {} rank {rank}", o.trade)
+                let line = if i == 0 && has_tool {
+                    format!("In your kit  ·  {} rank {rank}", o.trade)
                 } else if use_tool {
-                    "In your bag   ·   Permanent tool".into()
+                    "In your bag  ·  Yours forever once used".into()
                 } else if ready && i == 2 {
-                    format!("{} in your bag   ·   Ready for delivery", p.count(id))
+                    format!("{} in your bag  ·  Ready for delivery", p.count(id))
                 } else {
-                    format!("{station}   ·   Rank {level}")
+                    format!("Make it with {station}, rank {level}")
                 };
                 (line, if use_tool { "Use tool" } else { "View recipe" })
             };
-            ui.label(pt(x + 76., top + 46.), LEFT, line, 15., MUTED);
-            if ui.button(
-                box_at(right - 150., top + 14., 141., 40.),
-                button,
-                i == 0 && !has_tool,
-                true,
-            ) {
+            let step = pt(row.left() + 20., row.center().y);
+            let icon = {
+                ui.card(row, false, ui.under(row));
+                let side = row.height() - 12.;
+                box_at(row.left() + 38., row.top() + 6., side, side)
+            };
+            if success {
+                ui.stamp(&ui.art.kit.check_on, center(step.x, step.y, 22., 22.), Color::WHITE);
+            } else {
+                ui.title(step, CENTER, (i + 1).to_string(), 17., GOLD);
+            }
+            ui.cell(icon, item, 1);
+            self.item_tip(ui, icon, item);
+            let place = center(row.right() - 66., row.center().y, 112., 32.);
+            let mut text = row;
+            text.set_right(place.left());
+            let c = if success { GREEN } else { PALE };
+            caption_of(ui, text, icon, &item.name, &line, c, MUTED);
+            if ui.button(place, button, i == 0 && !has_tool, true) {
                 if i == 0 && !has_tool && p.count(id) > 0 {
                     g.send(json!({"t":"use","id":id}));
                 } else {
@@ -249,91 +188,58 @@ impl Hud {
                 return;
             }
         }
-        ui.rule(x, a.y + 477., w);
+        // What it earns, and the last step.
+        let y = room.bottom() - foot + 14.;
+        ui.section(pt(room.left() + 2., y), room.width() - 2., "What it earns");
         let pet = &rules.items[&o.friend];
-        let icon = box_at(x + 1., a.y + 498., 65., 65.);
-        ui.item(pet, icon);
+        let icon = box_at(room.left() + 2., y + 17., 54., 54.);
+        ui.cell(icon, pet, 1);
         self.item_tip(ui, icon, pet);
-        ui.title(
-            at(510.) + v(82., 0.),
-            LEFT,
-            &pet.name,
-            19.,
-            if earned > 0 { GREEN } else { GOLD },
-        );
-        ui.label(
-            at(540.) + v(82., 0.),
-            LEFT,
-            if earned > 0 {
-                format!("Seal earned   ·   Delivered {earned}")
-            } else {
-                "First delivery   ·   Companion".into()
-            },
-            16.,
-            PALE,
-        );
-        ui.label(
-            at(584.),
-            LEFT,
-            format!(
-                "{} copper per delivery   ·   {} XP",
-                o.fee,
-                if earned == 0 { 65 } else { 12 }
-            ),
-            16.,
-            GOLD,
-        );
-        let nearby = d < 4.75;
-        let deliver = nearby && ready;
-        let button = if deliver {
-            "Deliver order"
-        } else if ready {
-            "Locate buyer"
-        } else if earned > 0 {
-            "Collection"
-        } else {
-            "View rewards"
+        let c = if earned > 0 { GREEN } else { GOLD };
+        let at = icon.right_top() + v(13., 9.);
+        ui.title(at, LEFT, &pet.name, 16., c);
+        let line = match earned {
+            0 => "Joins you after the first delivery".into(),
+            1 => "Yours  ·  Delivered once".into(),
+            n => format!("Yours  ·  Delivered {n} times"),
         };
-        if ui.button(
-            box_at(right - 188., a.y + 516., 188., 45.),
-            button,
-            ready,
-            !deliver || p.combat <= 0. && p.gather.is_none(),
-        ) {
-            if deliver {
+        ui.label(at + v(0., 19.), LEFT, line, 13.5, PALE);
+        let xp = if earned == 0 { 65 } else { 12 };
+        let line = format!("{} copper and {xp} experience each time", o.fee);
+        ui.label(at + v(0., 37.), LEFT, line, 13.5, GOLD);
+        let deliver = d < 4.75 && ready;
+        let main = box_at(room.right() - 158., y + 18., 158., 34.);
+        if deliver {
+            let calm = p.combat <= 0. && p.gather.is_none();
+            if ui.button(main, "Deliver order", true, calm) {
                 g.send(json!({"t":"deliver","npc":n.id,"id":o.product}));
-            } else if ready {
-                self.point_to(g, n.pos());
-            } else {
-                self.page = 1;
             }
+        } else if ui.button(main, "Locate buyer", ready, true) {
+            return self.point_to(g, n.pos());
         }
+        let far = pt(main.center().x, main.bottom() + 11.);
+        ui.label(far, CENTER, format!("{d:.0} m from here"), 13., MUTED);
     }
 
-    fn collection(&mut self, ui: &mut Ink, g: &Game, r: Rect, count: usize) {
+    fn collection(&mut self, ui: &mut Ink, g: &Game, room: Rect, count: usize) {
         let rules = ui.rules;
-        let a = r.min;
         let p = &g.snapshot.me;
-        let x = a.x + 24.;
-        let pitch = (r.width() - 42.) / 4.;
-        ui.title(pt(x, a.y + 96.), LEFT, "Travel companions", 20., GOLD);
-        ui.label(
-            pt(r.right() - 26., a.y + 97.),
-            RIGHT,
-            "Choose a friend to follow you. Click again to dismiss.",
-            16.,
-            PALE,
-        );
+        let columns = 4;
+        let gap = 8.;
+        let wide = (room.width() - gap * 3.) / 4.;
+        let rows = rules.guilds.len().div_ceil(columns) + rules.barding.len().div_ceil(columns);
+        let pitch = ((room.height() - 92.) / rows as f32).min(98.);
+        let place = |top: f32, i: usize| {
+            let at = v((i % columns) as f32 * (wide + gap), (i / columns) as f32 * pitch);
+            Rect::from_min_size(pt(room.left(), top) + at, v(wide, pitch - 8.))
+        };
+        let mut top = room.top() + 7.;
+        ui.section(pt(room.left() + 2., top), room.width() - 2., "Travel companions");
+        top += 16.;
         for (i, o) in rules.guilds.iter().enumerate() {
-            let card = box_at(
-                x + (i % 4) as f32 * pitch,
-                a.y + 121. + 91. * (i / 4) as f32,
-                pitch - 8.,
-                84.,
-            );
             let active = p.companion == o.friend;
             let unlocked = completed(p, o) > 0;
-            if collection_card(ui, card, &o.friend, &o.trade, unlocked, active) {
+            if collection_card(ui, place(top, i), &o.friend, &o.trade, unlocked, active) {
                 if unlocked {
                     g.send(json!({"t":"companion","id":if active{""}else{&o.friend}}));
                 } else {
@@ -343,42 +249,23 @@ impl Hud {
                 return;
             }
         }
-        ui.rule(x, a.y + 402., r.width() - 48.);
-        ui.title(pt(x, a.y + 433.), LEFT, "Riding outfits", 20., GOLD);
-        ui.label(
-            pt(r.right() - 26., a.y + 433.),
-            RIGHT,
-            if p.horse {
-                "Choose a look for your mount. Click again for Chestnut."
-            } else {
-                "Learn Chestnut Reins from your bags to ride."
-            },
-            16.,
-            PALE,
-        );
+        top += rules.guilds.len().div_ceil(columns) as f32 * pitch + 14.;
+        ui.section(pt(room.left() + 2., top), room.width() - 2., "Riding outfits");
+        top += 16.;
         for (i, b) in rules.barding.iter().enumerate() {
-            let card = box_at(x + i as f32 * pitch, a.y + 457., pitch - 8., 94.);
             let active = p.barding == b.id;
-            let available = count >= b.seals;
-            if collection_card(
-                ui,
-                card,
-                &b.id,
-                &format!("{} seals", b.seals),
-                available,
-                active,
-            ) && available
-            {
+            let able = count >= b.seals;
+            let need = format!("{} seals", b.seals);
+            if collection_card(ui, place(top, i), &b.id, &need, able, active) && able {
                 g.send(json!({"t":"barding","id":if active{""}else{&b.id}}));
             }
         }
-        ui.label(
-            pt(r.center().x, a.y + 585.),
-            CENTER,
-            "Complete a new order to earn its seal. Companions and riding outfits are cosmetic.",
-            16.,
-            MUTED,
-        );
+        let text = if p.horse {
+            "Click a friend or an outfit to use it, and again to put it away. Every new guild order earns another."
+        } else {
+            "Every first delivery earns a friend. Learn Chestnut Reins from your bags to ride."
+        };
+        ui.label(room.center_bottom() - v(0., 4.), CENTER, text, 13.5, MUTED);
     }
 }
 
@@ -392,60 +279,36 @@ fn collection_card(
 ) -> bool {
     let item = &ui.rules.items[id];
     let res = ui.sense(r, false);
-    let color = if active {
-        rgb(0x21644b)
-    } else if available {
-        rgb(0x384960)
-    } else {
-        rgb(0x27232a)
-    };
-    ui.gradient(r, alpha(color, 184), alpha(SHADE, 173), true);
-    ui.border(
-        r,
-        1.,
-        if res.hovered() {
-            GOLD
-        } else if active {
-            GREEN
-        } else {
-            alpha(RIM, 85)
-        },
-    );
-    let icon = Rect::from_center_size(r.left_center() + v(37., 0.), v(55., 55.));
-    ui.item(item, icon);
+    ui.card(r, active, res.hovered());
+    let side = (r.height() - 16.).min(58.);
+    let icon = Rect::from_center_size(r.left_center() + v(side * 0.5 + 9., 0.), v(side, side));
+    ui.cell(icon, item, 1);
     if !available {
-        ui.flat(icon, Color::from_black_alpha(119));
+        ui.flat(icon, Color::from_black_alpha(150));
     }
-    let start = r.left_top() + v(75., if item.icon >= 12 { 13. } else { 16. });
-    ui.wrap(
-        start,
-        r.width() - 79.,
-        &item.name,
-        serif(15.),
-        if active {
-            GREEN
-        } else if available {
-            GOLD
-        } else {
-            MUTED
-        },
-    );
-    ui.label(
-        r.left_bottom() + v(75., -20.),
-        LEFT,
-        if active {
-            "Selected"
-        } else if available {
-            if item.icon >= 12 { "Wear" } else { "Summon" }
-        } else {
-            requirement
-        },
-        14.,
-        if available { PALE } else { MUTED },
-    );
+    let c = match (active, available) {
+        (true, _) => PALE,
+        (_, true) => GOLD,
+        _ => MUTED,
+    };
+    let left = icon.right() + 10.;
+    let free = r.right() - left - 8.;
+    let galley = ui.p().layout(item.name.clone(), serif(14.), c, free);
+    let tall = galley.size().y;
+    let top = r.center().y - (tall + 18.) * 0.5;
+    ui.wrap(pt(left, top), free, &item.name, serif(14.), c);
+    let wear = item.icon >= 12;
+    let (note, c) = match (active, available) {
+        (true, _) if wear => ("Worn", GREEN),
+        (true, _) => ("With you", GREEN),
+        (_, true) if wear => ("Wear", PALE),
+        (_, true) => ("Summon", PALE),
+        _ => (requirement, MUTED),
+    };
+    ui.label(pt(left, top + tall + 10.), LEFT, note, 13., c);
     if res.hovered() {
         let mut line = item.note.clone();
-        if !available && item.icon < 12 {
+        if !available && !wear {
             line.push_str("\nClick to see this order.");
         }
         ui.hint(r, &item.name, line, hex(&ui.rules.colors[item.q]));

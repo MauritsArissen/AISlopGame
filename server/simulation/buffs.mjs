@@ -91,13 +91,13 @@ export const shapeOf=p=>{
  for(const id in p.buffs)if(buffs[id]?.shape)return id
  return ''
 }
-export function become(r,p,id){
+export function become(r,p,id,force){
  const now=shapeOf(p)
  if(now===id||!id&&!now)return
  if(now)shed(p,now)
  shed(p,'chill')
  p.mounted=false
- if(id)grant(r,p,id)
+ if(id)grant(r,p,id,forever,force)
  else r.fx('aura',p,p,{buff:now,over:true})
  inform(r,p,'shape',{id,now})
 }

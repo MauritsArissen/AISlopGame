@@ -245,10 +245,11 @@ impl Hud {
         }
         let shown = n.min(ROWS);
         let first = self.pick.0.saturating_sub(ROWS - 1);
-        let bottom = ui.screen.bottom() - 70.;
+        let line = self.speech(ui.screen);
+        let bottom = line.top() - 2.;
         let r = Rect::from_min_max(
-            pt(24., bottom - FOOT - shown as f32 * PITCH - 8.),
-            pt(24. + 393., bottom),
+            pt(line.left(), bottom - FOOT - shown as f32 * PITCH - 8.),
+            pt(line.left() + line.width().max(360.), bottom),
         );
         ui.block(r);
         ui.flat(r, alpha(SHADE, 247));
@@ -289,7 +290,8 @@ impl Hud {
         // The shape of the command, with the word you are at lit up.
         let base = pt(r.left() + 13., bottom - 33.);
         let below = base + v(0., 19.);
-        ui.rule(r.left() + 8., bottom - FOOT, r.width() - 16.);
+        let seam = box_at(r.left() + 8., bottom - FOOT, r.width() - 16., 1.4);
+        ui.gradient(seam, RIM, alpha(RIM, 20), true);
         let Some(command) = &prompt.command else {
             let title = if n == 0 {
                 "No such command"

@@ -1,7 +1,7 @@
 //! Windows and frame groups use stable input ids while their screen
 //! coordinates change. Store travel fractions so a move to a smaller
 //! monitor can never strand a window beyond the viewport.
-use super::{controller::Panel, hud::Hud, skin::*};
+use super::{controller::Panel, hud::Hud, skin::*, window::RAIL};
 use crate::{game::Game, options::Options};
 pub(super) const PLAYER: usize = 0;
 pub(super) const TARGET: usize = 1;
@@ -10,11 +10,59 @@ pub(super) const GEAR: usize = 3;
 pub(super) const BAG: usize = 4;
 pub(super) const GOODS: usize = 15;
 const MARGIN: f32 = 12.;
-const BASE: [(f32, f32, f32, f32); 3] = [
-    (24., 25., 271., 130.),
-    (333., 25., 271., 130.),
-    (21., 166., 218., 444.),
-];
+/// The smallest sheet every window and bar has to fit on. A display is never
+/// scaled so far that less than this remains.
+pub const SHEET: Vec2 = v(1200., 675.);
+/// How large somebody may make the interface, in percent of what suits the
+/// display.
+pub const SIZES: std::ops::RangeInclusive<u32> = 60..=200;
+/// Size of a point in pixels. Text has to be read from the same chair on every
+/// display, so a large one gets more room for the world and not only larger
+/// letters. `dpi` is what Windows says about the density of the display.
+pub fn scale(w: u32, h: u32, dpi: f32, percent: u32) -> f32 {
+    let percent = percent.clamp(*SIZES.start(), *SIZES.end()) as f32;
+    let most = most(w, h);
+    (suits(w, h, dpi) * percent / 100.).max(0.5).min(most)
+}
+fn suits(w: u32, h: u32, dpi: f32) -> f32 {
+    let fit = (w as f32 / 1600.).min(h as f32 / 900.);
+    (0.46 + 0.54 * fit).max(0.92 * dpi)
+}
+fn most(w: u32, h: u32) -> f32 {
+    (w as f32 / SHEET.x).min(h as f32 / SHEET.y).max(0.01)
+}
+/// The largest size, in percent, that still leaves room for every window.
+pub fn largest(w: u32, h: u32, dpi: f32) -> u32 {
+    let percent = most(w, h) / suits(w, h, dpi) * 100.;
+    ((percent / 5.).ceil() as u32 * 5).min(*SIZES.end())
+}
+/// The unit frames flank the hero just above the keys, where the eyes are in a
+/// fight. The party stands along the left edge.
+pub(super) const UNIT: Vec2 = v(250., 64.);
+/// Half the room between them, for the cast bar and what a path gathers.
+pub(super) const APART: f32 = 152.;
+pub(super) const MATE: Vec2 = v(200., 52.);
+/// From one companion to the next, with room for what works on them.
+pub(super) const PARTY_STEP: f32 = 80.;
+fn base(screen: Rect, i: usize) -> Rect {
+    let (x, y) = (screen.center().x, screen.bottom() - 250.);
+    match i {
+        PLAYER => Rect::from_min_size(pt(x - APART - UNIT.x, y), UNIT),
+        TARGET => Rect::from_min_size(pt(x + APART, y), UNIT),
+        _ => {
+            let size = v(MATE.x, 4. * PARTY_STEP);
+            let top = (screen.bottom() - 340. - size.y).clamp(20., 150.);
+            Rect::from_min_size(pt(22., top), size)
+        }
+    }
+}
+/// What lies between the upper edge of the screen and the keys.
+pub(super) fn room(screen: Rect) -> Rect {
+    Rect::from_min_max(
+        screen.min + v(22., 20.),
+        pt(screen.right() - 22., screen.bottom() - 136.),
+    )
+}
 
 fn area(screen: Rect, size: Vec2) -> Rect {
     let low = screen.min + Vec2::splat(MARGIN);
@@ -50,10 +98,11 @@ fn drag(ui: &mut Ink, key: usize, handle: Rect) -> Vec2 {
     }
     Vec2::ZERO
 }
-pub(super) fn pane(ui: &mut Ink, options: &mut Options, key: usize, base: Rect, grip: f32) -> Rect {
+/// Every window moves by its title rail, up to the button that closes it.
+pub(super) fn pane(ui: &mut Ink, options: &mut Options, key: usize, base: Rect) -> Rect {
     let screen = ui.screen;
     let rect = resolve(screen, options, key, base);
-    let header = Rect::from_min_size(rect.min + v(7., 6.), v(grip.min(rect.width() - 72.), 51.));
+    let header = Rect::from_min_size(rect.min, v(rect.width() - 44., RAIL));
     let delta = drag(ui, key, header);
     if delta != Vec2::ZERO {
         place(screen, options, key, rect.translate(delta));
@@ -66,40 +115,63 @@ pub(super) fn pane(ui: &mut Ink, options: &mut Options, key: usize, base: Rect, 
     rect
 }
 pub(super) fn window(ui: &mut Ink, options: &mut Options, panel: Panel, base: Rect) -> Rect {
-    let (key, grip) = match panel {
-        Panel::Journal => (5, 254.),
-        Panel::Guide => (5, 183.),
-        Panel::Book => (6, 722.),
-        Panel::Trades | Panel::Guild => (7, 334.),
-        Panel::Social => (8, 800.),
-        Panel::Map => (9, 613.),
-        Panel::Menu => (10, 860.),
-        Panel::Talk | Panel::Mirror => (11, 540.),
-        Panel::Paths => (12, 626.),
-        Panel::Inspect => (13, 710.),
-        Panel::Dossier => (13, 420.),
+    let key = match panel {
+        Panel::Journal | Panel::Guide => 5,
+        Panel::Book => 6,
+        Panel::Trades | Panel::Guild => 7,
+        Panel::Social => 8,
+        Panel::Map => 9,
+        Panel::Menu => 10,
+        Panel::Talk | Panel::Mirror => 11,
+        Panel::Paths => 12,
+        Panel::Inspect | Panel::Dossier => 13,
         _ => return base,
     };
-    pane(ui, options, key, base, grip)
+    pane(ui, options, key, base)
 }
 /// Windows open on the left, like a book taken from a shelf. The hero, the
-/// minimap and the bag stay in view.
+/// minimap and the bag stay in view. No window is taller than its room.
 pub(super) fn side(screen: Rect, w: f32, h: f32) -> Rect {
-    let y = (screen.bottom() - 151. - h).clamp(24., 166.);
-    box_at(24., y, w, h)
+    let room = room(screen);
+    // A window ends above the frame of the hero as long as that costs it
+    // little. On a small sheet it is more use than the frame below it.
+    let above = screen.bottom() - 250. - 10. - TABS - TOP;
+    if above >= h * 0.86 {
+        let h = h.min(above);
+        let y = TOP + ((above - h) * 0.34).min(70.);
+        return box_at(room.left() + 8., y, w, h);
+    }
+    let h = h.min(room.height() - TABS);
+    let y = room.top() + ((room.height() - TABS - h) * 0.34).min(70.);
+    box_at(room.left() + 8., y, w, h)
+}
+/// The highest a window opens.
+const TOP: f32 = 14.;
+/// Room for the tabs that hang from the lower edge of a window.
+pub(super) const TABS: f32 = 26.;
+/// A large window in the middle, clear of the keys.
+pub(super) fn middle(screen: Rect, w: f32, h: f32) -> Rect {
+    let room = room(screen);
+    let size = v(w.min(room.width()), h.min(room.height() - TABS));
+    let at = room.center() - v(0., TABS * 0.5) - size * 0.5;
+    Rect::from_min_size(at, size)
 }
 fn frame_rects(screen: Rect, options: &Options) -> [Rect; 3] {
-    std::array::from_fn(|i| {
-        let (x, y, w, h) = BASE[i];
-        resolve(screen, options, i, box_at(x, y, w, h))
-    })
+    std::array::from_fn(|i| resolve(screen, options, i, base(screen, i)))
 }
-fn bounds(boxes: &[Rect; 3]) -> Rect {
-    boxes[0].union(boxes[1]).union(boxes[2])
+/// The hero and the target move as a pair. The party keeps a place of its own.
+fn pair(boxes: &[Rect; 3]) -> Rect {
+    boxes[PLAYER].union(boxes[TARGET])
+}
+fn shift_pair(mut boxes: [Rect; 3], shift: Vec2) -> [Rect; 3] {
+    for r in &mut boxes[..PARTY] {
+        *r = r.translate(shift)
+    }
+    boxes
 }
 pub(super) fn frames(screen: Rect, options: &Options) -> [Rect; 3] {
-    // Individual anchors are responsive. A linked set instead has one
-    // responsive anchor with the original spacing inside the group.
+    // Individual anchors are responsive. A linked pair instead has one
+    // responsive anchor with the original spacing between the two.
     let Some([w, h]) = options.frame_basis.filter(|_| options.link_frames) else {
         return frame_rects(screen, options);
     };
@@ -111,7 +183,8 @@ pub(super) fn frames(screen: Rect, options: &Options) -> [Rect; 3] {
     if screen.size() == old.size() {
         return boxes;
     }
-    let group = bounds(&boxes);
+    boxes[PARTY] = resolve(screen, options, PARTY, base(screen, PARTY));
+    let group = pair(&boxes);
     let room = area(old, group.size());
     let fraction = (group.min - room.min) / room.size().max(Vec2::splat(1.));
     // A customized layout might span the full width of a second display.
@@ -119,12 +192,13 @@ pub(super) fn frames(screen: Rect, options: &Options) -> [Rect; 3] {
     if group.width() + MARGIN * 2. > screen.width()
         || group.height() + MARGIN * 2. > screen.height()
     {
-        boxes = frame_rects(screen, &Options::default());
+        let compact = frame_rects(screen, &Options::default());
+        boxes[..PARTY].copy_from_slice(&compact[..PARTY]);
     }
-    let group = bounds(&boxes);
+    let group = pair(&boxes);
     let room = area(screen, group.size());
     let shift = room.min + room.size() * fraction.clamp(Vec2::ZERO, Vec2::splat(1.)) - group.min;
-    boxes.map(|r| r.translate(shift))
+    shift_pair(boxes, shift)
 }
 fn remember(screen: Rect, options: &mut Options, boxes: [Rect; 3]) {
     for (i, b) in boxes.iter().enumerate() {
@@ -150,7 +224,7 @@ impl Hud {
         ui.tip = None;
         let screen = ui.screen;
         let boxes = frames(screen, &g.options);
-        for (i, name) in ["Player", "Target", "Party  ·  4 members"]
+        for (i, name) in ["Player", "Target", "Party"]
             .into_iter()
             .enumerate()
         {
@@ -159,7 +233,7 @@ impl Hud {
             ui.flat(rect, alpha(rgb(0x10385e), 94));
             ui.border(rect, 1.8, AQUA);
             ui.p().rect_filled(
-                center(rect.center().x, rect.center().y, 194., 34.),
+                center(rect.center().x, rect.center().y, 118., 30.),
                 5.,
                 alpha(SHADE, 213),
             );
@@ -167,17 +241,18 @@ impl Hud {
             if dy == Vec2::ZERO {
                 continue;
             }
-            if g.options.link_frames {
-                let group = bounds(&boxes);
+            if g.options.link_frames && i != PARTY {
+                let group = pair(&boxes);
                 let room = area(screen, group.size());
                 let shift = (group.min + dy).clamp(room.min, room.max) - group.min;
-                remember(screen, &mut g.options, boxes.map(|r| r.translate(shift)));
+                remember(screen, &mut g.options, shift_pair(boxes, shift));
             } else {
                 place(screen, &mut g.options, i, rect.translate(dy));
             }
         }
-        let r = center(screen.center().x, screen.bottom() - 226., 817., 63.);
-        ui.panel(r);
+        let r = center(screen.center().x, screen.top() + 74., 817., 63.);
+        ui.block(r);
+        ui.slate(r, false);
         ui.title(
             r.left_center() + v(20., 0.),
             LEFT,
@@ -224,24 +299,26 @@ mod tests {
     use super::*;
     #[test]
     fn linked_units_keep_their_spacing_when_the_monitor_changes() {
+        // A page of text is as large as before on the display it was made for.
+        assert_eq!(scale(1600, 900, 1., 100), 1.);
+        assert!(scale(3840, 2160, 1.5, 100) < 1.9);
+        assert!(scale(1280, 720, 1., 100) * 14. > 12.);
         let wide = box_at(0., 0., 3740., 1140.);
         let small = box_at(0., 0., 1600., 900.);
         let mut options = Options::default();
         let original = frames(wide, &options);
-        let moved = original.map(|r| r.translate(v(2790., 296.)));
+        let moved = shift_pair(original, v(1190., -296.));
+        assert_eq!(moved[PARTY], original[PARTY]);
         remember(wide, &mut options, moved);
         let resized = frames(small, &options);
-        assert!(small.contains_rect(bounds(&resized)));
-        for i in [1, 2] {
-            let gap = resized[i].min - resized[0].min;
-            assert!((gap - (moved[i].min - moved[0].min)).length() < 0.001)
-        }
+        assert!(small.contains_rect(pair(&resized)));
+        let gap = resized[TARGET].min - resized[PLAYER].min;
+        assert!((gap - (moved[TARGET].min - moved[PLAYER].min)).length() < 0.001);
         let mut custom = moved;
-        custom[0] = original[0];
-        custom[2] = original[2];
+        custom[PLAYER] = original[PLAYER];
         remember(wide, &mut options, custom);
         let fallback = frames(small, &options);
-        assert!(small.contains_rect(bounds(&fallback)));
+        assert!(small.contains_rect(pair(&fallback)));
         assert!(!fallback[0].intersects(fallback[1]));
         assert!((frames(wide, &options)[1].min - custom[1].min).length() < 0.001);
         reset(&mut options);
@@ -260,17 +337,26 @@ mod tests {
             (5120, 1440),
             (1024, 768),
         ] {
-            for pct in [0, 70, 90, 100] {
-                let scale = super::super::Desktop::scale(w, h, pct);
+            for (dpi, pct) in [(1., 100), (1.5, 100), (1., 60), (1., 150), (2.5, 200)] {
+                let scale = scale(w, h, dpi, pct);
                 let screen = box_at(0., 0., w as f32 / scale, h as f32 / scale);
-                assert!(screen.width() >= 1599.9 && screen.height() >= 899.9);
+                assert!(screen.width() >= SHEET.x - 0.1 && screen.height() >= SHEET.y - 0.1);
+                let room = room(screen);
+                assert!(room.height() > 500.);
+                // Tabs hang below a window and never over the keys.
+                let hung = |r: Rect| Rect::from_min_max(r.min, r.max + v(0., TABS));
+                let free = Rect::from_min_max(pt(0., 0.), room.max + v(0., 0.1));
+                for high in [420., 590., 900.] {
+                    assert!(free.contains_rect(hung(side(screen, 860., high))));
+                }
+                assert!(room.contains_rect(middle(screen, 1400., 900.)));
                 for (id, b) in frames(screen, &options).into_iter().enumerate() {
                     assert!(screen.contains_rect(b));
                     place(screen, &mut options, id, b.translate(v(65535., 65535.)));
                     assert!(screen.contains_rect(frames(screen, &options)[id]));
                     options.anchors[id] = None;
                 }
-                let rect = resolve(screen, &options, 9, box_at(0., 0., 854., 850.));
+                let rect = resolve(screen, &options, 9, box_at(0., 0., 854., 650.));
                 assert!(screen.contains_rect(rect));
             }
         }

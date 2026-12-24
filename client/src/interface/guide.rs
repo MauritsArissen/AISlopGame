@@ -6,7 +6,9 @@ use super::{
     controller::Panel,
     equipment::{bonus, item_kind, price, usable},
     hud::Hud,
+    layout,
     skin::*,
+    window::{Emblem, Sign, inside},
 };
 use crate::{
     content::{Item, Rules},
@@ -27,8 +29,11 @@ const GROUPS: [&str; 9] = [
     "Collection",
     "Junk",
 ];
-const PAGE: usize = 54;
-const ROWS: usize = 4;
+const COLUMNS: usize = 9;
+/// From one thing in the grid to the next.
+const CELL: f32 = 56.;
+/// Height of one source or use.
+const LINK: f32 = 50.;
 const SHEETS: [&str; 14] = [
     "harvest",
     "workbench",
@@ -101,7 +106,10 @@ pub(super) struct Guide {
     mine: bool,
     class: bool,
     offset: usize,
-    group_page: usize,
+    /// The first row of the grid that shows.
+    row: usize,
+    /// The grid still has to turn to the chosen item.
+    seek: bool,
     pub(super) focused: bool,
     previous: Vec<String>,
 }
@@ -179,11 +187,12 @@ impl Guide {
         self.mine = false;
         self.class = false;
         self.offset = 0;
-        self.group_page = 0;
+        self.row = 0;
     }
     pub(super) fn jump(&mut self, id: String) {
         self.reset();
         self.selected = id;
+        self.seek = true;
         self.tab = 0;
         self.entire = false;
     }
@@ -194,108 +203,71 @@ impl Guide {
             self.offset = 0;
         }
     }
-    fn filters(&mut self, ui: &mut Ink, r: Rect) -> bool {
-        let a = r.min;
-        let search = box_at(a.x + 215., a.y + 14., 351., 39.);
-        ui.flat(search, alpha(SHADE, 180));
+    /// What narrows the list down. True when it changed.
+    fn filters(&mut self, ui: &mut Ink, room: Rect) -> bool {
+        let y = room.top() - 3.;
+        let search = box_at(room.left(), y, 290., 34.);
+        ui.p()
+            .rect(search, 5., rgb(0x080b12), (1.2, BRASS), StrokeKind::Inside);
         let edit = TextEdit::singleline(&mut self.search)
             .id_salt("item_search")
             .frame(false)
             .char_limit(45)
             .hint_text("Search name, trade, slot or effect")
-            .desired_width(search.width() - 20.)
-            .font(body(16.))
+            .desired_width(search.width() - 24.)
+            .font(body(14.5))
             .text_color(PALE)
             .vertical_align(egui::Align::Center);
-        let text = ui.ui.put(search.shrink2(v(10., 4.)), edit);
+        let text = ui.ui.put(search.shrink2(v(12., 4.)), edit);
+        ui.block(search);
         self.focused = text.has_focus();
-        ui.border(search, 1.3, if self.focused { GOLD } else { BRASS });
+        if self.focused {
+            ui.border(search, 1.6, GOLD);
+        }
         let mut changed = text.changed();
-        let widgets = [
-            ("My class", self.class),
-            ("Owned", self.mine),
-            ("Reset", false),
-        ];
-        for (i, (s, on)) in widgets.into_iter().enumerate() {
-            if ui.button(
-                box_at(a.x + 578. + 119. * i as f32, a.y + 15., 112., 37.),
-                s,
-                on,
-                true,
-            ) {
-                match i {
-                    0 => self.class = !self.class,
-                    1 => self.mine = !self.mine,
-                    _ => self.reset(),
-                }
-                changed = true;
-            }
+        let mid = search.center().y;
+        if ui.tick(pt(search.right() + 16., mid), "For my class", self.class) {
+            self.class = !self.class;
+            changed = true;
         }
-        let back = box_at(a.x + 965., a.y + 15., 108., 37.);
-        if ui.button(back, "Back", false, !self.previous.is_empty())
-            && let Some(last) = self.previous.pop()
-        {
-            self.jump(last);
-            return false;
+        if ui.tick(pt(search.right() + 146., mid), "Owned", self.mine) {
+            self.mine = !self.mine;
+            changed = true;
         }
-        for (i, label) in GROUPS.iter().enumerate() {
-            if ui.button(
-                box_at(a.x + 24. + 124. * i as f32, a.y + 78., 119., 39.),
-                label,
-                i == self.group,
-                true,
-            ) {
-                self.group = i;
-                changed = true
-            }
-        }
-        let mut x = a.x + 25.;
-        for (i, title) in std::iter::once("Any")
-            .chain(ui.rules.qualities.iter().map(String::as_str))
-            .enumerate()
-        {
-            let width = [55., 59., 89., 112., 60., 60., 109.][i];
-            let rect = box_at(x, a.y + 135., width, 32.);
-            let res = ui.sense(rect, false);
+        let mut x = search.right() + 246.;
+        let names = std::iter::once("Any").chain(ui.rules.qualities.iter().map(String::as_str));
+        for (i, title) in names.enumerate() {
+            let width = ui.width(title, body(13.5)) + 16.;
+            let chip = box_at(x, mid - 13., width, 26.);
+            x += width + 1.;
+            let res = ui.sense(chip, false);
             if res.clicked() {
                 self.quality = i;
                 changed = true
             }
-            let color = if i == 0 {
-                GOLD
-            } else {
-                hex(&ui.rules.colors[i - 1])
+            let c = match i {
+                0 => PALE,
+                _ => hex(&ui.rules.colors[i - 1]),
             };
-            if i == self.quality || res.hovered() {
-                ui.flat(rect, alpha(color, 28));
+            let on = i == self.quality;
+            if on || res.hovered() {
+                let fill = alpha(c, if on { 44 } else { 20 });
+                ui.p().rect_filled(chip, 5., fill);
             }
-            if i == self.quality {
-                ui.border(rect, 1., color)
+            if on {
+                ui.border(chip, 1.2, c)
             }
-            ui.label(rect.center(), CENTER, title, 14., color);
-            x += width + 2.;
+            ui.label(chip.center(), CENTER, title, 13.5, c);
+        }
+        let back = box_at(room.right() - 76., y + 1., 76., 32.);
+        if !self.previous.is_empty() && ui.button(back, "Back", false, true) {
+            if let Some(last) = self.previous.pop() {
+                self.jump(last);
+            }
+            return false;
         }
         changed
     }
-}
-fn page(ui: &mut Ink, area: Rect, i: &mut usize, n: usize) {
-    let pages = n.max(1);
-    *i = (*i).min(pages - 1);
-    let left = box_at(area.left(), area.top(), 47., area.height());
-    let right = left.translate(v(area.width() - 47., 0.));
-    if ui.button(left, "‹", false, *i > 0) {
-        *i -= 1
-    }
-    if ui.button(right, "›", false, *i + 1 < pages) {
-        *i += 1
-    }
-    ui.label(
-        area.center(),
-        CENTER,
-        format!("{} / {pages}", *i + 1),
-        15.,
-        GOLD,
-    );
 }
 
 impl Hud {
@@ -313,137 +285,112 @@ impl Hud {
         self.guide.tab = tab;
         self.guide.entire = set;
     }
-    pub(super) fn item_guide(&mut self, ui: &mut Ink, g: &mut Game, frame: Rect) {
-        let a = frame.min;
+    pub(super) fn item_guide(&mut self, ui: &mut Ink, g: &mut Game) {
+        let base = layout::middle(ui.screen, 1130., 602.);
+        let sign = Emblem::Sign(Sign::Lexicon);
+        let Some(frame) = self.shell(ui, g, Panel::Guide, base, "Item guide", sign) else {
+            return;
+        };
         let r = ui.rules;
         let p = &g.snapshot.me;
         let state = &mut self.guide;
         state.initialize(r);
-        let filters_changed = state.filters(ui, frame);
+        let room = inside(frame);
+        let mut changed = state.filters(ui, room);
+        if let Some(group) = ui.tabs(frame, &GROUPS, state.group) {
+            state.group = group;
+            changed = true;
+        }
         let items = state.list(r, p);
-        if filters_changed {
+        if changed {
             state.selected.clear();
-            state.group_page = 0;
+            state.row = 0;
             state.offset = 0;
             state.tab = 0
         }
-        let idx = items
-            .iter()
-            .position(|(id, _)| **id == state.selected)
-            .unwrap_or_default();
-        state.group_page = idx / PAGE;
-        let old = state.group_page;
-        let wheel = ui.ui.input(|i| i.raw_scroll_delta.y);
-        let grid = box_at(a.x + 21., a.y + 178., 560., 425.);
-        if ui.under(grid) && wheel != 0. {
-            if wheel > 0. {
-                state.group_page = state.group_page.saturating_sub(1)
-            } else {
-                state.group_page += 1
-            }
-        }
-        page(
-            ui,
-            box_at(a.x + 384., a.y + 618., 192., 38.),
-            &mut state.group_page,
-            items.len().div_ceil(PAGE),
+        let grid = Rect::from_min_max(
+            room.min + v(0., 44.),
+            pt(room.left() + COLUMNS as f32 * CELL + 14., room.bottom() - 24.),
         );
-        let start = PAGE * state.group_page;
-        if let Some((id, _)) = items.get(if old == state.group_page { idx } else { start }) {
-            state.change(id)
+        let shown = (grid.height() / CELL) as usize;
+        let chosen = items.iter().position(|(id, _)| **id == state.selected);
+        if chosen.is_none()
+            && let Some((id, _)) = items.first()
+        {
+            state.change(id);
         }
-        let mut hover = None;
-        for (i, (id, it)) in items.iter().skip(start).take(PAGE).enumerate() {
-            let x = a.x + 26. + (i % 9) as f32 * 62.;
-            let y = a.y + 188. + (i / 9) as f32 * 68.;
-            let rect = box_at(x, y, 54., 54.);
-            let action = ui.sense(rect.expand(2.), false);
+        if std::mem::take(&mut state.seek)
+            && let Some(at) = chosen
+            && !(state.row..state.row + shown).contains(&(at / COLUMNS))
+        {
+            state.row = (at / COLUMNS).saturating_sub(shown / 2);
+        }
+        let track = box_at(grid.right() - 9., grid.top() + 2., 6., shown as f32 * CELL - 8.);
+        let rows = items.len().div_ceil(COLUMNS);
+        ui.scroll(grid, track, "guide", &mut state.row, shown, rows);
+        let part = items.iter().skip(state.row * COLUMNS).take(shown * COLUMNS);
+        for (i, (id, it)) in part.enumerate() {
+            let at = v((i % COLUMNS) as f32, (i / COLUMNS) as f32) * CELL;
+            let cell = Rect::from_min_size(grid.min + at, v(CELL - 5., CELL - 5.));
+            let action = ui.sense(cell.expand(2.), false);
             if action.clicked() || action.secondary_clicked() {
                 state.change(id);
                 if action.secondary_clicked() && !it.slot.is_empty() {
                     state.tab = 2
                 }
             }
-            let selected = state.selected == **id;
-            let color = hex(&r.colors[it.q]);
-            if selected {
-                ui.gradient(rect.expand(5.), alpha(GOLD, 97), alpha(BRASS, 45), false);
-                ui.border(rect.expand(4.), 1.8, GOLD)
-            } else if action.hovered() {
-                ui.border(rect.expand(4.), 1.3, PALE)
-            }
-            ui.item(it, rect);
+            ui.cell(cell, it, 1);
             if owned(p, r, id) {
-                let at = rect.right_bottom() - v(3., 3.);
-                ui.p().circle_filled(at, 5.3, SHADE);
+                let at = cell.right_bottom() - v(7., 7.);
+                ui.p().circle_filled(at, 5.6, SHADE);
                 ui.gem(at, 4.2, GREEN);
             }
+            if state.selected == **id {
+                ui.border(cell.expand(2.), 2., GOLD)
+            } else if action.hovered() {
+                ui.border(cell.expand(1.5), 1.4, PALE)
+            }
             if action.hovered() {
-                hover = Some((it, rect, color))
+                let mut sub = item_kind(it).to_owned();
+                if !it.slot.is_empty() {
+                    sub.push_str("  ·  Right-click to try on");
+                }
+                ui.hint(cell.expand(2.), &it.name, sub, hex(&r.colors[it.q]));
             }
         }
-        if let Some((it, rect, color)) = hover {
-            let sub = if it.slot.is_empty() {
-                item_kind(it).to_owned()
-            } else {
-                format!("{}  ·  Right-click to try on", item_kind(it))
-            };
-            ui.hint(rect.expand(2.), &it.name, sub, color);
-        }
-        ui.line(a + v(598., 133.), a + v(598., 652.), 1.1, alpha(RIM, 86));
-        ui.rule(a.x + 25., a.y + 601., 550.);
-        ui.gem(a + v(30., 636.), 4.9, GREEN);
         let count = items.iter().filter(|(id, _)| owned(p, r, id)).count();
-        ui.label(
-            a + v(45., 636.),
-            LEFT,
-            format!(
-                "{count} owned     ·     Showing {} / {}",
-                items.len(),
-                r.items.len()
-            ),
-            15.,
-            MUTED,
-        );
-        let Some((id, it)) = items.iter().find(|(id, _)| **id == state.selected).copied() else {
+        let foot = room.left_bottom() + v(8., -4.);
+        ui.gem(foot, 4.6, GREEN);
+        let text = format!("{count} owned  ·  {} of {} things", items.len(), r.items.len());
+        ui.label(foot + v(14., 0.), LEFT, text, 13.5, MUTED);
+        let right = Rect::from_min_max(pt(grid.right() + 14., grid.top()), room.max);
+        let found = items.iter().find(|(id, _)| **id == state.selected);
+        let Some((id, it)) = found.copied() else {
             state.selected.clear();
-            ui.title(a + v(298., 328.), CENTER, "No matching items", 22., GOLD);
-            ui.label(
-                a + v(298., 369.),
-                CENTER,
-                "Try another term or clear your filters.",
-                16.,
-                MUTED,
-            );
-            if ui.button(
-                box_at(a.x + 222., a.y + 414., 151., 37.),
-                "Clear filters",
-                false,
-                true,
-            ) {
+            let mid = pt(room.center().x, room.center().y - 30.);
+            ui.title(mid, CENTER, "Nothing like that here", 20., GOLD);
+            let text = "Try another word, another tab, or start over.";
+            ui.label(mid + v(0., 30.), CENTER, text, 15., MUTED);
+            if ui.button(center(mid.x, mid.y + 70., 150., 35.), "Start over", false, true) {
                 state.reset()
             }
             return;
         };
-        let at = a + v(623., 137.);
+        let icon = Rect::from_min_size(right.min, v(68., 68.));
+        ui.cell(icon, it, 1);
+        let left = icon.right() + 14.;
+        let width = right.right() - left;
         let col = hex(&r.colors[it.q]);
-        let icon = Rect::from_min_size(at, v(99., 99.));
-        ui.item(it, icon);
-        let y = ui.wrap(at + v(121., 0.), 394., &it.name, serif(22.), col);
-        let class =
-            it.c.map_or_else(String::new, |c| format!("  ·  {}", r.classes[c].name));
-        let level = if it.level > 1 {
-            format!("  ·  Level {}", it.level)
-        } else {
-            String::new()
-        };
-        ui.label(
-            pt(at.x + 121., y + 17.),
-            LEFT,
-            format!("{}  ·  {}{class}{level}", r.qualities[it.q], item_kind(it)),
-            15.,
-            PALE,
-        );
+        let size = ui.fit(&it.name, 20., width);
+        ui.title(pt(left, icon.top() + 11.), LEFT, &it.name, size, col);
+        let mut line = format!("{}  ·  {}", r.qualities[it.q], item_kind(it));
+        if let Some(c) = it.c {
+            line.push_str(&format!("  ·  {}", r.classes[c].name));
+        }
+        if it.level > 1 {
+            line.push_str(&format!("  ·  Level {}", it.level));
+        }
+        ui.label(pt(left, icon.top() + 35.), LEFT, line, 14., PALE);
         let stats = bonus(it);
         let own = owned(p, r, id);
         let tagline = if !stats.is_empty() {
@@ -457,52 +404,43 @@ impl Hud {
         } else {
             "Collection reward".into()
         };
-        ui.label(
-            pt(at.x + 121., y + 43.),
-            LEFT,
-            tagline,
-            15.,
-            if own { GREEN } else { GOLD },
-        );
-        if !it.note.is_empty() {
-            ui.wrap(at + v(0., 111.), 510., &it.note, body(15.), PALE);
+        let c = if own { GREEN } else { GOLD };
+        let wide = ui.width(&tagline, body(14.)).max(1.);
+        let size = 14. * (width / wide).clamp(0.78, 1.);
+        ui.label(pt(left, icon.top() + 56.), LEFT, tagline, size, c);
+        let (text, c) = if !it.note.is_empty() {
+            (it.note.as_str(), PALE)
+        } else if !it.slot.is_empty() {
+            ("Right-click a piece of equipment in the guide to try it on.", MUTED)
+        } else if it.material {
+            ("Carried in the reagent roll. Choose Uses to browse recipes.", MUTED)
+        } else if it.junk {
+            ("Sell it to a merchant for copper.", MUTED)
         } else {
-            let text = if !it.slot.is_empty() {
-                "Right-click a piece of equipment in the guide to preview it."
-            } else if it.material {
-                "Carried in the reagent roll. Choose Uses to browse recipes."
-            } else if it.junk {
-                "Sell to a merchant for copper."
-            } else {
-                "Select a source below to find this item."
-            };
-            ui.wrap(at + v(0., 116.), 510., text, body(15.), MUTED);
-        }
+            ("Choose a source below to find it.", MUTED)
+        };
+        let at = pt(right.left() + 2., icon.bottom() + 9.);
+        let y = ui.wrap(at, right.width() - 4., text, body(14.), c) + 10.;
         let wearable = !it.slot.is_empty();
         if state.tab > 1 && !wearable {
             state.tab = 0
         }
-        for (i, label) in ["Sources", "Uses", "Try on"].iter().enumerate() {
-            if ui.button(
-                box_at(at.x + i as f32 * 173., a.y + 314., 164., 36.),
-                label,
-                state.tab == i,
-                wearable || i != 2,
-            ) {
+        let names: &[&str] = if wearable {
+            &["Sources", "Uses", "Try on"]
+        } else {
+            &["Sources", "Uses"]
+        };
+        let wide = (right.width() - 8. * (names.len() - 1) as f32) / names.len() as f32;
+        for (i, label) in names.iter().enumerate() {
+            let button = box_at(right.left() + i as f32 * (wide + 8.), y, wide, 32.);
+            if ui.button(button, label, state.tab == i, true) {
                 state.tab = i;
                 state.offset = 0;
             }
         }
+        let below = Rect::from_min_max(pt(right.left(), y + 42.), right.max);
         if state.tab == 2 {
-            preview::preview(
-                ui,
-                p,
-                id,
-                it,
-                a + v(623., 365.),
-                &mut self.turn,
-                &mut state.entire,
-            );
+            preview::preview(ui, p, id, it, below, &mut self.turn, &mut state.entire);
             return;
         }
         let links = if state.tab == 0 {
@@ -510,47 +448,30 @@ impl Hud {
         } else {
             origins::uses(r, &g.snapshot, g.driver.pos, id)
         };
-        let pages = links.len().div_ceil(ROWS);
-        if pages > 1 {
-            page(
-                ui,
-                box_at(at.x + 315., a.y + 618., 192., 38.),
-                &mut state.offset,
-                pages,
-            )
-        } else {
-            state.offset = 0
-        }
-        let skip = state.offset * ROWS;
         let bag = p.count(id);
         let bank = p.bank.get(id).copied().unwrap_or_default();
         let note = if it.sheet == "company" {
-            if own {
-                "Collected".into()
-            } else {
-                "Not yet collected".into()
-            }
+            if own { "Collected" } else { "Not yet collected" }.to_owned()
         } else if it.quest {
             "Tracked in the quest journal".into()
         } else if p.tools.values().any(|k| k == id) {
             "Kept in your toolkit".into()
+        } else if p.gear.values().any(|k| k == id) {
+            format!("You wear it  ·  {bag} in your bags  ·  {bank} in the vault")
         } else {
-            let status = if p.gear.values().any(|k| k == id) {
-                "Equipped    ·    "
-            } else {
-                ""
-            };
-            format!("{status}Bags  {bag}    ·    Vault  {bank}")
+            format!("{bag} in your bags  ·  {bank} in the vault")
         };
-        ui.label(
-            a + v(623., 636.),
-            LEFT,
-            note,
-            15.,
-            if own { GREEN } else { MUTED },
-        );
-        for (i, link) in links.into_iter().skip(skip).take(ROWS).enumerate() {
-            if link_row(ui, at + v(0., 228. + i as f32 * 60.), &link) {
+        let c = if own { GREEN } else { MUTED };
+        ui.label(right.left_bottom() + v(2., -4.), LEFT, note, 13.5, c);
+        let list = Rect::from_min_max(below.min, below.max - v(0., 20.));
+        let shown = ((list.height() + 5.) / LINK) as usize;
+        let track = box_at(list.right() - 8., list.top() + 2., 6., shown as f32 * LINK - 9.);
+        let all = links.len();
+        ui.scroll(list, track, "links", &mut state.offset, shown, all);
+        let wide = list.width() - if all > shown { 14. } else { 0. };
+        for (i, link) in links.into_iter().skip(state.offset).take(shown).enumerate() {
+            let row = box_at(list.left(), list.top() + i as f32 * LINK, wide, LINK - 5.);
+            if link_row(ui, row, &link) {
                 self.follow_item(g, r, id, link.destination);
                 return;
             }
@@ -594,8 +515,7 @@ impl Hud {
     }
 }
 
-fn link_row(ui: &mut Ink, at: Pos2, link: &Link) -> bool {
-    let r = Rect::from_min_size(at, v(509., 54.));
+fn link_row(ui: &mut Ink, r: Rect, link: &Link) -> bool {
     let action = match link.destination {
         Destination::Description => "",
         Destination::Pin(_) => "Map",
@@ -606,23 +526,15 @@ fn link_row(ui: &mut Ink, at: Pos2, link: &Link) -> bool {
     };
     let res = (!action.is_empty()).then(|| ui.sense(r, false));
     let high = res.as_ref().is_some_and(|a| a.hovered());
-    ui.gradient(
-        r,
-        if high { alpha(RIM, 80) } else { rgb(0x243043) },
-        alpha(rgb(0x171c2a), 85),
-        true,
-    );
-    ui.border(r, 1., if high { RIM } else { alpha(RIM, 60) });
-    let width = link.title.chars().count();
-    ui.title(
-        at + v(13., 16.),
-        LEFT,
-        &link.title,
-        if width > 42 { 14. } else { 16. },
-        if high { GOLD } else { PALE },
-    );
-    ui.label(at + v(13., 37.), LEFT, &link.detail, 14., MUTED);
-    ui.label(r.right_center() - v(12., 0.), RIGHT, action, 14., GOLD);
+    ui.card(r, false, high);
+    let free = r.width() - 90.;
+    let c = if high { GOLD } else { PALE };
+    let size = ui.fit(&link.title, 15., free);
+    ui.title(r.min + v(14., 14.), LEFT, &link.title, size, c);
+    let wide = ui.width(&link.detail, body(13.)).max(1.);
+    let size = 13. * (free / wide).clamp(0.78, 1.);
+    ui.label(r.min + v(14., 31.), LEFT, &link.detail, size, MUTED);
+    ui.title(r.right_center() - v(14., 0.), RIGHT, action, 14., GOLD);
     res.is_some_and(|a| a.clicked())
 }
 

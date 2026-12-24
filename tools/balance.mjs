@@ -5,7 +5,9 @@ import {newCharacter} from '../server/simulation/character.mjs'
 import {spawn} from '../server/simulation/combat.mjs'
 import {stock,terms,lesson} from '../server/simulation/arts.mjs'
 import {pathsByClass,starter,knows} from '../shared/spellbook.mjs'
-import {items} from '../shared/content.mjs'
+import {items,quests} from '../shared/content.mjs'
+import {fieldOutfits} from '../shared/catalog/vestments.mjs'
+import {fieldArm} from '../shared/catalog/armory.mjs'
 import {CLASSES,slots} from '../shared/classes.mjs'
 
 const caster=c=>c===1||c===2
@@ -23,6 +25,38 @@ export function outfit(c,level){
   if(best)gear[slot]=best[0]
  }
  return gear
+}
+// What a hero of this level has really come by. `quests` is somebody who did
+// the errands on the way and bought one weapon, `finds` had an ordinary share
+// of luck on top of that, and `best` owns the finest piece for every slot.
+export const wardrobes=['quests','finds','best']
+export function wardrobe(c,level,grade='best'){
+ if(grade==='best')return outfit(c,level)
+ const gear={shirt:'homespun',pants:'trousers',feet:'shoes',weapon:'starter'+c}
+ const offer=id=>{
+  const i=items[id]
+  if(!i?.slot||i.slot==='bag'||(i.level||1)>level||i.c!==undefined&&i.c!==c)return
+  const old=items[gear[i.slot]]
+  if(!old||worth(c,i)+(i.armor||0)*.12>worth(c,old)+(old.armor||0)*.12)gear[i.slot]=id
+ }
+ // A quest is finished about when its hero outgrows it.
+ for(const q of Object.values(quests))if(q.suggested<level&&!q.party)offer(q.gift==='class'?'star'+c:q.gift)
+ if(level>1)for(const id of ['lance','wand','bough','bow','knives'])offer(id)
+ for(const id of ['linen','breeches','boots'])offer(id)
+ if(grade==='finds'&&level>3){
+  offer(fieldArm(c,level-1,false))
+  // Every other slot of the clothes that creatures of this level carry.
+  fieldOutfits(level-1,false).forEach((id,i)=>{if(i%2===0)offer(id)})
+ }
+ return gear
+}
+// How people play. `late` is the time to notice a danger, `slips` the share
+// that goes unnoticed, `idle` the pause before the next key, `muddle` how often
+// the best key is overlooked and `kick` how often a hymn is broken off.
+export const hands={
+ new:{late:.95,slips:.35,idle:[.25,1],muddle:.3,kick:.3},
+ usual:{late:.65,slips:.2,idle:[.1,.5],muddle:.15,kick:.6},
+ practised:{late:.45,slips:.1,idle:[0,.15],muddle:0,kick:.95}
 }
 const own=(key,left=2)=>({p,a})=>(a.hexes.find(h=>h.p===p&&h.key===key)?.left||0)<=left
 const on=(key,n=1)=>({p,a})=>(a.hexes.find(h=>h.p===p&&h.key===key)?.n||0)>=n
@@ -62,23 +96,40 @@ export const mending={
  '22':[['evergreen',low(.6)],['mercyrain',low(.35)],['twinflower',low(.8)],['heartseed',low(.5)],['nurselog',low(.85)],['bramblebed',low(.85)],['mossblanket',both(charge(1),low(.6))],['burstintobloom',both(charge(3),low(.85),s=>!!s.friend.buffs.ripe)],['burstintobloom',both(charge(3),low(.6))],['lily',both(low(.97),s=>!['lily','flower','ripe'].some(id=>s.friend.buffs[id]>1))],['softrain',low(.7)],['thistledown',low(.75)],['bouquet',low(.5)],['sapsong',low(.8)],['thornlash']],
  '41':[['openbar',both(charge(4),low(.8))],['smellingsalts',both(charge(1),low(.35))],['thegoodstuff',charge(6)],['bottomsup',both(charge(1),low(.55),s=>(s.friend.force.tonic?.stacks||0)>=2)],['splashflask',both(charge(3),low(.75))],['redflask',both(charge(1),low(.85))],['bandageroll',both(below(1),low(.7))],['elixirfury',both(charge(6),low(1.1))],['spitdart',pool(35)],['quickcut']]
 }
-export function hero(realm,name,c,spec,level=18,at={x:0,z:9},talents){
+// What keeps a hero alive when the bar runs low.
+const hurt=n=>({p})=>p.hp<p.maxHp*n
+export const saving={
+ '00':[['moltenbulwark',hurt(.55)],['wordofdawn',both(charge(3),hurt(.5))],['sanctuary',hurt(.2)],['candlelight',hurt(.3)]],
+ '01':[['embershell',hurt(.6)],['wordofdawn',both(charge(3),hurt(.5))],['sanctuary',hurt(.2)],['candlelight',hurt(.35)]],
+ '10':[['foldedlight',hurt(.8)],['nowhere',hurt(.3)]],'11':[['foldedlight',hurt(.8)],['nowhere',hurt(.3)]],
+ '20':[['lickwounds',hurt(.7)],['elderbark',hurt(.55)],['wintersleep',hurt(.35)],['thickfur',both(charge(40),hurt(.75))]],
+ '21':[['elderbark',hurt(.6)],['lily',both(hurt(.85),off('lily'))],['mendingmoss',hurt(.45)]],'22':[['elderbark',hurt(.5)]],
+ '30':[['fielddressing',hurt(.6)],['ghostfeather',hurt(.35)]],'31':[['fielddressing',hurt(.6)],['ghostfeather',hurt(.35)]],
+ '40':[['violetcloak',hurt(.5)],['openvein',both(charge(3),hurt(.65))]],'41':[['violetcloak',hurt(.5)]]
+}
+export function hero(realm,name,c,spec,level=18,at={x:0,z:9},talents,grade){
  const p=realm.login(newCharacter(name,c,0,spec),()=>{})
  p.level=level
  const path=pathsByClass[c][spec]
  p.learned=path.spells.filter(s=>s.id<path.lessons&&s.level<=level).map(s=>s.id)
  p.talents=talents||starter(path,level)
- p.gear=outfit(c,level)
+ p.gear=wardrobe(c,level,grade)
  p.refresh();p.hp=p.maxHp;p.energy=p.maxMana
  Object.assign(p,at)
  return p
 }
-export function press(realm,p,list,scene){
+export function press(realm,p,list,scene,skill){
  const free=!p.casting&&!p.gcd
+ if(skill){
+  // A pause between two keys, as fingers have it.
+  if(!free)p.pause=realm.time+skill.idle[0]+Math.random()*(skill.idle[1]-skill.idle[0])
+  else if(realm.time<p.pause)return
+ }
  for(const [key,when=always] of list){
   const s=p.kit.find(s=>s.key===key)
   if(!s||!knows(p,s.id)||!s.reflex&&!free||!when(scene))continue
   if(stock(p,s)<1&&!terms(p,s,scene.a).ready)continue
+  if(skill&&Math.random()<skill.muddle)continue
   const to=s.aim==='ally'?scene.friend:scene.a
   const before=p.gcd,casts=p.casts=0
   realm.command(p,s.aim==='ground'?{t:'cast',slot:s.id,x:to.x,z:to.z}:{t:'cast',slot:s.id,target:to.id})
@@ -165,7 +216,35 @@ export function healingTrial(c,spec,{level=18,seconds=120,harm=.05,trace}={}){
  if(trace)console.log(by,'mana',Math.round(p.energy)+'/'+p.maxMana)
  return {hps:(healed+absorbed)/seconds,healed:healed/seconds,fallen,power:p.healingPower,lowest:Math.min(...party.map(q=>q.hp/q.maxHp)),p}
 }
-if(process.argv[1]?.endsWith('balance.mjs')){
+// How long somebody stands against one strong foe with nobody to help. The foe
+// strikes like a warden of the same level. Potions stay in the bag.
+export function siegeTrial(c,spec,{level=7,grade='finds',skill='usual',force=1,runs=6,seconds=240}={}){
+ let stood=0,dealt=0
+ for(let i=0;i<runs;i++){
+  const realm=new Realm();realm.mobs=[]
+  const p=hero(realm,'Trial',c,spec,level,{x:0,z:6},undefined,grade)
+  const a=spawn({type:'wolf',x:0,z:7.6},0);realm.mobs.push(a)
+  prepare(realm,p,c,spec,a)
+  Object.assign(a,{maxHp:1e7,hp:9e6,level,damage:18*level*force,run:0})
+  let t=0
+  for(;t<seconds&&p.hp;t+=.05){
+   Object.assign(a,{hp:9e6,x:0,z:7.6,stun:0,root:0,next:9,cast:null,level,raged:true})
+   if(a.cd>1.65)a.cd=1.65
+   p.x=0;p.z=6;a.threat.set(p.id,1);a.anchor={x:0,z:7.6}
+   const scene={p,a,foes:1,friend:p,low:p.hp/p.maxHp}
+   if(c===2&&spec===0&&!p.buffs.bear)press(realm,p,[['bearform']],scene)
+   press(realm,p,saving[''+c+spec],scene,hands[skill])
+   if(mending[''+c+spec])press(realm,p,mending[''+c+spec],scene,hands[skill])
+   press(realm,p,rotations[''+c+spec],scene,hands[skill])
+   realm.tick(.05)
+  }
+  stood+=t/runs;dealt+=(9e6-a.hp)/runs
+ }
+ return stood
+}
+if(process.argv[1]?.endsWith('balance.mjs')&&process.argv[2]==='siege'){
+ for(const level of (process.argv[3]||'5,7,10,18').split(',').map(Number))console.log('level',level,pathsByClass.flat().filter(({c,spec})=>!process.argv[4]||process.argv[4].split(',').includes(''+c+spec)).map(({c,spec,name})=>name+' '+siegeTrial(c,spec,{level,force:Number(process.argv[5]||1)}).toFixed(0)+'s').join('  '))
+}else if(process.argv[1]?.endsWith('balance.mjs')){
  const level=Number(process.argv[2])||18
  for(let c=0;c<CLASSES.length;c++)for(const path of pathsByClass[c]){
   const {spec}=path

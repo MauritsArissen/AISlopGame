@@ -9,13 +9,14 @@ pub use controller::Panel;
 mod actionbar;
 mod bindings;
 mod book;
+mod chat;
 mod commons;
 mod contacts;
 mod equipment;
 mod guide;
 mod guild;
 pub(crate) mod hud;
-mod layout;
+pub(crate) mod layout;
 mod map;
 mod power;
 mod professions;
@@ -23,8 +24,10 @@ mod prompt;
 mod quest;
 mod satchel;
 mod targeting;
+mod tracker;
 mod units;
 mod updates;
+mod window;
 
 use crate::{
     assets::Assets,
@@ -44,6 +47,8 @@ pub struct Desktop {
     pub portraits: Portraits,
     pub quit: bool,
     pub hud: hud::Hud,
+    /// What Windows says about the density of the display. One is 96 dots.
+    pub dpi: f32,
 }
 impl Desktop {
     pub fn new(assets: &Assets) -> anyhow::Result<Self> {
@@ -59,17 +64,12 @@ impl Desktop {
             portraits: Portraits::default(),
             quit: false,
             hud: Default::default(),
+            dpi: 1.,
         })
     }
-    pub fn scale(w: u32, h: u32, percent: u32) -> f32 {
-        let fit = (w as f32 / 1600.).min(h as f32 / 900.).max(0.01);
-        // Keep the 900 point composition on small displays. On dense
-        // displays give some of the additional space back to the world.
-        if percent == 0 {
-            fit.min(1.) + (fit - 1.).max(0.) * 0.68
-        } else {
-            fit * percent.clamp(70, 100) as f32 / 100.
-        }
+    /// Pixels in one point of the interface on a display of this size.
+    pub fn scale(&self, w: u32, h: u32, options: &crate::options::Options) -> f32 {
+        layout::scale(w, h, self.dpi, options.ui_size)
     }
     pub fn draw(
         &mut self,
@@ -81,7 +81,8 @@ impl Desktop {
         t: &Terrain,
         camera: Option<Camera>,
     ) -> egui::FullOutput {
-        let scale = Self::scale(w, h, g.options.ui_percent);
+        let scale = self.scale(w, h, &g.options);
+        self.hud.largest = layout::largest(w, h, self.dpi);
         let screen = box_at(0., 0., w as f32 / scale, h as f32 / scale);
         input.screen_rect = Some(screen);
         input

@@ -1,6 +1,6 @@
 // One company's own copy of Tollgrave, from the first step on the stair until
-// the last one has left. It is made for three heroes and grows with four or
-// five. One or two may go down as well, but it goes no easier on them.
+// the last one has left. It takes the measure of whoever comes down: how many
+// they are, how old, and whether somebody can stand in front or mend.
 import {Stage} from './stage.mjs'
 import {spawn,think} from './combat.mjs'
 import {emit} from './impact.mjs'
@@ -9,13 +9,35 @@ import {pulses} from './arts.mjs'
 import {relocate} from './movement.mjs'
 import {tickHazards,visible,place} from './hazards.mjs'
 import {wardens} from './wardens.mjs'
+import {grant,shed,forever} from './buffs.mjs'
+import {pathFor} from '../../shared/spellbook.mjs'
 import {dist} from '../../shared/world.mjs'
 import {vault,inVault,halls,gates,watch,residents,processions,arrival,exit,hallAt,below,edge,spaces} from '../../shared/world/tollgrave.mjs'
 import {door} from '../../shared/world/lychgate.mjs'
 
 const [least,most]=vault.party
-// Health and strength of everything below for three, four and five heroes.
-export const growth={3:[1,1],4:[1.4,1.03],5:[1.85,1.06]}
+// Health and strength of everything below, for one hero to five.
+export const growth={1:[.42,.46],2:[.7,.95],3:[1,1.4],4:[1.36,1.46],5:[1.72,1.52]}
+// A company without a guardian or without a healer is struck less hard.
+export const relief={Tank:.72,Healer:.5}
+// What each trade adds to the damage of a company, and how much the numbers
+// above expect from one of that size. Less of it makes for shorter work.
+const arms={Tank:.5,Healer:.4,DPS:1},expected=[0,1,1.4,1.9,2.9,3.9],shortest=.6
+// Full strength is for level 8. Each level below that takes some away.
+export const prime=8
+const youth={health:.08,harm:.155}
+export function strength(heroes){
+ const n=Math.min(most,Math.max(1,heroes.length));let [health,harm]=growth[n]
+ if(!heroes.length)return {size:n,health,harm}
+ const roles=heroes.map(p=>pathFor(p).role)
+ for(const [role,part] of Object.entries(relief))if(!roles.includes(role))harm*=part
+ health*=Math.min(1,Math.max(shortest,roles.reduce((sum,role)=>sum+arms[role],0)/expected[n]))
+ const young=Math.min(3,Math.max(0,prime-heroes.reduce((sum,p)=>sum+p.level,0)/heroes.length))
+ return {size:n,health:health*(1-youth.health*young),harm:harm*(1-youth.harm*young)}
+}
+// Every time the whole company falls it learns something. That can happen five
+// times, and it lasts until they leave.
+export const lessons={most:5,rise:10,cut:7}
 const elders=Object.fromEntries(halls.filter(h=>h.lair).map(h=>[h.lair,h]))
 let serial=0
 
@@ -25,7 +47,7 @@ export class Delve extends Stage{
   super(100000*serial)
   this.id=serial;this.realm=realm
   this.party=company(p)
-  this.hazards=[];this.spared=new Map();this.marks=0;this.size=least;this.crew=0;this.fallen=[];this.empty=0;this.living=[]
+  this.hazards=[];this.spared=new Map();this.marks=0;this.size=1;this.health=this.harm=1;this.crew=0;this.falls=0;this.fallen=[];this.empty=0;this.living=[]
   this.engaged=null
   // Everyone below is awake, and nobody hides behind a cell of a map.
   this.vision={prepare:()=>{},awake:()=>true,candidates:()=>this.living}
@@ -45,22 +67,32 @@ export class Delve extends Stage{
   return a
  }
  fit(a){
-  const [health,harm]=growth[this.size],part=a.hp/a.maxHp
-  a.maxHp=Math.round(a.base[0]*health*(a.part||1))
+  const part=a.hp/a.maxHp
+  a.maxHp=Math.round(a.base[0]*this.health*(a.part||1))
   if(a.hp)a.hp=Math.max(1,Math.round(a.maxHp*part))
-  a.damage=a.base[1]*harm
+  a.damage=a.base[1]*this.harm
  }
- // More heroes make the vault stronger at once. Fewer make it weaker as
- // soon as nobody is fighting. The crew is how many hands there really are,
- // for everything that one or two cannot do.
+ // More heroes make the vault stronger at once. Everything else, such as
+ // somebody who left or learned another trade, waits until nobody is
+ // fighting. The crew is how many hands there really are.
  measure(){
-  const n=Math.min(most,this.players.size)
-  if(n===this.crew||n<this.crew&&this.mobs.some(a=>a.hp&&a.victim))return
+  const heroes=[...this.players.values()],n=Math.min(most,heroes.length)
+  if(!n||n<=this.crew&&this.mobs.some(a=>a.hp&&a.victim))return
   this.crew=n
-  const size=Math.max(least,n)
-  if(size===this.size)return
-  this.size=size
+  const now=strength(heroes)
+  if(now.size===this.size&&now.health===this.health&&now.harm===this.harm)return
+  Object.assign(this,now)
   for(const a of this.mobs)this.fit(a)
+ }
+ // What a company takes along from the last time it fell.
+ learn(){
+  this.falls=Math.min(lessons.most,this.falls+1)
+  this.say(this.falls<lessons.most?'The bell counts you out. You will know the tune better next time.':'You know every note of it by now.')
+ }
+ embolden(p){
+  const n=this.falls
+  if(!n||!p.hp||p.buffs.secondpeal&&p.force?.secondpeal?.stacks===n)return
+  grant(this,p,'secondpeal',forever,{stacks:n,dealt:1+n*lessons.rise/100,healing:1+n*lessons.rise/100,taken:1-n*lessons.cut/100})
  }
  enter(p){
   this.realm.forget(p)
@@ -72,6 +104,7 @@ export class Delve extends Stage{
  leave(p){
   this.players.delete(p.id);this.forget(p)
   p.delve=null;p.barred=0;p.exile=0
+  shed(p,'secondpeal')
   this.measure()
  }
  // Nobody gives up a chase below ground. When one hero falls, the next is
@@ -131,7 +164,9 @@ export class Delve extends Stage{
  }
  tick(dt){
   pulses(this,dt)
+  const stood=this.living.length
   this.living=[...this.players.values()].filter(p=>p.hp)
+  if(stood&&!this.living.length&&this.players.size)this.learn()
   tickHazards(this)
   this.muster()
   for(const a of this.mobs)if(!a.gone)think(this,a,dt)
@@ -140,6 +175,7 @@ export class Delve extends Stage{
    p.barred=mask
    if(!inVault(p.x,p.z)){this.leave(p);continue}
    if(p.hp&&dist(p,exit)<exit.r){this.release(p);continue}
+   this.embolden(p)
    this.escort(p,dt)
   }
   if(!this.players.size)this.empty+=dt
@@ -163,7 +199,7 @@ export class Delve extends Stage{
   this.fx('home',p,p)
  }
  brief(){
-  return {id:this.id,size:this.size,health:growth[this.size][0],gates:this.mask(),fallen:this.fallen,engaged:this.engaged?.type||'',names:this.players.size}
+  return {id:this.id,size:this.size,health:Math.round(this.health*1e4)/1e4,gates:this.mask(),fallen:this.fallen,engaged:this.engaged?.type||'',names:this.players.size}
  }
  marksFor(p){return this.hazards.filter(h=>dist(h,p)<60).map(visible)}
  // Everybody it belonged to has found another company.

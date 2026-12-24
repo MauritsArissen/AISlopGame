@@ -2,6 +2,19 @@
 
 The native Rust client draws the playable world, character portraits and equipment previews with a real-time wgpu renderer. The authoring tools build the sculpted characters, clothing, structures, props and foliage from original meshes. The map is drawn from the actual heightfield, roads, bridges and buildings during the build. The illustration at login, icons and material sheets are generated art. The same equipped model appears in the world and character frame.
 
+## Interface, surfaces and plants
+
+[The briefs](art/INTERFACE.md) for all of these paintings are kept word for word.
+
+| Folder | What it holds | Made with |
+| --- | --- | --- |
+| `client/assets/interface` | The painted furniture of every window, the emblems of the menu and the logo | `tools/art/cutout.py kit` |
+| `client/assets/interface/paths` | One backdrop behind the talents of each class and path | 768 pixels square |
+| `client/assets/textures/surfaces` | 25 surfaces for ground, walls, roofs, cloth and metal | `tools/art/seamless.py` |
+| `client/assets/textures/plants` | Four sheets with four plants each | `tools/art/cutout.py plants` |
+
+`client/src/render/atlas.rs` lists the surfaces and puts each in a layer of its own with smaller copies for the distance. The old sheet `tiles.png` stays in the repository as the reference for their style and is not packed into the game.
+
 ## v0.11.0 people, places and wildlife
 
 All new models in this release are written in the repository. No new item icons were needed. The new spells and talents use tiles of the existing painted sheets, and no spellbook shows the same picture twice. Follow [the model brief](art/MODELING.md) for clothes, buildings and creatures.

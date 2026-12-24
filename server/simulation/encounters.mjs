@@ -202,7 +202,7 @@ export function resolveAttack(r,a,c){
  if(c.mend){
   // A nettle under the skin keeps wounds from closing.
   const b=creature(r,c.mend),sore=b?.hexes.some(h=>h.key==='nettlearrow')?.75:1
-  const n=b?.hp?Math.round(Math.min(b.maxHp-b.hp,b.maxHp*.24*sore)):0
+  const n=b?.hp?Math.round(Math.min(b.maxHp-b.hp,b.maxHp*.18*sore)):0
   if(n>0){b.hp+=n;r.fx('heal',a,b,{n})}
   return
  }

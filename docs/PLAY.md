@@ -1,4 +1,4 @@
-# Everchime v0.13.1
+# Everchime v0.14.0
 
 A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. `Everchime.exe` is small. On its first start it downloads the art and music, about 250 MB, and later updates only fetch what changed. The ZIP already contains everything.
 
@@ -109,7 +109,7 @@ A boss alternates a signature move with a familiar attack. The countdown above y
 
 ## Enter Tollgrave
 
-The [lych gate](../snapshots/0.12.0/lychgate.png) stands in the cliff below the Broken Choir. Fenn's quest **A Door Nobody Dug** leads there from level 5. Ask **Sabeth Crane** and **Corbin Tull** at the gate for work before you go in. Their errands all fit into one run. We suggest a party of three to five heroes. You can also go in alone or as a pair, but five is the most it holds. Walk into the light one after another. Your party has its own copy of the dungeon. Its creatures are made for three heroes and get tougher with four or five. They get no weaker for one or two, so bring a tank and a healer as a pair. Alone, a tank has the best chance.
+The [lych gate](../snapshots/0.12.0/lychgate.png) stands in the cliff below the Broken Choir. Fenn's quest **A Door Nobody Dug** leads there from level 5. Ask **Sabeth Crane** and **Corbin Tull** at the gate for work before you go in. Their errands all fit into one run. We suggest a party of three to five heroes. You can also go in alone or as a pair, but five is the most it holds. Walk into the light one after another. Your party has its own copy of the dungeon. The dungeon takes the measure of your party. It is weaker for one or two heroes and tougher for four or five. It also hits less hard when you have no tank or no healer, and when you are below level 8. If your whole party falls, you come back with **Second Peal**: you deal and heal 10% more and take 7% less damage. It stacks up to five times and lasts until you leave.
 
 Creatures wait in packs. Attack one and all of them come, and they follow you anywhere below. Bring somebody who can take a beating and somebody who can heal. When a warden wakes, the gate behind you closes after a moment, so step inside with the others. The bar above your keys names each danger and what to do about it:
 
@@ -130,7 +130,11 @@ If you fall, you can wake by the door while the others fight on. When nobody is 
 
 Right-click a player frame to invite, whisper or inspect equipment. Click a name in chat to address that player. **/r** replies to the last player who whispered you. **/invite Name** and **/leave** work anywhere in the realm. Press **/** to open the chat box with a command already begun. Hover the icons under a frame to see active effects. Party buffs appear under each member.
 
-Drag windows by the title bar. Your bag, character, quests, trades and friends can stay open while you walk. The map, spellbook and item guide fill the screen. Right-click a unit frame and choose **Move frames**, or choose **Edit frames** in the Escape menu. Moving any highlighted frame moves the whole group. Choose **Unlink frames** to place player, target and party separately. The party list stays together. Choose **Lock frames** when done. The menu also has **Reset positions** and **HUD size** for high-resolution and ultrawide displays.
+Your own frame and that of your target stand on both sides of your hero, just above the keys. The party is on the left, the minimap and your quests are on the right, and the chat is in the lower left corner. The twelve emblems in the lower right corner open every window.
+
+Drag a window by its title. It stays where you leave it. Tabs below a window lead to everything that belongs together, such as **Professions**, **Guild orders** and **Collection**. Your bag, character, quests, professions and friends can stay open while you walk.
+
+Press **Escape** and choose **Interface** for the size of everything, the action bars and the quest list. 100% is the size that suits your display, from a small laptop to a 4K or ultrawide screen. Choose **Move the unit frames** there, or right-click a frame and choose **Move frames**. Your frame and the frame of your target move together until you choose **Unlink frames**. The party has a place of its own. Choose **Lock frames** when done. **Put everything back** returns all windows and frames to their places.
 
 ## Tell the time
 

@@ -10,8 +10,7 @@ struct Sea {
 }
 fn swell(uv:vec2f)->vec2f{
     let r=textureSample(relief_atlas,paint_sampler,uv,11);
-    let turn=1.-2.*vec2f(vec2i(floor(uv))&vec2i(1));
-    return (r.xy*2.-1.)*turn;
+    return r.xy*2.-1.;
 }
 fn mirrored(start:vec3f,r:vec3f,jitter:f32)->vec4f{
     // March the reflected ray through the picture itself.

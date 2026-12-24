@@ -58,7 +58,11 @@ function open(c,task,to=task.target){
  if(p.gifts.beefriendly&&Math.random()<p.gifts.beefriendly.p/100)plant(c,task.target)
 }
 const shapes={bearform:'bear',stagform:'stag'}
-const shift=c=>{become(c.r,c.p,c.p.buffs[shapes[c.key]]?'':shapes[c.key])}
+// The body follows the lesson of the path that taught it.
+const shift=c=>{
+ const {iron,vital}=c.v
+ become(c.r,c.p,c.p.buffs[shapes[c.key]]?'':shapes[c.key],iron?{armor:iron/100,vital:vital/100}:undefined)
+}
 const thorns=(c,foe)=>{
  const s=lesson(c.p,'rendingthorns')
  if(s&&foe.hp)afflict(c.r,c.p,foe,{key:'rendingthorns',k:s.k,time:s.v.time,mult:s.v.tick})
@@ -111,7 +115,7 @@ export const acts={
  giftofthegrove(c){for(const friend of members(c.p))if(friend.hp&&dist(c.p,friend)<=c.s.radius)c.buff('giftofthegrove',3600,friend,{})},
 
  growl(c){taunt(c.a,c.p,c.v.time)},
- thickfur(c){pile(c.r,c.p,'thickfur',c.v.time,c.v.most,{armor:c.v.iron/100})},
+ thickfur(c){pile(c.r,c.p,'thickfur',c.v.time,c.v.most,{armor:c.v.iron/100});c.restore(c.v.back)},
  maul(c){
   const {r,p,a,v}=c
   const n=c.hit(v.hit)

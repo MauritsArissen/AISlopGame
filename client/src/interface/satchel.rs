@@ -1,13 +1,21 @@
 //! The bag is a small window in a corner of the screen. It floats over the
 //! world, moves by its title bar and stays open next to a merchant, a vault
 //! or the character sheet. Right-click does what the moment asks for.
-use super::{controller::Panel, equipment::*, hud::Hud, layout, skin::*};
+use super::{
+    controller::Panel,
+    equipment::*,
+    hud::Hud,
+    layout,
+    skin::*,
+    window::{Emblem, RAIL, Sign},
+};
 use crate::game::Game;
 use serde_json::json;
 
 const PITCH: f32 = 43.;
-const HEAD: f32 = 46.;
-/// Rows of materials on view before the wheel takes over.
+const HEAD: f32 = RAIL + 13.;
+const FOOT: f32 = 46.;
+/// Rows on view before the wheel takes over.
 const ROWS: usize = 6;
 
 /// What a right-click on this item means here and now.
@@ -52,67 +60,35 @@ impl Hud {
             (&pack, p.capacity.max(pack.len()))
         };
         let lines = cells.div_ceil(columns);
-        let rows = lines.min(ROWS);
+        // On a low screen the bag has fewer rows and a grip.
+        let space = layout::room(ui.screen).height() - 60.;
+        let most = (((space - HEAD - FOOT) / PITCH) as usize).clamp(3, ROWS);
+        let rows = lines.min(most);
         let size = v(
-            columns as f32 * PITCH + 21.,
-            HEAD + 39. + rows as f32 * PITCH + 38.,
+            columns as f32 * PITCH + 34.,
+            HEAD + rows as f32 * PITCH + FOOT,
         );
-        let base = Rect::from_min_size(ui.screen.max - v(24., 88.) - size, size);
-        let area = layout::pane(ui, &mut g.options, layout::BAG, base, size.x);
-        ui.panel(area);
+        // The tabs hang between the bag and the emblems of the windows.
+        let base = Rect::from_min_size(ui.screen.max - v(18., 140.) - size, size);
+        let area = layout::pane(ui, &mut g.options, layout::BAG, base);
         let a = area.min;
         let pouch = p.gear.get("bag").and_then(|id| r.items.get(id));
-        let badge = box_at(a.x + 11., a.y + 9., 29., 29.);
-        ui.item(pouch.unwrap_or(&r.items["satchel"]), badge);
-        ui.border(badge, 1., BRASS);
-        ui.title(
-            a + v(49., 23.),
-            LEFT,
-            pouch.map_or("Backpack", |it| it.name.as_str()),
-            16.,
-            GOLD,
-        );
-        if ui.button(
-            box_at(area.right() - 36., a.y + 11., 25., 25.),
-            "×",
-            false,
-            true,
-        ) {
+        let emblem = pouch.map_or(Emblem::Sign(Sign::Bag), Emblem::Thing);
+        if ui.window(area, pouch.map_or("Backpack", |it| &it.name), emblem) {
             self.show_bag(g, false);
             return;
         }
-        let half = (area.width() - 25.) * 0.5;
-        for (i, label) in [
-            format!("Pack  {} / {}", count[0], p.capacity),
+        let names = [
+            format!("Pack  {}/{}", count[0], p.capacity),
             format!("Materials  {}", count[1]),
-        ]
-        .iter()
-        .enumerate()
-        {
-            let tab = box_at(a.x + 10. + i as f32 * (half + 5.), a.y + HEAD, half, 28.);
-            if ui.button(tab, label, self.bag_tab == i, true) {
-                self.bag_tab = i;
-                self.bag_row = 0;
-            }
-            if i == 1 {
-                ui.hint(
-                    tab,
-                    "Reagent roll",
-                    "Materials stack in their own pockets and never take up bag slots.",
-                    AQUA,
-                );
-            }
+        ];
+        if let Some(tab) = ui.tabs(area, &[&names[0], &names[1]], self.bag_tab) {
+            self.bag_tab = tab;
+            self.bag_row = 0;
         }
-        if ui.under(area) {
-            let wheel = ui.ui.input(|i| i.raw_scroll_delta.y);
-            if wheel < 0. {
-                self.bag_row += 1
-            } else if wheel > 0. {
-                self.bag_row = self.bag_row.saturating_sub(1)
-            }
-        }
-        self.bag_row = self.bag_row.min(lines - rows);
-        let top = a.y + HEAD + 38.;
+        let top = a.y + HEAD;
+        let track = box_at(area.right() - 15., top + 2., 6., rows as f32 * PITCH - 8.);
+        ui.scroll(area, track, "bag", &mut self.bag_row, rows, lines);
         let shop = self.panel == Panel::Shop;
         let vault = self.panel == Panel::Vault;
         let order = r
@@ -124,7 +100,7 @@ impl Hud {
         for cell in 0..rows * columns {
             let index = cell + self.bag_row * columns;
             let slot = box_at(
-                a.x + 12. + (cell % columns) as f32 * PITCH,
+                a.x + 15. + (cell % columns) as f32 * PITCH,
                 top + (cell / columns) as f32 * PITCH,
                 PITCH - 4.,
                 PITCH - 4.,
@@ -132,8 +108,7 @@ impl Hud {
             if index >= cells && !materials {
                 continue;
             }
-            ui.gradient(slot, rgb(0x080c14), rgb(0x141a25), false);
-            ui.border(slot, 1., rgb(0x4d3d30));
+            ui.socket(slot);
             let Some(&(id, n, item)) = shown.get(index) else {
                 continue;
             };
@@ -157,23 +132,16 @@ impl Hud {
             if bindable && res.drag_started_by(egui::PointerButton::Primary) {
                 self.drag_binding = Some(super::bindings::Drag::item(id));
             }
-            ui.item(item, slot.shrink(1.5));
+            ui.cell(slot, item, n);
             let fits = item.level <= p.level && compatible(item, p);
             if !fits {
-                ui.flat(slot.shrink(1.5), alpha(rgb(0xd0202a), 78));
+                ui.flat(slot.shrink(2.), alpha(rgb(0xd0202a), 78));
             }
             let quality = hex(&r.colors[item.q]);
-            if item.q > 0 && !item.junk {
-                ui.border(slot, 1.6, alpha(quality, 205));
-            }
             if item.junk {
                 let coin = slot.left_top() + v(7., 7.);
                 ui.p()
                     .circle(coin, 4.6, rgb(0xe8b13c), (1.2, rgb(0x5b3808)));
-            }
-            if n > 1 {
-                let text = n.to_string();
-                ui.title(slot.max - v(4., 9.), RIGHT, text, 14., WHITE);
             }
             if deed == Deed::Order {
                 ui.border(slot.expand(1.), 2.2, GREEN);
@@ -213,21 +181,6 @@ impl Hud {
                 chosen = Some((id.to_owned(), deed));
             }
         }
-        if lines > rows {
-            // A slim marker shows where the wheel has brought the roll.
-            let track = box_at(area.right() - 8., top, 3., rows as f32 * PITCH - 4.);
-            ui.flat(track, Color::from_black_alpha(140));
-            let step = track.height() / lines as f32;
-            ui.flat(
-                box_at(
-                    track.left(),
-                    track.top() + step * self.bag_row as f32,
-                    3.,
-                    step * rows as f32,
-                ),
-                RIM,
-            );
-        }
         if materials && roll.is_empty() {
             ui.label(
                 pt(area.center().x, top + PITCH * 0.5 - 2.),
@@ -237,19 +190,15 @@ impl Hud {
                 MUTED,
             );
         }
-        let floor = area.bottom() - 20.;
-        let coin = pt(area.right() - 19., floor);
-        ui.p()
-            .circle(coin, 6.4, rgb(0xb96a36), (1.4, rgb(0x4a230e)));
-        ui.p().circle_filled(coin - v(1.6, 1.8), 2.3, rgb(0xf0b484));
-        ui.title(coin - v(12., 0.), RIGHT, p.coins.to_string(), 16., WHITE);
+        let floor = area.bottom() - 24.;
+        ui.coins(pt(area.right() - 32., floor), p.coins, 15., WHITE);
         let junk = pack
             .iter()
             .filter(|(_, _, it)| it.junk)
             .map(|(id, n, it)| u64::from(*n) * u64::from(price(it, order == *id)))
             .sum::<u64>();
         if shop && junk > 0 {
-            let sale = box_at(a.x + 11., floor - 14., 148., 28.);
+            let sale = box_at(a.x + 26., floor - 15., 148., 30.);
             if ui.button(sale, &format!("Sell junk  ·  {junk}"), true, true) {
                 g.send(json!({"t":"sellJunk","npc":self.npc}));
             }
@@ -261,7 +210,7 @@ impl Hud {
             );
         } else if shop || vault {
             ui.label(
-                pt(a.x + 14., floor),
+                pt(a.x + 28., floor),
                 LEFT,
                 if shop {
                     "Right-click sells"

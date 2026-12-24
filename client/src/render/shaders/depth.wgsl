@@ -6,5 +6,5 @@
     return f;
 }
 @fragment fn depth_fs(f:Fragment){
-    if(f.kind>=16 && textureSampleLevel(atlas,paint_sampler,f.uv,f.kind,1.).a<.42){discard;}
+    if(f.kind>=16 && textureSampleLevel(sprays,spray_sampler,f.uv,f.kind-16,1.).a<.42){discard;}
 }

@@ -102,39 +102,25 @@ impl Hud {
     pub(super) fn cellar(&mut self, ui: &mut Ink, g: &mut Game) {
         let r = ui.rules;
         let plan = &r.vault;
-        let high = (ui.screen.height() - 130.).clamp(420., 860.);
-        let box_ = super::super::layout::window(
-            ui,
-            &mut g.options,
-            Panel::Map,
-            Rect::from_center_size(ui.screen.center(), v(high * 1.2, high)),
-        );
-        ui.panel(box_);
-        ui.title(
-            box_.center_top() + v(0., 32.),
-            CENTER,
-            &plan.name,
-            26.,
-            GOLD,
-        );
+        let high = (ui.screen.height() - 60.).clamp(420., 900.);
+        let wide = (high * 1.2).min(ui.screen.width() - 40.);
+        let base = Rect::from_center_size(ui.screen.center(), v(wide, high));
+        let sign = Emblem::Sign(Sign::Swords);
+        let Some(box_) = self.shell(ui, g, Panel::Map, base, &plan.name, sign) else {
+            return;
+        };
+        let mut page = inside(box_);
         if let Some(d) = &g.snapshot.me.delve {
             let line = format!(
-                "As tough as for {} heroes   ·   {} of {} wardens at rest",
+                "As tough as for {} {}  ·  {} of {} wardens at rest",
                 d.size,
+                if d.size == 1 { "hero" } else { "heroes" },
                 d.fallen.len(),
                 plan.wardens.len()
             );
-            ui.label(box_.center_top() + v(0., 58.), CENTER, line, 15., PALE);
+            ui.label(pt(page.center().x, page.top()), CENTER, line, 14.5, PALE);
+            page.min.y += 16.;
         }
-        let close = box_at(box_.right() - 51., box_.top() + 16., 34., 32.);
-        if ui.button(close, "×", false, true) {
-            self.open(g, Panel::None);
-            return;
-        }
-        let page = Rect::from_min_max(
-            box_.left_top() + v(26., 78.),
-            box_.right_bottom() - v(26., 26.),
-        );
         ui.p().rect_filled(page, 4., rgb(0x120f18));
         ui.border(page, 1.4, BRASS);
         let points = plan.spaces.iter().flat_map(|s| &s.shape);

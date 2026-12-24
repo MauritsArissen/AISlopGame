@@ -1,12 +1,13 @@
 // Send parties of three, four and five through Tollgrave to weigh it, and the
 // brave who go with fewer.
-// `node tools/delve.mjs [level] [runs] [slips]` prints one line per party.
+// `node tools/delve.mjs [level] [runs] [new|usual|practised] [quests|finds|best]`
+// prints one line per party.
 // The heroes react late and overlook a share of the dangers, as people do.
 import {Realm} from '../server/simulation/realm.mjs'
 import {Delve,descend} from '../server/simulation/delve.mjs'
 import {touches} from '../server/simulation/hazards.mjs'
 import {add} from '../server/simulation/inventory.mjs'
-import {hero,press,opening,rotations,mending} from './balance.mjs'
+import {hero,press,opening,rotations,mending,saving,hands} from './balance.mjs'
 import {buffs} from '../shared/classes.mjs'
 import {dist,lineOfSight,solid} from '../shared/world.mjs'
 import {arrival,watch,residents,halls,vault,edge,floorOf} from '../shared/world/tollgrave.mjs'
@@ -18,7 +19,9 @@ export const lineups={
  2:[[[0,0],[2,2]],[[2,0],[4,1]],[[0,0],[3,1]]],
  3:[[[0,0],[2,2],[3,0]],[[2,0],[4,1],[1,0]],[[0,0],[3,1],[4,0]]],
  4:[[[0,0],[2,2],[3,0],[1,1]],[[2,0],[4,1],[0,1],[2,1]]],
- 5:[[[0,0],[2,2],[3,0],[1,0],[4,0]],[[2,0],[4,1],[0,1],[2,1],[3,1]]]
+ 5:[[[0,0],[2,2],[3,0],[1,0],[4,0]],[[2,0],[4,1],[0,1],[2,1],[3,1]]],
+ // Every path on its own.
+ alone:[[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[2,2],[3,0],[3,1],[4,0],[4,1]].map(v=>[v])
 }
 // What stays on a hero for as long as it is not taken off: banners, coatings,
 // arrowheads, gifts and the shape of a bear.
@@ -31,9 +34,9 @@ const order=[...new Set(watch.map(s=>s.pack))]
 const schedule=['names','hymn','tallow','forge','cortege','sexton','ropes','peal','unrung']
 if(order.some(id=>!schedule.includes(id)))throw Error('A pack is missing from the walk')
 
-function threatened(r,b,x,z,t){
+export function threatened(r,b,x,z,t){
  const {p}=b,now=r.time+t,here={x,z,lift:0,id:p.id}
- for(const h of r.hazards){
+ for(const h of r.hazards||[]){
   if(!b.known(h.id,h.from))continue
   if(h.kind==='ring'){continue}
   if(['pool','roll','arms'].includes(h.kind)){
@@ -53,7 +56,7 @@ function threatened(r,b,x,z,t){
 // Where duty calls: into the shared circle, onto a mound, away from friends.
 function duty(r,b,bots){
  const {p}=b
- for(const h of r.hazards){
+ for(const h of r.hazards||[]){
   if(!b.known(h.id,h.from))continue
   const left=h.until-r.time
   if(h.kind==='share'){
@@ -76,15 +79,16 @@ function duty(r,b,bots){
   if(mine)return {x:mine.x,z:mine.z,near:1.2}
  }
 }
-export function party(level,lineup,{slips=.12,late=.45,trace,seconds=2400}={}){
+export function party(level,lineup,{skill='usual',grade='finds',trace,seconds=2400,patience=4}={}){
+ const {slips,late}=hands[skill],touch=(p,list,scene)=>press(realm,p,list,scene,hands[skill])
  const realm=new Realm();realm.mobs=[]
- const people=lineup.map(([c,s],i)=>hero(realm,'Bot'+'abcde'[i],c,s,level))
- const group=new Set(people);for(const p of people){p.group=group;add(p,'potion',5)}
+ const people=lineup.map(([c,s],i)=>hero(realm,'Bot'+'abcde'[i],c,s,level,undefined,undefined,grade))
+ const group=new Set(people);for(const p of people){p.group=group;add(p,'potion',8)}
  const d=new Delve(realm,people[0]);realm.delves.add(d)
  for(const p of people)descend(realm,p,d,{...arrival,x:arrival.x+Math.random()-.5})
  const bots=people.map((p,i)=>{
   const [c,s]=lineup[i],seen=new Map()
-  return {p,i,near:c===0||c===4||c===2&&s===0,dress:attire[''+c+s],list:rotations[''+c+s],heals:mending[''+c+s],seq:0,strafe:i%2?1:-1,
+  return {p,i,near:c===0||c===4||c===2&&s===0,dress:attire[''+c+s],list:rotations[''+c+s],heals:mending[''+c+s],saves:saving[''+c+s],seq:0,strafe:i%2?1:-1,
    // A danger that was overlooked is noticed once it has hurt for a while.
    known(id,from){
     if(!seen.has(id))seen.set(id,Math.max(realm.time,from-1)+(Math.random()<slips?2.6:late*(.6+Math.random()*.8)))
@@ -122,7 +126,7 @@ export function party(level,lineup,{slips=.12,late=.45,trace,seconds=2400}={}){
   if(!alive.length){
    log.wipes++;if(boss)log.tries=(log.tries||0)+1
    if(trace)console.log('wipe at',goal,Math.round(realm.time),'left',foes.map(a=>a.type+' '+Math.round(a.hp/a.maxHp*100)).join(', '))
-   if(log.wipes>8)break
+   if(log.wipes>=patience)break
    for(let i=0;i<90;i++)realm.tick(.05)
    for(const p of people){realm.command(p,{t:'revive'});p.cd=p.cd.map(()=>0);p.used=p.used.map(()=>0)}
    pulled=0;rest=4;continue
@@ -170,14 +174,21 @@ export function party(level,lineup,{slips=.12,late=.45,trace,seconds=2400}={}){
    const wave=d.hazards.find(h=>h.kind==='ring'&&o.known(h.id,h.from)&&realm.time>=h.from&&(e=>e>-.1&&e<h.speed*.22+h.radius)(dist(p,h)-(realm.time-h.from)*h.speed))
    const angle=Math.atan2(a.x-p.x,a.z-p.z)
    realm.command(p,{t:'move',x:move[0],z:move[1],angle,seq:++o.seq,jump:!!wave&&!p.jump})
-   if(calm)press(realm,p,o.dress,{p,a:p,friend:p})
+   if(calm)touch(p,o.dress,{p,a:p,friend:p})
    if(held||calm)continue
    const crowd=foes.filter(b=>b.hp&&dist(b,a)<6).length
    const scene={p,a,foes:crowd,friend,low:friend.hp/friend.maxHp}
-   if(tank&&a.victim!==p.id)press(realm,p,[['clarionbell'],['chainofoaths'],['growl'],['lumber']],scene)
-   if(tank&&p.c===2&&!p.buffs.bear)press(realm,p,[['bearform']],scene)
-   if(o.heals)press(realm,p,o.heals,scene)
-   if(o.list&&!a.immune&&lineOfSight(p,a))press(realm,p,o.list,scene)
+   if(tank&&a.victim!==p.id)touch(p,[['clarionbell'],['chainofoaths'],['growl'],['lumber']],scene)
+   if(tank&&p.c===2&&!p.buffs.bear)touch(p,[['bearform']],scene)
+   touch(p,o.saves,{...scene,friend:p})
+   if(o.heals)touch(p,o.heals,scene)
+   // Break off a hymn that mends, if somebody notices in time.
+   const singer=foes.find(b=>b.hp&&b.cast?.mend&&b.cast.left<b.cast.duration-late&&dist(p,b)<20)
+   if(singer&&!o.sung?.has(singer.cast)){
+    (o.sung??=new WeakSet()).add(singer.cast)
+    if(Math.random()<hands[skill].kick)press(realm,p,p.kit.filter(s=>s.v.lock&&s.reflex).map(s=>[s.key]),{...scene,a:singer})
+   }
+   if(o.list&&!a.immune&&lineOfSight(p,a))touch(p,o.list,scene)
   }
   realm.tick(.05)
  }
@@ -186,11 +197,11 @@ export function party(level,lineup,{slips=.12,late=.45,trace,seconds=2400}={}){
  return log
 }
 if(process.argv[1]?.endsWith('delve.mjs')){
- const level=Number(process.argv[2])||7,runs=Number(process.argv[3])||1,slips=Number(process.argv[4]??.12)
+ const [level=7,runs=1,skill='usual',grade='finds',pick='']=process.argv.slice(2)
  // A fifth word picks one line-up, such as 5.1, so several can run at once.
- const [only,which]=(process.argv[5]||'').split('.')
+ const [only,which]=pick.split('.')
  for(const size of [1,2,3,4,5])if(!only||+only===size)for(const [k,lineup] of lineups[size].entries())if(!which||+which===k)for(let i=0;i<runs;i++){
-  const l=party(level,lineup,{slips,trace:runs===1})
-  console.log('level',level,'size',size,lineup.map(v=>v.join('')).join(' '),l.clear?'cleared':'stuck at '+l.stuck,'in',(l.time/60).toFixed(1)+' min','deaths',l.deaths,'wipes',l.wipes,Object.entries(l.bosses).map(([k,v])=>k+' '+v.time+'s/'+v.tries).join(', '))
+  const l=party(+level,lineup,{skill,grade,trace:+runs===1})
+  console.log('level',level,skill,grade,'size',size,lineup.map(v=>v.join('')).join(' '),l.clear?'cleared':'stuck at '+l.stuck,'in',(l.time/60).toFixed(1)+' min','deaths',l.deaths,'wipes',l.wipes,Object.entries(l.bosses).map(([k,v])=>k+' '+v.time+'s/'+v.tries).join(', '))
  }
 }

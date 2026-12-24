@@ -24,7 +24,7 @@ export default {
    text:'Fall over. Every creature forgets you while you lie still.'},
   cinderhead:{name:'Cinderhead',level:8,cast:2,calm:true,aim:'self',share:'p12',show:'raise flash ember 0 kiln sow',
    text:'Wraps your arrows in burning cloth. [share] of the damage splashes onto foes within 4m. Stays until you choose another.'},
-  fielddressing:{name:'Field Dressing',level:9,cd:45,aim:'self',back:'p25',time:'t5',show:'raise wrap leaf 0 mend drink',
+  fielddressing:{name:'Field Dressing',level:6,cd:45,aim:'self',back:'p35',time:'t5',show:'raise wrap leaf 0 mend drink',
    text:'Heals you for [back] of your health over [time]. You can walk.'},
   fairwind:{name:'Fair Wind',level:11,cd:60,radius:12,aim:'self',quick:'p35',time:'t6',show:'raise gust sky 0 wind release',
    text:'The party runs [quick] faster for [time].'},

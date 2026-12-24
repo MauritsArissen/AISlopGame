@@ -1,10 +1,19 @@
-use super::{controller::Panel, hud::Hud, skin::*};
+use super::{
+    controller::Panel,
+    hud::Hud,
+    layout,
+    skin::*,
+    window::{Emblem, inside},
+};
 use crate::{
     content::{Item, Rules},
     game::Game,
     net::replication::Hero,
 };
 use serde_json::json;
+
+/// Width of a counter.
+const GOODS: f32 = 498.;
 
 pub(super) fn compatible(item: &Item, p: &Hero) -> bool {
     item.c.is_none_or(|c| c == p.c)
@@ -108,18 +117,14 @@ pub(super) fn info(r: &Rules, item: &Item, ordered: bool, p: Option<&Hero>) -> S
     }
     lines.join("\n")
 }
-fn gap(ui: &Ink, p: Pos2, title: &str, value: u32, old: u32, new: u32) {
-    ui.label(p, LEFT, title, 15., MUTED);
-    ui.title(p + v(0., 23.), LEFT, value.to_string(), 18., WHITE);
-    let d = new as i32 - old as i32;
-    if d != 0 {
-        ui.title(
-            p + v(51., 23.),
-            LEFT,
-            format!("{d:+}"),
-            15.,
-            if d > 0 { GREEN } else { RED },
-        );
+/// One line of the numbers of a hero, and what a piece on trial does to it.
+fn figure(ui: &Ink, r: Rect, title: &str, value: String, step: i32) {
+    ui.label(r.left_center(), LEFT, title, 14., MUTED);
+    let value = ui.title(r.right_center(), RIGHT, value, 14.5, WHITE);
+    if step != 0 {
+        let c = if step > 0 { GREEN } else { RED };
+        let at = value.left_center() - v(7., 0.);
+        ui.title(at, RIGHT, format!("{step:+}"), 13., c);
     }
 }
 impl Hud {
@@ -133,467 +138,403 @@ impl Hud {
             );
         }
     }
-    /// The goods of a merchant or your own things in the vault.
+    /// What a merchant offers, or your own things in the vault.
     pub(super) fn goods(&mut self, ui: &mut Ink, g: &mut Game) {
-        let base = super::layout::side(ui.screen, 581., 622.);
-        let right = super::layout::pane(ui, &mut g.options, super::layout::GOODS, base, 581.);
-        let r = ui.rules;
+        // A small stall has a small counter.
+        let stock = ui.rules.npc(&self.npc).map_or(0, |n| {
+            let fits = |id: &&String| compatible(&ui.rules.items[*id], &g.snapshot.me);
+            n.shop.iter().filter(fits).count()
+        });
+        let high = if self.panel == Panel::Shop {
+            204. + (stock.div_ceil(2) as f32 * 53.).clamp(159., 371.)
+        } else {
+            560.
+        };
+        let base = layout::side(ui.screen, GOODS, high);
+        let r = layout::pane(ui, &mut g.options, layout::GOODS, base);
+        let rules = ui.rules;
         let buying = self.panel == Panel::Shop;
-        let npc = r.npc(&self.npc);
-        ui.panel(right);
-        let a = right.min;
-        let title = if buying { "Goods" } else { "Vault" };
-        ui.title(a + v(25., 34.), LEFT, title, 24., GOLD);
-        if let Some(n) = npc {
-            ui.label(a + v(113., 36.), LEFT, &n.name, 16., PALE);
-        }
-        if self.close_button(ui, g, right) {
+        let look = g.actors.all.get(&self.npc).and_then(|a| a.look.clone());
+        let emblem = look.as_ref().map_or(Emblem::Sign(self.panel.sign()), Emblem::Face);
+        let npc = rules.npc(&self.npc);
+        let title = match npc {
+            Some(npc) if buying => npc.name.clone(),
+            Some(npc) => format!("The vault  ·  {}", npc.name),
+            None => "The vault".into(),
+        };
+        if ui.window(r, &title, emblem) {
+            self.open(g, Panel::None);
             return;
         }
-        let p = &g.snapshot.me;
-        ui.rule(a.x + 12., a.y + 62., right.width() - 24.);
-        if ui.button(
-            box_at(a.x + 22., a.y + 76., 150., 34.),
-            "Conversation",
-            false,
-            true,
-        ) {
+        if ui.tabs(r, &["Talk", if buying { "Goods" } else { "Vault" }], 1).is_some() {
             self.open(g, Panel::Talk);
             return;
         }
-        let order = npc.filter(|n| buying && r.items.contains_key(&n.order));
-        if let Some(n) = order {
-            let item = &r.items[&n.order];
-            let wanted = box_at(a.x + 186., a.y + 76., 372., 34.);
-            ui.flat(wanted, alpha(rgb(0x1d4a2c), 120));
-            ui.border(wanted, 1., alpha(GREEN, 150));
-            ui.item(
-                item,
-                box_at(wanted.left() + 4., wanted.top() + 4., 26., 26.),
-            );
-            ui.label(
-                wanted.left_center() + v(38., 0.),
-                LEFT,
-                format!("Wanted  ·  {} for {} copper", item.name, price(item, true)),
-                15.,
-                GREEN,
-            );
-            self.item_tip(ui, wanted, item);
+        let room = inside(r);
+        let top = box_at(room.left(), room.top() - 2., room.width(), 30.);
+        let order = npc.and_then(|n| rules.items.get(&n.order)).filter(|_| buying);
+        if let Some(item) = order {
+            let c = alpha(rgb(0x2c6a3f), 130);
+            ui.p().rect(top, 4., c, (1., alpha(GREEN, 130)), StrokeKind::Inside);
+            ui.item(item, box_at(top.left() + 4., top.top() + 4., 22., 22.));
+            let text = format!("Wanted  ·  {} for {} copper", item.name, price(item, true));
+            ui.label(top.left_center() + v(36., 0.), LEFT, text, 14., GREEN);
+            self.item_tip(ui, top, item);
         } else {
-            ui.label(
-                right.right_top() + v(-23., 94.),
-                RIGHT,
-                if buying {
-                    "Right-click an item in your bag to sell it"
-                } else {
-                    "Right-click moves items between vault and bag"
-                },
-                15.,
-                PALE,
-            );
+            let text = if buying {
+                "Right-click something in your bag to sell it."
+            } else {
+                "Right-click moves things between the vault and your bag."
+            };
+            ui.label(top.left_center() + v(2., 0.), LEFT, text, 14., MUTED);
         }
-        let entries: Vec<_> = if buying {
-            npc.map(|n| {
-                n.shop
-                    .iter()
-                    .filter(|id| compatible(&r.items[*id], p))
-                    .map(|id| (id.as_str(), 0))
-                    .collect()
-            })
-            .unwrap_or_default()
+        let list = Rect::from_min_max(
+            pt(room.left(), top.bottom() + 10.),
+            pt(room.right(), room.bottom() - 84.),
+        );
+        if buying {
+            self.shelves(ui, g, list)
         } else {
-            let mut contents: Vec<_> = p.bank.iter().map(|(id, n)| (id.as_str(), *n)).collect();
-            contents
-                .sort_by_key(|(id, _)| (!usable(&r.items[*id]), r.items[*id].slot.is_empty(), *id));
-            contents
-        };
-        if !entries.iter().any(|(id, _)| *id == self.item) {
+            self.vault(ui, g, list)
+        }
+        ui.rule(r.left() + 16., list.bottom() + 1., r.width() - 32.);
+        self.counter(ui, g, Rect::from_min_max(pt(room.left(), list.bottom() + 20.), room.max));
+    }
+    /// Two rows of cards, each with a name and a price.
+    fn shelves(&mut self, ui: &mut Ink, g: &mut Game, list: Rect) {
+        const HIGH: f32 = 53.;
+        let rules = ui.rules;
+        let p = &g.snapshot.me;
+        let Some(npc) = rules.npc(&self.npc) else { return };
+        let goods: Vec<_> = npc
+            .shop
+            .iter()
+            .filter(|id| compatible(&rules.items[*id], p))
+            .collect();
+        if !goods.contains(&&self.item) {
             self.item.clear();
         }
-        let cols = 8;
-        let per_page = cols * 4;
-        if entries.len() > per_page {
-            self.pages(
-                ui,
-                box_at(a.x + 350., a.y + 17., 157., 34.),
-                entries.len(),
-                per_page,
+        let lines = goods.len().div_ceil(2);
+        let shown = (list.height() / HIGH) as usize;
+        let track = box_at(list.right() - 7., list.top() + 2., 6., list.height() - 8.);
+        ui.scroll(list, track, "shelves", &mut self.offset, shown, lines);
+        let gap = if lines > shown { 14. } else { 0. };
+        let wide = (list.width() - gap - 6.) * 0.5;
+        for i in 0..shown * 2 {
+            let Some(id) = goods.get(self.offset * 2 + i) else { break };
+            let item = &rules.items[*id];
+            let card = box_at(
+                list.left() + (i % 2) as f32 * (wide + 6.),
+                list.top() + (i / 2) as f32 * HIGH,
+                wide,
+                HIGH - 5.,
             );
-        } else {
-            self.offset = 0;
-        }
-        let pitch = 536. / cols as f32;
-        let size = pitch - 7.;
-        for i in 0..per_page {
-            let index = i + self.offset * per_page;
-            let rect = box_at(
-                a.x + 25. + (i % cols) as f32 * pitch,
-                a.y + 130. + (i / cols) as f32 * 67. + (60. - size) * 0.5,
-                size,
-                size,
-            );
-            ui.gradient(rect, rgb(0x080c14), rgb(0x141a25), false);
-            ui.border(rect, 1., rgb(0x634b36));
-            let Some(&(id, n)) = entries.get(index) else {
-                continue;
-            };
-            let item = &r.items[id];
-            let res = ui.sense(rect, false);
-            ui.item(item, rect.shrink(2.));
-            if item.q > 0 {
-                ui.border(rect, 1.6, alpha(hex(&r.colors[item.q]), 205));
-            }
-            if buying || n > 1 {
-                let number = if buying {
-                    format!("{}c", item.price)
-                } else {
-                    n.to_string()
-                };
-                let len = number.chars().count() as f32 * 9. + 8.;
-                ui.flat(
-                    box_at(rect.right() - len - 2., rect.bottom() - 21., len, 19.),
-                    Color::from_black_alpha(198),
-                );
-                ui.title(
-                    rect.max - v(5., 12.),
-                    RIGHT,
-                    number,
-                    14.,
-                    if buying { GOLD } else { WHITE },
-                );
-            }
+            let res = ui.sense(card, false);
+            ui.card(card, self.item == **id, res.hovered());
+            let icon = box_at(card.left() + 7., card.top() + 6., 36., 36.);
+            ui.item(item, icon);
+            let left = icon.right() + 9.;
+            let quality = hex(&rules.colors[item.q]);
+            let size = ui.fit(&item.name, 14., card.right() - left - 8.);
+            ui.title(pt(left, card.top() + 15.), LEFT, &item.name, size, quality);
+            let poor = p.coins < item.price;
+            let y = card.bottom() - 13.;
+            ui.label(pt(left, y), LEFT, item_kind(item), 12.5, MUTED);
+            let c = if poor { RED } else { PALE };
+            ui.coins(pt(card.right() - 9., y), item.price, 14., c);
             if res.hovered() {
-                let foot = if buying {
-                    format!("Right-click to buy for {} copper", item.price)
+                let foot = if poor {
+                    "You cannot afford it yet".into()
                 } else {
-                    "Right-click to put it in your bag".into()
+                    format!("Right-click to buy for {} copper", item.price)
                 };
-                let color = hex(&r.colors[item.q]);
-                ui.tip =
-                    Some(Tip::new(&item.name, info(r, item, false, Some(p)), color).foot(foot));
+                let text = info(rules, item, false, Some(p));
+                ui.tip = Some(Tip::new(&item.name, text, quality).foot(foot));
             }
             if res.clicked() {
-                self.item = id.into();
-                if !self.preview.is_empty() {
-                    self.preview = if item.slot.is_empty() {
-                        String::new()
-                    } else {
-                        id.into()
-                    };
-                }
+                self.pick(item, id)
             }
             if res.secondary_clicked() {
-                let command = if buying { "buy" } else { "withdraw" };
-                g.send(json!({"t":command,"id":id,"npc":self.npc}));
-            }
-            if res.hovered() || self.item == id {
-                ui.border(rect.expand(2.), 2.4, GOLD)
+                g.send(json!({"t":"buy","id":id,"npc":self.npc}));
             }
         }
-        ui.rule(a.x + 16., a.y + 400., right.width() - 32.);
-        if let Some(item) = r.items.get(&self.item) {
-            let pos = a + v(24., 424.);
-            ui.item(item, Rect::from_min_size(pos, v(65., 65.)));
-            ui.title(
-                pos + v(83., 9.),
-                LEFT,
-                &item.name,
-                20.,
-                hex(&r.colors[item.q]),
-            );
-            let mut meta = format!("{}  ·  {}", r.qualities[item.q], item_kind(item));
-            if item.level > 1 {
-                meta.push_str(&format!("  ·  Level {}", item.level))
-            }
-            if !item.set.is_empty() {
-                let pieces = p
-                    .gear
-                    .values()
-                    .filter(|id| r.items[*id].set == item.set)
-                    .count();
-                meta.push_str(&format!("  ·  {pieces}/6 worn"));
-            }
-            ui.label(
-                pos + v(83., 35.),
-                LEFT,
-                meta,
-                16.,
-                if item.level > p.level || !compatible(item, p) {
-                    RED
-                } else {
-                    MUTED
-                },
-            );
-            ui.label(pos + v(83., 57.), LEFT, bonus(item), 16., GREEN);
-            let text = if !item.note.is_empty() {
-                item.note.clone()
-            } else if !item.slot.is_empty() {
-                if let Some(id) = p.gear.get(&item.slot) {
-                    format!("Equipped     {}", r.items[id].name)
-                } else {
-                    format!("{} slot is empty", slot_name(&item.slot))
-                }
-            } else {
-                format!("Sells for {} copper", price(item, false))
+    }
+    /// Look at something on the counter. A piece on trial follows along.
+    fn pick(&mut self, item: &Item, id: &str) {
+        self.item = id.into();
+        if !self.preview.is_empty() {
+            self.preview = if item.slot.is_empty() { String::new() } else { id.into() };
+        }
+    }
+    fn vault(&mut self, ui: &mut Ink, g: &mut Game, list: Rect) {
+        const PITCH: f32 = 45.;
+        let rules = ui.rules;
+        let mut goods: Vec<_> = g.snapshot.me.bank.iter().collect();
+        goods.sort_by_key(|(id, _)| {
+            let item = &rules.items[*id];
+            (!usable(item), item.slot.is_empty(), *id)
+        });
+        if !goods.iter().any(|(id, _)| **id == self.item) {
+            self.item.clear();
+        }
+        let cols = ((list.width() - 12.) / PITCH) as usize;
+        let shown = ((list.height() - 2.) / PITCH) as usize;
+        let lines = goods.len().div_ceil(cols).max(shown);
+        let track = box_at(list.right() - 7., list.top() + 2., 6., list.height() - 8.);
+        ui.scroll(list, track, "vault", &mut self.offset, shown, lines);
+        let left = list.left() + (list.width() - 12. - cols as f32 * PITCH) * 0.5;
+        for i in 0..shown * cols {
+            let at = v((i % cols) as f32, (i / cols) as f32) * PITCH;
+            let r = Rect::from_min_size(pt(left, list.top()) + at, Vec2::splat(PITCH - 4.));
+            let Some((id, n)) = goods.get(self.offset * cols + i) else {
+                ui.socket(r);
+                continue;
             };
-            ui.wrap(pos + v(0., 81.), 514., text, body(16.), PALE);
-            let (cmd, title, allow) = if buying {
-                (
-                    "buy",
-                    format!("Buy  ·  {} copper", item.price),
-                    p.coins >= item.price,
-                )
+            let item = &rules.items[*id];
+            let res = ui.sense(r, false);
+            ui.cell(r, item, **n);
+            if res.hovered() {
+                let text = info(rules, item, false, Some(&g.snapshot.me));
+                let color = hex(&rules.colors[item.q]);
+                let foot = "Right-click to put it in your bag".to_owned();
+                ui.tip = Some(Tip::new(&item.name, text, color).foot(foot));
+            }
+            if res.hovered() || self.item == **id {
+                ui.border(r.expand(1.5), 2., GOLD)
+            }
+            if res.clicked() {
+                self.pick(item, id)
+            }
+            if res.secondary_clicked() {
+                g.send(json!({"t":"withdraw","id":id,"npc":self.npc}));
+            }
+        }
+    }
+    /// The thing in question and what can be done with it.
+    fn counter(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
+        let rules = ui.rules;
+        let p = &g.snapshot.me;
+        let buying = self.panel == Panel::Shop;
+        let Some(item) = rules.items.get(&self.item) else {
+            let text = if buying {
+                "Click something to look at it. Try on an outfit before you buy it."
+            } else if p.bank.is_empty() {
+                "Nothing stored yet. Whatever you leave here waits in every vault."
             } else {
-                ("withdraw", "Withdraw".into(), true)
+                "Whatever you leave here waits in every vault."
             };
-            if ui.button(
-                box_at(right.right() - 240., right.bottom() - 66., 216., 43.),
-                &title,
-                true,
-                allow,
-            ) {
-                g.send(json!({"t":cmd,"id":self.item,"npc":self.npc}));
-            }
-            if !self.preview.is_empty() && !item.slot.is_empty() {
-                if ui.button(
-                    box_at(a.x + 24., right.bottom() - 66., 179., 43.),
-                    "Reset preview",
-                    false,
-                    true,
-                ) {
-                    self.preview.clear()
-                }
-            } else if !item.slot.is_empty()
-                && ui.button(
-                    box_at(a.x + 24., right.bottom() - 66., 179., 43.),
-                    "Try on",
-                    false,
-                    true,
-                )
-            {
-                self.preview = self.item.clone()
-            }
+            ui.label(r.center() + v(0., 2.), CENTER, text, 14., MUTED);
+            return;
+        };
+        let icon = box_at(r.left() + 2., r.top() + 4., 48., 48.);
+        ui.item(item, icon);
+        self.item_tip(ui, icon, item);
+        let left = icon.right() + 12.;
+        let wearable = !item.slot.is_empty();
+        let actions = if wearable { 236. } else { 128. };
+        let words = r.right() - left - actions - 8.;
+        let size = ui.fit(&item.name, 16., words);
+        ui.title(pt(left, r.top() + 12.), LEFT, &item.name, size, hex(&rules.colors[item.q]));
+        let mut meta = item_kind(item).to_owned();
+        if item.level > 1 {
+            meta += &format!("  ·  Level {}", item.level)
+        }
+        if !item.set.is_empty() {
+            let worn = p.gear.values().filter(|id| rules.items[*id].set == item.set);
+            meta += &format!("  ·  {}/6 worn", worn.count());
+        }
+        let able = item.level <= p.level && compatible(item, p);
+        ui.label(pt(left, r.top() + 31.), LEFT, meta, 13., if able { MUTED } else { RED });
+        let points = bonus(item);
+        let wide = ui.width(&points, body(13.)).max(1.);
+        let size = 13. * (words / wide).clamp(0.75, 1.);
+        ui.label(pt(left, r.top() + 48.), LEFT, points, size, GREEN);
+        let button = |right: f32| box_at(r.right() - right, r.top() + 11., right.min(122.), 34.);
+        let (command, title, able) = if buying {
+            ("buy", format!("Buy  ·  {}", item.price), p.coins >= item.price)
         } else {
-            ui.title(
-                right.center_bottom() - v(0., 135.),
-                CENTER,
-                if entries.is_empty() {
-                    "Nothing stored here"
-                } else {
-                    "Select an item"
-                },
-                21.,
-                GOLD,
-            );
-            ui.label(
-                right.center_bottom() - v(0., 95.),
-                CENTER,
-                if buying {
-                    "Try on an outfit before you buy it."
-                } else {
-                    "Whatever you leave here waits in every vault."
-                },
-                16.,
-                MUTED,
-            );
+            ("withdraw", "Take".into(), true)
+        };
+        if ui.button(button(122.), &title, true, able) {
+            g.send(json!({"t":command,"id":self.item,"npc":self.npc}));
+        }
+        if wearable {
+            let on = !self.preview.is_empty();
+            let at = box_at(r.right() - 232., r.top() + 11., 104., 34.);
+            if ui.button(at, if on { "Take off" } else { "Try on" }, false, true) {
+                self.preview = if on { String::new() } else { self.item.clone() };
+            }
         }
     }
     /// Your own equipment, and the mirror for anything you try on.
     pub(super) fn sheet(&mut self, ui: &mut Ink, g: &mut Game) {
-        let mut base = super::layout::side(ui.screen, 551., 622.);
-        if self.panel != Panel::Hero {
-            base = base.translate(v(592., 0.));
+        // Next to a merchant there is only room for the hero.
+        let own = self.panel == Panel::Hero;
+        let mut base = layout::side(ui.screen, if own { 580. } else { 372. }, 560.);
+        if !own {
+            base = base.translate(v(GOODS + 10., 0.));
         }
-        let left = super::layout::pane(ui, &mut g.options, super::layout::GEAR, base, 480.);
-        let r = ui.rules;
+        let r = layout::pane(ui, &mut g.options, layout::GEAR, base);
+        let rules = ui.rules;
         let p = &g.snapshot.me;
         // Whatever the pointer rests on in the bag is on trial as well.
-        let id = r
+        let id = rules
             .items
             .get(&self.eyeing)
             .filter(|it| !it.slot.is_empty())
-            .map_or(&self.preview, |_| &self.eyeing);
-        let trying = r
+            .map_or(&self.preview, |_| &self.eyeing)
+            .clone();
+        let trying = rules
             .items
-            .get(id)
+            .get(&id)
             .filter(|it| !it.slot.is_empty() && compatible(it, p));
         let mut look = p.look();
         if let Some(it) = trying {
-            look.gear.insert(it.slot.clone(), id.into());
+            look.gear.insert(it.slot.clone(), id);
         }
-        let old = r.outfit(&p.gear);
-        let new = r.outfit(&look.gear);
+        let old = rules.outfit(&p.gear);
+        let new = rules.outfit(&look.gear);
         if trying.is_some_and(|it| it.slot == "shirt") {
             look.gear.remove("chest");
         }
-        ui.panel(left);
-        if self.panel == Panel::Hero {
-            if self.close_button(ui, g, left) {
-                return;
+        let title = if own { p.name.clone() } else { "The mirror".into() };
+        if ui.window(r, &title, Emblem::Face(&p.look())) {
+            if own {
+                self.open(g, Panel::None);
+            } else {
+                self.preview.clear();
             }
-        } else if ui.button(
-            box_at(left.right() - 51., left.top() + 16., 34., 32.),
-            "×",
-            false,
-            true,
-        ) {
-            self.preview.clear();
+            return;
         }
         let p = &g.snapshot.me;
-        let a = left.min;
-        ui.title(a + v(25., 34.), LEFT, &p.name, 24., GOLD);
-        ui.title(
-            left.right_top() + v(-62., 35.),
-            RIGHT,
-            format!(
-                "{}  ·  {}  ·  {}",
-                p.level,
-                r.classes[p.c].name,
-                p.path(r).role
-            ),
-            16.,
-            hex(&r.classes[p.c].color),
-        );
-        ui.rule(a.x + 12., a.y + 62., left.width() - 24.);
-        let center = left.center().x;
-        let bg = box_at(a.x + 87., a.y + 77., 377., 398.);
-        ui.gradient(bg, rgb(0x253349), rgb(0x100f16), false);
-        for j in 0..12 {
-            ui.p().add(Shape::ellipse_filled(
-                bg.center(),
-                v(103. + j as f32 * 7., 144. + j as f32 * 4.),
-                alpha(rgb(0x93afba), 9),
-            ));
-            ui.p().add(Shape::ellipse_filled(
-                bg.center_bottom() - v(0., 34.),
-                v(58. + j as f32 * 5., 9. + j as f32),
-                Color::from_black_alpha(18),
-            ));
-        }
-        let res = ui.sense(bg, true);
+        let room = inside(r);
+        let doll = Rect::from_min_max(room.min, pt(room.left() + 336., room.bottom()));
+        let class = &rules.classes[p.c];
+        let line = format!("Level {}  ·  {}  ·  {}", p.level, p.path(rules).name, class.name);
+        ui.label(pt(doll.center().x, doll.top() + 2.), CENTER, line, 14., hex(&class.color));
+        let stage = Rect::from_min_max(doll.min + v(50., 18.), doll.max - v(50., 44.));
+        ui.niche(stage);
+        let res = ui.sense(stage, true);
         if res.dragged() {
             self.turn += res.drag_motion().x * 0.013
         }
         if res.double_clicked() {
             self.turn = -0.16
         }
-        let show_try_on = trying.is_some_and(|it| it.slot == "head");
-        if show_try_on && let Some(a) = &mut look.appearance {
+        ui.hint(stage, "Your hero", "Drag to turn. Double-click to face forward.", GOLD);
+        let bare = trying.is_some_and(|it| it.slot == "head");
+        if bare && let Some(a) = &mut look.appearance {
             a.hide = false
         }
         let tex = ui.requests.request(&look, Some(self.turn));
-        ui.p().image(
-            tex,
-            Rect::from_center_size(bg.center(), v(354., 409.)),
-            UV,
-            Color::WHITE,
-        );
-        ui.label(
-            bg.center_bottom() - v(0., 10.),
-            CENTER,
-            "‹   Drag to rotate   ›",
-            14.,
-            MUTED,
-        );
-        if p.gear.contains_key("head") && !show_try_on {
-            let hidden = p.appearance.is_some_and(|a| a.hide);
-            let toggle = box_at(bg.left() + 6., bg.top() + 5., 109., 32.);
-            if ui.button(
-                toggle,
-                if hidden { "Show helm" } else { "Hide helm" },
-                false,
-                true,
-            ) {
-                g.send(json!({"t":"helm","hide":!hidden}));
+        let high = stage.height() * 1.02;
+        let figure_box = Rect::from_center_size(stage.center(), v(high * 0.866, high));
+        ui.p().with_clip_rect(stage.shrink(4.)).image(tex, figure_box, UV, Color::WHITE);
+        let step = ((stage.height() - 8.) / 5.).min(76.);
+        for (i, key) in rules.slots.iter().enumerate() {
+            let x = if i < 5 { doll.left() + 22. } else { doll.right() - 22. };
+            let y = stage.center().y + ((i % 5) as f32 - 2.) * step;
+            let slot = center(x, y, 44., 44.);
+            let res = ui.sense(slot, false);
+            let Some(id) = look.gear.get(key) else {
+                ui.vacant(key, slot);
+                ui.hint(slot, slot_name(key), "Nothing worn here", MUTED);
+                continue;
+            };
+            let item = &rules.items[id];
+            ui.cell(slot, item, 1);
+            if ui.under(slot) {
+                let text = info(rules, item, false, None);
+                let color = hex(&rules.colors[item.q]);
+                let foot = "Right-click to take it off".to_owned();
+                ui.tip = Some(Tip::new(&item.name, text, color).foot(foot));
             }
-            ui.hint(
-                toggle,
-                "Helmet visibility",
-                "Keeps the item equipped and its stats active. Other players see your choice.",
-                GOLD,
-            );
+            if trying.is_some_and(|it| it.slot == *key) {
+                ui.border(slot.expand(2.), 2., GOLD)
+            } else if res.clicked() {
+                self.selected_slot = key.clone();
+                self.item.clear();
+                self.preview.clear()
+            } else if res.secondary_clicked() {
+                g.send(json!({"t":"unequip","id":key}));
+            }
+            if self.selected_slot == *key || res.hovered() {
+                ui.border(slot.expand(1.5), 2., GOLD)
+            }
         }
-        for (i, key) in r.slots.iter().enumerate() {
-            let x = if i < 5 { a.x + 50. } else { left.right() - 50. };
-            let pos = pt(x, a.y + 109. + (i % 5) as f32 * 80.);
-            let rect = Rect::from_center_size(pos, v(53., 53.));
-            ui.gradient(rect, rgb(0x0a101d), rgb(0x202c3a), false);
-            ui.border(rect, 1.1, BRASS);
-            let res = ui.sense(rect, false);
-            if let Some(id) = look.gear.get(key) {
-                let item = &r.items[id];
-                ui.item(item, rect.shrink(1.));
-                self.item_tip(ui, rect, item);
-                if trying.is_some_and(|it| it.slot == *key) {
-                    ui.border(rect.expand(3.), 2., GOLD)
-                } else if res.clicked() {
-                    self.selected_slot = key.clone();
-                    self.item.clear();
-                    self.preview.clear()
-                } else if res.secondary_clicked() {
-                    g.send(json!({"t":"unequip","id":key}));
-                }
-            } else {
-                ui.gem(pos, 7., alpha(BRASS, 127));
-                ui.hint(rect, slot_name(key), "Empty slot", MUTED);
-            }
-            if self.selected_slot == *key {
-                ui.border(rect.expand(2.), 2., GOLD)
-            }
-            ui.label(pos + v(0., 37.), CENTER, slot_name(key), 14., PALE);
-        }
+        let foot = pt(doll.center().x, doll.bottom() - 17.);
         if let Some(it) = trying {
-            ui.title(
-                pt(center, a.y + 514.),
-                CENTER,
-                format!("Preview  ·  {}", it.name),
-                17.,
-                hex(&r.colors[it.q]),
-            );
-        } else if let Some(eq) = p.gear.get(&self.selected_slot) {
-            ui.title(a + v(22., 513.), LEFT, &r.items[eq].name, 16., PALE);
-            if ui.button(
-                box_at(left.right() - 155., a.y + 496., 132., 35.),
-                "Unequip",
-                false,
-                true,
-            ) {
+            let text = format!("Trying on  ·  {}", it.name);
+            let size = ui.fit(&text, 15., 320.);
+            ui.title(foot, CENTER, text, size, hex(&rules.colors[it.q]));
+        } else if let Some(worn) = p.gear.get(&self.selected_slot) {
+            let name = &rules.items[worn].name;
+            let size = ui.fit(name, 15., 208.);
+            ui.title(pt(doll.left() + 4., foot.y), LEFT, name, size, PALE);
+            let off = box_at(doll.right() - 112., foot.y - 16., 110., 32.);
+            if ui.button(off, "Take off", false, true) {
                 g.send(json!({"t":"unequip","id":self.selected_slot}));
                 self.selected_slot.clear();
             }
-        } else {
-            ui.label(
-                pt(center, a.y + 513.),
-                CENTER,
-                "Select equipped gear to remove it.",
-                16.,
-                MUTED,
-            );
+        } else if p.gear.contains_key("head") {
+            let shown = !p.appearance.is_some_and(|a| a.hide);
+            if ui.tick(pt(doll.center().x - 58., foot.y), "Show the helmet", shown) {
+                g.send(json!({"t":"helm","hide":shown}));
+            }
         }
-        ui.rule(a.x + 12., a.y + 542., left.width() - 24.);
-        for (i, (label, current, before, after)) in [
-            ("Health", p.max_hp as u32, old[0], new[0]),
-            ("Strength", p.strength, old[1], new[1]),
-            ("Agility", p.agility, old[4], new[4]),
-            ("Intellect", p.intellect, old[5], new[5]),
-            ("Armor", p.armor, old[2], new[2]),
-            ("Bag slots", p.capacity as u32, old[3], new[3]),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            gap(
-                ui,
-                a + v(17. + i as f32 * 89., 561.),
-                label,
-                current,
-                before,
-                after,
-            );
-        }
-        let hint = box_at(a.x + 12., a.y + 545., left.width() - 24., 66.);
-        if ui.under(hint) {
-            ui.hint(hint,"Combat attributes",format!("Physical damage  {}    ·    Critical chance  {:.1}%\nSpell power  {}    ·    Healing power  {}\nMana  {:.0} / {:.0}\n\nStrength increases physical damage.\nAgility adds half as much and raises critical chance.\nIntellect raises spell power, healing and maximum mana.\nMana recovers more slowly in combat.",p.physical,p.crit*100.,p.spell_power,p.healing_power,p.energy,p.max_mana),GOLD)
+        if own {
+            let column = Rect::from_min_max(pt(doll.right() + 22., room.top()), room.max);
+            figures(ui, g, column, old, new);
         }
     }
+}
+/// Everything a hero is made of, in numbers.
+fn figures(ui: &mut Ink, g: &Game, r: Rect, old: [u32; 6], new: [u32; 6]) {
+    let p = &g.snapshot.me;
+    let class = &ui.rules.classes[p.c];
+    let well = r.expand2(v(9., 6.));
+    ui.p()
+        .rect(well, 5., alpha(SHADE, 120), (1., alpha(BRASS, 130)), StrokeKind::Inside);
+    let step = |i: usize| new[i] as i32 - old[i] as i32;
+    let whole = |n: u32| n.to_string();
+    let groups = [
+        (
+            "Attributes",
+            vec![
+                ("Health", whole(p.max_hp as u32), step(0), "How much you can take before your bell falls silent."),
+                ("Strength", whole(p.strength), step(1), "Every point makes your blows with a weapon harder."),
+                ("Agility", whole(p.agility), step(4), "Adds half as much to your blows and raises your critical chance."),
+                ("Intellect", whole(p.intellect), step(5), "Raises spell power, healing and your largest mana."),
+                ("Armor", whole(p.armor), step(2), "Takes a part off every blow that lands on you."),
+                ("Bag slots", whole(p.capacity as u32), step(3), "Room in your bag. Materials do not count."),
+            ],
+        ),
+        (
+            "In a fight",
+            vec![
+                ("Damage", whole(p.physical as u32), 0, "What your weapon and your strength add to a blow."),
+                ("Spell power", whole(p.spell_power as u32), 0, "What your mind adds to a spell."),
+                ("Healing", whole(p.healing_power as u32), 0, "What you add to every cure."),
+                ("Critical", format!("{:.1}%", p.crit * 100.), 0, "The chance that something works twice as well."),
+            ],
+        ),
+    ];
+    let mut y = r.top() + 12.;
+    let lines = 10. * 24. + 2. * 34.;
+    let k = ((r.height() - 90.) / lines).clamp(0.82, 1.12);
+    for (name, rows) in groups {
+        ui.section(pt(r.left(), y), r.width(), name);
+        y += 26. * k;
+        for (label, value, step, note) in rows {
+            let row = center(r.center().x, y, r.width(), 24. * k);
+            figure(ui, row, label, value, step);
+            ui.hint(row, label, note, GOLD);
+            y += 24. * k;
+        }
+        y += 10. * k;
+    }
+    ui.section(pt(r.left(), y), r.width(), "Role");
+    let role = &p.path(ui.rules).role;
+    ui.title(pt(r.left(), y + 25.), LEFT, role, 15., role_tone(role));
+    ui.label(pt(r.right(), y + 25.), RIGHT, &class.name, 14., hex(&class.color));
 }

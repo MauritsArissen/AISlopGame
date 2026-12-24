@@ -31,7 +31,7 @@ for(const p of paths){
  const stat=lstatSync(p)
  assert(stat.isFile()&&stat.size<100*1024*1024,'Check source '+p)
  size+=stat.size
- if(!/\.(png|ogg|ico)$/.test(p)&&/-----BEGIN (?:OPENSSH |RSA |EC |DSA )?PRIVATE KEY-----/.test(readFileSync(p,'utf8')))throw Error('Private key in '+p)
+ if(!/\.(png|jpg|ogg|ico)$/.test(p)&&/-----BEGIN (?:OPENSSH |RSA |EC |DSA )?PRIVATE KEY-----/.test(readFileSync(p,'utf8')))throw Error('Private key in '+p)
 }
 console.log('GitHub destination',repo,'branch main',tag)
 console.log(paths.length,'files,',(size/1048576).toFixed(1),'MiB. Sources, assets and screenshots only.')

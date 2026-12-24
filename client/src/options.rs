@@ -19,10 +19,15 @@ pub struct Options {
     // Each top-left position is a fraction of the available travel.
     // Leaving an anchor empty uses its responsive default.
     pub anchors: [Option<[f32; 2]>; 16],
+    /// The interface these places were chosen for.
+    pub design: u32,
     pub link_frames: bool,
     pub frame_basis: Option<[f32; 2]>,
     pub show_trail: bool,
-    pub ui_percent: u32,
+    /// Size of the interface in percent of what suits the display.
+    pub ui_size: u32,
+    /// Quests stay folded away beside the world.
+    pub fold_quests: bool,
     pub sound: [f32; 5],
     pub mute: bool,
     pub quality: usize,
@@ -39,10 +44,12 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             anchors: [None; 16],
+            design: 0,
             link_frames: true,
             frame_basis: None,
             show_trail: true,
-            ui_percent: 0,
+            ui_size: 100,
+            fold_quests: false,
             sound: [0.64, 0.54, 0.51, 0.8, 0.66],
             mute: false,
             quality: 2,
@@ -65,18 +72,25 @@ fn file() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("HOME").map(|v| PathBuf::from(v).join(".config")))?;
     Some(root.join("Everchime").join("settings.json"))
 }
+/// Goes up when windows and frames get a new shape.
+const DESIGN: u32 = 2;
 impl Options {
     pub fn load() -> Self {
         let mut result: Self = file()
             .and_then(|f| std::fs::read(f).ok())
             .and_then(|s| serde_json::from_slice(&s).ok())
             .unwrap_or_default();
+        // Places in an older interface mean nothing in this one.
+        if result.design != DESIGN {
+            result.anchors.fill(None);
+            result.frame_basis = None;
+            result.design = DESIGN;
+        }
         for s in &mut result.sound {
             *s = s.clamp(0., 1.)
         }
-        if !(70..=100).contains(&result.ui_percent) {
-            result.ui_percent = 0;
-        }
+        let sizes = crate::interface::layout::SIZES;
+        result.ui_size = result.ui_size.clamp(*sizes.start(), *sizes.end());
         result.quality = result.quality.min(3);
         result.camera_speed = result.camera_speed.clamp(0.25, 2.);
         result

@@ -74,7 +74,7 @@ const tallow={
   }else if(left<wicks[d.rites||0]){d.rites=(d.rites||0)+1;vigil(r,a)}
   if(d.t>=(d.drip??5)){
    d.drip=d.t+(left<.3?8.5:12.5)
-   for(const q of some(heroes(r,a),r.size>3?2:1))place(r,a,'blast',{x:q.x,z:q.z,radius:2.5,time:1.8,force:.9,pool:28,heat:.4,title:'Hot drip'})
+   for(const q of some(heroes(r,a),r.size>3?2:1))place(r,a,'blast',{x:q.x,z:q.z,radius:2.5,time:1.8,force:.8,pool:20,heat:.24,title:'Hot drip'})
   }
   if(!a.cast&&d.t>=(d.boil??9)){d.boil=d.t+14;strike(a,p,'Boiling over',2.1,11,1.5)}
  }
@@ -121,12 +121,12 @@ const sexton={
 }
 
 // Last: the bell Bellhaven cast and never dared to ring.
-const swing=(r,a,p)=>strike(a,p,'Clapper swing',2.3,12.5,1.9)
-const wave=(r,a,wait=0)=>place(r,a,'ring',{wait,radius:.6,speed:7.2,time:3.9,force:1.3,title:'Toll'})
+const swing=(r,a,p)=>strike(a,p,'Clapper swing',2.4,12.5,1.7)
+const wave=(r,a,wait=0)=>place(r,a,'ring',{wait,radius:.6,speed:7.2,time:3.9,force:.95,title:'Toll'})
 const toll=times=>(r,a)=>chant(a,times>1?'Toll and answer':'Toll',1.7,()=>{for(let i=0;i<times;i++)wave(r,a,i*1.4)})
 const bells=(r,a)=>{
  for(let i=0;i<3;i++)later(a,i*1.5,()=>{
-  for(const q of some(heroes(r,a),Math.ceil(r.size*.6)))place(r,a,'blast',{x:q.x,z:q.z,radius:2.8,time:1.8,force:1.35,title:'Falling bell'})
+  for(const q of some(heroes(r,a),Math.ceil(r.size*.6)))place(r,a,'blast',{x:q.x,z:q.z,radius:2.8,time:1.9,force:1.05,title:'Falling bell'})
  })
 }
 const drag=(r,a)=>chant(a,'Come closer',1.9,()=>{
@@ -161,14 +161,14 @@ function longPeal(r,a){
  r.say('The bell rings itself. Nothing can harm it now. Run!')
  for(const q of heroes(r,a))grant(r,q,'quickstep',peal.length)
  const at=(s,run)=>later(a,s,run)
- const arms=(s,n,spin,time)=>at(s,()=>place(r,a,'arms',{...c,arms:n,spin,turn:Math.random()*6.28,radius:.95,reach:[0,21.6],wait:1.9,time,force:1.05,title:'The Long Peal'}))
- const ring=s=>at(s,()=>place(r,a,'ring',{...c,radius:.6,speed:8,time:3.2,force:1.05,wait:.9,title:'Toll'}))
- const fall=s=>at(s,()=>{for(const q of heroes(r,a))place(r,a,'blast',{x:q.x,z:q.z,radius:2.6,time:1.6,force:1.05,title:'Falling bell'})})
+ const arms=(s,n,spin,time)=>at(s,()=>place(r,a,'arms',{...c,arms:n,spin,turn:Math.random()*6.28,radius:.95,reach:[0,21.6],wait:1.9,time,force:.85,title:'The Long Peal'}))
+ const ring=s=>at(s,()=>place(r,a,'ring',{...c,radius:.6,speed:8,time:3.2,force:.8,wait:.9,title:'Toll'}))
+ const fall=s=>at(s,()=>{for(const q of heroes(r,a))place(r,a,'blast',{x:q.x,z:q.z,radius:2.6,time:1.7,force:.85,title:'Falling bell'})})
  // Rows of bells roll across the floor, each row leaving another gap.
  const row=(s,dx,dz,shift)=>at(s,()=>{
   for(let i=-3;i<=3;i++){
    const off=i*6.6+shift,l=Math.sqrt(Math.max(0,20.4**2-off*off))
-   if(l>6)place(r,a,'roll',{x:c.x-dx*l+dz*off,z:c.z-dz*l+dx*off,dx,dz,speed:8.6,radius:1.5,wait:1.3,time:2*l/8.6,force:1.1,title:'Rolling bells'})
+   if(l>6)place(r,a,'roll',{x:c.x-dx*l+dz*off,z:c.z-dz*l+dx*off,dx,dz,speed:8.6,radius:1.5,wait:1.3,time:2*l/8.6,force:.85,title:'Rolling bells'})
   }
  })
  arms(1.6,2,.52,12.4)

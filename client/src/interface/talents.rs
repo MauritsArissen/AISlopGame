@@ -7,8 +7,9 @@ use crate::{
     game::Game,
 };
 use serde_json::json;
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
+/// Half the width of a talent where there is room for it.
 const NODE: f32 = 23.;
 
 impl Ink<'_> {
@@ -45,11 +46,12 @@ impl Ink<'_> {
 }
 
 /// Passive nodes are round, spells square, and choices have eight corners.
-fn node_icon(ui: &Ink, node: &Talent, rank: u32, at: Pos2, light: Color, edge: Color) {
+fn node_icon(ui: &Ink,
+    size: f32, node: &Talent, rank: u32, at: Pos2, light: Color, edge: Color) {
     let picture = (node.sheet.as_str(), node.icon);
     match node.kind {
         NodeKind::Active => {
-            let r = Rect::from_center_size(at, Vec2::splat(NODE * 2. - 2.));
+            let r = Rect::from_center_size(at, Vec2::splat(size * 2. - 2.));
             let (id, cols, rows) = ui.sheet(picture.0);
             let cell = pt((picture.1 % cols) as f32, (picture.1 / cols) as f32);
             let uv = Rect::from_min_size(cell, v(1., 1.)).shrink(0.04);
@@ -64,22 +66,22 @@ fn node_icon(ui: &Ink, node: &Talent, rank: u32, at: Pos2, light: Color, edge: C
                 .rect_stroke(r.expand(1.5), 3., (2.4, edge), StrokeKind::Middle);
         }
         NodeKind::Passive => {
-            ui.p().circle_filled(at, NODE + 2.5, SHADE);
-            ui.coin(picture, at, NODE, 40, 0., light);
-            ui.outline(at, NODE + 1., 40, 2.4, edge);
+            ui.p().circle_filled(at, size + 2.5, SHADE);
+            ui.coin(picture, at, size, 40, 0., light);
+            ui.outline(at, size + 1., 40, 2.4, edge);
         }
         NodeKind::Choice => {
-            ui.outline(at, NODE + 1., 8, 6., SHADE);
+            ui.outline(at, size + 1., 8, 6., SHADE);
             if rank > 0 {
                 let own = &node.options[rank as usize - 1];
-                ui.coin((&own.sheet, own.icon), at, NODE + 1., 8, 0., light);
+                ui.coin((&own.sheet, own.icon), at, size + 1., 8, 0., light);
             } else {
                 for (option, half) in node.options.iter().zip([-1., 1.]) {
-                    ui.coin((&option.sheet, option.icon), at, NODE + 1., 8, half, light);
+                    ui.coin((&option.sheet, option.icon), at, size + 1., 8, half, light);
                 }
-                ui.line(at - v(0., NODE), at + v(0., NODE), 2., SHADE);
+                ui.line(at - v(0., size), at + v(0., size), 2., SHADE);
             }
-            ui.outline(at, NODE + 2., 8, 2.4, edge);
+            ui.outline(at, size + 2., 8, 2.4, edge);
         }
     }
 }
@@ -106,29 +108,41 @@ fn describe(node: &Talent, rank: u32) -> (String, String) {
     }
     (lead, now)
 }
-/// Rings and rays behind a tree, in the light of its class.
-fn backdrop(ui: &Ink, pane: Rect, tone: Color, turn: f32) {
-    ui.gradient(pane, rgb(0x141b28), rgb(0x0b0f18), false);
-    ui.gradient(pane, alpha(tone, 19), alpha(tone, 3), false);
-    let clip = ui.p().with_clip_rect(pane);
-    let heart = pane.center() + v(0., 12.);
-    for (r, w) in [(252., 1.4), (238., 0.8), (168., 1.), (82., 1.2)] {
-        clip.circle_stroke(heart, r, (w, alpha(tone, 21)));
+/// The painting of a class or a path behind its tree.
+fn backdrop(ui: &Ink, pane: Rect, name: &str, tone: Color) {
+    ui.p().rect_filled(pane.expand(1.5), 4., SHADE);
+    let key: String = name.chars().filter(|c| c.is_alphabetic()).collect();
+    if let Some(pic) = ui.art.kit.paths.get(&key.to_lowercase()) {
+        // The strongest shapes stand high in the picture.
+        let share = (pane.height() / pane.width()).min(1.);
+        let uv = Rect::from_min_max(pt(0., (1. - share) * 0.3), pt(1., (1. - share) * 0.3 + share));
+        ui.p().image(pic.id(), pane, uv, Color::WHITE);
+        ui.gradient(pane, alpha(SHADE, 30), alpha(SHADE, 96), false);
+    } else {
+        ui.gradient(pane, alpha(tone, 40), alpha(tone, 8), false);
     }
-    for i in 0..24 {
-        let d = Vec2::angled(TAU * i as f32 / 24. + turn);
-        let (a, b) = if i % 3 == 0 {
-            (86., 234.)
-        } else {
-            (172., 234.)
-        };
-        clip.line_segment([heart + d * a, heart + d * b], (1., alpha(tone, 15)));
-    }
-    ui.border(pane, 1., alpha(RIM, 120));
+    ui.gradient(
+        Rect::from_min_size(pane.min, v(pane.width(), 46.)),
+        alpha(SHADE, 190),
+        alpha(SHADE, 0),
+        false,
+    );
+    ui.border(pane, 1.6, BRASS);
+}
+/// Where the trees stand: the class on the left, the path on the right.
+fn panes(room: Rect) -> [Rect; 2] {
+    let top = room.top() + 66.;
+    let wide = (room.width() - 12.) * 0.5;
+    [0., 1.].map(|side| {
+        Rect::from_min_max(
+            pt(room.left() + side * (wide + 12.), top),
+            pt(room.left() + side * (wide + 12.) + wide, room.bottom()),
+        )
+    })
 }
 
 impl Hud {
-    pub(super) fn talent_page(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
+    pub(super) fn talent_page(&mut self, ui: &mut Ink, g: &mut Game, room: Rect) {
         let rules = ui.rules;
         let p = &g.snapshot.me;
         let path = p.path(rules);
@@ -138,49 +152,37 @@ impl Hud {
         let busy = locked || p.gather.is_some() || p.gcd > 0. || p.casting.is_some();
         let mut order = None;
         let paths = &rules.paths[p.c];
-        let wide = (1140. - 10. * (paths.len() - 1) as f32) / paths.len() as f32;
+        // The ways to choose from, and what to do with a whole tree.
+        let tools = 158.;
+        let n = paths.len() as f32;
+        let wide = ((room.width() - tools - 8. * n) / n).min(310.);
         for (spec, other) in paths.iter().enumerate() {
             let current = spec == p.spec;
             let tone = role_tone(&other.role);
-            let at = r.min + v(20. + spec as f32 * (wide + 10.), 74.);
-            let card = Rect::from_min_size(at, v(wide, 65.));
-            let response = ui.sense(card, false);
-            let hover = response.hovered() && !current && !busy;
-            let top = if current || hover { 0x32465a } else { 0x222a36 };
-            ui.gradient(card, rgb(top), rgb(0x121825), true);
-            let edge = if current || hover { tone } else { BRASS };
-            ui.border(card, if current { 1.8 } else { 1. }, edge);
-            let icon = Rect::from_min_size(card.min + v(9., 9.), v(47., 47.));
+            let at = v(spec as f32 * (wide + 8.), -4.);
+            let card = Rect::from_min_size(room.min + at, v(wide, 60.));
+            let res = ui.sense(card, false);
+            let icon = super::book::plate(ui, card, current, res.hovered() && !busy);
             ui.icon(&other.sheet, other.icon, icon, tone);
+            let state = if current { "your path" } else { "click to switch" };
+            let note = format!("{}  ·  {state}", other.role);
             let name = if current { GOLD } else { PALE };
-            ui.title(card.min + v(66., 17.), LEFT, &other.name, 18., name);
-            let state = match (current, paths.len()) {
-                (true, _) => "   ·   Active",
-                (_, 2) => "   ·   Click to switch",
-                _ => "",
+            super::book::caption_of(ui, card, icon, &other.name, &note, name, tone);
+            let build = p.builds.get(&spec.to_string());
+            let saved = if current {
+                path.invested(&p.talents, 0) + path.invested(&p.talents, 1)
+            } else {
+                build.map_or(0, |b| other.invested(&b.talents, 0) + other.invested(&b.talents, 1))
             };
-            let text = format!("{}{state}", other.role);
-            ui.label(card.right_top() + v(-12., 17.), RIGHT, text, 14.5, tone);
-            let dim = if current { PALE } else { MUTED };
-            let note = card.min + v(66., 29.);
-            ui.brief(note, wide - 77., 2, &other.note, body(12.8), dim);
-            if !current {
-                let build = p.builds.get(&spec.to_string());
-                let saved = build.map_or(0, |b| {
-                    other.invested(&b.talents, 0) + other.invested(&b.talents, 1)
-                });
-                ui.hint(
-                    card,
-                    &other.name,
-                    format!(
-                        "{}  ·  {saved} talent points placed\n\n{}\n\nSwitch outside combat. Every path remembers its own talents and its own keys. Gear, levels and shared lessons stay with you.",
-                        other.role, other.note
-                    ),
-                    tone,
-                );
-                if response.clicked() && !busy {
-                    order = Some(spec);
-                }
+            let foot = if current {
+                String::new()
+            } else {
+                "Switch outside combat. Every path keeps its own talents and its own keys.".into()
+            };
+            let lead = format!("{}  ·  {saved} talent points placed", other.role);
+            ui.note(card, &other.name, lead, other.note.clone(), foot, tone);
+            if !current && res.clicked() && !busy {
+                order = Some(spec);
             }
         }
         if let Some(spec) = order {
@@ -191,85 +193,74 @@ impl Hud {
             self.fork = None;
             return;
         }
-        // Clicking anywhere else puts the two answers of a choice away.
-        let pressed = ui.ui.input(|i| i.pointer.any_click());
-        let mut taken = false;
-        for (side, left) in points.into_iter().enumerate() {
-            let pane =
-                Rect::from_min_size(r.min + v(20. + side as f32 * 575., 147.), v(565., 507.));
-            let (name, tone) = if side == 0 {
-                (class.name.as_str(), hex(&class.color))
-            } else {
-                (path.name.as_str(), role_tone(&path.role))
-            };
-            backdrop(ui, pane, tone, (g.time * 0.02) % PI);
-            ui.title(pane.min + v(15., 19.), LEFT, name, 18., tone);
-            let text = match left {
-                0 => "No points left".to_owned(),
-                1 => "1 point to spend".to_owned(),
-                n => format!("{n} points to spend"),
-            };
-            let color = if left > 0 { GREEN } else { MUTED };
-            ui.title(pane.right_top() + v(-15., 19.), RIGHT, text, 16., color);
-            taken |= self.branch(ui, g, path, side, pane, left);
-        }
-        if let Some(id) = self.fork {
-            taken |= self.answers(ui, g, path, id, r);
-        }
-        if pressed && !taken {
-            self.fork = None
-        }
-        let spent =
-            path.invested(&g.snapshot.me.talents, 0) + path.invested(&g.snapshot.me.talents, 1);
-        let y = r.bottom() - 49.;
-        let sample = box_at(r.left() + 20., y, 212., 37.);
-        if ui.button(
-            sample,
-            "Suggested build",
-            points[0] + points[1] > 0,
-            !locked,
-        ) {
+        let spent = path.invested(&p.talents, 0) + path.invested(&p.talents, 1);
+        let sample = box_at(room.right() - tools, room.top() - 4., tools, 28.);
+        let open = points[0] + points[1] > 0;
+        if ui.button(sample, "Suggested build", open, open && !locked) {
             g.send(json!({"t":"starter"}));
             g.sound.push("talent".into());
             self.refund = false;
         }
-        ui.hint(
-            sample,
-            "Suggested build",
-            "Places every point you have in an order that works well while levelling. Your present choices are replaced. Points can always be moved again.",
-            GOLD,
-        );
-        let label = if self.refund {
-            "Confirm reset"
-        } else {
-            "Reset talents"
-        };
-        let reset = box_at(r.left() + 242., y, 180., 37.);
+        let note = "Places every point you have in an order that works well while levelling. Your present choices are replaced. Points can always be moved again.";
+        ui.hint(sample, "Suggested build", note, GOLD);
+        let label = if self.refund { "Confirm reset" } else { "Reset talents" };
+        let reset = sample.translate(v(0., 32.));
         if ui.button(reset, label, self.refund, !locked && spent > 0) {
             if self.refund {
                 g.send(json!({"t":"respec","spec":g.snapshot.me.spec}))
             }
             self.refund = !self.refund;
         }
-        let help = if locked {
-            "Leave combat to change talents."
-        } else {
-            "Left-click spends a point   ·   Right-click takes it back"
-        };
-        ui.label(
-            pt(r.right() - 24., y + 19.),
-            RIGHT,
-            help,
-            15.5,
-            if locked { RED } else { MUTED },
-        );
+        if locked {
+            ui.hint(reset, "In a fight", "Leave combat to change talents.", RED);
+        }
+        // Clicking anywhere else puts the two answers of a choice away.
+        let pressed = ui.ui.input(|i| i.pointer.any_click());
+        let mut taken = false;
+        for (side, left) in points.into_iter().enumerate() {
+            let pane = panes(room)[side];
+            let (name, tone) = if side == 0 {
+                (class.name.as_str(), hex(&class.color))
+            } else {
+                (path.name.as_str(), role_tone(&path.role))
+            };
+            backdrop(ui, pane, name, tone);
+            ui.edged(pane.min + v(16., 20.), LEFT, name, serif(18.), GOLD);
+            let text = match (locked, left) {
+                (true, _) => "Leave combat to change talents".to_owned(),
+                (_, 0) => "No points left".to_owned(),
+                (_, 1) => "1 point to spend".to_owned(),
+                (_, n) => format!("{n} points to spend"),
+            };
+            let c = match (locked, left) {
+                (true, _) => RED,
+                (_, 0) => MUTED,
+                _ => GREEN,
+            };
+            ui.edged(pane.right_top() + v(-16., 20.), RIGHT, text, serif(15.), c);
+            taken |= self.branch(ui, g, path, side, pane, left);
+        }
+        if let Some(id) = self.fork {
+            taken |= self.answers(ui, g, path, id, room);
+        }
+        if pressed && !taken {
+            self.fork = None
+        }
+    }
+    /// How many steps a tree goes down, and how high one of them is.
+    fn steps(side: usize, path: &Specialization, pane: Rect) -> (f32, f32) {
+        let rows = path.tree.iter().filter(|n| n.side == side);
+        let rows = rows.map(|n| n.y).max().unwrap_or(1) as f32;
+        // Fewer rows stand closer to the middle instead of far apart.
+        let free = pane.height() - if pane.height() < 400. { 106. } else { 124. };
+        (rows, (free / rows).min(112.))
     }
     fn place(node: &Talent, path: &Specialization, pane: Rect) -> Pos2 {
-        let rows = path.tree.iter().filter(|n| n.side == node.side);
-        let rows = rows.map(|n| n.y).max().unwrap_or(1);
+        let (rows, step) = Self::steps(node.side, path, pane);
+        let top = pane.top() + 38. + (pane.height() - 38. - step * rows - 18.) * 0.5;
         pt(
-            pane.center().x + (node.x as f32 - 1.) * 172.,
-            pane.top() + 62. + node.y as f32 * 386. / rows as f32,
+            pane.center().x + (node.x as f32 - 1.) * 164.,
+            top + node.y as f32 * step,
         )
     }
     fn branch(
@@ -281,13 +272,17 @@ impl Hud {
         pane: Rect,
         left: u32,
     ) -> bool {
+        let (_, step) = Self::steps(side, path, pane);
+        // On a small sheet the pictures shrink and leave the names their room.
+        let size = (step * 0.29).clamp(16., NODE);
+        let tight = step < 95.;
         let ranks = g.snapshot.me.talents.clone();
         let locked = g.snapshot.me.combat > 0.;
         let nodes: Vec<_> = path.tree.iter().filter(|n| n.side == side).collect();
         // The first closed gate says what it is waiting for.
         let shut = nodes.iter().filter(|n| path.missing(&ranks, n) > 0);
         if let Some(node) = shut.min_by_key(|n| n.y) {
-            let y = Self::place(node, path, pane).y - NODE - 15.;
+            let y = Self::place(node, path, pane).y - size - if tight { 3.5 } else { 15. };
             let missing = path.missing(&ranks, node);
             let (a, b) = (pane.left() + 14., pane.right() - 14.);
             let mut x = a;
@@ -295,8 +290,12 @@ impl Hud {
                 ui.line(pt(x, y), pt((x + 7.).min(b), y), 1.2, alpha(RIM, 125));
                 x += 13.;
             }
-            let label = format!("{missing} more to open");
-            let plate = center(b - 54., y, 112., 19.);
+            let (label, wide) = if tight {
+                (format!("{missing} more"), 52.)
+            } else {
+                (format!("{missing} more to open"), 112.)
+            };
+            let plate = center(b + 4. - wide * 0.5, y, wide, 18.);
             ui.p().rect_filled(plate, 4., rgb(0x1d2433));
             ui.p()
                 .rect_stroke(plate, 4., (1., BRASS), StrokeKind::Inside);
@@ -305,7 +304,7 @@ impl Hud {
         let mut taken = false;
         for node in nodes {
             let at = Self::place(node, path, pane);
-            let rect = Rect::from_center_size(at, Vec2::splat(NODE * 2. + 6.));
+            let rect = Rect::from_center_size(at, Vec2::splat(size * 2. + 6.));
             let response = ui.sense(rect, false);
             let rank = ranks.get(node.id).copied().unwrap_or_default();
             let spent = node.spent(&ranks);
@@ -315,7 +314,7 @@ impl Hud {
             let light = match (spent > 0, open) {
                 (true, _) => Color::WHITE,
                 (_, true) => Color::from_gray(186),
-                _ => Color::from_gray(74),
+                _ => Color::from_gray(92),
             };
             let edge = if full {
                 GOLD
@@ -330,15 +329,15 @@ impl Hud {
                 let beat = (g.time * 3.1 + node.x as f32).sin() * 0.5 + 0.5;
                 for i in 1..4 {
                     let glow = alpha(GREEN, (46. * (0.4 + 0.6 * beat)) as u8 / i as u8);
-                    ui.p().circle_filled(at, NODE + 3. + i as f32 * 3.2, glow);
+                    ui.p().circle_filled(at, size + 3. + i as f32 * 3.2, glow);
                 }
             }
-            node_icon(ui, node, rank, at, light, edge);
+            node_icon(ui, size, node, rank, at, light, edge);
             if response.hovered() {
-                ui.p().circle_stroke(at, NODE + 6., (1.4, alpha(PALE, 190)));
+                ui.p().circle_stroke(at, size + 6., (1.4, alpha(PALE, 190)));
             }
             let count = format!("{spent}/{}", node.max);
-            let pill = center(at.x + NODE * 0.92, at.y + NODE * 0.7, 29., 17.);
+            let pill = center(at.x + size * 0.92, at.y + size * 0.7, 29., 17.);
             ui.p().rect_filled(pill, 6., SHADE);
             ui.p().rect_stroke(pill, 6., (1., edge), StrokeKind::Inside);
             ui.title(
@@ -374,11 +373,12 @@ impl Hud {
             } else if open {
                 PALE
             } else {
-                rgb(0x6d7584)
+                rgb(0x9298a3)
             };
-            let line = ui.p().layout_no_wrap(words.clone(), body(13.), tone);
-            let size = 13. * (164. / line.size().x.max(1.)).min(1.);
-            ui.label(at + v(0., NODE + 17.), CENTER, words, size, tone);
+            let long = ui.width(&words, body(13.5)).max(1.);
+            let font = body(13.5 * (156. / long).min(1.));
+            let below = size + if tight { 12.5 } else { 16. };
+            ui.edged(at + v(0., below), CENTER, words, font, tone);
             ui.note(rect, &node.name, lead, text, foot.into(), color);
             if response.clicked() {
                 taken = true;
@@ -414,17 +414,16 @@ impl Hud {
             self.fork = None;
             return false;
         };
-        let pane = Rect::from_min_size(
-            r.min + v(20. + node.side as f32 * 575., 147.),
-            v(565., 507.),
-        );
+        let pane = panes(r)[node.side];
         let at = Self::place(node, path, pane);
         let rank = g.snapshot.me.talents.get(id).copied().unwrap_or_default();
         let (w, h) = (222., 134.);
         let x = at.x.clamp(pane.left() + w + 10., pane.right() - w - 10.);
         let board = center(x, at.y - NODE - h * 0.5 - 13., w * 2. + 12., h);
         ui.tip = None;
-        ui.panel(board);
+        ui.block(board);
+        ui.leather(board, Color::WHITE, rgb(0xb9bcc6));
+        ui.frame(board);
         for (i, option) in node.options.iter().enumerate() {
             let card = Rect::from_min_size(board.min + v(6. + i as f32 * w, 6.), v(w, h - 12.));
             let response = ui.sense(card.shrink(2.), false);

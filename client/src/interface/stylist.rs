@@ -1,48 +1,28 @@
 //! Native controls shared by hero creation and the dressing mirrors at inns.
-use super::{controller::Panel, hud::Hud, skin::*};
+use super::{
+    controller::Panel,
+    hud::Hud,
+    layout,
+    skin::*,
+    window::{Emblem, Sign, inside},
+};
 use crate::{content::Appearance, game::Game};
 use serde_json::json;
 
-fn style_row(ui: &mut Ink, pos: Pos2, label: &str, options: &[String], i: &mut usize) {
-    ui.label(pos, LEFT, label, 15., GOLD);
-    let at = pos + v(221., 0.);
-    let r = center(at.x, at.y, 220., 40.);
-    ui.gradient(
-        r,
-        alpha(rgb(0x12141f), 231),
-        alpha(rgb(0x282933), 205),
-        false,
-    );
-    ui.border(r, 1., BRASS);
-    for side in [-1, 1] {
-        let p = at + v(side as f32 * 91., 0.);
-        let button = center(p.x, p.y, 38., 38.);
-        let response = ui.sense(button, false);
-        if response.hovered() {
-            ui.flat(button, alpha(RIM, 42));
-        }
-        let color = if response.is_pointer_button_down_on() {
-            WHITE
-        } else {
-            GOLD
-        };
-        ui.line(
-            p + v(-side as f32 * 3., -7.),
-            p + v(side as f32 * 3., 0.),
-            2.3,
-            color,
-        );
-        ui.line(
-            p + v(-side as f32 * 3., 7.),
-            p + v(side as f32 * 3., 0.),
-            2.3,
-            color,
-        );
-        if response.clicked() {
-            *i = (*i as i32 + side).rem_euclid(options.len() as i32) as usize
+fn style_row(ui: &mut Ink, r: Rect, label: &str, options: &[String], i: &mut usize) {
+    ui.label(r.left_center(), LEFT, label, 14.5, GOLD);
+    let wide = (r.width() - 100.).min(236.);
+    let field = Rect::from_min_max(pt(r.right() - wide, r.top()), r.max).shrink2(v(0., 3.));
+    ui.p()
+        .rect(field, 5., rgb(0x080b12), (1., BRASS), StrokeKind::Inside);
+    for ahead in [false, true] {
+        let x = if ahead { field.right() - 15. } else { field.left() + 15. };
+        if ui.turner(pt(x, field.center().y), ahead, true) {
+            let step = if ahead { 1 } else { options.len() - 1 };
+            *i = (*i + step) % options.len()
         }
     }
-    let label = center(at.x, at.y, 140., 38.);
+    let label = field.shrink2(v(31., 0.));
     let action = ui.sense(label, false);
     if action.clicked() {
         *i = (*i + 1) % options.len()
@@ -50,77 +30,64 @@ fn style_row(ui: &mut Ink, pos: Pos2, label: &str, options: &[String], i: &mut u
     if action.secondary_clicked() {
         *i = (*i + options.len() - 1) % options.len()
     }
-    ui.title(
-        at,
-        CENTER,
-        &options[*i],
-        16.,
-        if action.hovered() { GOLD } else { PALE },
-    );
+    let c = if action.hovered() { GOLD } else { PALE };
+    let size = ui.fit(&options[*i], 15., label.width());
+    ui.title(label.center(), CENTER, &options[*i], size, c);
 }
-fn palette(ui: &mut Ink, pos: Pos2, label: &str, range: &[(String, u32)], choice: &mut usize) {
-    let step = 334. / range.len() as f32;
+fn palette(ui: &mut Ink, r: Rect, label: &str, range: &[(String, u32)], choice: &mut usize) {
+    let step = r.width() / range.len() as f32;
     let mut name = &range[*choice].0;
+    let y = r.top() + 36.;
+    let size = (step * 0.42).min(11.5);
     for (i, (title, rgb24)) in range.iter().enumerate() {
-        let at = pos + v(step * (i as f32 + 0.5) - 1.5, 31.);
-        let r = center(at.x, at.y, step - 1., 30.);
-        let res = ui.sense(r, false);
+        let at = pt(r.left() + step * (i as f32 + 0.5), y);
+        let swatch = Rect::from_center_size(at, v(step, 28.));
+        let res = ui.sense(swatch, false);
+        #[cfg(test)]
+        SEEN.with_borrow_mut(|v| v.push((format!("{label} {i}"), swatch)));
         if res.clicked() {
             *choice = i
         }
-        let over = res.hovered();
+        let (on, over) = (i == *choice, res.hovered());
         if over {
             name = title
         }
-        let color = rgb(*rgb24);
-        let ring = if i == *choice {
-            GOLD
-        } else if over {
-            PALE
-        } else {
-            rgb(0x6a5144)
+        let size = if on || over { size + 1. } else { size - 1. };
+        ui.p().circle_filled(at, size + 2., SHADE);
+        ui.p().circle_filled(at, size, rgb(*rgb24));
+        let (width, ring) = match (on, over) {
+            (true, _) => (2.4, GOLD),
+            (_, true) => (1.2, PALE),
+            _ => (1., rgb(0x6a5144)),
         };
-        let rad = if i == *choice || over { 11.3 } else { 10. };
-        ui.p().circle_filled(at, rad + 1.9, SHADE);
-        ui.p().circle_filled(at, rad - 0.8, color);
-        ui.p()
-            .circle_stroke(at, rad, (if i == *choice { 2.3 } else { 1. }, ring));
-        if i == *choice {
-            ui.p().circle_filled(at, 3.8, alpha(SHADE, 200));
-            ui.p().circle_filled(at, 2.4, GOLD);
-        }
+        ui.p().circle_stroke(at, size + 0.5, (width, ring));
     }
-    ui.label(pos, LEFT, label, 15., GOLD);
-    ui.label(pos + v(331., 0.), RIGHT, name, 15., PALE);
+    ui.label(r.min + v(0., 11.), LEFT, label, 14.5, GOLD);
+    ui.label(pt(r.right(), r.top() + 11.), RIGHT, name, 14., PALE);
 }
 
-pub(super) fn choices(ui: &mut Ink, origin: Pos2, a: &mut Appearance, initial: Appearance) {
+/// Everything about a face, in as much height as there is. Returns what lies
+/// below the last button.
+pub(super) fn choices(ui: &mut Ink, room: Rect, a: &mut Appearance, initial: Appearance) -> f32 {
     let s = &ui.rules.styles;
-    style_row(ui, origin + v(0., 20.), "Hairstyle", &s.cuts, &mut a.cut);
-    style_row(
-        ui,
-        origin + v(0., 70.),
-        "Facial hair",
-        &s.beards,
-        &mut a.beard,
-    );
-    style_row(ui, origin + v(0., 120.), "Details", &s.marks, &mut a.marks);
-    ui.rule(origin.x, origin.y + 159., 331.);
-    palette(ui, origin + v(0., 182.), "Complexion", &s.skin, &mut a.skin);
-    palette(
-        ui,
-        origin + v(0., 253.),
-        "Hair colour",
-        &s.hair,
-        &mut a.hair,
-    );
-    palette(ui, origin + v(0., 324.), "Eyes", &s.iris, &mut a.iris);
-    if ui.button(
-        Rect::from_min_size(origin + v(0., 386.), v(161., 36.)),
-        "Shuffle",
-        false,
-        true,
-    ) {
+    let k = (room.height() / 366.).clamp(0.82, 1.12);
+    let mut y = room.top();
+    let mut next = |high: f32| {
+        let r = box_at(room.left(), y, room.width(), high * k);
+        y += high * k;
+        r
+    };
+    style_row(ui, next(40.), "Hairstyle", &s.cuts, &mut a.cut);
+    style_row(ui, next(40.), "Facial hair", &s.beards, &mut a.beard);
+    style_row(ui, next(40.), "Details", &s.marks, &mut a.marks);
+    next(10.);
+    palette(ui, next(64.), "Complexion", &s.skin, &mut a.skin);
+    palette(ui, next(64.), "Hair colour", &s.hair, &mut a.hair);
+    palette(ui, next(64.), "Eyes", &s.iris, &mut a.iris);
+    let foot = next(40.);
+    let half = (foot.width() - 8.) * 0.5;
+    let button = box_at(foot.left(), foot.top() + 2., half, 34.);
+    if ui.button(button, "Shuffle", false, true) {
         let mut seed = ui.ui.input(|i| i.time.to_bits());
         let mut pick = |count: usize| {
             seed ^= seed << 13;
@@ -139,14 +106,11 @@ pub(super) fn choices(ui: &mut Ink, origin: Pos2, a: &mut Appearance, initial: A
         a.skin = pick(s.skin.len());
         a.iris = pick(s.iris.len());
     }
-    if ui.button(
-        Rect::from_min_size(origin + v(170., 386.), v(161., 36.)),
-        "Reset",
-        false,
-        initial != *a,
-    ) {
+    let back = button.translate(v(half + 8., 0.));
+    if ui.button(back, "Reset", false, initial != *a) {
         *a = initial
     }
+    foot.bottom()
 }
 
 pub(super) fn rotate(ui: &mut Ink, rect: Rect, angle: &mut f32) {
@@ -234,76 +198,53 @@ pub(super) fn mirror_glass(ui: &Ink, r: Rect, tex: TextureId) {
     }
 }
 impl Hud {
-    pub fn mirror(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) {
+    pub fn mirror(&mut self, ui: &mut Ink, g: &mut Game) {
+        let base = layout::side(ui.screen, 780., 560.);
+        let sign = Emblem::Sign(Sign::Hero);
+        let Some(r) = self.shell(ui, g, Panel::Mirror, base, "The inn mirror", sign) else {
+            return;
+        };
+        if ui.tabs(r, &["Mirror", "Talk"], 0).is_some() {
+            self.open(g, Panel::Talk);
+            return;
+        }
         let me = &g.snapshot.me;
         let styles = &ui.rules.styles;
         let old = me.appearance.unwrap_or(styles.presets[me.look().preset()]);
         let next = self.reflection.get_or_insert(old);
-        let p = r.min;
-        let right = p + v(425., 91.);
-        choices(ui, right, next, old);
+        let room = inside(r);
+        let image = Rect::from_min_max(room.min, pt(room.left() + 368., room.bottom() - 42.));
+        let right = Rect::from_min_max(pt(image.right() + 22., room.top()), room.max);
+        choices(ui, Rect::from_min_max(right.min, right.max - v(0., 72.)), next, old);
         let changed = *next != old;
         let mut look = me.look();
         look.appearance = Some(Appearance {
             hide: true,
             ..*next
         });
-        let image = Rect::from_min_size(p + v(26., 91.), v(357., 412.));
-        ui.gradient(image, rgb(0x303b4f), rgb(0x10121c), false);
-        for i in 0..10 {
-            ui.p().add(Shape::ellipse_filled(
-                image.center() - v(0., 24.),
-                v(103. + i as f32 * 6., 113. + i as f32 * 7.),
-                alpha(rgb(0xc49359), 11),
-            ));
-        }
+        ui.niche(image);
         rotate(ui, image, &mut self.turn);
-        let tex = if self.page == 0 {
-            ui.requests.close_up(&look, self.turn)
-        } else {
-            ui.requests.request(&look, Some(self.turn))
-        };
+        // The figure keeps its shape, whatever room there is.
+        let high = image.height().min(image.width() / 0.866);
+        let figure = Rect::from_center_size(image.center(), v(high * 0.866, high));
         if self.page == 0 {
-            mirror_glass(ui, image, tex)
+            let tex = ui.requests.close_up(&look, self.turn);
+            mirror_glass(ui, figure, tex)
         } else {
-            ui.p().image(tex, image, UV, Color::WHITE);
-            ui.border(image, 1.4, BRASS);
+            let tex = ui.requests.request(&look, Some(self.turn));
+            ui.p().image(tex, figure, UV, Color::WHITE);
         }
-        ui.label(
-            image.center_bottom() + v(0., 22.),
-            CENTER,
-            "‹   Drag to rotate   ›",
-            15.,
-            MUTED,
-        );
-        if ui.button(
-            box_at(p.x + 26., p.y + 555., 145., 38.),
-            if self.page == 0 {
-                "Full outfit"
-            } else {
-                "Close-up"
-            },
-            false,
-            true,
-        ) {
+        let foot = pt(image.left() + 2., room.bottom() - 16.);
+        ui.label(foot, LEFT, "Drag to turn", 13.5, MUTED);
+        let label = if self.page == 0 { "Full outfit" } else { "Close-up" };
+        let button = box_at(image.right() - 132., room.bottom() - 34., 132., 34.);
+        if ui.button(button, label, false, true) {
             self.page = 1 - self.page;
         }
-        if ui.button(
-            box_at(p.x + 181., p.y + 555., 202., 38.),
-            "Back to conversation",
-            false,
-            true,
-        ) {
-            self.open(g, Panel::Talk);
-            return;
-        }
-        ui.label(
-            p + v(425., 538.),
-            LEFT,
-            format!("Purse   ·   {} copper", me.coins),
-            15.,
-            if me.coins >= styles.fee { GOLD } else { RED },
-        );
+        let purse = pt(right.right() - 2., room.bottom() - 52.);
+        let c = if me.coins >= styles.fee { WHITE } else { RED };
+        let left = ui.coins(purse, me.coins, 15., c);
+        ui.label(pt(left - 8., purse.y), RIGHT, "You have", 14., MUTED);
         let ready = changed
             && me.coins >= styles.fee
             && me.combat <= 0.
@@ -314,9 +255,10 @@ impl Hud {
         } else if me.combat > 0. || me.gather.is_some() {
             "Finish what you’re doing".into()
         } else {
-            format!("Apply   ·   {} copper", styles.fee)
+            format!("Apply  ·  {} copper", styles.fee)
         };
-        if ui.button(box_at(right.x, p.y + 555., 331., 38.), &label, true, ready) {
+        let apply = box_at(right.left(), room.bottom() - 34., right.width(), 34.);
+        if ui.button(apply, &label, true, ready) {
             g.send(json!({"t":"mirror","npc":self.npc,"appearance":self.reflection}));
             self.open(g, Panel::Talk)
         }

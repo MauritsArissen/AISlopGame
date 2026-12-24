@@ -1,91 +1,40 @@
-use super::bindings::{Drag, caption};
-use super::{controller::PANELS, hud::Hud, power::beckon, skin::*, units::meter};
+//! The keys, the experience of the hero and the emblems of the windows.
+use super::{
+    bindings::{Drag, caption},
+    controller::Panel,
+    hud::Hud,
+    power::beckon,
+    skin::*,
+    units::meter,
+    window::Sign,
+};
 use crate::game::{
     Game,
     actions::{HEARTH, REINS},
 };
-use egui::{Key, PointerButton};
+use egui::PointerButton;
 use serde_json::json;
 use std::f32::consts::TAU;
 
-fn glyph(ui: &Ink, p: Pos2, i: usize, c: Color) {
-    let at = |x: f32, y: f32| p + v(x, y);
-    let path = |pts: &[(f32, f32)]| {
-        ui.p().add(Shape::line(
-            pts.iter().map(|(x, y)| at(*x, *y)).collect(),
-            (1.7, c),
-        ));
-    };
-    let ring = |x: f32, y: f32, r: f32| {
-        ui.p().circle_stroke(at(x, y), r, (1.6, c));
-    };
-    let rect = |x: f32, y: f32, w: f32, h: f32| ui.border(box_at(p.x + x, p.y + y, w, h), 1.5, c);
-    match i {
-        0 | 5 => {
-            let dx = if i == 0 { 0. } else { -3. };
-            ring(dx, -4., 4.7);
-            path(&[
-                (dx - 9., 9.),
-                (dx - 8., 6.),
-                (dx - 4., 3.),
-                (dx + 4., 3.),
-                (dx + 8., 6.),
-                (dx + 9., 9.),
-                (dx - 9., 9.),
-            ]);
-            if i == 5 {
-                path(&[(5., -8.), (8., -6.), (8., -2.), (5., 0.)]);
-                path(&[(7., 3.), (11., 6.), (11., 9.)]);
-            }
-        }
-        1 => {
-            rect(-9., -6., 18., 15.);
-            rect(-4., -10., 8., 5.);
-            path(&[(-8., -3.), (-5., 0.), (5., 0.), (8., -3.)]);
-            rect(-2., -1., 4., 5.);
-        }
-        2 => {
-            rect(-9., -10., 18., 20.);
-            path(&[(-5., -9.), (-5., 9.)]);
-            path(&[(-2., -4.), (5., -4.)]);
-            path(&[(-2., 0.), (3., 0.)]);
-        }
-        3 => {
-            for s in [-1., 1.] {
-                path(&[(0., 9.), (s * 10., 5.), (s * 10., -9.), (0., -5.), (0., 9.)]);
-                path(&[(s * 3., -1.), (s * 7., -3.)]);
-            }
-        }
-        4 => {
-            path(&[(-10., -6.), (-6., -10.), (10., 6.), (6., 10.), (-10., -6.)]);
-            path(&[(-9., 9.), (-2., 2.)]);
-            path(&[(2., -2.), (7., -7.)]);
-            path(&[(2., -10.), (5., -9.), (9., -5.), (10., -2.)]);
-        }
-        6 => {
-            path(&[
-                (-10., 9.),
-                (-10., -7.),
-                (-3., -10.),
-                (3., -7.),
-                (10., -10.),
-                (10., 6.),
-                (3., 9.),
-                (-3., 6.),
-                (-10., 9.),
-            ]);
-            path(&[(-3., 6.), (-3., -10.)]);
-            path(&[(3., 9.), (3., -7.)]);
-        }
-        _ => {
-            let a = (0..=32)
-                .map(|i| p + Vec2::angled(TAU * i as f32 / 32.) * if i % 4 < 2 { 10. } else { 7.9 })
-                .collect();
-            ui.p().add(Shape::line(a, (1.6, c)));
-            ring(0., 0., 3.);
-        }
-    }
-}
+/// Every emblem with the window it opens.
+/// From one emblem of the menu to the next, and the size of all of them.
+const PITCH: f32 = 37.;
+const EMBLEMS: Vec2 = v(6. * PITCH + 11., 2. * PITCH + 11.);
+const MENU: [(Panel, Sign, &str, &str); 12] = [
+    (Panel::Hero, Sign::Hero, "Character", "C"),
+    (Panel::Book, Sign::Book, "Spellbook", "P"),
+    (Panel::Book, Sign::Tree, "Talents", "N"),
+    (Panel::Journal, Sign::Scroll, "Quest journal", "L"),
+    (Panel::Map, Sign::Map, "Map", "M"),
+    (Panel::Bags, Sign::Bag, "Bags", "B"),
+    (Panel::Trades, Sign::Tools, "Professions", "K"),
+    (Panel::Guild, Sign::Seal, "Guild orders", "U"),
+    (Panel::Guide, Sign::Lexicon, "Item guide", "I"),
+    (Panel::Social, Sign::Hands, "Fellow travelers", "O"),
+    (Panel::None, Sign::Lantern, "Look around", "F10"),
+    (Panel::Menu, Sign::Cog, "Game menu", "Esc"),
+];
+
 fn timer(ui: &Ink, r: Rect, remaining: f32, total: f32) {
     if remaining < 0.015 {
         return;
@@ -114,7 +63,7 @@ fn timer(ui: &Ink, r: Rect, remaining: f32, total: f32) {
         } else {
             format!("{:.0}", remaining.ceil())
         };
-        ui.title(pivot + v(0., 2.), CENTER, text, 17., Color::WHITE);
+        ui.edged(pivot, CENTER, text, serif(17.), Color::WHITE);
     }
 }
 /// The arrow on the Shift key.
@@ -267,8 +216,7 @@ impl Hud {
                 ..Default::default()
             };
         }
-        ui.gradient(r, rgb(0x101621), rgb(0x1b2230), false);
-        ui.border(r, 1., alpha(BRASS, 170));
+        ui.socket(r);
         ui.hint(
             r,
             "Empty key",
@@ -281,16 +229,20 @@ impl Hud {
         let (x, y) = (ui.screen.center().x, ui.screen.bottom());
         let bars = self.bars(ui, g);
         let bar = bars.main;
-        ui.panel(bar);
-        for point in [bar.left_center(), bar.right_center()] {
-            ui.gem(point, 9., GOLD);
+        ui.tray(bar);
+        // Two kingfishers watch the keys, where the menu leaves them a perch.
+        let tall = 96.;
+        if bar.right() + tall < ui.screen.right() - 18. - EMBLEMS.x {
+            ui.guardian(pt(bar.left() + 5., bar.bottom() + 6.), tall, false);
+            ui.guardian(pt(bar.right() - 5., bar.bottom() + 6.), tall, true);
         }
         if let Some(side) = bars.side {
-            ui.panel(side);
+            ui.block(side);
+            ui.slate(side, false);
         }
         let mut action = None;
         let mut clear = None;
-        let line = bars.key(REINS).left() - 7.;
+        let line = bars.key(REINS).left() - 8.;
         ui.line(
             pt(line, bar.top() + 9.),
             pt(line, bar.bottom() - 9.),
@@ -325,29 +277,23 @@ impl Hud {
                 ui.flat(r, alpha(GOLD, 47))
             }
             if let Some((key, shift)) = caption(slot) {
-                let w = if shift { 21. } else { 13. };
-                ui.flat(box_at(r.min.x, r.min.y, w, 14.), Color::from_black_alpha(182));
                 let tone = if face.far {
                     RED
                 } else if filled || !own {
-                    PALE
+                    WHITE
                 } else {
                     MUTED
                 };
+                let corner = r.right_top() + v(-3.5, 8.5);
+                let text = ui.edged(corner, RIGHT, key, serif(12.), tone);
                 if shift {
-                    raised(ui, r.min + v(6., 7.), tone)
+                    raised(ui, text.left_center() - v(5., 0.), tone)
                 }
-                ui.title(r.min + v(w - 6.5, 6.8), CENTER, key, 11.5, tone);
             } else if face.far {
                 ui.border(r.shrink(1.), 1.6, RED);
             }
             if !face.number.is_empty() {
-                let w = face.number.len() as f32 * 7. + 5.;
-                ui.flat(
-                    box_at(r.max.x - w, r.max.y - 14., w, 14.),
-                    Color::from_black_alpha(182),
-                );
-                ui.title(r.max - v(2.5, 7.8), RIGHT, face.number, 11.5, WHITE);
+                ui.edged(r.max - v(3.5, 8.5), RIGHT, face.number, serif(13.), WHITE);
             }
             if own && filled && free {
                 if response.drag_started_by(PointerButton::Primary) {
@@ -377,7 +323,7 @@ impl Hud {
         } else {
             format!("Level {}  ·  Maximum", p.level)
         };
-        let xp = center(x, y - 31., bar.width(), 15.);
+        let xp = center(x, y - 11.5, bar.width() - 8., 8.);
         meter(
             ui,
             xp,
@@ -385,184 +331,74 @@ impl Hud {
             max as f32,
             rgb(0xb170ec),
             rgb(0x581b94),
-            &label,
+            "",
         );
-        ui.border(xp.expand(1.), 1., RIM);
+        for i in 1..10 {
+            let x = xp.left() + xp.width() * i as f32 * 0.1;
+            ui.flat(box_at(x - 0.5, xp.top(), 1., xp.height()), Color::from_black_alpha(130));
+        }
+        ui.border(xp.expand(1.6), 1., BRASS);
+        let over = xp.expand2(v(0., 5.));
+        if ui.under(over) {
+            ui.edged(xp.center() - v(0., 1.), CENTER, &label, body(13.), WHITE);
+            ui.hint(over, "Experience", label, rgb(0xd9b2ff));
+        }
         self.power(ui, g, bars.deck());
         if let Some(i) = action {
             g.hotkey(ui.rules, i);
             if g.view.aiming.is_some() && self.covers() {
-                self.open(g, super::Panel::None)
+                self.open(g, Panel::None)
             }
         }
-        let menu = box_at(ui.screen.right() - 365., y - 74., 339., 49.);
-        ui.panel(menu);
-        for (i, (panel, _, key)) in PANELS.into_iter().enumerate() {
-            let r = box_at(
-                menu.left() + 6. + i as f32 * 41.1,
-                menu.top() + 6.,
-                38.,
-                37.,
-            );
+        self.emblems(ui, g);
+    }
+    /// Every window has an emblem in the corner of the screen.
+    fn emblems(&mut self, ui: &mut Ink, g: &mut Game) {
+        let menu = Rect::from_min_size(ui.screen.max - v(18., 20.) - EMBLEMS, EMBLEMS);
+        ui.block(menu);
+        ui.slate(menu, false);
+        let points = g.snapshot.me.available_points(ui.rules);
+        for (i, (panel, sign, name, key)) in MENU.into_iter().enumerate() {
+            let at = v((i % 6) as f32, (i / 6) as f32) * PITCH;
+            let r = Rect::from_min_size(menu.min + v(7., 7.) + at, Vec2::splat(PITCH - 3.));
             let response = ui.sense(r, false);
-            let high = response.hovered()
-                || self.panel == panel
-                || panel == super::Panel::Bags && self.bag;
-            ui.gradient(r, if high { BRASS } else { rgb(0x364052) }, SHADE, false);
-            ui.border(r, 1., if high { GOLD } else { BRASS });
-            glyph(ui, r.center(), i, if high { PALE } else { GOLD });
-            if i == 3 && g.snapshot.me.available_points(ui.rules) > 0 {
-                ui.gem(r.right_top(), 7., GOLD);
+            let talents = sign == Sign::Tree;
+            let open = match panel {
+                Panel::Bags => self.bag,
+                Panel::None => false,
+                Panel::Book => self.panel == panel && (self.page == 1) == talents,
+                _ => self.panel == panel,
+            };
+            let lit = open || response.hovered();
+            let c = if lit { Color::WHITE } else { rgb(0xc4bfb6) };
+            ui.p().rect_filled(r.expand(0.5), 4., SHADE);
+            ui.sign(sign, r.shrink(1.), c);
+            let edge = if open { GOLD } else if lit { RIM } else { BRASS };
+            ui.border(r, 1.4, edge);
+            if talents && points > 0 {
+                let at = r.right_top() + v(-6., 6.);
+                ui.badge(at, 8.5, Color::WHITE);
+                ui.title(at, CENTER, points.to_string(), 10.5, PALE);
             }
-            if i == 3 {
-                ui.hint(
-                    r,
-                    panel.title(),
-                    format!(
-                        "P   Spellbook   ·   N   Talents\n{} unspent talent points",
-                        g.snapshot.me.available_points(ui.rules)
-                    ),
-                    GOLD,
-                );
-            } else {
-                ui.hint(r, panel.title(), format!("Shortcut   {key}"), GOLD);
-            }
+            let note = match (panel, talents) {
+                (Panel::None, _) => format!("Shortcut   {key}\nSee the world without bars and windows. Escape brings them back."),
+                (_, true) if points > 0 => format!("Shortcut   {key}\n{points} unspent points"),
+                _ => format!("Shortcut   {key}"),
+            };
+            ui.hint(r, name, note, GOLD);
             if response.clicked() {
-                self.toggle(g, panel)
-            }
-        }
-    }
-    pub(super) fn whisper(&mut self, name: &str) {
-        self.chat = format!("/w {name} ");
-        self.chatting = true;
-        self.focus_chat = true;
-        self.chat_offset = 0;
-    }
-    pub fn chat_bar(&mut self, ui: &mut Ink, g: &mut Game) {
-        let bottom = ui.screen.bottom() - 25.;
-        let compact = box_at(24., bottom - 176., 393., 176.);
-        let expanded = box_at(24., bottom - 257., 393., 257.);
-        let show = self.chatting
-            || ui.under(if self.chat_expanded {
-                expanded
-            } else {
-                compact
-            });
-        self.chat_expanded = show;
-        let log = if show { expanded } else { compact };
-        ui.gradient(
-            log,
-            Color::from_black_alpha(if show { 145 } else { 0 }),
-            alpha(SHADE, if show { 239 } else { 179 }),
-            false,
-        );
-        let clip = ui.p().with_clip_rect(log.shrink(5.));
-        let mut y = bottom - 48.;
-        let channels = ["world", "local", "party"];
-        for entry in g.notices.iter().rev().skip(self.chat_offset) {
-            let c = match entry.kind.as_str() {
-                "world" => Color::WHITE,
-                "party" => AQUA,
-                "whisper" => rgb(0xe9a7ff),
-                "quest" | "level" | "announce" => GOLD,
-                "loot" => GREEN,
-                "warden" | "emote" => rgb(0xffb08a),
-                _ => PALE,
-            };
-            let badge = if entry.master { "[GM] " } else { "" };
-            let prefix = format!("[{}] {badge}", entry.label());
-            let line = if let Some(contact) = &entry.contact {
-                format!("{prefix}{contact}   {}", entry.text)
-            } else {
-                entry.text.clone()
-            };
-            let galley = clip.layout(line, body(16.), c, log.width() - 22.);
-            let latest = y == bottom - 48.;
-            y -= galley.size().y + 3.;
-            if !latest && y < log.top() + 5. {
-                break;
-            }
-            let top = pt(log.left() + 11., y);
-            clip.galley_with_override_text_color(top + v(0., 1.3), galley.clone(), Color::BLACK);
-            clip.galley(top, galley, c);
-            if let Some(contact) = &entry.contact
-                && contact != &g.snapshot.me.name
-                && y >= log.top() + 4.
-            {
-                let left = clip.layout_no_wrap(prefix, body(16.), c).size().x;
-                let size = clip.layout_no_wrap(contact.to_owned(), body(16.), c).size();
-                let rect = Rect::from_min_size(top + v(left, 0.), size);
-                let name = ui.sense(rect, false);
-                ui.line(
-                    rect.left_bottom(),
-                    rect.right_bottom(),
-                    1.,
-                    if name.hovered() { GOLD } else { alpha(c, 125) },
-                );
-                if name.clicked() {
-                    self.whisper(contact)
+                match panel {
+                    Panel::None => self.hidden = true,
+                    Panel::Book if open => self.open(g, Panel::None),
+                    Panel::Book => {
+                        if self.panel != Panel::Book {
+                            self.open(g, Panel::Book);
+                        }
+                        self.page = usize::from(talents);
+                    }
+                    _ => self.toggle(g, panel),
                 }
             }
-        }
-        if ui.under(log) {
-            let scroll = ui.ui.input(|i| i.raw_scroll_delta.y);
-            if scroll != 0. {
-                self.chat_offset = (self.chat_offset as i32 + scroll.signum() as i32 * 3)
-                    .clamp(0, g.notices.len().saturating_sub(1) as i32)
-                    as usize
-            }
-            ui.block(log);
-        }
-        if ui.button(
-            box_at(32., bottom - 39., 80., 32.),
-            ["World", "Local", "Party"][self.channel],
-            false,
-            true,
-        ) {
-            self.channel = (self.channel + 1) % 3
-        }
-        if self.chatting
-            && let Some(line) = self.prompting(ui, g)
-        {
-            self.chat = line;
-            self.focus_chat = true;
-        }
-        let r = box_at(117., bottom - 39., 290., 32.);
-        ui.flat(r, alpha(SHADE, 212));
-        ui.border(r, 1., if self.chatting { GOLD } else { BRASS });
-        let response = ui.ui.put(
-            r.shrink2(v(7., 3.)),
-            egui::TextEdit::singleline(&mut self.chat)
-                .id_salt("say")
-                .desired_width(277.)
-                .font(body(16.))
-                .frame(false)
-                .vertical_align(egui::Align::Center)
-                .hint_text("Press Enter to chat")
-                .lock_focus(true)
-                .char_limit(200),
-        );
-        if self.focus_chat {
-            response.request_focus();
-            if let Some(mut state) = egui::TextEdit::load_state(ui.ui.ctx(), response.id) {
-                state
-                    .cursor
-                    .set_char_range(Some(egui::text::CCursorRange::one(
-                        egui::text::CCursor::new(self.chat.chars().count()),
-                    )));
-                state.store(ui.ui.ctx(), response.id);
-            }
-            self.focus_chat = false;
-            self.chatting = true
-        } else if response.lost_focus() {
-            if ui.ui.input(|i| i.key_pressed(Key::Enter)) {
-                g.chat(&self.chat, channels[self.channel]);
-                self.chat.clear();
-                self.chat_offset = 0;
-            }
-            self.chatting = false
-        } else if response.has_focus() {
-            self.chatting = true
         }
     }
 }

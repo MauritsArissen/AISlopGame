@@ -12,8 +12,14 @@ use crate::{
 use serde_json::json;
 
 pub const KEYS: [&str; SLOTS] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
-const SIDE: f32 = 40.;
-const STEP: f32 = 43.;
+const SIDE: f32 = 42.;
+const STEP: f32 = 46.;
+/// Between the rim of a bar and its keys.
+const PAD: f32 = 9.;
+/// The reins and the hearthstone stand a little apart.
+const APART: f32 = 12.;
+/// Below the keys lies the experience of the hero.
+const FOOT: f32 = 25.;
 /// Rows of the bar beside the screen.
 const TALL: usize = 6;
 
@@ -63,7 +69,7 @@ pub struct Bars {
     shifted: bool,
 }
 impl Bars {
-    fn of(screen: Rect, g: &Game, rules: &Rules, carrying: bool) -> Self {
+    pub(super) fn of(screen: Rect, g: &Game, rules: &Rules, carrying: bool) -> Self {
         let p = &g.snapshot.me;
         let second = g.options.second_bar;
         let third = match g.options.third_bar {
@@ -74,14 +80,21 @@ impl Bars {
         };
         // Two rows hold the reins above the hearthstone, one row holds them
         // next to each other.
-        let size = if second { v(586., 100.) } else { v(629., 57.) };
-        let main = Rect::from_center_size(
-            pt(screen.center().x, screen.bottom() - 43.5 - size.y * 0.5),
+        let (cols, rows) = if second { (13., 2.) } else { (14., 1.) };
+        let size = v(
+            cols * STEP - 4. + APART + 2. * PAD,
+            rows * STEP - 4. + 2. * PAD,
+        );
+        let main = Rect::from_min_size(
+            pt(
+                screen.center().x - size.x * 0.5,
+                screen.bottom() - FOOT - size.y,
+            ),
             size,
         );
         let side = third.then(|| {
-            let size = v(2. * STEP + 14., TALL as f32 * STEP + 14.);
-            Rect::from_min_size(screen.right_bottom() - v(26., 84.) - size, size)
+            let size = v(2. * STEP - 4. + 2. * PAD, TALL as f32 * STEP - 4. + 2. * PAD);
+            Rect::from_min_size(screen.right_bottom() - v(18., 108.) - size, size)
         });
         Self {
             main,
@@ -103,19 +116,20 @@ impl Bars {
             .chain(2 * SLOTS..2 * SLOTS + third)
     }
     pub fn key(&self, slot: usize) -> Rect {
-        let low = self.main.bottom() - 8.5 - SIDE;
-        let left = self.main.left() + 11.;
+        let low = self.main.bottom() - PAD - SIDE;
+        let left = self.main.left() + PAD;
+        let end = left + 12. * STEP + APART;
         let at = match slot {
-            REINS if self.second => pt(left + 524., low - STEP),
-            REINS => pt(left + 524., low),
-            HEARTH if self.second => pt(left + 524., low),
-            HEARTH => pt(left + 524. + STEP, low),
+            REINS if self.second => pt(end, low - STEP),
+            REINS => pt(end, low),
+            HEARTH if self.second => pt(end, low),
+            HEARTH => pt(end + STEP, low),
             _ => {
                 let i = slot % SLOTS;
                 match slot / SLOTS {
                     1 => pt(left + i as f32 * STEP, low - STEP),
                     2 => {
-                        let corner = self.side.map_or(self.main.min, |r| r.min) + v(8.5, 8.5);
+                        let corner = self.side.map_or(self.main.min, |r| r.min) + Vec2::splat(PAD);
                         corner + v((i % 2) as f32, (i / 2) as f32) * STEP
                     }
                     _ => pt(left + i as f32 * STEP, low),

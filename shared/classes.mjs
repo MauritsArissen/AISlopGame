@@ -1,4 +1,4 @@
-export const VERSION='0.13.1'
+export const VERSION='0.14.0'
 import sunwarden from './kits/sunwarden.mjs'
 import weaver from './kits/weaver.mjs'
 import thornkeeper from './kits/thornkeeper.mjs'
@@ -30,6 +30,7 @@ export const buffs={
  ...sustenance,
  ...Object.fromEntries(kits.flatMap(kit=>Object.entries(kit.buffs)).map(([id,{icon,...rest}])=>[id,{...picture(icon||id),...rest}])),
  quickstep:{...picture('spells:0'),name:'Quickened step',note:'Run 50% faster while the bell rings.',speed:.5},
+ secondpeal:{...picture('spells:3'),name:'Second Peal',hold:true,note:'Each time your whole company falls in Tollgrave, you deal and heal 10% more and take 7% less damage. Up to five times.'},
  rested:{icon:7,sheet:'heirlooms',name:'Well rested',note:'You earn 25% more experience from defeated enemies. Rest in a tavern for eight seconds.'},
  survey:{icon:32,sheet:'items',name:'Surveyor',note:'Resources appear on the map within 85 metres.'},
  frost:{icon:10,sheet:'passes',name:'Snowmelt',note:'New chills and bleeds last half as long.'},

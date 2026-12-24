@@ -182,8 +182,15 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
         if v["station"].is_string() {
             hud.npc = s(&v["station"]).to_owned();
         }
-        let w = num("width", 1600.) as u32;
-        let h = num("height", 900.) as u32;
+        // The same scene on another display: 1366x768, or 3840x2160@150 for a
+        // larger interface on it.
+        let shape = std::env::var("EVERCHIME_GALLERY_DISPLAY").unwrap_or_default();
+        let (shape, size) = shape.split_once('@').unwrap_or((&shape, "100"));
+        g.options.ui_size = size.parse().unwrap_or(100);
+        let (w, h) = shape
+            .split_once('x')
+            .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
+            .unwrap_or((num("width", 1600.) as u32, num("height", 900.) as u32));
         if let Some(target) = &g.view.target {
             if v["menu"].as_bool() == Some(true) {
                 hud.unit_menu = Some((target.clone(), egui::pos2(544., 71.)))
@@ -191,6 +198,15 @@ pub fn gallery(assets: &Assets, r: &Rules, t: &Terrain, bench: bool) -> Result<(
             hud.inspect = target.clone();
         }
         hud.editing = v["editing"].as_bool() == Some(true);
+        if v["entering"] == true {
+            let zone = t.at(g.driver.pos).zone();
+            let note = format!("Level {}", r.grades[zone]);
+            hud.place = Some((r.zones[zone].0.clone(), note));
+            hud.arrived = g.time - 1.5;
+        }
+        if let Some(name) = v["invited"].as_str() {
+            g.invitation = Some((String::new(), name.into(), g.time + 20.));
+        }
         if v["pickup"].is_string() {
             g.pickups
                 .push((s(&v["pickup"]).to_owned(), 1, g.time - 0.31));

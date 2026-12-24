@@ -67,6 +67,15 @@ pub struct Hud {
     pub town_tab: usize,
     pub map_center: glam::Vec2,
     pub(super) trail: crate::terrain::trails::Trail,
+    /// The size of the interface under the hand that is choosing one, and the
+    /// largest that this display has room for.
+    pub sizing: Option<u32>,
+    /// The region the hero stands in with its level, and since when.
+    pub place: Option<(String, String)>,
+    pub arrived: f32,
+    /// How far a sheet of paper is turned.
+    pub leafing: f32,
+    pub largest: u32,
 }
 impl Hud {
     pub fn show(
@@ -102,13 +111,8 @@ impl Hud {
         }
         let hover = self.world_labels(ui, g, t, cam);
         if g.options.show_fps {
-            ui.label(
-                pt(ui.screen.right() - 274., 34.),
-                RIGHT,
-                format!("{:.0} fps", g.fps),
-                16.,
-                PALE,
-            );
+            let at = pt(ui.screen.right() - 262., 20.);
+            ui.edged(at, RIGHT, format!("{:.0} fps", g.fps), body(13.), PALE);
         }
         if !self.covers() {
             self.frames(ui, g);
@@ -117,7 +121,8 @@ impl Hud {
                 return;
             }
             self.mini(ui, g, t);
-            self.objectives(ui, g);
+            let bars = self.bars(ui, g);
+            self.tracker(ui, g, &bars);
             self.chat_bar(ui, g);
         }
         if !matches!(self.panel, Panel::Map | Panel::Menu) {
@@ -133,48 +138,45 @@ impl Hud {
             if let Some(id) = g.view.aiming {
                 let spell = &g.snapshot.me.path(r).spells[id];
                 let reach = g.snapshot.me.reach(spell);
-                let banner = center(x, y - 98., 529., 52.);
-                ui.p().rect_filled(banner, 4., alpha(SHADE, 213));
-                ui.border(banner, 1., RIM);
+                let banner = center(x, y - 156., 440., 46.);
+                ui.slate(banner, false);
                 ui.title(
                     banner.center() - v(0., 10.),
                     CENTER,
                     format!("{}  ·  {} m range", spell.name, reach),
-                    16.,
+                    15.,
                     GOLD,
                 );
                 ui.label(
-                    banner.center() + v(0., 11.),
+                    banner.center() + v(0., 10.),
                     CENTER,
                     "Left-click to place   ·   Right-click or Esc to cancel",
-                    15.,
+                    13.5,
                     WHITE,
                 );
             } else if g.snapshot.me.gather.is_some() {
-                self.work_meter(ui, g, center(x, y - 100., 406., 62.));
+                self.work_meter(ui, g, center(x, y - 158., 380., 62.));
             } else if let Some(a) = self.interaction(g).filter(|_| self.panel == Panel::None) {
                 let text = if a.lootable {
                     format!("[F]   Loot {}", a.name)
                 } else {
                     format!("[F]   {}", a.name)
                 };
-                let r = center(
-                    x,
-                    y - 92.,
-                    276_f32.max(text.chars().count() as f32 * 9.5 + 32.),
-                    39.,
-                );
-                ui.p().rect_filled(r, 4., alpha(SHADE, 211));
-                ui.border(r, 1., RIM);
-                ui.title(r.center(), CENTER, text, 16., GOLD);
+                // It stands between the frames and keeps off their buffs.
+                let size = ui.fit(&text, 15., 236.);
+                let wide = (ui.width(&text, serif(size)) + 56.).clamp(190., 296.);
+                let r = center(x, y - 104., wide, 36.);
+                ui.plaque(r);
+                ui.title(r.center(), CENTER, text, size, GOLD);
                 if ui.sense(r, false).clicked() {
                     self.interact(g, None)
                 }
             }
             let still = g.view.aiming.is_none() && g.snapshot.me.casting.is_none();
             if (self.auto_run || self.walking || g.view.auto) && still {
-                ui.label(
-                    pt(x, y - 46.),
+                let gauge = g.snapshot.me.path(r).resource.is_some();
+                ui.edged(
+                    pt(x, y - if gauge { 50. } else { 14. }),
                     CENTER,
                     if self.auto_run && self.walking {
                         "Auto-walk [`]   ·   Run [V]"
@@ -185,7 +187,7 @@ impl Hud {
                     } else {
                         "Walking   ·   Run [V]"
                     },
-                    15.,
+                    body(13.5),
                     GOLD,
                 );
             }
@@ -211,22 +213,21 @@ impl Hud {
             self.contact_menu(ui, g);
         }
         if let Some((id, name, _)) = g.invitation.clone() {
-            let r = center(x, 147., 370., 111.);
+            let r = center(x, 160., 400., 112.);
             ui.panel(r);
-            ui.title(
-                r.center_top() + v(0., 31.),
-                CENTER,
-                format!("{name} invites you to a party"),
-                16.,
-                GOLD,
-            );
+            let look = g.snapshot.users.values().find(|u| u.name == name);
+            if let Some(look) = look.map(|u| u.look()) {
+                ui.portrait(&look, r.min + v(50., 40.), 24., GOLD);
+            }
+            let left = r.left() + 90.;
+            let size = ui.fit(&name, 18., 280.);
+            ui.title(pt(left, r.top() + 29.), LEFT, &name, size, GOLD);
+            let text = "asks you to join their party.";
+            ui.label(pt(left, r.top() + 50.), LEFT, text, 14.5, PALE);
             for (i, key) in ["join", "decline"].into_iter().enumerate() {
-                if ui.button(
-                    box_at(r.left() + 23. + 165. * i as f32, r.top() + 54., 158., 38.),
-                    if i == 0 { "Accept" } else { "Decline" },
-                    i == 0,
-                    true,
-                ) {
+                let button = box_at(r.left() + 22. + 180. * i as f32, r.top() + 66., 174., 34.);
+                let label = if i == 0 { "Accept" } else { "Decline" };
+                if ui.button(button, label, i == 0, true) {
                     g.send(json!({"t":key,"id":id}));
                     g.invitation = None
                 }
@@ -241,32 +242,28 @@ impl Hud {
                 "warden" => 19.,
                 _ => 16.,
             });
-            let galley = ui.p().layout(s.clone(), font, c, 760.);
-            let size = galley.size() + v(50., if loud { 34. } else { 16. });
-            let r = Rect::from_min_size(
-                pt(x - size.x.max(216.) * 0.5, if boss { 114. } else { 89. }),
-                size.max(v(216., 36.)),
-            );
-            ui.p()
-                .rect_filled(r, 5., alpha(SHADE, if loud { 235 } else { 174 }));
+            let widest = (ui.screen.width() - 640.).clamp(420., 760.);
+            let galley = ui.p().layout(s.clone(), font, c, widest);
+            let size = galley.size() + v(90., if loud { 36. } else { 16. });
+            let top = if boss { 114. } else { 86. };
+            let r = Rect::from_min_size(pt(x - size.x * 0.5, top), size);
             if loud {
-                ui.border(r, 1.4, GOLD);
+                ui.panel(r);
+            } else {
+                ui.haze(r.expand2(v(20., 8.)), 40., 190);
             }
             ui.p().galley(r.center() - galley.size() * 0.5, galley, c);
         }
+        self.arrival(ui, g, boss);
         if !g.snapshot.me.alive() {
             self.editing = false;
             let cooldown = g.snapshot.me.dead;
             ui.flat(ui.screen, alpha(rgb(0x261349), 117));
-            let r = Rect::from_center_size(ui.screen.center(), v(456., 158.));
+            let r = Rect::from_center_size(ui.screen.center() - v(0., 60.), v(420., 164.));
             ui.panel(r);
-            ui.title(
-                r.center() - v(0., 31.),
-                CENTER,
-                "Your bell falls silent",
-                25.,
-                PALE,
-            );
+            ui.title(r.center() - v(0., 44.), CENTER, "Your bell falls silent", 24., PALE);
+            let note = "Somebody may still call you back, or you return on your own.";
+            ui.label(r.center() - v(0., 12.), CENTER, note, 14., MUTED);
             let label = if cooldown > 0. {
                 format!("Revive in {:.0}s", cooldown.ceil())
             } else {
@@ -278,7 +275,7 @@ impl Hud {
                 format!("Return to {name}")
             };
             if ui.button(
-                Rect::from_center_size(r.center() + v(0., 27.), v(253., 44.)),
+                Rect::from_center_size(r.center() + v(0., 36.), v(250., 42.)),
                 &label,
                 true,
                 cooldown <= 0.,
@@ -287,17 +284,15 @@ impl Hud {
             }
         }
         if !g.online {
-            let r = Rect::from_center_size(ui.screen.center(), v(467., 151.));
+            let r = Rect::from_center_size(ui.screen.center(), v(420., 150.));
             ui.panel(r);
-            ui.title(
-                r.center() - v(0., 29.),
-                CENTER,
-                "Reconnecting to Bellhaven…",
-                20.,
-                GOLD,
-            );
+            let at = r.center() - v(0., 36.);
+            ui.sign(super::window::Sign::Hourglass, center(r.left() + 46., at.y + 14., 48., 48.), Color::WHITE);
+            ui.title(at, CENTER, "The realm has gone quiet", 20., GOLD);
+            let note = "Trying to reach Bellhaven again…";
+            ui.label(at + v(0., 28.), CENTER, note, 14.5, PALE);
             if ui.button(
-                center(r.center().x, r.center().y + 29., 161., 39.),
+                center(r.center().x, r.center().y + 36., 160., 36.),
                 "Sign out",
                 false,
                 true,
@@ -325,19 +320,6 @@ impl Hud {
             Panel::Map | Panel::Menu | Panel::Book | Panel::Guide
         )
     }
-    pub fn close_button(&mut self, ui: &mut Ink, g: &mut Game, r: Rect) -> bool {
-        if ui.button(
-            box_at(r.right() - 51., r.top() + 16., 34., 32.),
-            "×",
-            false,
-            true,
-        ) {
-            self.open(g, Panel::None);
-            true
-        } else {
-            false
-        }
-    }
     fn panels(&mut self, ui: &mut Ink, g: &mut Game, quit: &mut bool) {
         if self.panel == Panel::Map {
             self.map(ui, g);
@@ -352,6 +334,14 @@ impl Hud {
             }
             return;
         }
+        if self.panel == Panel::Menu {
+            self.settings(ui, g, quit);
+            return;
+        }
+        if self.panel == Panel::Book {
+            self.book(ui, g);
+            return;
+        }
         if self.panel == Panel::Dossier {
             self.dossier(ui, g);
             return;
@@ -364,50 +354,39 @@ impl Hud {
             self.conversation(ui, g);
             return;
         }
-        if self.panel == Panel::Journal {
-            self.journal(ui, g);
-            return;
-        }
-        let (w, h) = match self.panel {
-            Panel::Paths => (626., 652.),
-            Panel::Book => (1180., 712.),
-            Panel::Social => (759., 607.),
-            Panel::Trades => (825., 626.),
-            Panel::Guild => (900., 626.),
-            Panel::Guide => (1160., 682.),
-            Panel::Mirror => (786., 624.),
-            Panel::Menu => (856., 729.),
-            _ => (536., 563.),
-        };
-        let base = if self.covers() {
-            // The spellbook stays clear of the keys its spells are dragged to.
-            let lift = if self.panel == Panel::Book { 43. } else { 0. };
-            Rect::from_center_size(ui.screen.center() - v(0., lift), v(w, h))
-        } else {
-            super::layout::side(ui.screen, w, h)
-        };
-        let r = super::layout::window(ui, &mut g.options, self.panel, base);
-        ui.panel(r);
-        ui.title(r.min + v(27., 33.), LEFT, self.panel.title(), 24., GOLD);
-        ui.rule(r.left() + 15., r.top() + 65., r.width() - 30.);
-        if self.close_button(ui, g, r) {
-            return;
-        }
         match self.panel {
-            Panel::Book => self.book(ui, g, r),
-            Panel::Social => self.social(ui, g, r),
-            Panel::Trades => self.trades(ui, g, r),
-            Panel::Guild => self.guild(ui, g, r),
-            Panel::Guide => self.item_guide(ui, g, r),
-            Panel::Mirror => self.mirror(ui, g, r),
-            Panel::Paths => self.paths(ui, g, r),
-            Panel::Menu => self.settings(ui, g, r, quit),
+            Panel::Journal => self.journal(ui, g),
+            Panel::Trades => self.trades(ui, g),
+            Panel::Guild => self.guild(ui, g),
+            Panel::Guide => self.item_guide(ui, g),
+            Panel::Social => self.social(ui, g),
+            Panel::Mirror => self.mirror(ui, g),
+            Panel::Paths => self.paths(ui, g),
             _ => {}
         }
     }
-}
-
-impl Hud {
+    /// The name of a region the hero walks into, for a few breaths.
+    fn arrival(&mut self, ui: &Ink, g: &Game, boss: bool) {
+        const STAY: f32 = 4.2;
+        let age = g.time - self.arrived;
+        if !(0. ..STAY).contains(&age) || boss || g.toast.is_some() || self.covers() {
+            return;
+        }
+        let Some((name, note)) = &self.place else {
+            return;
+        };
+        let k = (age / 0.5).min((STAY - age) / 0.9).clamp(0., 1.);
+        let fade = |c: Color| c.gamma_multiply(k);
+        let pic = &ui.art.kit.banner;
+        let wide = (ui.width(name, serif(27.)) + 210.).max(440.);
+        let at = pt(ui.screen.center().x, 116.);
+        let shape = pic.size_vec2();
+        let r = Rect::from_center_size(at, v(wide, 460. * shape.y / shape.x));
+        ui.sides(pic, r, 0.12, fade(Color::WHITE));
+        let line = pt(at.x, r.top() + r.height() * 0.68);
+        ui.print(line, CENTER, name, serif(27.), fade(GOLD));
+        ui.print(pt(at.x, r.bottom() + 11.), CENTER, note, body(14.5), fade(PALE));
+    }
     fn danger(&self, ui: &Ink, g: &Game, t: &Terrain) {
         if !g.snapshot.me.alive() {
             return;
@@ -447,16 +426,7 @@ impl Hud {
             .flatten()
             .min_by(|a, b| a.fine.cmp(&b.fine).then(a.left.total_cmp(&b.left)));
         let Some(alarm) = alarm else { return };
-        let y = ui.screen.bottom()
-            - if g.view.aiming.is_some()
-                || g.snapshot.me.gather.is_some()
-                || self.interaction(g).is_some()
-            {
-                232.
-            } else {
-                175.
-            };
-        let rect = center(ui.screen.center().x, y, 392., 28.);
+        let rect = center(ui.screen.center().x, ui.screen.bottom() - 302., 330., 25.);
         let mut label = format!("{}   ·   {}", alarm.title, alarm.advice);
         if alarm.left > 0. {
             label += &format!("   ·   {:.1}s", alarm.left);
@@ -488,7 +458,7 @@ impl Hud {
         let Some(a) = g.actors.all.values().find(awake) else {
             return false;
         };
-        let bar = center(ui.screen.center().x, 62., 352., 22.);
+        let bar = center(ui.screen.center().x, 58., 380., 20.);
         ui.p()
             .rect_filled(bar.expand2(v(14., 24.)), 5., alpha(SHADE, 150));
         let name = pt(bar.center().x, bar.top() - 13.);

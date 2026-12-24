@@ -9,59 +9,96 @@ use image::{
 };
 use wgpu::*;
 
-const SIZE: u32 = 384;
-const MIPS: u32 = 9;
-const TILES: u32 = 16;
+/// Every painted surface under the number a mesh or the ground shader calls
+/// it by. The first sixteen clothe buildings and props as well.
+const SURFACES: [&str; 25] = [
+    "meadow",
+    "earth",
+    "cobbles",
+    "clover",
+    "ashlar",
+    "plaster",
+    "planks",
+    "bark",
+    "slate",
+    "tiles-red",
+    "cliff",
+    "water",
+    "gold",
+    "steel",
+    "leather",
+    "cloth",
+    "forest",
+    "marsh",
+    "straw",
+    "snow",
+    "trodden",
+    "sand",
+    "sandstone",
+    "gravel",
+    "ice",
+];
+/// Sheets of plants that stand on cards: sprays of a crown, then what grows
+/// at the foot of it.
+const PLANTS: [&str; 5] = [
+    "leaves",
+    "plants/meadow",
+    "plants/woods",
+    "plants/waterside",
+    "plants/dry",
+];
+/// Edge of a surface in texels, and of its relief and a spray.
+const FINE: u32 = 1024;
+const SIZE: u32 = 512;
 
 pub struct Atlas {
-    pub view: TextureView,
+    pub surfaces: TextureView,
     pub relief: TextureView,
+    pub sprays: TextureView,
     pub sampler: Sampler,
+    pub clamped: Sampler,
+}
+fn mips(size: u32) -> u32 {
+    size.ilog2() + 1
 }
 
 /// Slope, height and crevices of a tile, read from its light and dark paint.
 fn relief(tile: &RgbaImage) -> RgbaImage {
-    let n = SIZE as usize;
+    let n = tile.width() as usize;
+    // Lengths below were tuned on 384 texels.
+    let grain = n as f32 / 384.;
+    let wide = |r: f32| (r * grain).round() as i32;
     let mut value: Vec<f32> = tile
         .pixels()
         .map(|p| (0.3 * p[0] as f32 + 0.56 * p[1] as f32 + 0.14 * p[2] as f32) / 255.)
         .collect();
-    // Tiles repeat mirrored, so the blur reflects at every border as well.
-    let mirror = |i: i32| {
-        let m = n as i32;
-        (if i < 0 {
-            -1 - i
-        } else if i >= m {
-            2 * m - 1 - i
-        } else {
-            i
-        }) as usize
-    };
+    // A surface repeats without a seam, so the blur runs around its edges.
+    let around = |i: i32| i.rem_euclid(n as i32) as usize;
     let blur = |src: &[f32], r: i32| {
         let mut across = vec![0.; n * n];
         let mut out = vec![0.; n * n];
         let k = 1. / (2 * r + 1) as f32;
         for y in 0..n {
-            let mut sum: f32 = (-r..=r).map(|i| src[y * n + mirror(i)]).sum();
+            let mut sum: f32 = (-r..=r).map(|i| src[y * n + around(i)]).sum();
             for x in 0..n {
                 across[y * n + x] = sum * k;
                 let x = x as i32;
-                sum += src[y * n + mirror(x + r + 1)] - src[y * n + mirror(x - r)];
+                sum += src[y * n + around(x + r + 1)] - src[y * n + around(x - r)];
             }
         }
         for x in 0..n {
-            let mut sum: f32 = (-r..=r).map(|i| across[mirror(i) * n + x]).sum();
+            let mut sum: f32 = (-r..=r).map(|i| across[around(i) * n + x]).sum();
             for y in 0..n {
                 out[y * n + x] = sum * k;
                 let y = y as i32;
-                sum += across[mirror(y + r + 1) * n + x] - across[mirror(y - r) * n + x];
+                sum += across[around(y + r + 1) * n + x] - across[around(y - r) * n + x];
             }
         }
         out
     };
     // Large washes of colour are paint, not shape. Keep what lies between
     // the bristles and about a hand's width.
-    let wash = blur(&blur(&value, 24), 24);
+    let wash = blur(&blur(&value, wide(24.)), wide(24.));
     for (v, w) in value.iter_mut().zip(&wash) {
         *v -= w;
     }
@@ -71,15 +108,15 @@ fn relief(tile: &RgbaImage) -> RgbaImage {
         *v = (*v * scale).clamp(-0.6, 0.6);
     }
     let fine = blur(&value, 1);
-    let form = blur(&fine, 4);
-    let hollow = blur(&fine, 9);
-    RgbaImage::from_fn(SIZE, SIZE, |x, y| {
+    let form = blur(&fine, wide(4.));
+    let hollow = blur(&fine, wide(9.));
+    RgbaImage::from_fn(n as u32, n as u32, |x, y| {
         let at = |x: i32, y: i32| {
-            let i = mirror(y) * n + mirror(x);
+            let i = around(y) * n + around(x);
             fine[i] * 0.55 + form[i] * 1.15
         };
         let (x, y) = (x as i32, y as i32);
-        let slope = |a: f32, b: f32| ((a - b) * 2.3).clamp(-1., 1.) * 0.5 + 0.5;
+        let slope = |a: f32, b: f32| ((a - b) * 2.3 * grain).clamp(-1., 1.) * 0.5 + 0.5;
         let i = y as usize * n + x as usize;
         let crease = 1. - ((hollow[i] - fine[i]) * 1.5).clamp(0., 0.62);
         image::Rgba(
@@ -160,86 +197,139 @@ fn bleed(img: &mut RgbaImage) {
     }
 }
 
+/// One surface with every smaller version of it, ready for the card.
+struct Coat {
+    paint: Vec<RgbaImage>,
+    shape: Vec<RgbaImage>,
+}
+fn shrink(first: RgbaImage) -> Vec<RgbaImage> {
+    let mut all = vec![first];
+    while all.last().unwrap().width() > 1 {
+        let size = all.last().unwrap().width() / 2;
+        all.push(resize(all.last().unwrap(), size, size, FilterType::Triangle))
+    }
+    all
+}
+fn coat(assets: &Assets, name: &str, size: u32) -> Result<Coat> {
+    let img = assets.image(&format!("textures/surfaces/{name}.jpg"))?;
+    let img = if img.width() == size {
+        img
+    } else {
+        resize(&img, size, size, FilterType::Triangle)
+    };
+    let form = relief(&resize(&img, SIZE, SIZE, FilterType::Triangle));
+    Ok(Coat {
+        paint: shrink(img),
+        shape: shrink(form),
+    })
+}
+/// The four sprays of a sheet with their smaller versions.
+fn sprays(assets: &Assets, name: &str) -> Result<Vec<Vec<RgbaImage>>> {
+    let img = assets.image(&format!("textures/{name}.png"))?;
+    let (w, h) = (img.width() / 2, img.height() / 2);
+    Ok((0..4)
+        .map(|i| {
+            let tile = crop_imm(&img, (i % 2) * w + 2, (i / 2) * h + 2, w - 4, h - 4).to_image();
+            let mut tile = resize(&tile, SIZE, SIZE, FilterType::Triangle);
+            bleed(&mut tile);
+            let coverage = covered(&tile, 1.);
+            let mut all = vec![tile];
+            while all.last().unwrap().width() > 1 {
+                all.push(thin(all.last().unwrap(), coverage))
+            }
+            all
+        })
+        .collect())
+}
+
 impl Atlas {
     pub fn load(g: &Gpu, assets: &Assets) -> Result<Self> {
-        let sheet = |label, layers| {
+        // Shared memory is slow and scarce. A quarter of the paint will do.
+        let fine = if g.adapter.get_info().device_type == DeviceType::IntegratedGpu {
+            SIZE
+        } else {
+            FINE
+        };
+        let sheet = |label, size, layers| {
             g.d.create_texture(&TextureDescriptor {
                 label: Some(label),
                 size: Extent3d {
                     depth_or_array_layers: layers,
-                    ..extent(SIZE, SIZE)
+                    ..extent(size, size)
                 },
                 format: FORMAT,
                 dimension: TextureDimension::D2,
-                mip_level_count: MIPS,
+                mip_level_count: mips(size),
                 sample_count: 1,
                 usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
                 view_formats: &[],
             })
         };
-        let write = |texture: &Texture, layer: u32, mip_level: u32, img: &RgbaImage| {
-            g.q.write_texture(
-                TexelCopyTextureInfo {
-                    texture,
-                    mip_level,
-                    origin: Origin3d {
-                        x: 0,
-                        y: 0,
-                        z: layer,
+        let write = |texture: &Texture, layer: usize, levels: &[RgbaImage]| {
+            for (mip_level, img) in (0..).zip(levels) {
+                g.q.write_texture(
+                    TexelCopyTextureInfo {
+                        texture,
+                        mip_level,
+                        origin: Origin3d {
+                            x: 0,
+                            y: 0,
+                            z: layer as u32,
+                        },
+                        aspect: TextureAspect::All,
                     },
-                    aspect: TextureAspect::All,
-                },
-                img,
-                TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(4 * img.width()),
-                    rows_per_image: None,
-                },
-                extent(img.width(), img.height()),
-            );
+                    img,
+                    TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(4 * img.width()),
+                        rows_per_image: None,
+                    },
+                    extent(img.width(), img.height()),
+                );
+            }
         };
-        let paint = sheet("Paint and foliage", TILES + 4);
-        let shape = sheet("Brush relief", TILES);
-        for (name, n, first) in [("tiles", 4, 0), ("leaves", 2, TILES)] {
-            let img = assets.image(&format!("textures/{name}.png"))?;
-            let (w, h) = (img.width() / n, img.height() / n);
-            for i in 0..n * n {
-                let tile =
-                    crop_imm(&img, (i % n) * w + 2, (i / n) * h + 2, w - 4, h - 4).to_image();
-                let mut tile = resize(&tile, SIZE, SIZE, FilterType::Triangle);
-                if first == 0 {
-                    let mut slopes = relief(&tile);
-                    for mip in 0..MIPS {
-                        if mip > 0 {
-                            let size = SIZE >> mip;
-                            tile = resize(&tile, size, size, FilterType::Triangle);
-                            slopes = resize(&slopes, size, size, FilterType::Triangle);
+        let paint = sheet("Painted surfaces", fine, SURFACES.len() as u32);
+        let shape = sheet("Brush relief", SIZE, SURFACES.len() as u32);
+        let leaves = sheet("Leaves and plants", SIZE, 4 * PLANTS.len() as u32);
+        // Unpacking fills the first second of the game. Share it.
+        let hands = std::thread::available_parallelism()
+            .map_or(2, |n| n.get())
+            .clamp(1, 6);
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            let work = || -> Result<()> {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if let Some(name) = SURFACES.get(i) {
+                        let coat = coat(assets, name, fine)?;
+                        write(&paint, i, &coat.paint);
+                        write(&shape, i, &coat.shape);
+                    } else if let Some(name) = PLANTS.get(i - SURFACES.len()) {
+                        let first = 4 * (i - SURFACES.len());
+                        for (k, spray) in sprays(assets, name)?.iter().enumerate() {
+                            write(&leaves, first + k, spray);
                         }
-                        write(&paint, i, mip, &tile);
-                        write(&shape, i, mip, &slopes);
-                    }
-                } else {
-                    bleed(&mut tile);
-                    let coverage = covered(&tile, 1.);
-                    for mip in 0..MIPS {
-                        if mip > 0 {
-                            tile = thin(&tile, coverage);
-                        }
-                        write(&paint, first + i, mip, &tile);
+                    } else {
+                        return Ok(());
                     }
                 }
-            }
-        }
-        let sampler = g.d.create_sampler(&SamplerDescriptor {
-            label: Some("Paint"),
-            address_mode_u: AddressMode::MirrorRepeat,
-            address_mode_v: AddressMode::MirrorRepeat,
-            mag_filter: FilterMode::Linear,
-            min_filter: FilterMode::Linear,
-            mipmap_filter: FilterMode::Linear,
-            anisotropy_clamp: 8,
-            ..Default::default()
-        });
+            };
+            let all: Vec<_> = (0..hands).map(|_| s.spawn(work)).collect();
+            all.into_iter()
+                .try_for_each(|hand| hand.join().expect("A painter stopped"))
+        })?;
+        let sampler = |address: AddressMode| {
+            g.d.create_sampler(&SamplerDescriptor {
+                label: Some("Paint"),
+                address_mode_u: address,
+                address_mode_v: address,
+                mag_filter: FilterMode::Linear,
+                min_filter: FilterMode::Linear,
+                mipmap_filter: FilterMode::Linear,
+                anisotropy_clamp: 8,
+                ..Default::default()
+            })
+        };
         let array = |texture: Texture| {
             texture.create_view(&TextureViewDescriptor {
                 dimension: Some(TextureViewDimension::D2Array),
@@ -247,9 +337,11 @@ impl Atlas {
             })
         };
         Ok(Self {
-            view: array(paint),
+            surfaces: array(paint),
             relief: array(shape),
-            sampler,
+            sprays: array(leaves),
+            sampler: sampler(AddressMode::Repeat),
+            clamped: sampler(AddressMode::ClampToEdge),
         })
     }
 }
@@ -263,11 +355,11 @@ mod tests {
         assert!(flat.pixels().all(|p| p[0].abs_diff(128) < 2 && p[3] > 250));
         // One bright ridge down the middle faces left on its left flank.
         let ridge = relief(&RgbaImage::from_fn(SIZE, SIZE, |x, _| {
-            let v = 200 - (x as i32 - 192).unsigned_abs().min(20) * 5;
+            let v = 200 - (x as i32 - 256).unsigned_abs().min(26) * 4;
             image::Rgba([v as u8, v as u8, v as u8, 255])
         }));
-        assert!(ridge.get_pixel(184, 60)[0] < 110 && ridge.get_pixel(200, 60)[0] > 146);
-        assert!(ridge.get_pixel(192, 60)[2] > ridge.get_pixel(168, 60)[2]);
+        assert!(ridge.get_pixel(245, 60)[0] < 110 && ridge.get_pixel(267, 60)[0] > 146);
+        assert!(ridge.get_pixel(256, 60)[2] > ridge.get_pixel(224, 60)[2]);
     }
     #[test]
     fn distant_leaves_never_pick_up_the_colour_of_clear_texels() {

@@ -34,7 +34,7 @@ You decide what your arrows are tipped with. Pick one of the three and it stays 
 | 6 | <img src="icons/jawtrap.png" width="48"> **Jaw Trap** | 15 Focus | 25 s | 20 m | A trap lies there for a minute. The first foe to step on it is held for 4 seconds and takes 100%. | An open iron trap under leaves. Autumn orange. |
 | 7 | <img src="icons/sendthehawk.png" width="48"> **Send the Hawk** | | 20 s | 34 m | Your hawk strikes for 90% and shows you everything hidden within 12 m for 8 seconds. | A diving hawk, claws first. Bright cloud white. |
 | 8 | <img src="icons/playdead.png" width="48"> **Play Dead** | | 45 s | | Fall over. Every creature forgets you while you lie still. | A boot sticking up from tall grass with an arrow beside it. Lemon sky. |
-| 9 | <img src="icons/fielddressing.png" width="48"> **Field Dressing** | | 45 s | | Heals you for a quarter of your health over 5 seconds. You can walk. | A rolled bandage and a needle. Teal. |
+| 6 | <img src="icons/fielddressing.png" width="48"> **Field Dressing** | | 45 s | | Heals you for a third of your health over 5 seconds. You can walk. | A rolled bandage and a needle. Teal. |
 | 11 | <img src="icons/fairwind.png" width="48"> **Fair Wind** | | 60 s | 12 m around you | The party runs 35% faster for 6 seconds. | A weathervane with leaves flying past. Spring blue. |
 | 12 | <img src="icons/quietthebeast.png" width="48"> **Quiet the Beast** | 10 Focus | 10 s | 28 m | Removes a rage or another helpful effect from a foe. | A blunt arrow with a leaf tied round its head. Rust. |
 | 14 | <img src="icons/ghostfeather.png" width="48"> **Ghost Feather** | | 90 s | | **Instant reaction.** Nothing can hit you for 3 seconds. | A transparent feather with nothing holding it. Black blue. |

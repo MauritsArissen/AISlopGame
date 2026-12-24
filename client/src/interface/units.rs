@@ -3,6 +3,7 @@ use super::{
     layout,
     power::{cast_bar, pool_tones},
     skin::*,
+    window::INK,
 };
 use crate::{
     content::Quest,
@@ -14,7 +15,6 @@ use crate::{
     net::replication::{n, s},
     render::camera::Camera,
 };
-use egui::epaint::TextShape;
 use glam::Vec3;
 
 /// Red attacks on sight, yellow only when provoked, grey cannot be hurt.
@@ -64,57 +64,66 @@ fn threat_note(threat: f32, guardian: bool) -> (String, Color) {
     ("100% threat".into(), tone)
 }
 pub fn meter(ui: &Ink, r: Rect, amount: f32, max: f32, top: Color, bot: Color, text: &str) {
-    ui.flat(r.expand(1.), SHADE);
-    ui.flat(r, rgb(0x16141c));
+    ui.p().rect_filled(r.expand(1.2), 2.5, rgb(0x05070c));
+    ui.flat(r, rgb(0x171820));
     if amount > 0. {
-        let fill = box_at(
-            r.left(),
-            r.top(),
-            r.width() * (amount / max.max(1.)).clamp(0., 1.),
-            r.height(),
+        let share = (amount / max.max(1.)).clamp(0., 1.);
+        let fill = box_at(r.left(), r.top(), r.width() * share, r.height());
+        ui.liquid(fill, top, bot);
+        ui.flat(
+            box_at(fill.left(), fill.top(), fill.width(), 1.),
+            Color::from_white_alpha(76),
         );
-        ui.gradient(fill, top, bot, false);
-        ui.line(
-            fill.left_top(),
-            fill.right_top(),
-            1.,
-            Color::from_white_alpha(102),
-        )
+        // The surface of what is left.
+        if share < 0.995 && r.height() > 6. {
+            ui.flat(
+                box_at(fill.right() - 1.5, r.top(), 1.5, r.height()),
+                Color::from_white_alpha(120),
+            );
+        }
     }
     if !text.is_empty() {
-        ui.label(
-            r.center(),
-            CENTER,
-            text,
-            (r.height() - 1.6).clamp(12., 15.),
-            Color::WHITE,
-        );
+        let size = (r.height() * 0.84).clamp(10., 15.);
+        ui.edged(r.center() - v(0., 0.5), CENTER, text, body(size), Color::WHITE);
     }
 }
-fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Response {
-    let scale = if compact { 0.78 } else { 1. };
-    let rect = box_at(p.x, p.y, 271. * scale, 79. * scale);
-    let res = ui.sense(rect, false);
-    let portrait = p + v(41., 40.) * scale;
-    let frame = box_at(
-        p.x + 47. * scale,
-        p.y + 5. * scale,
-        224. * scale,
-        70. * scale,
-    );
-    ui.p().rect_filled(frame.expand(2.), 5., SHADE);
-    ui.gradient(frame, rgb(0x222836), rgb(0x10131e), false);
-    ui.border(frame, 1.3, if res.hovered() { GOLD } else { BRASS });
-    ui.border(frame.shrink(2.), 0.8, alpha(RIM, 140));
+/// Whose frame it is. Our own looks to the right, our target looks back.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Own,
+    Target,
+    Mate,
+}
+fn unit(ui: &mut Ink, g: &Game, a: &Actor, area: Rect, kind: Kind) -> egui::Response {
+    let res = ui.sense(area, false);
+    let mate = kind == Kind::Mate;
+    let radius = if mate { 18.5 } else { 25. };
+    let inset = if mate { 25. } else { 33. };
+    let face = if kind == Kind::Target {
+        pt(area.right() - inset, area.center().y)
+    } else {
+        pt(area.left() + inset, area.center().y)
+    };
+    let plate = if kind == Kind::Target {
+        Rect::from_min_max(area.min + v(0., 4.), pt(face.x, area.bottom() - 4.))
+    } else {
+        Rect::from_min_max(pt(face.x, area.top() + 4.), area.max - v(0., 4.))
+    };
+    ui.slate(plate, res.hovered());
+    let clear = radius / 0.791 + 3.;
+    let (x, end) = if kind == Kind::Target {
+        (plate.left() + 9., face.x - clear)
+    } else {
+        (face.x + clear, plate.right() - 9.)
+    };
+    let w = end - x;
     let (hp1, hp2) = if a.role == Role::Foe {
         bars(g.regard(a, ui.rules))
     } else {
-        (rgb(0x48a241), rgb(0x124b2c))
+        (rgb(0x4fae45), rgb(0x175030))
     };
-    let x = frame.left() + 34. * scale;
-    let w = frame.right() - x - 6.;
-    let start = frame.top() + 28. * scale;
-    let label = if a.role == Role::Player && a.id != g.snapshot.me.id {
+    let own = a.id == g.snapshot.me.id;
+    let label = if a.role == Role::Player && !own {
         a.look
             .as_ref()
             .map(|l| hex(&ui.rules.classes[l.class].color))
@@ -124,12 +133,7 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
     } else {
         GOLD
     };
-    let width = ui
-        .p()
-        .layout_no_wrap(a.name.clone(), serif(18. * scale), label)
-        .size()
-        .x;
-    let path = if a.role == Role::Player && a.id == g.snapshot.me.id {
+    let path = if own {
         Some(g.snapshot.me.path(ui.rules))
     } else {
         g.snapshot
@@ -137,89 +141,68 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
             .get(&a.id)
             .map(|p| ui.rules.path(p.c, p.spec))
     };
-    let reserve = if path.is_some() { 53. * scale } else { 0. };
-    let name_size = 18. * ((w - 10. - reserve) / width.max(1.)).min(1.);
-    if let Some(path) = path {
-        let tone = role_tone(&path.role);
-        ui.label(
-            pt(frame.right() - 9. * scale, start - 13. * scale),
+    let top = plate.top();
+    let (line, size) = if mate { (11., 13.) } else { (13., 15.) };
+    // Everybody but ourselves shows what they are here for.
+    let mut free = w;
+    if let Some(path) = path.filter(|_| !own) {
+        let r = ui.label(
+            pt(end, top + line + 0.5),
             RIGHT,
             &path.role,
-            13.2 * scale,
-            tone,
+            size - 2.5,
+            role_tone(&path.role),
         );
+        free -= r.width() + 6.;
     }
-    ui.title(
-        pt(x + 5., start - 13. * scale),
-        LEFT,
-        &a.name,
-        name_size * scale,
-        label,
-    );
+    let size = ui.fit(&a.name, size, free);
+    ui.title(pt(x, top + line), LEFT, &a.name, size, label);
     if a.role == Role::Npc {
         if let Some(n) = ui.rules.npc(&a.id) {
-            ui.label(pt(x + 5., start + 15.), LEFT, &n.role, 15., GREEN);
+            ui.label(pt(x, top + 33.), LEFT, &n.role, 13.5, GREEN);
         }
     } else {
-        let cast = g.snapshot.foes.get(&a.id).and_then(|v| v.cast.as_ref());
-        let h = if a.role == Role::Foe && cast.is_none() {
-            21.
+        let hp = if mate {
+            box_at(x, top + 20., w, 11.)
         } else {
-            17.
+            box_at(x, top + 23., w, 15.)
         };
-        meter(
-            ui,
-            box_at(x, start, w, h * scale),
-            a.hp,
-            a.max_hp,
-            hp1,
-            hp2,
-            &format!("{:.0} / {:.0}", a.hp.ceil(), a.max_hp),
-        );
+        let count = if mate {
+            String::new()
+        } else {
+            format!("{:.0} / {:.0}", a.hp.ceil(), a.max_hp)
+        };
+        meter(ui, hp, a.hp, a.max_hp, hp1, hp2, &count);
         if a.barrier > 0. {
-            ui.flat(
-                box_at(
-                    x,
-                    start + h * scale - 3.,
-                    w * (a.barrier / a.max_hp).min(1.),
-                    3.,
-                ),
-                GOLD,
-            )
+            let share = w * (a.barrier / a.max_hp).min(1.);
+            ui.flat(box_at(x, hp.bottom() - 3., share, 3.), GOLD)
         }
+        let row = if mate {
+            box_at(x, top + 34., w, 5.)
+        } else {
+            box_at(x, top + 41., w, 10.)
+        };
+        let cast = g.snapshot.foes.get(&a.id).and_then(|v| v.cast.as_ref());
         if a.role == Role::Player {
             let pool = path.map_or(crate::content::Pool::Mana, |path| path.pool);
             let (high, low) = pool_tones(pool);
-            let text = if compact {
+            let text = if mate {
                 String::new()
             } else {
-                let name = super::book::capital(pool.name());
-                format!("{name}  {:.0} / {:.0}", a.energy.floor(), a.max_mana)
+                format!("{:.0} / {:.0}", a.energy.floor(), a.max_mana)
             };
-            let row = box_at(x, start + 20. * scale, w, 16. * scale);
             // Our own bar hangs above the keys. Friends show theirs here.
-            match a.casting.filter(|_| a.id != g.snapshot.me.id) {
-                Some(casting) => cast_bar(ui, row, casting, g.realm_seconds(), ui.rules, false),
-                None => meter(
-                    ui,
-                    row,
-                    a.energy,
-                    a.max_mana,
-                    high,
-                    low,
-                    &text,
-                ),
+            match a.casting.filter(|_| !own) {
+                Some(casting) => {
+                    let row = if mate { row.expand2(v(0., 3.)) } else { row };
+                    cast_bar(ui, row, casting, g.realm_seconds(), ui.rules, false)
+                }
+                None => meter(ui, row, a.energy, a.max_mana, high, low, &text),
             }
         } else if let Some(cast) = cast {
-            meter(
-                ui,
-                box_at(x, start + 20. * scale, w, 16. * scale),
-                cast.progress(g.elapsed),
-                1.,
-                rgb(0xdf802a),
-                rgb(0x921d12),
-                &cast.title,
-            );
+            let share = cast.progress(g.elapsed);
+            let row = row.expand2(v(0., 1.));
+            meter(ui, row, share, 1., rgb(0xdf802a), rgb(0x921d12), &cast.title);
         } else if let Some(state) = g.snapshot.foes.get(&a.id) {
             let mut line: Vec<String> = vec![];
             if state.evading {
@@ -249,50 +232,41 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
                     line.push("Neutral".into())
                 }
             }
-            ui.label(pt(x + 6., start + 29.), LEFT, line.join("  ·  "), 13., GOLD);
+            ui.label(row.left_center(), LEFT, line.join("  ·  "), 12., PALE);
         }
     }
     if let Some(look) = &a.look {
-        ui.portrait(
-            look,
-            portrait,
-            38. * scale,
-            if a.id == g.snapshot.me.id && g.snapshot.me.combat > 0.
-                || a.role == Role::Player && g.hunted(&a.id)
-            {
-                RED
-            } else {
-                GOLD
-            },
-        );
+        let alarm = own && g.snapshot.me.combat > 0. || a.role == Role::Player && g.hunted(&a.id);
+        ui.portrait(look, face, radius, if alarm { RED } else { GOLD });
     }
     if a.role != Role::Npc {
-        let center = portrait + v(26., 30.) * scale;
-        ui.p()
-            .circle(center, 13. * scale, rgb(0x231e14), (1.4, RIM));
+        let side = if kind == Kind::Target { 1. } else { -1. };
+        let at = face + v(side * radius * 0.78, radius * 0.86);
+        ui.badge(at, if mate { 9.5 } else { 12.5 }, Color::WHITE);
         let tone = if a.role == Role::Foe {
             level_tone(g.snapshot.me.level, a.level)
         } else {
             PALE
         };
-        ui.title(center, CENTER, a.level.to_string(), 14. * scale, tone);
+        let size = if mate { 10. } else { 12. };
+        ui.title(at, CENTER, a.level.to_string(), size, tone);
     }
     // Everybody sees their own place on the list of whatever they fight.
     let foe = g.snapshot.foes.get(&a.id).filter(|foe| foe.hp > 0.);
     if let Some(threat) = foe.and_then(|foe| foe.threat).filter(|_| g.shares_threat()) {
         let (note, tone) = threat_note(threat, g.snapshot.me.path(ui.rules).role == "Tank");
-        let tab = box_at(frame.right() - 101., frame.top() - 20., 95., 18.);
+        let tab = box_at(plate.left() + 9., plate.bottom() + 3., 98., 15.);
         ui.p().rect_filled(tab.expand(1.), 4., SHADE);
         let mut fill = tab;
         fill.set_width(tab.width() * (threat / 100.).clamp(0.04, 1.));
         ui.p().rect_filled(fill, 4., alpha(tone, 66));
         ui.p()
             .rect_stroke(tab, 4., (1., alpha(tone, 190)), StrokeKind::Inside);
-        ui.label(tab.center(), CENTER, note, 13., tone);
+        ui.label(tab.center(), CENTER, note, 11.5, tone);
     }
     if res.hovered() {
         ui.hint(
-            rect,
+            area,
             &a.name,
             if a.role == Role::Player {
                 format!(
@@ -309,13 +283,7 @@ fn unit(ui: &mut Ink, g: &Game, a: &Actor, p: Pos2, compact: bool) -> egui::Resp
     res
 }
 fn outlined(ui: &Ink, at: Pos2, text: &str, font: FontId, color: Color) {
-    let g = ui.p().layout_no_wrap(text.to_owned(), font, color);
-    let p = at - g.size() * 0.5;
-    for offset in [v(-1.3, 0.), v(1.3, 0.), v(0., -1.3), v(0., 1.3), v(1., 1.)] {
-        ui.p()
-            .galley_with_override_text_color(p + offset, g.clone(), Color::from_black_alpha(225));
-    }
-    ui.p().add(TextShape::new(p, g, color));
+    ui.edged(at, CENTER, text, font, color);
 }
 /// Whoever fights at our side, in a row under our own frame.
 fn company(ui: &mut Ink, g: &Game, at: Pos2) {
@@ -329,9 +297,9 @@ fn company(ui: &mut Ink, g: &Game, at: Pos2) {
         let Some(spell) = ui.rules.arsenal.iter().find(|a| a.key == *call) else {
             continue;
         };
-        let r = box_at(at.x + 37. * i as f32, at.y, 32., 32.);
+        let r = box_at(at.x + 32. * i as f32, at.y, 27., 27.);
         ui.icon(&spell.sheet, spell.icon, r, RIM);
-        let life = box_at(r.left(), r.bottom() + 3., 32., 5.);
+        let life = box_at(r.left(), r.bottom() + 3., 27., 4.);
         meter(ui, life, h.5, h.6, rgb(0x77b04a), rgb(0x44742c), "");
         let mut note = format!("{:.0} of {:.0} health", h.5, h.6);
         if h.8 > 0. {
@@ -368,11 +336,11 @@ impl Hud {
         let me = &g.snapshot.me;
         let mut click = None;
         let mut menu = None;
-        let mut show = |a: &Actor, pos: Pos2, compact: bool| {
-            let res = unit(ui, g, a, pos, compact);
-            let rows = self.buffs(ui, g, a, pos, compact);
+        let mut show = |a: &Actor, area: Rect, kind: Kind| {
+            let res = unit(ui, g, a, area, kind);
+            self.buffs(ui, g, a, area, kind);
             if a.id == me.id {
-                company(ui, g, pos + v(5., 88. + rows));
+                company(ui, g, area.left_bottom() + v(8., 5.));
             }
             if self.editing {
                 return;
@@ -381,16 +349,17 @@ impl Hud {
                 click = Some(a.id.clone());
             }
             if res.secondary_clicked() {
-                menu = Some((a.id.clone(), res.interact_pointer_pos().unwrap_or(pos)));
+                let at = res.interact_pointer_pos().unwrap_or(area.min);
+                menu = Some((a.id.clone(), at));
             }
         };
         if let Some(a) = g.actors.all.get(&me.id) {
-            show(a, places[layout::PLAYER].min, false)
+            show(a, places[layout::PLAYER], Kind::Own)
         }
         if let Some(a) = g.selected().filter(|a| a.look.is_some()) {
-            show(a, places[layout::TARGET].min, false)
+            show(a, places[layout::TARGET], Kind::Target)
         }
-        let party = places[layout::PARTY].min;
+        let party = Rect::from_min_size(places[layout::PARTY].min, layout::MATE);
         for (i, id) in g
             .snapshot
             .party
@@ -399,11 +368,12 @@ impl Hud {
             .enumerate()
         {
             if let Some(a) = g.actors.all.get(id) {
-                show(a, party + v(0., 111. * i as f32), true);
+                let row = party.translate(v(0., layout::PARTY_STEP * i as f32));
+                show(a, row, Kind::Mate);
             }
         }
         if g.snapshot.party.first().is_some_and(|id| *id != me.id) {
-            ui.gem(party + v(31., 1.), 6., GOLD)
+            ui.gem(party.min + v(25., 1.), 5., GOLD)
         }
         if let Some((id, pos)) = menu {
             self.unit_menu = Some((id, pos));
@@ -413,8 +383,9 @@ impl Hud {
         }
     }
 
-    /// Everything that works on a body. Returns the height it took.
-    fn buffs(&self, ui: &mut Ink, g: &Game, a: &Actor, pos: Pos2, compact: bool) -> f32 {
+    /// Everything that works on a body, on the side of its frame where the
+    /// screen has more room.
+    fn buffs(&self, ui: &mut Ink, g: &Game, a: &Actor, area: Rect, kind: Kind) {
         let me = &g.snapshot.me;
         let rules = ui.rules;
         let buffs = &rules.buffs;
@@ -425,12 +396,26 @@ impl Hud {
         } else {
             0
         };
+        let compact = kind == Kind::Mate;
         let dense = count > 8;
         let size = match (compact, dense) {
-            (true, true) => 17.,
-            (true, false) => 22.,
+            (true, true) => 14.,
+            (true, false) => 18.,
             (false, true) => 20.,
-            (false, false) => 29.,
+            (false, false) => 27.,
+        };
+        let gap = if compact { 3. } else { 4. };
+        let step = size + gap;
+        let cols = if dense { 10 } else { 8 };
+        let below = compact || area.center().y < ui.screen.center().y;
+        let cell = |k: usize| {
+            let (col, row) = ((k % cols) as f32, (k / cols) as f32);
+            let y = if below {
+                area.bottom() + 3. + row * step
+            } else {
+                area.top() - 4. - size - row * step
+            };
+            box_at(area.left() + 8. + col * step, y, size, size)
         };
         let mut overflow = Vec::new();
         let mut i = 0_usize;
@@ -448,16 +433,7 @@ impl Hud {
                 overflow.push(label.to_owned());
                 return;
             }
-            let step = size + if dense { 4. } else { 5. };
-            let cols = if dense { 10 } else { 8 };
-            let k = i % cols;
-            let row = i / cols;
-            let r = box_at(
-                pos.x + 5. + k as f32 * step,
-                pos.y + if compact { 65. } else { 85. } + row as f32 * step,
-                size,
-                size,
-            );
+            let r = cell(i);
             let edge = if harmful { RED } else { RIM };
             let sheet = if sheet.is_empty() { "heroics" } else { sheet };
             ui.icon(sheet, sprite, r, edge);
@@ -476,7 +452,7 @@ impl Hud {
                     ui,
                     r.center_bottom() - v(0., 3.),
                     &timer,
-                    serif(if compact { 11. } else { 13. }),
+                    serif(if compact || dense { 10.5 } else { 12.5 }),
                     WHITE,
                 );
             }
@@ -485,7 +461,7 @@ impl Hud {
         };
         if let Some(foe) = g.snapshot.foes.get(&a.id) {
             if foe.hp <= 0. {
-                return 0.;
+                return;
             }
             if foe.stunned {
                 draw(
@@ -515,10 +491,10 @@ impl Hud {
                     draw(sheet, icon, wound.left - g.elapsed, name, note, count, true);
                 }
             }
-            return 0.;
+            return;
         }
         let Some(peer) = g.snapshot.users.get(&a.id) else {
-            return 0.;
+            return;
         };
         let own = me.id == a.id;
         let (effects, barrier, guard, fed) = if own {
@@ -567,13 +543,7 @@ impl Hud {
             false,
         );
         if !overflow.is_empty() {
-            let step = size + 4.;
-            let rect = box_at(
-                pos.x + 5. + 9. * step,
-                pos.y + if compact { 65. } else { 85. } + step,
-                size,
-                size,
-            );
+            let rect = cell(19);
             ui.flat(rect, SHADE);
             ui.label(
                 rect.center(),
@@ -584,12 +554,6 @@ impl Hud {
             );
             ui.hint(rect, "More effects", overflow.join("\n"), GOLD);
         }
-        let (cols, step) = if dense {
-            (10, size + 4.)
-        } else {
-            (8, size + 5.)
-        };
-        i.div_ceil(cols) as f32 * step
     }
     pub fn world_labels(
         &self,
@@ -712,7 +676,7 @@ impl Hud {
             let cast = g.snapshot.foes.get(&a.id).and_then(|v| v.cast.as_ref());
             let foe = g.snapshot.foes.get(&a.id);
             let name = a.name.clone();
-            let font = body(if active { 18. } else { 17. });
+            let font = body(if active { 16. } else { 15. });
             // The level stands in front of the name in a colour of its own.
             let rank = (a.role == Role::Foe).then(|| {
                 let text = a.level.to_string();
@@ -731,7 +695,7 @@ impl Hud {
             if let Some(npc) = npc {
                 width = width.max(
                     ui.p()
-                        .layout_no_wrap(npc.role.clone(), body(14.), GREEN)
+                        .layout_no_wrap(npc.role.clone(), body(13.), GREEN)
                         .size()
                         .x,
                 );
@@ -780,7 +744,7 @@ impl Hud {
             if frames[0].intersects(r)
                 || (g.view.target.is_some() && frames[1].intersects(r))
                 || (g.snapshot.party.len() > 1 && frames[2].intersects(r))
-                || box_at(w - 256., 0., 256., 298.).intersects(r)
+                || box_at(w - 250., 0., 250., 262.).intersects(r)
             {
                 continue;
             }
@@ -819,18 +783,14 @@ impl Hud {
                 outlined(ui, label, &name, font, if active { GOLD } else { col });
             }
             if let Some(npc) = npc {
-                outlined(ui, label + v(0., 18.), &npc.role, body(14.), GREEN);
+                outlined(ui, label + v(0., 17.), &npc.role, body(13.), GREEN);
                 if let Some(mark) = mark {
-                    outlined(
-                        ui,
-                        label - v(0., 30. + (a.motion.t * 3.4).sin() * 2.2),
-                        mark,
-                        serif(36.),
-                        rgb(0xffd633),
-                    )
+                    let bob = (a.motion.t * 3.4).sin() * 2.2;
+                    ui.mark(mark, label - v(0., 33. + bob), 40.);
                 }
             } else if a.role == Role::Foe || a.role == Role::Player && a.hp < a.max_hp {
-                let rect = center(label.x, label.y + 14., 85., 5.);
+                let size = if selected { v(122., 9.) } else { v(92., 6.) };
+                let rect = Rect::from_center_size(label + v(0., 14.), size);
                 let (top, low) = match a.role {
                     Role::Foe => bars(g.regard(a, ui.rules)),
                     _ if friend => (col, rgb(0x076994)),
@@ -838,7 +798,7 @@ impl Hud {
                 };
                 meter(ui, rect, a.hp, a.max_hp, top, low, "");
                 if a.role == Role::Foe && selected {
-                    ui.border(rect.expand(2.), 1.3, GOLD)
+                    ui.border(rect.expand(2.5), 1.4, GOLD)
                 }
                 // Next to the bar: how close we are to being its target.
                 if let Some(threat) = foe.and_then(|f| f.threat).filter(|_| g.shares_threat()) {
@@ -856,14 +816,14 @@ impl Hud {
                 }
                 if let Some((pt, _)) = project(a.location() + Vec3::Y * (a.height(ui.rules) + 0.21))
                 {
-                    let galley = ui.p().layout(text.clone(), body(16.), SHADE, 247.);
+                    let galley = ui.p().layout(text.clone(), script(16.), INK, 247.);
                     let area = Rect::from_center_size(
                         pt - v(0., galley.size().y * 0.5 + 33.),
                         galley.size() + v(28., 15.),
                     );
                     ui.p()
-                        .rect(area, 9., alpha(PALE, 235), (1.2, BRASS), StrokeKind::Inside);
-                    ui.p().galley(area.min + v(14., 6.), galley, SHADE);
+                        .rect(area, 9., rgb(0xf0dfb8), (1.4, BRASS), StrokeKind::Inside);
+                    ui.p().galley(area.min + v(14., 6.), galley, INK);
                 }
             }
         }

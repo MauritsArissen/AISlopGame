@@ -23,7 +23,7 @@ bytemuck = { version = "1.25", features = ["derive"] }
 egui = { version = "0.33.3", features = ["bytemuck"] }
 futures-lite = "2"
 glam = { version = "0.30.10", features = ["bytemuck", "serde"] }
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 rodio = { version = "0.20.1", default-features = false, features = ["vorbis"] }
 tungstenite = { version = "0.29", features = ["rustls-tls-native-roots"] }
 wgpu = { version = "27.0.1", default-features = false, features = ["std", "parking_lot", "dx12", "vulkan", "wgsl"] }

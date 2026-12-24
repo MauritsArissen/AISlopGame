@@ -69,6 +69,14 @@ export const skins={
  orchard:'alpha',redmast:'king',index:'cantor',crucible:'king',wickless:'cantor',surf:'alpha',thorn:'dire',queen:'king'
 }
 export const bosses=['reeve','hermit','flue','couture','alpha','cantor','king','orchard','redmast','index','crucible','wickless','surf','thorn','queen',...namedHunts.map(a=>a[0]),...highlandHunts.map(a=>a[0]),...reachHunts.map(a=>a[0]),...roamerBosses]
+// A named beast is an event. Alone it takes about half a minute early on and one
+// to two minutes later, and a party of three needs a third of that.
+// `node tools/bout.mjs` measures it.
+for(const type of bosses){
+ const beast=beasts[type],young=Math.max(0,8-beast[2])
+ beast[3]=Math.round(beast[3]*(2.2-.09*young))
+ beast[4]=Math.round(beast[4]*(1.6-.08*young))
+}
 export const spawns=[],camps=[]
 const {sin,cos,hypot,floor}=Math
 const safe=spatial([...waystones,...npcs],14)

@@ -186,6 +186,24 @@ test('a chase ends at the leash, and nothing can harm a creature on its way back
  }
 })
 
+test('a named beast follows further and says so before it turns back',()=>{
+ const f=meadow([3,0,5]),[p]=f.heroes,a=f.mob('king',0,0),post={x:a.x,z:a.z}
+ // Walk where no town stands in the way, and carry it past the trees.
+ const way=[...Array(16).keys()].map(k=>[Math.sin(k*Math.PI/8),Math.cos(k*Math.PI/8)])
+  .find(([x,z])=>[...Array(48).keys()].every(n=>!guarded({x:post.x+2*n*x,z:post.z+2*n*z},.78)))
+ const ahead=(o,n)=>({x:o.x+way[0]*n,z:o.z+way[1]*n})
+ f.place(p,ahead(a,2));p.immune=true;f.tick(.1);assert.equal(a.victim,p.id)
+ const warned=()=>f.messages(p).some(m=>/about to turn back/.test(m.text||''))
+ let far=0,told=0
+ for(let i=0;i<600&&!a.returning;i++){
+  Object.assign(a,ahead(post,i*.2),{heat:f.realm.time,blocked:0});f.place(p,ahead(a,2))
+  f.tick(.05);if(!a.returning)far=dist(a,post)
+  if(!told&&warned())told=far
+ }
+ assert(a.returning&&Math.abs(far-leash.angry-leash.named)<1,'turned back after '+far)
+ assert(Math.abs(told-(far-leash.notice))<2,'said so after '+told)
+})
+
 test('an attack at the very end of the way home does not trip over an empty trail',()=>{
  const home=at(),a={x:home.x,z:home.z,home,trail:[]}
  assert(chase(a,at(6),.3,0));assert.equal(a.trail.length>0,true)
