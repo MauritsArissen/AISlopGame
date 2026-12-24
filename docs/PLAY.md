@@ -1,6 +1,6 @@
 # Everchime v0.14.0
 
-A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. `Everchime.exe` is small. On its first start it downloads the art and music, about 250 MB, and later updates only fetch what changed. The ZIP already contains everything.
+A native Windows x64 multiplayer RPG. You need a Vulkan or DirectX 12 graphics driver. `Everchime.exe` is small. On its first start it downloads the art and music, about 300 MB, and later updates only fetch what changed. The ZIP already contains everything.
 
 ## Combat attributes
 

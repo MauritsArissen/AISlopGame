@@ -69,12 +69,16 @@ its own. A game somebody downloads for the first time does the same.
 | Limit | Applies to | Set by |
 |---|---|---|
 | 384 MiB | `Everchime.exe`, now about 20 MiB | every installed game up to 0.11.0 |
-| 384 MiB | the ZIP, now about 290 MiB | the receiver on the VPS, **until its administrator installs the current `deploy/receive.py`** |
+| 384 MiB | the ZIP, now about 344 MiB | the receiver on the VPS, **until its administrator installs the current `deploy/receive.py`** |
 | 2 GiB | the ZIP | the current `deploy/receive.py` |
 
 `tools/release.mjs` prints both sizes and stops a release that is too large.
 Once the receiver is installed, raise `limit` there to 2 GiB for the ZIP.
 [The VPS guide](../deploy/README.md) has the command.
+
+`EVERCHIME_SOFTWARE=1` with `WGPU_BACKEND=dx12` draws on the processor, like
+the build machine. Add both in front of `Everchime.exe --window-check` when that
+part of a release fails.
 
 To see what an update costs players, compare the block lists of two builds.
 A block changes when anything in it changes, so

@@ -10,6 +10,14 @@ pub struct Gpu {
     pub d: Device,
     pub q: Queue,
 }
+impl Drop for Gpu {
+    /// wgpu gives the last frame six seconds to finish and then panics. A
+    /// machine without a graphics card may still be busy with the models by
+    /// then, for example when a damaged picture ends the start early.
+    fn drop(&mut self) {
+        let _ = self.d.poll(PollType::wait_indefinitely());
+    }
+}
 /// Times the work between two marks on the graphics card itself.
 pub struct Stopwatch {
     set: QuerySet,
@@ -77,7 +85,9 @@ impl Gpu {
             let adapter = instance
                 .request_adapter(&RequestAdapterOptions {
                     power_preference: PowerPreference::HighPerformance,
-                    force_fallback_adapter: false,
+                    // EVERCHIME_SOFTWARE=1 draws on the processor, like a build
+                    // machine without a graphics card.
+                    force_fallback_adapter: std::env::var_os("EVERCHIME_SOFTWARE").is_some(),
                     compatible_surface: surface,
                 })
                 .await

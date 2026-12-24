@@ -50,10 +50,13 @@ impl Display {
         r: &Rules,
         t: &Terrain,
     ) -> anyhow::Result<Self> {
+        // Many small pictures, any of which may be damaged. Read them before the
+        // models keep the graphics side busy.
+        let ui = Desktop::new(assets)?;
         let mut renderer = Renderer::new(gpu, assets, r)?;
         let world = World::new(gpu, &mut renderer, t, r);
         Ok(Self {
-            ui: Desktop::new(assets)?,
+            ui,
             painter: Painter::new(gpu, format),
             renderer,
             studio: Studio::default(),
